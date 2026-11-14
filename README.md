@@ -171,10 +171,16 @@ Pose lines:
   same as the web app). Other sizes use 6% at the top and 10% at the bottom.
 - **Other text:** it keeps clear of the header and any other text on screen at the same time.
 - **Zooming out to make room:** if a text finds no free band at all, and it's on screen during a clip with
-  `"auto_frame": true`, that clip zooms out in steps of 0.02× (down to 1.0×) to open space above the head. Every text is placed
-  again at each step, and the zoom stops as soon as that text has a clear spot.
+  `"auto_frame": true`, that clip zooms out (down to 1.0×) to open space above the head. Every text is placed
+  again at each step. The search narrows to within 0.0005× of the **least** zoom-out that fits, so the band above
+  the head is just the text plus its margin.
   - The feet stay where they were in the frame, so the extra room opens up above the head.
-  - The zoom it settles on is logged, for example `clip 1: zoomed out 2.02x -> 1.56x so 'Knees cave' (0.5-4.5 s) has a clear band`.
+  - In a zoomed-out clip, auto-placed text sits at the **top** of its free band, flush under the safe zone or the
+    header (29 px text spacing), so no empty space is left above it. The margin between the text and the head is
+    2% of the frame height plus the 29 px spacing.
+  - A clip has one steady zoom, so when several texts need room, the one that needs the most decides it. The others
+    then have spare room below them, between the text and the head.
+  - The zoom it settles on is logged, for example `clip 1: zoomed out 1.942x -> 1.884x so 'Knee over the *big toe*' (1.5-4.5 s) has a clear band`.
   - If even 1.0× doesn't help, the clip's framing is left unchanged and the next fallback applies.
   - Text that already fits above the head or below the feet never changes the framing.
 - **Fallbacks:** if nothing is clear even after zooming out, it takes the spot with the least overlap and logs
@@ -272,6 +278,9 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
+- **1.2.2**: the zoom-out for text stops at the least zoom-out that fits (to within 0.0005×, not 0.02× steps), and in a
+  zoomed-out clip auto-placed text sits at the top of its band, so no empty space is left above it. Only specs where a clip
+  zoomed out for text change: they zoom out slightly less and the text sits a little higher.
 - **1.2.1**: `"y": "auto"` treats the whole body as occupied (head top plus a margin, to the feet, arms and hands
   included), so text goes above the head, then below the feet, then the clip zooms out. It no longer goes over the torso.
   The least-overlap fallback now avoids the face and other text first. **Specs with `"y": "auto"` can place text

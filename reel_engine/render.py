@@ -341,13 +341,19 @@ class Job:
             and lo_safe <= c - up and c + down <= hi_safe
         bands = [(lo_safe, body[0] - m),                    # above the head
                  (body[1] + m, hi_safe)]                    # below the feet
-        for b0, b1 in bands:
+        # In a clip zoomed out to make room for text, the text sits at the top of its band so no
+        # empty space is left above it; otherwise it is centred in the band.
+        zoomed = any(c.get("af") and c["af"].get("cur", c["af"]["zoom"]) < c["af"]["zoom"] and any(
+            g["clip"] == c["index"] and g["start"] < t1 and t0 < g["start"] + g["dur"] for g in self.segs)
+            for c in self.clips)
+        for bi, (b0, b1) in enumerate(bands):
             c_lo, c_hi = b0 + up, b1 - down
             if c_lo > c_hi:
                 continue
             mid, step = (c_lo + c_hi) / 2, 0.005 * self.H
             n = int((c_hi - c_lo) / 2 / step) + 1
-            for c in sorted((mid + k * step for k in range(-n, n + 1)), key=lambda c: abs(c - mid)):
+            anchor = c_lo if zoomed and bi == 0 else mid
+            for c in sorted([mid + k * step for k in range(-n, n + 1)] + [c_lo, c_hi], key=lambda c: abs(c - anchor)):
                 if c_lo <= c <= c_hi and free(c):            # middle of the band first, then outward
                     self._placed.append((t0, t1, c - up, c + down))
                     return round(c / self.H, 4)
@@ -444,17 +450,31 @@ class Job:
                 g["clip"] == c["index"] and g["start"] < t1 and t0 < g["start"] + g["dur"] for g in self.segs)]
             start = {c["index"]: (c["af"]["cur"], c["af"]["keep_feet"]) for c in clips}
             fixed = False
+
+            def try_out(d):                         # zoom every clip under the text out by d
+                for c in clips:
+                    self.set_frame(c, max(1.0, start[c["index"]][0] - d), keep_feet=True)
+                return layout()
+
             k = 0
             while clips:
                 k += 1
                 zooms = {i: max(1.0, z - 0.02 * k) for i, (z, _) in start.items()}
-                for c in clips:
-                    self.set_frame(c, zooms[c["index"]], keep_feet=True)
-                oy, failed = layout()
+                oy, failed = try_out(0.02 * k)
                 if key not in failed:
+                    # Coarse step found a fit; narrow it down to the least zoom-out that still fits,
+                    # so the band above the head is just the text plus its margin.
+                    lo, hi = 0.02 * (k - 1), 0.02 * k
+                    while hi - lo > 0.0005:
+                        mid = (lo + hi) / 2
+                        if key in try_out(mid)[1]:
+                            lo = mid
+                        else:
+                            hi = mid
+                    oy, failed = try_out(hi)
                     for c in clips:
-                        self.log(f"  clip {c['index'] + 1}: zoomed out {start[c['index']][0]:.2f}x -> "
-                                 f"{c['view']['zoom']:.2f}x so {label} ({t0:.1f}-{t1:.1f} s) has a clear band")
+                        self.log(f"  clip {c['index'] + 1}: zoomed out {start[c['index']][0]:.3f}x -> "
+                                 f"{c['view']['zoom']:.3f}x so {label} ({t0:.1f}-{t1:.1f} s) has a clear band")
                     fixed = True
                     break
                 if all(z <= 1.0 for z in zooms.values()):
