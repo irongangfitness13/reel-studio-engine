@@ -1,0 +1,75 @@
+{
+  "name": "Iron Gang Fitness",
+  "handle": "IRONGANGFIT.COM",
+  "colors": {
+    "canvas": "#000000",
+    "text": "#FFFFFF",
+    "accent": "#D4B896",
+    "punch": "#A82323"
+  },
+  "fonts": [
+    {"family": "Big Shoulders Display Black", "file": "fonts/BigShouldersDisplay-Black.ttf"},
+    {"family": "Big Shoulders Display ExtraBold", "file": "fonts/BigShouldersDisplay-ExtraBold.ttf"},
+    {"family": "Big Shoulders Display Bold", "file": "fonts/BigShouldersDisplay-Bold.ttf"}
+  ],
+  "logo": "logo.png",
+  "endcard": "endcard.mp4",
+  "watermark": {"enabled": true, "corner": "top-right", "width": 150, "margin": 48, "opacity": 0.9},
+  "motion": {"duration": 0.15},
+  "plan": {"headerStyle": "header", "beatStyle": "explanation"},
+  "captionStyle": {
+    "label": "Caption",
+    "font": "Big Shoulders Display Black",
+    "size": 132, "lineHeight": 0.95, "caps": true, "align": "center", "maxWidth": 900,
+    "color": "text",
+    "shadow": {"x": 7, "y": 7, "color": "#000000"},
+    "stroke": {"width": 5, "color": "#000000"},
+    "y": 0.6, "maxWords": 3, "maxChars": 18
+  },
+  "pose": {"line": "accent", "reference": "#FFFFFF", "width": 8},
+  "styles": {
+    "header": {
+      "label": "Header",
+      "font": "Big Shoulders Display ExtraBold",
+      "size": 64, "lineHeight": 1.0, "caps": true, "align": "center", "maxWidth": 900,
+      "color": "accent",
+      "box": {"color": "#000000", "opacity": 0.88, "padX": 26, "padY": 14},
+      "y": 0.15
+    },
+    "title": {
+      "label": "Title",
+      "font": "Big Shoulders Display Black",
+      "size": 150, "lineHeight": 0.92, "caps": true, "align": "center", "maxWidth": 940,
+      "color": "text",
+      "shadow": {"x": 9, "y": 9, "color": "#000000"},
+      "stroke": {"width": 4, "color": "#000000"},
+      "y": 0.2
+    },
+    "headline": {
+      "label": "Headline",
+      "font": "Big Shoulders Display ExtraBold",
+      "size": 88, "lineHeight": 1.0, "caps": true, "align": "center", "maxWidth": 900,
+      "color": "text",
+      "box": {"color": "#000000", "opacity": 0.92, "padX": 30, "padY": 18},
+      "rule": {"color": "accent", "height": 9},
+      "y": 0.5
+    },
+    "explanation": {
+      "label": "Explanation",
+      "font": "Big Shoulders Display Bold",
+      "size": 56, "lineHeight": 1.18, "caps": false, "align": "left", "maxWidth": 860,
+      "color": "text",
+      "box": {"color": "#000000", "opacity": 0.8, "padX": 38, "padY": 30},
+      "rule": {"color": "accent", "height": 0, "side": 10},
+      "y": 0.68
+    }
+  },
+  "guide": {
+    "voice": "Smart, dry, irreverent. Short declarative beats. Periods as percussion.",
+    "banned": ["transform your body", "your best self", "one weird trick", "unlock your potential",
+               "journey", "no excuses", "beast mode", "crush it", "tribe", "holistic approach",
+               "pain is weakness leaving the body", "in today's busy world"],
+    "cta": ["Apply for Coaching.", "Stop guessing. Start here.", "Find out what's actually going on.",
+            "Book the consult. No pitch. Just answers.", "See if you're a fit."]
+  }
+}

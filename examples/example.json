@@ -1,0 +1,19 @@
+{
+  "size": "vertical",
+  "header": "Rotational Hazard: Lower Day Power",
+  "captions": true,
+  "color": "auto",
+  "clips": [
+    {
+      "in": 0.5,
+      "out": 7.5,
+      "dead_time": {"mode": "both", "min_gap": 0.6},
+      "pose": ["shoulders", "hips", "spine", "setup"],
+      "freeze": [{"at": 4.0, "duration": 1.0}]
+    }
+  ],
+  "overlays": [
+    {"type": "headline", "text": "Hips *lead*", "start": 0.5, "end": 3.0},
+    {"type": "explanation", "text": "Shoulders follow. That's the **whole** point.", "start": 3.2, "end": 6.5, "anim": "fade"}
+  ]
+}

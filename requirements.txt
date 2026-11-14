@@ -1,0 +1,6 @@
+# Pinned versions tested together (Linux x86_64 wheels exist for all of them; Python 3.10+).
+pillow==13.0.0
+numpy==2.5.4
+imageio-ffmpeg==0.8.1      # static ffmpeg build with libx264, used when no ffmpeg is on PATH
+pywhispercpp==1.5.1        # whisper.cpp speech-to-text (captions)
+mediapipe==1.2.3           # pose tracking (reference lines)

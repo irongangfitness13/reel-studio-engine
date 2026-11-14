@@ -1,0 +1,23 @@
+# Large binaries live in Dropbox "Iron Gang Content Engine/Engine Assets", not in git.
+assets/models/
+assets/**/*.ttf
+assets/**/*.otf
+assets/**/*.png
+assets/**/*.jpg
+assets/**/*.mp4
+assets/**/*.mov
+*.bin
+*.task
+out/
+*.mp4
+*.mov
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+*.pem
+*key*.json
+.DS_Store
