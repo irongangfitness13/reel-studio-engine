@@ -74,10 +74,7 @@ class TextRenderer:
             pending = False
         return [{"words": ws, "width": (ws[-1]["x"] + ws[-1]["w"]) if ws else 0} for ws in lines]
 
-    def draw(self, img, text, style, y=None, scale=1.0):
-        """Draw `text` in `style` (a brand style dict) onto an RGBA image."""
-        if not (text or "").strip():
-            return
+    def _measure(self, text, style, scale):
         s = self.s
         size = style["size"] * scale * s
         font = _font(self.brand.font_path(style["font"]), size)
@@ -86,7 +83,26 @@ class TextRenderer:
         cap_h = -font.getbbox("H", anchor="ls")[1] or size * 0.7
         lh = size * style.get("lineHeight", 1.0)
         block_w = max([ln["width"] for ln in lines] + [1])
-        block_h = len(lines) * lh
+        return font, lines, cap_h, lh, block_w, len(lines) * lh
+
+    def extent(self, text, style, scale=1.0):
+        """Pixels the drawn block reaches above and below its centre y (box, rule and shadow)."""
+        _, _, _, _, _, block_h = self._measure(text, style, scale)
+        s = self.s
+        box = style.get("box") or {}
+        rule = style.get("rule") or {}
+        shadow = style.get("shadow") or {}
+        stroke = (style.get("stroke") or {}).get("width", 0)
+        up = block_h / 2 + max(box.get("padY", 0), stroke) * s
+        down = block_h / 2 + max(box.get("padY", 0), stroke) * s + max(rule.get("height", 0), shadow.get("y", 0)) * s
+        return up, down
+
+    def draw(self, img, text, style, y=None, scale=1.0):
+        """Draw `text` in `style` (a brand style dict) onto an RGBA image."""
+        if not (text or "").strip():
+            return
+        s = self.s
+        font, lines, cap_h, lh, block_w, block_h = self._measure(text, style, scale)
         cy = (style.get("y", 0.5) if y is None else y) * self.H
         top, left = cy - block_h / 2, (self.W - block_w) / 2
         box = style.get("box") or {}

@@ -11,6 +11,7 @@ import json
 import math
 import os
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -18,7 +19,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import color, deadtime, media, pose, speech
+from . import color, deadtime, media, pose, reps, speech
 from .brand import Brand
 from .text import TextRenderer
 
@@ -72,10 +73,22 @@ class Job:
         self.cache = Path(cache or os.environ.get("REEL_ENGINE_CACHE") or Path.home() / ".cache" / "reel-engine")
         self.cache.mkdir(parents=True, exist_ok=True)
         self.W, self.H = parse_size(spec.get("size"))
-        brand_dir = spec.get("brand") or "brand/iron-gang"
-        bp = Path(brand_dir)
-        self.brand = Brand(bp if bp.is_absolute() else (self.assets / bp if (self.assets / bp).exists() else self.spec_dir / bp))
-        self.text = TextRenderer(self.brand, self.W, self.H)
+        self.clips, self.segs = [], []
+        self._brand = self._text = None
+
+    @property
+    def brand(self):
+        if self._brand is None:
+            bp = Path(self.spec.get("brand") or "brand/iron-gang")
+            self._brand = Brand(bp if bp.is_absolute() else
+                                (self.assets / bp if (self.assets / bp).exists() else self.spec_dir / bp))
+        return self._brand
+
+    @property
+    def text(self):
+        if self._text is None:
+            self._text = TextRenderer(self.brand, self.W, self.H)
+        return self._text
 
     # ---- inputs -----------------------------------------------------------------------------
     def model(self, name, env):
@@ -97,10 +110,13 @@ class Job:
             raise FileNotFoundError(f"video not found: {p}")
         return p
 
-    def cached(self, kind, path, extra, fn):
+    def cache_file(self, kind, path, extra):
         st = Path(path).stat()
         key = hashlib.sha1(f"{Path(path).resolve()}|{st.st_size}|{st.st_mtime_ns}|{extra}".encode()).hexdigest()[:20]
-        f = self.cache / f"{kind}-{key}.json"
+        return self.cache / f"{kind}-{key}.json"
+
+    def cached(self, kind, path, extra, fn):
+        f = self.cache_file(kind, path, extra)
         if f.exists():
             return json.loads(f.read_text())
         data = fn()
@@ -111,6 +127,43 @@ class Job:
     def quiet(fn, *a):
         with media.quiet_native_logs():
             return fn(*a)
+
+    # ---- pose data (shared by pose lines, auto framing, text placement and `reps`) -----------
+    def pose_model(self, required=True):
+        p = Path(os.environ.get("REEL_ENGINE_POSE_MODEL") or self.assets / "models" / "pose_landmarker_full.task")
+        if p.exists():
+            return p
+        if required:
+            raise FileNotFoundError(f"model not found: {p} (copy it from Engine Assets/models or set REEL_ENGINE_POSE_MODEL)")
+        return None
+
+    def source_pose(self, src, lo=None, hi=None, required=True, why=""):
+        """Pose samples for a source file: a whole-file analysis if one is cached (e.g. from
+        `reel-engine reps`), otherwise the [lo, hi] range, analyzed once and cached."""
+        memo = self.__dict__.setdefault("_pose_memo", {})
+        key = (str(src), lo, hi)
+        if key in memo:
+            return memo[key]
+        model = self.pose_model(required)
+        data = None
+        if model:
+            full = self.cache_file("pose", src, f"v{pose.VERSION}-full")
+            if full.exists():
+                data = json.loads(full.read_text())
+            elif lo is None:
+                self.log(f"  tracking pose in {Path(src).name}{why}…")
+                data = self.cached("pose", src, f"v{pose.VERSION}-full", lambda: self.quiet(pose.analyze, src, model))
+            else:
+                if not self.cache_file("pose", src, f"v{pose.VERSION}-{lo:.3f}-{hi:.3f}").exists():
+                    self.log(f"  tracking pose in {Path(src).name} {lo:.1f}-{hi:.1f} s{why}…")
+                data = self.cached("pose", src, f"v{pose.VERSION}-{lo:.3f}-{hi:.3f}",
+                                   lambda: self.quiet(pose.analyze, src, model, lo, hi))
+        memo[key] = data
+        return data
+
+    def clip_pose(self, clip, required=True, why=""):
+        same = [c for c in self.clips if c["src"] == clip["src"]]
+        return self.source_pose(clip["src"], min(c["in"] for c in same), max(c["out"] for c in same), required, why)
 
     # ---- timeline ---------------------------------------------------------------------------
     def build_timeline(self):
@@ -139,7 +192,7 @@ class Job:
             elif not isinstance(grade, dict):
                 grade = None
             freezes = sorted((float(f["at"]), float(f.get("duration", 1.0))) for f in c.get("freeze", []))
-            clip = {"index": ci, "src": src, "info": info, "in": a, "out": b, "spec": c, "color": grade,
+            clip = {"index": ci, "src": src, "info": info, "in": a, "out": b, "spec": c, "view": dict(c), "color": grade,
                     "pose": [x for x in (c.get("pose") or []) if x in pose.LINES], "start": t}
             pieces = []
             for x, y in keep:
@@ -165,6 +218,129 @@ class Job:
         self.clips, self.segs, self.main_dur = clips, segs, t
         return segs
 
+    # ---- auto framing -----------------------------------------------------------------------
+    def apply_auto_frame(self):
+        """Clips with "auto_frame": true get one steady zoom + focus that makes the body about
+        80 % of the frame height, centred (≈10 % headroom, feet in frame), never upscaling the
+        source more than 1.5x."""
+        for clip in self.clips:
+            if not clip["spec"].get("auto_frame"):
+                continue
+            n = clip["index"] + 1
+            data = self.clip_pose(clip, required=False, why=" for auto framing")
+            boxes = []
+            for i, fr in enumerate((data or {}).get("frames", [])):
+                t = data["start"] + i / data["fps"]
+                bb = pose.body_box(fr) if clip["in"] <= t <= clip["out"] else None
+                if bb:
+                    boxes.append(bb["body"])
+            if len(boxes) < 3:
+                self.log(f"  WARNING clip {n}: auto_frame found no body; keeping the clip's own framing")
+                continue
+            pct = lambda v, q: sorted(v)[min(len(v) - 1, int(q * len(v)))]
+            top = pct([b[1] for b in boxes], 0.05)
+            bottom = min(1.0, pct([b[3] for b in boxes], 0.95) + 0.012)          # soles below the toe/heel points
+            xc = statistics.median((b[0] + b[2]) / 2 for b in boxes)
+            sw, sh = clip["info"]["width"], clip["info"]["height"]
+            s0 = max(self.W / sw, self.H / sh)
+            zoom = 0.8 * self.H / max(1.0, (bottom - top) * sh * s0)
+            cap = max(1.0, 1.5 / s0)
+            if zoom > cap:
+                self.log(f"  WARNING clip {n}: auto_frame wanted {zoom:.2f}x zoom; capped at {cap:.2f}x so the "
+                         f"source isn't upscaled more than 1.5x (body fills {0.8 * cap / zoom:.0%} of the height)")
+                zoom = cap
+            zoom = max(1.0, zoom)
+            s = s0 * zoom
+            w2, h2 = max(self.W, round(sw * s / 2) * 2), max(self.H, round(sh * s / 2) * 2)
+            fy = ((top + bottom) / 2 * h2 - self.H / 2) / (h2 - self.H) if h2 > self.H else 0.5
+            fx = (xc * w2 - self.W / 2) / (w2 - self.W) if w2 > self.W else 0.5
+            clip["view"].update(fit="fill", zoom=round(zoom, 3),
+                                focus_x=round(min(1, max(0, fx)), 3), focus_y=round(min(1, max(0, fy)), 3))
+            self.log(f"  clip {n}: auto_frame zoom {clip['view']['zoom']}x, focus "
+                     f"({clip['view']['focus_x']}, {clip['view']['focus_y']})")
+
+    # ---- text placement ---------------------------------------------------------------------
+    def safe_band(self):
+        """Vertical area text may use: below the app's top bar and above its bottom caption block
+        (same zones as Reel Studio's preview: 210 px top / 420 px bottom of 1920)."""
+        if self.H / self.W >= 1.5:
+            return 210 / 1920 * self.H, self.H - 420 / 1920 * self.H
+        return 0.06 * self.H, self.H - 0.10 * self.H
+
+    def body_zones(self, t0, t1):
+        """Where the person is (output pixels) during [t0, t1]: the union of the body, and the
+        face / knee / foot boxes text must avoid. None without pose data."""
+        times = [t0 + k * 0.2 for k in range(int(max(0.0, t1 - t0) / 0.2) + 1)] + [max(t0, t1 - 0.02)]
+        body, avoid = None, []
+        for t in times:
+            sg = next((g for g in self.segs if g["start"] <= t < g["start"] + g["dur"]), None)
+            if not sg:
+                continue
+            clip = self.clips[sg["clip"]]
+            data = self.clip_pose(clip, required=False, why=" for text placement")
+            if not data:
+                continue
+            src_t = sg["a"] + ((t - sg["start"]) if sg["kind"] == "play" else 0)
+            bb = pose.body_box(pose.at(data, src_t))
+            if not bb:
+                continue
+            (dx, dy, dw, dh), _ = frame_rect(clip["view"], clip["info"]["width"], clip["info"]["height"], self.W, self.H)
+            px = lambda b: (dx + b[0] * dw, dy + b[1] * dh, dx + b[2] * dw, dy + b[3] * dh)
+            b = px(bb["body"])
+            body = b if body is None else (min(body[0], b[0]), min(body[1], b[1]), max(body[2], b[2]), max(body[3], b[3]))
+            for k in ("face", "knees", "feet"):
+                if bb.get(k):
+                    avoid.append((k, px(bb[k])))
+        if body is None:
+            return None
+        face_bottom = max((b[3] for k, b in avoid if k == "face"), default=body[1])
+        knee_top = min((b[1] for k, b in avoid if k == "knees"), default=body[3])
+        return {"body": body, "avoid": [b for _, b in avoid], "torso": (face_bottom, knee_top)}
+
+    def place(self, up, down, t0, t1, default_y):
+        """Centre y (0..1) for a text block reaching `up`/`down` px from its centre: the largest
+        free band above the head, then below the feet, then over the torso - never on the face,
+        knees or feet, never in the safe zones, and clear of other auto-placed text on screen."""
+        z = self.body_zones(t0, t1)
+        if not z:
+            return default_y
+        lo_safe, hi_safe = self.safe_band()
+        m = 0.015 * self.H
+        taken = [o for o in self.__dict__.setdefault("_placed", []) if o[0] < t1 and t0 < o[1]]
+        blocks = [(a[1], a[3]) for a in z["avoid"]] + [(o[2], o[3]) for o in taken]
+        free = lambda c: all(c + down + m <= b0 or c - up - m >= b1 for b0, b1 in blocks) \
+            and lo_safe <= c - up and c + down <= hi_safe
+        body = z["body"]
+        bands = [(lo_safe, body[1] - m),                    # above the head
+                 (body[3] + m, hi_safe),                    # below the feet
+                 (z["torso"][0] + m, z["torso"][1] - m)]    # over the torso: under the chin, above the knees
+        for b0, b1 in bands:
+            c_lo, c_hi = b0 + up, b1 - down
+            if c_lo > c_hi:
+                continue
+            mid, step = (c_lo + c_hi) / 2, 0.005 * self.H
+            n = int((c_hi - c_lo) / 2 / step) + 1
+            for c in sorted((mid + k * step for k in range(-n, n + 1)), key=lambda c: abs(c - mid)):
+                if c_lo <= c <= c_hi and free(c):            # middle of the band first, then outward
+                    self._placed.append((t0, t1, c - up, c + down))
+                    return round(c / self.H, 4)
+        # Nothing fully clear: the spot inside the safe band that overlaps the face/knees/feet least.
+        best, best_cost = default_y * self.H, float("inf")
+        c = lo_safe + up
+        while c <= hi_safe - down:
+            cost = sum(max(0.0, min(c + down, b1) - max(c - up, b0)) for b0, b1 in blocks)
+            if cost < best_cost:
+                best, best_cost = c, cost
+            c += 0.005 * self.H
+        self.log(f"  WARNING: no free band for text at {t0:.1f}-{t1:.1f} s; placed at least overlap")
+        self._placed.append((t0, t1, best - up, best + down))
+        return round(best / self.H, 4)
+
+    def reserve(self, t0, t1, y, up, down):
+        """Record text placed at a fixed y so auto-placed text keeps clear of it."""
+        c = y * self.H
+        self.__dict__.setdefault("_placed", []).append((t0, t1, c - up, c + down))
+
     # ---- layers -----------------------------------------------------------------------------
     def caption_frames(self, work):
         cap = self.spec.get("captions")
@@ -188,11 +364,17 @@ class Job:
         ch = speech.chunks(timed, int(opt.get("max_words", style.get("maxWords", 3))),
                            int(opt.get("max_chars", style.get("maxChars", 18))))
         self.captions = ch
-        y = float(opt.get("y", style.get("y", 0.6)))
+        auto = opt.get("y") == "auto"
+        y = float(style.get("y", 0.6)) if auto else float(opt.get("y", style.get("y", 0.6)))
         out = []
         for k, c in enumerate(ch):
             png = work / f"cap{k:04d}.png"
-            self.text.png(png, c["text"], style, y)
+            cy = y
+            if auto:
+                up, down = self.text.extent(c["text"], style)
+                cy = self.place(up, down, c["start"], c["end"], y)
+                c["y"] = cy
+            self.text.png(png, c["text"], style, cy)
             out.append({"start": c["start"], "end": c["end"], "png": png})
         return out
 
@@ -200,22 +382,20 @@ class Job:
         out = []
         model = None
         for clip in self.clips:
-            if not clip["pose"]:
+            if not clip["pose"] and not clip["spec"].get("knee_marker"):
                 continue
-            model = model or self.model("pose_landmarker_full.task", "REEL_ENGINE_POSE_MODEL")
             same = [c for c in self.clips if c["src"] == clip["src"]]
-            lo, hi = min(c["in"] for c in same), max(c["out"] for c in same)
-            self.log(f"  tracking pose in clip {clip['index'] + 1}…")
-            data = self.cached("pose", clip["src"], f"{lo:.3f}-{hi:.3f}",
-                               lambda: self.quiet(pose.analyze, clip["src"], model, lo, hi))
+            data = self.clip_pose(clip, why=" for pose lines")
             setup = pose.at(data, min(c["in"] for c in same))
-            rect, _ = frame_rect(clip["spec"], clip["info"]["width"], clip["info"]["height"], self.W, self.H)
+            rect, _ = frame_rect(clip["view"], clip["info"]["width"], clip["info"]["height"], self.W, self.H)
+            opts = {"toe_offset": clip["spec"].get("toe_offset", 0), "knee_marker": clip["spec"].get("knee_marker", False)}
             n = 0
             for sg in (s for s in self.segs if s["clip"] == clip["index"]):
                 steps = [0.0] if sg["kind"] == "freeze" else \
                     [i / pose.FPS for i in range(max(1, math.ceil(sg["dur"] * pose.FPS - 1e-6)))]
                 for k, dt in enumerate(steps):
-                    img = pose.frame(pose.at(data, sg["a"] + dt), setup, rect, clip["pose"], self.brand, self.W, self.H)
+                    img = pose.frame(pose.at(data, sg["a"] + dt), setup, rect, clip["pose"], self.brand, self.W, self.H,
+                                     data, sg["a"] + dt, opts)
                     if img is None:
                         continue
                     png = work / f"pose{clip['index']:02d}_{n:05d}.png"; n += 1
@@ -280,7 +460,7 @@ class Job:
         for i, sg in enumerate(self.segs):
             clip = self.clips[sg["clip"]]
             c, info = clip["spec"], clip["info"]
-            _, frame = frame_rect(c, info["width"], info["height"], W, H)
+            _, frame = frame_rect(clip["view"], info["width"], info["height"], W, H)
             grade = color.ffmpeg_filter(clip["color"])
             if sg["kind"] == "play":
                 vi = inp("-ss", f"{sg['a']:.3f}", "-t", f"{sg['dur']:.3f}", "-i", str(clip["src"]))
@@ -367,7 +547,10 @@ class Job:
             graph.append("[araw]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
         else:
             graph.append("[araw]anull[aout]")
-        crf = str(int(self.spec.get("crf", 18)))
+        crf = self.spec.get("crf", 18)
+        if not isinstance(crf, (int, float)) or not 0 <= crf <= 51:
+            raise SpecError("crf must be a number from 0 (lossless) to 51; 18 is the default, 14-16 for archive quality")
+        crf = str(int(crf))
         args += ["-filter_complex", ";".join(graph), "-map", "[vout]", "-map", "[aout]",
                  "-c:v", "libx264", "-preset", self.spec.get("preset", "medium"), "-crf", crf,
                  "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
@@ -378,25 +561,43 @@ class Job:
         self.log(f"Reel Engine: {self.W}x{self.H}, brand {self.brand.get('name')}")
         self.build_timeline()
         self.log(f"  timeline: {len(self.segs)} segments, {self.main_dur:.2f} s before end card")
+        self.apply_auto_frame()
         work = Path(tempfile.mkdtemp(prefix="reel-engine-"))
         try:
             layers = []
             pf = self.pose_frames(work)
             if pf:
                 layers.append((self.write_layer(work, "pose", pf), "under"))
+            ovs, self.placements = [], []
+            todo = list(enumerate(self.overlay_list()))
+            todo.sort(key=lambda kv: kv[1].get("y") == "auto")      # fixed text first, so auto text avoids it
+            for k, ov in todo:
+                style = self.brand.styles[ov.get("type", "headline")]
+                scale = float(ov.get("scale", 1))
+                t0 = max(0.0, float(ov.get("start", 0)))
+                t1 = min(self.main_dur, float(ov.get("end", self.main_dur)))
+                up, down = self.text.extent(ov.get("text", ""), style, scale)
+                y = ov.get("y")
+                if y == "auto":
+                    y = self.place(up, down + (48 * self.text.s if ov.get("anim", "slide") == "slide" else 0),
+                                   t0, t1, float(style.get("y", 0.5)))
+                    self.placements.append({"overlay": k, "text": ov.get("text", ""), "y": y})
+                else:
+                    self.reserve(t0, t1, float(style.get("y", 0.5) if y is None else y), up, down)
+                png = work / f"ov{k:03d}.png"
+                self.text.png(png, ov.get("text", ""), style, y, scale)
+                ovs.append((k, ov, png))
+            ovs = [(ov, png) for _, ov, png in sorted(ovs, key=lambda x: x[0])]
             cf = self.caption_frames(work)
             if cf:
                 layers.append((self.write_layer(work, "captions", cf), "over"))
                 self.log(f"  captions: {len(cf)} chunks")
-            ovs = []
-            for k, ov in enumerate(self.overlay_list()):
-                style = self.brand.styles[ov.get("type", "headline")]
-                png = work / f"ov{k:03d}.png"
-                self.text.png(png, ov.get("text", ""), style, ov.get("y"), float(ov.get("scale", 1)))
-                ovs.append((ov, png))
             args, total = self.command(work, layers, ovs)
             if dry_run:
                 print(json.dumps({"segments": self.segs, "captions": getattr(self, "captions", []),
+                                  "framing": [{"clip": c["index"] + 1, **{k: c["view"].get(k) for k in
+                                               ("fit", "zoom", "focus_x", "focus_y")}} for c in self.clips],
+                                  "placements": self.placements,
                                   "duration": round(total, 3), "ffmpeg": [media.ffmpeg(), *args]},
                                  indent=2, default=str))
                 return None

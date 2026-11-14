@@ -2,6 +2,7 @@
 
   reel-engine render INPUT.mp4 SPEC.json -o OUT.mp4 [--assets DIR]
   reel-engine transcribe INPUT.mp4                # word timings as JSON (for writing overlays)
+  reel-engine reps INPUT.mov [--in S --out S]     # bottom of each squat rep as JSON (for freezes)
   reel-engine doctor                              # check ffmpeg, encoders, models, fonts
 """
 import argparse
@@ -32,6 +33,20 @@ def cmd_transcribe(a):
     with media.quiet_native_logs():
         words = speech.transcribe(a.input, model)
     print(json.dumps(words, indent=1))
+
+
+def cmd_reps(a):
+    from . import reps
+    from .render import Job
+    src = Path(a.input)
+    if not src.exists():
+        raise FileNotFoundError(f"video not found: {src}")
+    job = Job({}, src, os.devnull, a.assets, cache=a.cache,
+              log=lambda *x: print(*x, file=sys.stderr, flush=True))
+    data = job.source_pose(src, why=" (whole clip, cached for later renders)")
+    found = reps.find_reps(data, a.start, a.end)
+    print(json.dumps({"source": str(src), "range": [a.start, a.end], "fps": data["fps"],
+                      "reps": found}, indent=1))
 
 
 def cmd_doctor(a):
@@ -90,6 +105,13 @@ def main(argv=None):
     t.add_argument("input")
     t.add_argument("--assets", default=default_assets())
     t.set_defaults(fn=cmd_transcribe)
+    rp = sub.add_parser("reps", help="find the bottom of each squat rep (JSON)")
+    rp.add_argument("input")
+    rp.add_argument("--in", dest="start", type=float, default=None, help="only reps whose bottom is after S seconds")
+    rp.add_argument("--out", dest="end", type=float, default=None, help="only reps whose bottom is before S seconds")
+    rp.add_argument("--assets", default=default_assets())
+    rp.add_argument("--cache", help="cache folder (shared with render)")
+    rp.set_defaults(fn=cmd_reps)
     d = sub.add_parser("doctor", help="check that everything the engine needs is in place")
     d.add_argument("--assets", default=default_assets())
     d.set_defaults(fn=cmd_doctor)

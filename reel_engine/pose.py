@@ -3,8 +3,9 @@
 MediaPipe PoseLandmarker (pose_landmarker_full.task) runs on frames decoded by ffmpeg at 15/s;
 lines are drawn with Pillow onto transparent frames that render.py layers under the text.
 
-Lines: shoulders, hips, spine (with angle label), legs (knee tracking), and frozen references
-taken from the clip's first frame: setup (shoulder + hip lines), head (head height), plumb.
+Lines: shoulders, hips, spine (with angle label), legs (knee tracking), toe_plumb (a vertical line
+up from each foot's toe, with optional knee markers), and frozen references taken from the clip's
+first frame: setup (shoulder + hip lines), head (head height), plumb (body midline).
 """
 import math
 
@@ -16,8 +17,9 @@ from .text import _font, hex_rgba
 FPS = 15
 KEEP = {"nose": 0, "lEar": 7, "rEar": 8, "lShoulder": 11, "rShoulder": 12, "lElbow": 13, "rElbow": 14,
         "lWrist": 15, "rWrist": 16, "lHip": 23, "rHip": 24, "lKnee": 25, "rKnee": 26, "lAnkle": 27,
-        "rAnkle": 28, "lFoot": 31, "rFoot": 32}
-LINES = ("shoulders", "hips", "spine", "legs", "setup", "head", "plumb")
+        "rAnkle": 28, "lHeel": 29, "rHeel": 30, "lFoot": 31, "rFoot": 32}
+LINES = ("shoulders", "hips", "spine", "legs", "setup", "head", "plumb", "toe_plumb")
+VERSION = 2          # bump when KEEP changes, so cached analyses are redone
 
 
 def analyze(path, model_path, start=0.0, end=None):
@@ -64,10 +66,62 @@ def at(data, t):
     return out or None
 
 
-def draw(img, now, setup, rect, lines, brand, W, H):
+def smoothed(data, t, names, radius=4):
+    """Median of each landmark over ±radius samples (visible samples only): steady lines for
+    points that barely move, like the feet. Returns {name: (x, y, v)}."""
+    if not data or not data["frames"]:
+        return {}
+    n = len(data["frames"])
+    i0 = max(0, min(n - 1, round((t - data["start"]) * data["fps"])))
+    out = {}
+    for k in names:
+        pts = [fr[k] for fr in data["frames"][max(0, i0 - radius):i0 + radius + 1]
+               if fr and fr.get(k) and fr[k][2] > 0.5]
+        if pts:
+            xs, ys = sorted(p[0] for p in pts), sorted(p[1] for p in pts)
+            m = len(pts) // 2
+            med = lambda v: v[m] if len(v) % 2 else (v[m - 1] + v[m]) / 2
+            out[k] = (med(xs), med(ys), 1.0)
+    return out
+
+
+def body_box(lm):
+    """Normalized source-frame boxes for a pose: whole body (with an estimated head top), face,
+    and the knee and foot areas. None if the body isn't visible enough."""
+    if not lm:
+        return None
+    vis = {k: v for k, v in lm.items() if v and v[2] > 0.5}
+    if len(vis) < 6:
+        return None
+    xs, ys = [v[0] for v in vis.values()], [v[1] for v in vis.values()]
+    top = min(ys)
+    head = [vis[k] for k in ("nose", "lEar", "rEar") if k in vis]
+    sh = [vis[k] for k in ("lShoulder", "rShoulder") if k in vis]
+    face = None
+    if head:
+        hx, hy = [p[0] for p in head], [p[1] for p in head]
+        neck = (sum(p[1] for p in sh) / len(sh) - min(hy)) if sh else 0.08
+        r = max(abs(neck) * 0.75, max(hx) - min(hx), 0.02)
+        face = (min(hx) - r * 0.6, min(hy) - r * 1.1, max(hx) + r * 0.6, max(hy) + r * 0.7)
+        top = min(top, face[1])
+    def area(names, pad):
+        pts = [vis[k] for k in names if k in vis]
+        if not pts:
+            return None
+        return (min(p[0] for p in pts) - pad, min(p[1] for p in pts) - pad,
+                max(p[0] for p in pts) + pad, max(p[1] for p in pts) + pad)
+    return {"body": (min(xs), top, max(xs), max(ys)), "face": face,
+            "knees": area(("lKnee", "rKnee"), 0.04),
+            "feet": area(("lAnkle", "rAnkle", "lHeel", "rHeel", "lFoot", "rFoot"), 0.03),
+            "torso": area(("lShoulder", "rShoulder", "lHip", "rHip"), 0.0)}
+
+
+def draw(img, now, setup, rect, lines, brand, W, H, steady=None, opts=None):
     """Draw the chosen lines for landmarks `now` (and frozen `setup`) on an RGBA image.
-    rect = (dx, dy, dw, dh): where the source frame sits in the output frame."""
-    if not now or not lines:
+    rect = (dx, dy, dw, dh): where the source frame sits in the output frame.
+    steady: smoothed landmarks for toe_plumb / knee markers; opts: {"toe_offset", "knee_marker"}."""
+    opts = opts or {}
+    if not now or not (lines or opts.get("knee_marker")):
         return False
     s = min(W, H) / 1080
     style = brand.pose
@@ -122,6 +176,33 @@ def draw(img, now, setup, rect, lines, brand, W, H):
     if "plumb" in lines and setup and ok(setup.get("lAnkle"), setup.get("rAnkle")):
         x = P(mid(setup["lAnkle"], setup["rAnkle"]))[0]
         seg((x, 0), (x, H), ref_c, 5 * s, dash); drew = True
+    if "toe_plumb" in lines and steady:
+        # A vertical line straight up from each foot's toe (MediaPipe tracks roughly the second
+        # toe; toe_offset shifts it toward the big toe, i.e. toward the body's midline, in units
+        # of foot length). Inside/outside is per leg, so it works whichever way the camera mirrors.
+        offset = float(opts.get("toe_offset", 0) or 0)
+        for toe, heel, other, hip, ankle in (("lFoot", "lHeel", "rFoot", "lHip", "lAnkle"),
+                                             ("rFoot", "rHeel", "lFoot", "rHip", "rAnkle")):
+            if not steady.get(toe):
+                continue
+            T = P(steady[toe])
+            leg = math.dist(P(steady[hip]), P(steady[ankle])) if steady.get(hip) and steady.get(ankle) else 0
+            foot = max(math.dist(P(steady[heel]), T) if steady.get(heel) else 0, 0.3 * leg)
+            x = T[0]
+            if offset and steady.get(other):
+                x += math.copysign(offset * foot, P(steady[other])[0] - T[0])
+            hip_ys = [P(steady[k])[1] for k in ("lHip", "rHip") if steady.get(k)]
+            top = (min(hip_ys) if hip_ys else T[1] - 2.2 * max(foot, 40 * s)) - 0.15 * max(leg, foot * 3)
+            seg((x, T[1] + 6 * s), (x, max(0, top)), line_c, 6 * s)
+            seg((x - 22 * s, T[1] + 6 * s), (x + 22 * s, T[1] + 6 * s), line_c, 6 * s)
+            drew = True
+    if opts.get("knee_marker") and steady:
+        for k in ("lKnee", "rKnee"):
+            if steady.get(k):
+                x, y = P(steady[k]); r = 13 * s
+                d.ellipse((x - r - 3 * s, y - r - 3 * s, x + r + 3 * s, y + r + 3 * s), fill=(0, 0, 0, 255))
+                d.ellipse((x - r, y - r, x + r, y + r), fill=hex_rgba(ref_c))
+                drew = True
     if "legs" in lines:
         for h, k, a in (("lHip", "lKnee", "lAnkle"), ("rHip", "rKnee", "rAnkle")):
             if ok(now.get(h), now.get(k), now.get(a)):
@@ -144,6 +225,13 @@ def draw(img, now, setup, rect, lines, brand, W, H):
     return drew
 
 
-def frame(now, setup, rect, lines, brand, W, H):
+STEADY = ("lFoot", "rFoot", "lHeel", "rHeel", "lAnkle", "rAnkle", "lHip", "rHip")
+
+
+def frame(now, setup, rect, lines, brand, W, H, data=None, t=None, opts=None):
+    steady = None
+    if data is not None and ("toe_plumb" in lines or (opts or {}).get("knee_marker")):
+        steady = smoothed(data, t, STEADY, radius=4)                    # feet: ±0.27 s median
+        steady.update(smoothed(data, t, ("lKnee", "rKnee"), radius=1))  # knees move: ±1 sample
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    return img if draw(img, now, setup, rect, lines, brand, W, H) else None
+    return img if draw(img, now, setup, rect, lines, brand, W, H, steady, opts) else None

@@ -54,6 +54,7 @@ model for `pose` lines.
 |---|---|
 | `reel-engine render [INPUT] SPEC.json -o OUT.mp4` | Renders the reel. `INPUT` is used by every clip that has no `source`. |
 | `reel-engine transcribe INPUT` | Prints word timings as JSON (`[{"w","s","e"}]`, in seconds), useful for timing overlays. |
+| `reel-engine reps INPUT [--in S --out S]` | Finds the bottom of each squat rep and prints JSON, used to place freeze frames. See [Finding reps](#finding-reps). |
 | `reel-engine doctor` | Checks the setup. Exits with 1 if anything is missing. |
 
 `render` options:
@@ -83,12 +84,13 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
   "header": "Series banner",     // optional: shown for the whole reel in the brand's header style
                                  //   (or {"text","start","end","y"})
   "captions": true,              // speech-to-text captions; or {"y":0.6,"max_words":3,"max_chars":18}
+                                 //   "y": "auto" places each caption clear of the body (see Text placement)
   "color": false,                // default for every clip: false | "auto" | {exposure, contrast, ...}
   "dead_time": false,            // default for every clip: false | true | {"mode","min_gap"}
   "watermark": true,             // logo in the corner (brand setting by default)
   "endcard": true,               // append the brand end card
   "loudnorm": true,              // normalise loudness to -14 LUFS
-  "crf": 18, "preset": "medium", // x264 quality/speed
+  "crf": 18, "preset": "medium", // x264 quality (0-51, lower = better; 18 default, 16 for 4K masters) / speed
 
   "clips": [                     // played back to back; omit to use the whole INPUT once
     {
@@ -96,6 +98,7 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
       "in": 0.5, "out": 7.5,     // trim, in source seconds (out defaults to the end)
       "fit": "fill",             // "fill" = crop to fill the frame (default), "fit" = whole frame on black
       "zoom": 1.0, "focus_x": 0.5, "focus_y": 0.5,   // fill mode: extra zoom and crop position (0..1)
+      "auto_frame": true,        // set zoom/focus from the pose instead (see Auto framing)
       "volume": 1.0, "muted": false,
       "color": "auto",           // or {"exposure":0..±1 stops, "contrast":0.6..1.6, "saturation":0..2,
                                  //     "temperature":-1..1 (warm +), "tint":-1..1 (magenta +)}
@@ -103,7 +106,9 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
                                  // auto-cut dead time: "speech" = cut pauses, "movement" = cut stillness,
                                  // "both" = cut only stretches that are silent AND still (safest)
       "freeze": [{"at": 4.0, "duration": 1.0}],     // hold the frame at source second 4.0 for 1 s
-      "pose": ["shoulders", "hips", "spine", "legs", "setup", "head", "plumb"]
+      "pose": ["shoulders", "hips", "spine", "legs", "setup", "head", "plumb", "toe_plumb"],
+      "toe_offset": 0.0,         // toe_plumb: shift each line toward the big toe, in foot lengths
+      "knee_marker": true        // dot on each knee (works with or without other lines)
     }
   ],
 
@@ -112,7 +117,8 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
       "type": "headline",        // a style from brand.json: header | title | headline | explanation
       "text": "Hips *lead*",     // *word* = accent color, **word** = punch color, \n = line break
       "start": 0.5, "end": 3.0,  // seconds on the finished timeline
-      "y": 0.5,                  // optional vertical centre, 0 = top .. 1 = bottom (style default)
+      "y": 0.5,                  // optional vertical centre, 0 = top .. 1 = bottom (style default),
+                                 //   or "auto" to place it clear of the body (see Text placement)
       "scale": 1.0,              // optional size multiplier
       "anim": "slide"            // "slide" (fade + 48 px rise, default) | "fade" | "cut"
     }
@@ -122,7 +128,60 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
 
 Pose lines:
 - **Moving:** `shoulders`, `hips`, `spine` (with its angle in degrees), `legs` (hip-knee-ankle with knee markers).
-- **Frozen at the clip's first frame:** `setup` (shoulder and hip lines), `head` (head height), `plumb` (vertical through the ankles).
+- **Frozen at the clip's first frame:** `setup` (shoulder and hip lines), `head` (head height), `plumb` (one
+  vertical line through the body's midline).
+- **Big-toe lines:** `toe_plumb` draws one vertical line per foot, from the toe (MediaPipe `foot_index`,
+  landmarks 31/32) straight up past hip height, with a short tick at the toe.
+  - Front view, a knee tracking over its line is "over the big toe". Inside the line, toward the midline, is
+    a cave. Outside is knees out. Inside and outside are worked out per leg, so a mirrored camera doesn't matter.
+  - MediaPipe tracks roughly the second toe. `toe_offset` moves each line toward the big toe (toward the body's
+    midline) by that fraction of foot length, for example `0.15`.
+  - The toe points are a median over ±4 samples (about ±0.27 s), so the lines stay steady. They're fixed during freeze frames.
+  - `"knee_marker": true` adds a dot on each knee (lightly smoothed), so the knee-to-line gap is easy to see.
+  - Nothing is labelled automatically. Write "correct", "cave" and so on yourself as overlays.
+
+### Auto framing
+
+`"auto_frame": true` on a clip replaces its `zoom` and `focus_x`/`focus_y`.
+- It uses the pose across the whole clip to pick one steady framing, so there's no bouncing between reps. The body
+  (head top to soles) fills about 80% of the frame height, centered, which leaves about 10% headroom
+  and keeps the feet in frame.
+- Zoom is capped so the source is never upscaled more than 1.5×. When the cap applies, a warning is logged and the
+  body comes out smaller. 4K footage into a 1080×1920 reel can zoom up to 3×. Into a 2160×3840 reel it can zoom up to 1.5×.
+- With no body found, the clip keeps its own framing and a warning is logged.
+
+### Text placement
+
+`"y": "auto"` on an overlay, or in `captions`, uses the pose during that text's time on screen.
+- **Order it tries:** first the largest free band **above the head**, then **below the feet**, then over the
+  torso (under the chin, above the knees). It never covers the face, knees or feet.
+- **Safe zones:** in vertical video it also stays out of the app safe zones (top 210 px and bottom 420 px of 1920, the
+  same as the web app). Other sizes use 6% at the top and 10% at the bottom.
+- **Other text:** it keeps clear of the header and any other text on screen at the same time.
+- **Fallbacks:** if nothing is fully clear, it takes the spot with the least overlap and logs a warning. With no pose data (no body, or no
+  pose model) it uses the style's default y.
+- `--dry-run` prints the chosen positions under `placements` and the captions' `y`.
+
+### Finding reps
+
+```bash
+reel-engine reps "W01 Squat Knee Cave In.mov" --in 8 --out 14
+```
+```json
+{"source": "...", "range": [8, 14], "fps": 15,
+ "reps": [{"index": 1, "bottom": 10.533, "hold": [10.533, 12.133], "lowest": 11.933,
+           "start": 7.733, "end": 13.467, "depth": 0.98, "confidence": 0.96}]}
+```
+- `bottom`: the source time the hips first reach their lowest position. **Use this for the freeze frame.**
+- `hold`: the span the hips stay at the bottom. Pause squats hold there for 1–2 s.
+- `lowest`: the single deepest sample. It's noisy inside a hold.
+- `start` / `end`: when the descent begins and the ascent finishes.
+- `depth`: this rep's hip drop relative to the deepest rep (0–1).
+- `confidence` (0–1): hip visibility × how clearly the rep stands out × whether the whole rep is in the clip.
+
+Reps are judged across the whole clip, then filtered to those whose bottom falls in `--in`/`--out`.
+Someone walking into or out of frame is ignored. The pose analysis is cached, so a render of the same file
+afterwards doesn't track again.
 
 ## Example
 
@@ -145,6 +204,15 @@ the example over it. It has no person and no speech, so the pose lines and capti
 
 Speed: a 10-second reel with captions and pose lines took about 20 s on an Apple-silicon Mac. Expect
 it to be slower on a CPU-only Linux container. The cache makes re-renders of the same clips faster.
+Pose tracking of a 48-second 4K/60 clip took about 25 s. A 7.5-second 2160×3840 render took about 45 s.
+
+### 4K for YouTube
+
+`"size": "2160x3840"` (vertical) and `"3840x2160"` (landscape) render at 30 fps from 4K/60 iPhone footage.
+- Text, lines and the watermark scale with the frame.
+- `"crf": 16` gives about 25 Mbps on vertical gym footage, which is a good upload master. The default of 18 is lighter.
+- For landscape from vertical footage, use `"fit": "fit"`, which centers the clip with black side bars. `"fill"`
+  crops the middle third of the frame instead.
 
 ## How it works
 
