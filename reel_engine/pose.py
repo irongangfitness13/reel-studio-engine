@@ -86,14 +86,17 @@ def smoothed(data, t, names, radius=4):
 
 
 def body_box(lm):
-    """Normalized source-frame boxes for a pose: whole body (with an estimated head top), face,
-    and the knee and foot areas. None if the body isn't visible enough."""
+    """Normalized source-frame boxes for a pose: whole body (with an estimated head top), the
+    occupied area text must avoid (body plus hands past the wrists), face, and the knee and foot
+    areas. None if the body isn't visible enough."""
     if not lm:
         return None
     vis = {k: v for k, v in lm.items() if v and v[2] > 0.5}
     if len(vis) < 6:
         return None
     xs, ys = [v[0] for v in vis.values()], [v[1] for v in vis.values()]
+    hands = [(vis[w][0] + 0.45 * (vis[w][0] - vis[e][0]), vis[w][1] + 0.45 * (vis[w][1] - vis[e][1]))
+             for w, e in (("lWrist", "lElbow"), ("rWrist", "rElbow")) if w in vis and e in vis]
     top = min(ys)
     head = [vis[k] for k in ("nose", "lEar", "rEar") if k in vis]
     sh = [vis[k] for k in ("lShoulder", "rShoulder") if k in vis]
@@ -110,7 +113,9 @@ def body_box(lm):
             return None
         return (min(p[0] for p in pts) - pad, min(p[1] for p in pts) - pad,
                 max(p[0] for p in pts) + pad, max(p[1] for p in pts) + pad)
-    return {"body": (min(xs), top, max(xs), max(ys)), "face": face,
+    occ = (min(xs + [h[0] for h in hands]), min([top] + [h[1] for h in hands]),
+           max(xs + [h[0] for h in hands]), max(ys + [h[1] for h in hands]))
+    return {"body": (min(xs), top, max(xs), max(ys)), "occupied": occ, "face": face,
             "knees": area(("lKnee", "rKnee"), 0.04),
             "feet": area(("lAnkle", "rAnkle", "lHeel", "rHeel", "lFoot", "rFoot"), 0.03),
             "torso": area(("lShoulder", "rShoulder", "lHip", "rHip"), 0.0)}

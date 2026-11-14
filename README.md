@@ -162,8 +162,11 @@ Pose lines:
 ### Text placement
 
 `"y": "auto"` on an overlay, or in `captions`, uses the pose during that text's time on screen.
-- **Order it tries:** first the largest free band **above the head**, then **below the feet**, then over the
-  torso (under the chin, above the knees). It never covers the face, knees or feet.
+- **The whole body counts as occupied:** from the top of the head (plus a 2% margin) down to the feet, shoulder to
+  shoulder, with arms and hands included (hands are estimated past the wrists). Any of that is occupied whenever it
+  appears during the text's time on screen, for example arms swinging overhead.
+- **Order it tries:** first the free band **above the head**, then **below the feet**. Text never goes over the
+  torso by choice.
 - **Safe zones:** in vertical video it also stays out of the app safe zones (top 210 px and bottom 420 px of 1920, the
   same as the web app). Other sizes use 6% at the top and 10% at the bottom.
 - **Other text:** it keeps clear of the header and any other text on screen at the same time.
@@ -173,9 +176,11 @@ Pose lines:
   - The feet stay where they were in the frame, so the extra room opens up above the head.
   - The zoom it settles on is logged, for example `clip 1: zoomed out 2.02x -> 1.56x so 'Knees cave' (0.5-4.5 s) has a clear band`.
   - If even 1.0× doesn't help, the clip's framing is left unchanged and the next fallback applies.
-  - Text that fits anywhere, including over the torso, never changes the framing.
-- **Fallbacks:** if nothing is fully clear, it takes the spot with the least overlap and logs a warning. With no pose data (no body, or no
-  pose model) it uses the style's default y.
+  - Text that already fits above the head or below the feet never changes the framing.
+- **Fallbacks:** if nothing is clear even after zooming out, it takes the spot with the least overlap and logs
+  a warning. Covering the face or other text counts 10 times as bad as covering the rest of the body, so text
+  ends up on the body below the face rather than stacked on other text. With no pose data (no body, or no pose model)
+  it uses the style's default y.
 - `--dry-run` prints the chosen positions under `placements`, the captions' `y`, and each clip's final
   zoom under `framing`.
 
@@ -267,6 +272,11 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
+- **1.2.1**: `"y": "auto"` treats the whole body as occupied (head top plus a margin, to the feet, arms and hands
+  included), so text goes above the head, then below the feet, then the clip zooms out. It no longer goes over the torso.
+  The least-overlap fallback now avoids the face and other text first. **Specs with `"y": "auto"` can place text
+  differently, and auto-framed clips under it may zoom out more than in 1.2.0.** Everything else renders
+  byte-identically, including auto framing itself.
 - **1.2.0**: when `"y": "auto"` text finds no free band, auto-framed clips under it zoom out (down to 1.0×,
   feet kept in place) until it fits, and the zoom is logged. Specs where every text already fits render
   byte-identically to 1.1.0.

@@ -297,10 +297,10 @@ class Job:
         return 0.06 * self.H, self.H - 0.10 * self.H
 
     def body_zones(self, t0, t1):
-        """Where the person is (output pixels) during [t0, t1]: the union of the body, and the
-        face / knee / foot boxes text must avoid. None without pose data."""
+        """Where the person is (output pixels) during [t0, t1]: the union of the whole body box
+        (head top to feet, arms and hands included). None without pose data."""
         times = [t0 + k * 0.2 for k in range(int(max(0.0, t1 - t0) / 0.2) + 1)] + [max(t0, t1 - 0.02)]
-        body, avoid = None, []
+        body, face = None, None
         for t in times:
             sg = next((g for g in self.segs if g["start"] <= t < g["start"] + g["dur"]), None)
             if not sg:
@@ -315,34 +315,32 @@ class Job:
                 continue
             (dx, dy, dw, dh), _ = frame_rect(clip["view"], clip["info"]["width"], clip["info"]["height"], self.W, self.H)
             px = lambda b: (dx + b[0] * dw, dy + b[1] * dh, dx + b[2] * dw, dy + b[3] * dh)
-            b = px(bb["body"])
+            b = px(bb["occupied"])
             body = b if body is None else (min(body[0], b[0]), min(body[1], b[1]), max(body[2], b[2]), max(body[3], b[3]))
-            for k in ("face", "knees", "feet"):
-                if bb.get(k):
-                    avoid.append((k, px(bb[k])))
+            if bb.get("face"):
+                f = px(bb["face"])
+                face = f if face is None else (min(face[0], f[0]), min(face[1], f[1]), max(face[2], f[2]), max(face[3], f[3]))
         if body is None:
             return None
-        face_bottom = max((b[3] for k, b in avoid if k == "face"), default=body[1])
-        knee_top = min((b[1] for k, b in avoid if k == "knees"), default=body[3])
-        return {"body": body, "avoid": [b for _, b in avoid], "torso": (face_bottom, knee_top)}
+        return {"body": body, "face": face}
 
     def place(self, up, down, t0, t1, default_y, label="text"):
-        """Centre y (0..1) for a text block reaching `up`/`down` px from its centre: the largest
-        free band above the head, then below the feet, then over the torso - never on the face,
-        knees or feet, never in the safe zones, and clear of other auto-placed text on screen."""
+        """Centre y (0..1) for a text block reaching `up`/`down` px from its centre, in the free band
+        above the head, else below the feet. The whole body (head top plus a margin, to the feet,
+        arms and hands included) is occupied; so are the safe zones and other text on screen.
+        No fit: recorded as failed (plan_text may zoom out) and placed at least overlap."""
         z = self.body_zones(t0, t1)
         if not z:
             return default_y
         lo_safe, hi_safe = self.safe_band()
         m = 0.015 * self.H
         taken = [o for o in self.__dict__.setdefault("_placed", []) if o[0] < t1 and t0 < o[1]]
-        blocks = [(a[1], a[3]) for a in z["avoid"]] + [(o[2], o[3]) for o in taken]
+        body = (z["body"][1] - 0.02 * self.H, z["body"][3])          # head-top margin
+        blocks = [body] + [(o[2], o[3]) for o in taken]
         free = lambda c: all(c + down + m <= b0 or c - up - m >= b1 for b0, b1 in blocks) \
             and lo_safe <= c - up and c + down <= hi_safe
-        body = z["body"]
-        bands = [(lo_safe, body[1] - m),                    # above the head
-                 (body[3] + m, hi_safe),                    # below the feet
-                 (z["torso"][0] + m, z["torso"][1] - m)]    # over the torso: under the chin, above the knees
+        bands = [(lo_safe, body[0] - m),                    # above the head
+                 (body[1] + m, hi_safe)]                    # below the feet
         for b0, b1 in bands:
             c_lo, c_hi = b0 + up, b1 - down
             if c_lo > c_hi:
@@ -353,11 +351,15 @@ class Job:
                 if c_lo <= c <= c_hi and free(c):            # middle of the band first, then outward
                     self._placed.append((t0, t1, c - up, c + down))
                     return round(c / self.H, 4)
-        # Nothing fully clear: the spot inside the safe band that overlaps the face/knees/feet least.
+        # Nothing clear: the spot inside the safe band that overlaps the body and other text least.
         best, best_cost = default_y * self.H, float("inf")
         c = lo_safe + up
         while c <= hi_safe - down:
-            cost = sum(max(0.0, min(c + down, b1) - max(c - up, b0)) for b0, b1 in blocks)
+            # Covering the face or other text is worst (weight 10), the rest of the body less (1).
+            over = lambda b0, b1: max(0.0, min(c + down, b1) - max(c - up, b0))
+            cost = sum(over(b0, b1) * (1 if i == 0 else 10) for i, (b0, b1) in enumerate(blocks))
+            if z.get("face"):
+                cost += 9 * over(z["face"][1] - 0.02 * self.H, z["face"][3])
             if cost < best_cost:
                 best, best_cost = c, cost
             c += 0.005 * self.H
