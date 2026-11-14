@@ -192,6 +192,16 @@ class Job:
             elif not isinstance(grade, dict):
                 grade = None
             freezes = sorted((float(f["at"]), float(f.get("duration", 1.0))) for f in c.get("freeze", []))
+            tp = c.get("toe_points")
+            if tp is not None:
+                if not isinstance(tp, dict) or not tp or set(tp) - {"left", "right"} or not all(
+                        isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 for v in tp.values()):
+                    raise SpecError(f'clip {ci + 1}: toe_points must be {{"left": X, "right": Y}} with X, Y '
+                                    f'between 0 and 1 (fractions of the source frame width)')
+            for k in ("toe_offset", "toe_offset_left", "toe_offset_right"):
+                v = c.get(k)
+                if v is not None and (not isinstance(v, (int, float)) or isinstance(v, bool) or abs(v) > 2):
+                    raise SpecError(f"clip {ci + 1}: {k} must be a number of foot lengths between -2 and 2")
             clip = {"index": ci, "src": src, "info": info, "in": a, "out": b, "spec": c, "view": dict(c), "color": grade,
                     "pose": [x for x in (c.get("pose") or []) if x in pose.LINES], "start": t}
             pieces = []
@@ -388,7 +398,9 @@ class Job:
             data = self.clip_pose(clip, why=" for pose lines")
             setup = pose.at(data, min(c["in"] for c in same))
             rect, _ = frame_rect(clip["view"], clip["info"]["width"], clip["info"]["height"], self.W, self.H)
-            opts = {"toe_offset": clip["spec"].get("toe_offset", 0), "knee_marker": clip["spec"].get("knee_marker", False)}
+            opts = {k: clip["spec"][k] for k in ("toe_offset", "toe_offset_left", "toe_offset_right", "toe_points")
+                    if clip["spec"].get(k) is not None}
+            opts["knee_marker"] = clip["spec"].get("knee_marker", False)
             n = 0
             for sg in (s for s in self.segs if s["clip"] == clip["index"]):
                 steps = [0.0] if sg["kind"] == "freeze" else \

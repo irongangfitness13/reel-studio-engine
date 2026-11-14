@@ -107,7 +107,9 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
                                  // "both" = cut only stretches that are silent AND still (safest)
       "freeze": [{"at": 4.0, "duration": 1.0}],     // hold the frame at source second 4.0 for 1 s
       "pose": ["shoulders", "hips", "spine", "legs", "setup", "head", "plumb", "toe_plumb"],
-      "toe_offset": 0.0,         // toe_plumb: shift each line toward the big toe, in foot lengths
+      "toe_offset": 0.0,         // toe_plumb: shift each line toward the big toe, in foot lengths (- = outward)
+      "toe_offset_left": 0.15, "toe_offset_right": 0.1,   // per foot (side of the frame); override toe_offset
+      "toe_points": {"left": 0.37, "right": 0.50},       // exact line positions, fraction of source width
       "knee_marker": true        // dot on each knee (works with or without other lines)
     }
   ],
@@ -135,7 +137,14 @@ Pose lines:
   - Front view, a knee tracking over its line is "over the big toe". Inside the line, toward the midline, is
     a cave. Outside is knees out. Inside and outside are worked out per leg, so a mirrored camera doesn't matter.
   - MediaPipe tracks roughly the second toe. `toe_offset` moves each line toward the big toe (toward the body's
-    midline) by that fraction of foot length, for example `0.15`.
+    midline) by that fraction of foot length, for example `0.15`. A negative value moves it outward.
+  - `toe_offset_left` / `toe_offset_right` set each foot separately and override `toe_offset` for that foot.
+  - `"toe_points": {"left": X, "right": Y}` draws the line at exactly that position instead of the tracked toe.
+    X and Y are fractions of the **source** frame width (0 = left edge, 1 = right edge), measured on the freeze
+    frame. Give one side or both. A foot with a toe point ignores its offsets. The bottom of the line still sits
+    at the tracked toe height.
+  - **Left and right in these settings mean the side of the frame as you see it**, not the person's left
+    and right. So you can measure them straight off a frame, and the camera's mirroring doesn't matter.
   - The toe points are a median over ±4 samples (about ±0.27 s), so the lines stay steady. They're fixed during freeze frames.
   - `"knee_marker": true` adds a dot on each knee (lightly smoothed), so the knee-to-line gap is easy to see.
   - Nothing is labelled automatically. Write "correct", "cave" and so on yourself as overlays.
@@ -247,3 +256,11 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 - Fonts: Big Shoulders Display (SIL Open Font License 1.1). Commercial use in videos is allowed. Keep
   the OFL text with the font files, and don't sell the fonts on their own.
 - Logo and end card: Iron Gang Fitness brand assets.
+
+## Changes
+
+- **1.1.0**: `toe_points` (exact toe-line positions) and the per-foot `toe_offset_left` / `toe_offset_right`.
+  A negative `toe_offset` now moves the line outward. Before, it moved inward like a positive one.
+  Specs with no offset or a positive offset render byte-identically to 1.0.0.
+- **1.0.0**: first release, plus `toe_plumb`, `knee_marker`, `auto_frame`, `"y": "auto"`, `reel-engine reps`
+  and the 4K sizes.

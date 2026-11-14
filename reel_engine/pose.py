@@ -176,25 +176,49 @@ def draw(img, now, setup, rect, lines, brand, W, H, steady=None, opts=None):
     if "plumb" in lines and setup and ok(setup.get("lAnkle"), setup.get("rAnkle")):
         x = P(mid(setup["lAnkle"], setup["rAnkle"]))[0]
         seg((x, 0), (x, H), ref_c, 5 * s, dash); drew = True
-    if "toe_plumb" in lines and steady:
-        # A vertical line straight up from each foot's toe (MediaPipe tracks roughly the second
-        # toe; toe_offset shifts it toward the big toe, i.e. toward the body's midline, in units
-        # of foot length). Inside/outside is per leg, so it works whichever way the camera mirrors.
-        offset = float(opts.get("toe_offset", 0) or 0)
-        for toe, heel, other, hip, ankle in (("lFoot", "lHeel", "rFoot", "lHip", "lAnkle"),
-                                             ("rFoot", "rHeel", "lFoot", "rHip", "rAnkle")):
-            if not steady.get(toe):
+    if "toe_plumb" in lines and (steady or opts.get("toe_points")):
+        # A vertical line straight up from each foot's toe. MediaPipe tracks roughly the second toe;
+        # an offset shifts the line toward the big toe (toward the body's midline) in units of foot
+        # length, so inside/outside is per leg whichever way the camera mirrors.
+        # "left"/"right" in toe_points and toe_offset_left/right mean the side of the FRAME.
+        steady = steady or {}
+        points = opts.get("toe_points") or {}
+        tracked = []
+        for toe, heel, hip, ankle in (("lFoot", "lHeel", "lHip", "lAnkle"), ("rFoot", "rHeel", "rHip", "rAnkle")):
+            if steady.get(toe):
+                T = P(steady[toe])
+                leg = math.dist(P(steady[hip]), P(steady[ankle])) if steady.get(hip) and steady.get(ankle) else 0
+                foot = max(math.dist(P(steady[heel]), T) if steady.get(heel) else 0, 0.3 * leg)
+                tracked.append({"T": T, "leg": leg, "foot": foot})
+        hip_ys = [P(steady[k])[1] for k in ("lHip", "rHip") if steady.get(k)]
+        hip_x = [P(steady[k])[0] for k in ("lHip", "rHip") if steady.get(k)]
+        centre = sum(hip_x) / len(hip_x) if hip_x else dx + dw / 2
+        sides = {}
+        if len(tracked) == 2:
+            a, b = sorted(tracked, key=lambda f: f["T"][0])
+            sides = {"left": a, "right": b}
+        elif tracked:
+            sides = {"left" if tracked[0]["T"][0] < centre else "right": tracked[0]}
+        for side in ("left", "right"):
+            f = sides.get(side)
+            other = sides.get("right" if side == "left" else "left")
+            ref = f or other                      # a toe_points line still needs a toe height
+            if not ref:
                 continue
-            T = P(steady[toe])
-            leg = math.dist(P(steady[hip]), P(steady[ankle])) if steady.get(hip) and steady.get(ankle) else 0
-            foot = max(math.dist(P(steady[heel]), T) if steady.get(heel) else 0, 0.3 * leg)
-            x = T[0]
-            if offset and steady.get(other):
-                x += math.copysign(offset * foot, P(steady[other])[0] - T[0])
-            hip_ys = [P(steady[k])[1] for k in ("lHip", "rHip") if steady.get(k)]
-            top = (min(hip_ys) if hip_ys else T[1] - 2.2 * max(foot, 40 * s)) - 0.15 * max(leg, foot * 3)
-            seg((x, T[1] + 6 * s), (x, max(0, top)), line_c, 6 * s)
-            seg((x - 22 * s, T[1] + 6 * s), (x + 22 * s, T[1] + 6 * s), line_c, 6 * s)
+            ty = ref["T"][1]
+            if side in points:
+                x = dx + float(points[side]) * dw        # exact position: no tracking, no offset
+            elif f:
+                x = f["T"][0]
+                offset = float(opts.get(f"toe_offset_{side}", opts.get("toe_offset", 0)) or 0)
+                if offset and other:              # direction comes from the other foot, as before
+                    x += offset * f["foot"] * (1 if other["T"][0] > x else -1)   # + inward, - outward
+            else:
+                continue
+            leg, foot = ref["leg"], ref["foot"]
+            top = (min(hip_ys) if hip_ys else ty - 2.2 * max(foot, 40 * s)) - 0.15 * max(leg, foot * 3)
+            seg((x, ty + 6 * s), (x, max(0, top)), line_c, 6 * s)
+            seg((x - 22 * s, ty + 6 * s), (x + 22 * s, ty + 6 * s), line_c, 6 * s)
             drew = True
     if opts.get("knee_marker") and steady:
         for k in ("lKnee", "rKnee"):
