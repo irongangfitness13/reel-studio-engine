@@ -260,14 +260,33 @@ class Job:
                          f"source isn't upscaled more than 1.5x (body fills {0.8 * cap / zoom:.0%} of the height)")
                 zoom = cap
             zoom = max(1.0, zoom)
-            s = s0 * zoom
-            w2, h2 = max(self.W, round(sw * s / 2) * 2), max(self.H, round(sh * s / 2) * 2)
-            fy = ((top + bottom) / 2 * h2 - self.H / 2) / (h2 - self.H) if h2 > self.H else 0.5
-            fx = (xc * w2 - self.W / 2) / (w2 - self.W) if w2 > self.W else 0.5
-            clip["view"].update(fit="fill", zoom=round(zoom, 3),
-                                focus_x=round(min(1, max(0, fx)), 3), focus_y=round(min(1, max(0, fy)), 3))
+            clip["af"] = {"top": top, "bottom": bottom, "xc": xc, "s0": s0, "zoom": zoom}
+            self.set_frame(clip, zoom)
+            # Where the soles sit in this framing (fraction of frame height): kept if text later
+            # needs the clip zoomed out, so the space opens above the head.
+            v = clip["view"]
+            h2 = max(self.H, round(sh * s0 * v["zoom"] / 2) * 2)
+            clip["af"]["feet_at"] = (bottom * h2 - round((h2 - self.H) * v["focus_y"])) / self.H
             self.log(f"  clip {n}: auto_frame zoom {clip['view']['zoom']}x, focus "
                      f"({clip['view']['focus_x']}, {clip['view']['focus_y']})")
+
+    def set_frame(self, clip, zoom, keep_feet=False):
+        """Steady fill framing for an auto-framed clip at `zoom`: body centred, or with the soles
+        kept where they were (keep_feet) so a smaller zoom adds room above the head."""
+        af = clip["af"]
+        af["cur"], af["keep_feet"] = zoom, keep_feet
+        sw, sh = clip["info"]["width"], clip["info"]["height"]
+        s = af["s0"] * zoom
+        w2, h2 = max(self.W, round(sw * s / 2) * 2), max(self.H, round(sh * s / 2) * 2)
+        if h2 <= self.H:
+            fy = 0.5
+        elif keep_feet:
+            fy = (af["bottom"] * h2 - af["feet_at"] * self.H) / (h2 - self.H)
+        else:
+            fy = ((af["top"] + af["bottom"]) / 2 * h2 - self.H / 2) / (h2 - self.H)
+        fx = (af["xc"] * w2 - self.W / 2) / (w2 - self.W) if w2 > self.W else 0.5
+        clip["view"].update(fit="fill", zoom=round(zoom, 3),
+                            focus_x=round(min(1, max(0, fx)), 3), focus_y=round(min(1, max(0, fy)), 3))
 
     # ---- text placement ---------------------------------------------------------------------
     def safe_band(self):
@@ -307,7 +326,7 @@ class Job:
         knee_top = min((b[1] for k, b in avoid if k == "knees"), default=body[3])
         return {"body": body, "avoid": [b for _, b in avoid], "torso": (face_bottom, knee_top)}
 
-    def place(self, up, down, t0, t1, default_y):
+    def place(self, up, down, t0, t1, default_y, label="text"):
         """Centre y (0..1) for a text block reaching `up`/`down` px from its centre: the largest
         free band above the head, then below the feet, then over the torso - never on the face,
         knees or feet, never in the safe zones, and clear of other auto-placed text on screen."""
@@ -342,7 +361,7 @@ class Job:
             if cost < best_cost:
                 best, best_cost = c, cost
             c += 0.005 * self.H
-        self.log(f"  WARNING: no free band for text at {t0:.1f}-{t1:.1f} s; placed at least overlap")
+        self._failed.append({"t0": t0, "t1": t1, "up": up, "down": down, "label": label})
         self._placed.append((t0, t1, best - up, best + down))
         return round(best / self.H, 4)
 
@@ -350,12 +369,15 @@ class Job:
         """Record text placed at a fixed y so auto-placed text keeps clear of it."""
         c = y * self.H
         self.__dict__.setdefault("_placed", []).append((t0, t1, c - up, c + down))
+        self.__dict__.setdefault("_fixed", []).append((t0, t1, c - up, c + down))
 
     # ---- layers -----------------------------------------------------------------------------
-    def caption_frames(self, work):
+    def caption_chunks(self):
+        """Transcribe and chunk captions (no drawing yet): sets self.captions."""
+        self.captions = []
         cap = self.spec.get("captions")
         if not cap:
-            return []
+            return
         opt = cap if isinstance(cap, dict) else {}
         style = self.brand.caption_style
         model = self.model(os.environ.get("REEL_ENGINE_WHISPER_NAME", "ggml-small.en.bin"), "REEL_ENGINE_WHISPER_MODEL")
@@ -374,17 +396,86 @@ class Job:
         ch = speech.chunks(timed, int(opt.get("max_words", style.get("maxWords", 3))),
                            int(opt.get("max_chars", style.get("maxChars", 18))))
         self.captions = ch
-        auto = opt.get("y") == "auto"
-        y = float(style.get("y", 0.6)) if auto else float(opt.get("y", style.get("y", 0.6)))
+
+    def plan_text(self):
+        """Work out every text position before anything is drawn. If auto-placed text finds no
+        free band, the auto-framed clips under it are zoomed out step by step (feet kept in place,
+        down to 1.0x) and all text is placed again, until that text fits."""
+        cap = self.spec.get("captions")
+        opt = cap if isinstance(cap, dict) else {}
+        cstyle = self.brand.caption_style
+        cauto = opt.get("y") == "auto"
+        cy = float(cstyle.get("y", 0.6)) if cauto else float(opt.get("y", cstyle.get("y", 0.6)))
+        self._caption_y = cy
+        ovs = list(enumerate(self.overlay_list()))
+
+        def layout():
+            self._placed, self._fixed, self._failed, self.placements = [], [], [], []
+            oy = {}
+            for k, ov in sorted(ovs, key=lambda kv: kv[1].get("y") == "auto"):   # fixed text first
+                style = self.brand.styles[ov.get("type", "headline")]
+                scale = float(ov.get("scale", 1))
+                t0 = max(0.0, float(ov.get("start", 0)))
+                t1 = min(self.main_dur, float(ov.get("end", self.main_dur)))
+                up, down = self.text.extent(ov.get("text", ""), style, scale)
+                y = ov.get("y")
+                if y == "auto":
+                    y = self.place(up, down + (48 * self.text.s if ov.get("anim", "slide") == "slide" else 0),
+                                   t0, t1, float(style.get("y", 0.5)), label=repr(ov.get("text", "")))
+                    self.placements.append({"overlay": k, "text": ov.get("text", ""), "y": y})
+                else:
+                    self.reserve(t0, t1, float(style.get("y", 0.5) if y is None else y), up, down)
+                oy[k] = y
+            for c in self.captions:
+                c.pop("y", None)
+                if cauto:
+                    up, down = self.text.extent(c["text"], cstyle)
+                    c["y"] = self.place(up, down, c["start"], c["end"], cy, label=f"caption {c['text']!r}")
+            return oy, [(f["t0"], f["t1"], f["label"]) for f in self._failed]     # in placement order
+
+        oy, failed = layout()
+        given_up = set()
+        while any(f not in given_up for f in failed):
+            key = next(f for f in failed if f not in given_up)                   # first text that failed
+            t0, t1, label = key
+            clips = [c for c in self.clips if c.get("af") and c["af"]["cur"] > 1.0 and any(
+                g["clip"] == c["index"] and g["start"] < t1 and t0 < g["start"] + g["dur"] for g in self.segs)]
+            start = {c["index"]: (c["af"]["cur"], c["af"]["keep_feet"]) for c in clips}
+            fixed = False
+            k = 0
+            while clips:
+                k += 1
+                zooms = {i: max(1.0, z - 0.02 * k) for i, (z, _) in start.items()}
+                for c in clips:
+                    self.set_frame(c, zooms[c["index"]], keep_feet=True)
+                oy, failed = layout()
+                if key not in failed:
+                    for c in clips:
+                        self.log(f"  clip {c['index'] + 1}: zoomed out {start[c['index']][0]:.2f}x -> "
+                                 f"{c['view']['zoom']:.2f}x so {label} ({t0:.1f}-{t1:.1f} s) has a clear band")
+                    fixed = True
+                    break
+                if all(z <= 1.0 for z in zooms.values()):
+                    break
+            if not fixed:
+                if clips:
+                    self.log(f"  {label} ({t0:.1f}-{t1:.1f} s): zooming out to 1.0x still leaves no clear band; "
+                             f"framing unchanged")
+                    for c in clips:
+                        self.set_frame(c, *start[c["index"]])
+                    oy, failed = layout()
+                given_up.add(key)
+        for f in self._failed:
+            self.log(f"  WARNING: no free band for {f['label']} at {f['t0']:.1f}-{f['t1']:.1f} s; "
+                     f"placed where it overlaps the body least")
+        return oy
+
+    def caption_frames(self, work):
+        style = self.brand.caption_style
         out = []
-        for k, c in enumerate(ch):
+        for k, c in enumerate(getattr(self, "captions", [])):
             png = work / f"cap{k:04d}.png"
-            cy = y
-            if auto:
-                up, down = self.text.extent(c["text"], style)
-                cy = self.place(up, down, c["start"], c["end"], y)
-                c["y"] = cy
-            self.text.png(png, c["text"], style, cy)
+            self.text.png(png, c["text"], style, c.get("y", self._caption_y))
             out.append({"start": c["start"], "end": c["end"], "png": png})
         return out
 
@@ -577,29 +668,17 @@ class Job:
         work = Path(tempfile.mkdtemp(prefix="reel-engine-"))
         try:
             layers = []
+            self.caption_chunks()
+            oy = self.plan_text()                     # may zoom auto-framed clips out: before any drawing
             pf = self.pose_frames(work)
             if pf:
                 layers.append((self.write_layer(work, "pose", pf), "under"))
-            ovs, self.placements = [], []
-            todo = list(enumerate(self.overlay_list()))
-            todo.sort(key=lambda kv: kv[1].get("y") == "auto")      # fixed text first, so auto text avoids it
-            for k, ov in todo:
+            ovs = []
+            for k, ov in enumerate(self.overlay_list()):
                 style = self.brand.styles[ov.get("type", "headline")]
-                scale = float(ov.get("scale", 1))
-                t0 = max(0.0, float(ov.get("start", 0)))
-                t1 = min(self.main_dur, float(ov.get("end", self.main_dur)))
-                up, down = self.text.extent(ov.get("text", ""), style, scale)
-                y = ov.get("y")
-                if y == "auto":
-                    y = self.place(up, down + (48 * self.text.s if ov.get("anim", "slide") == "slide" else 0),
-                                   t0, t1, float(style.get("y", 0.5)))
-                    self.placements.append({"overlay": k, "text": ov.get("text", ""), "y": y})
-                else:
-                    self.reserve(t0, t1, float(style.get("y", 0.5) if y is None else y), up, down)
                 png = work / f"ov{k:03d}.png"
-                self.text.png(png, ov.get("text", ""), style, y, scale)
-                ovs.append((k, ov, png))
-            ovs = [(ov, png) for _, ov, png in sorted(ovs, key=lambda x: x[0])]
+                self.text.png(png, ov.get("text", ""), style, oy[k], float(ov.get("scale", 1)))
+                ovs.append((ov, png))
             cf = self.caption_frames(work)
             if cf:
                 layers.append((self.write_layer(work, "captions", cf), "over"))

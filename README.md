@@ -167,9 +167,17 @@ Pose lines:
 - **Safe zones:** in vertical video it also stays out of the app safe zones (top 210 px and bottom 420 px of 1920, the
   same as the web app). Other sizes use 6% at the top and 10% at the bottom.
 - **Other text:** it keeps clear of the header and any other text on screen at the same time.
+- **Zooming out to make room:** if a text finds no free band at all, and it's on screen during a clip with
+  `"auto_frame": true`, that clip zooms out in steps of 0.02× (down to 1.0×) to open space above the head. Every text is placed
+  again at each step, and the zoom stops as soon as that text has a clear spot.
+  - The feet stay where they were in the frame, so the extra room opens up above the head.
+  - The zoom it settles on is logged, for example `clip 1: zoomed out 2.02x -> 1.56x so 'Knees cave' (0.5-4.5 s) has a clear band`.
+  - If even 1.0× doesn't help, the clip's framing is left unchanged and the next fallback applies.
+  - Text that fits anywhere, including over the torso, never changes the framing.
 - **Fallbacks:** if nothing is fully clear, it takes the spot with the least overlap and logs a warning. With no pose data (no body, or no
   pose model) it uses the style's default y.
-- `--dry-run` prints the chosen positions under `placements` and the captions' `y`.
+- `--dry-run` prints the chosen positions under `placements`, the captions' `y`, and each clip's final
+  zoom under `framing`.
 
 ### Finding reps
 
@@ -259,6 +267,9 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
+- **1.2.0**: when `"y": "auto"` text finds no free band, auto-framed clips under it zoom out (down to 1.0×,
+  feet kept in place) until it fits, and the zoom is logged. Specs where every text already fits render
+  byte-identically to 1.1.0.
 - **1.1.0**: `toe_points` (exact toe-line positions) and the per-foot `toe_offset_left` / `toe_offset_right`.
   A negative `toe_offset` now moves the line outward. Before, it moved inward like a positive one.
   Specs with no offset or a positive offset render byte-identically to 1.0.0.
