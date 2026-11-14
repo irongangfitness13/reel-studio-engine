@@ -162,25 +162,30 @@ Pose lines:
 ### Text placement
 
 `"y": "auto"` on an overlay, or in `captions`, uses the pose during that text's time on screen.
-- **The whole body counts as occupied:** from the top of the head (plus a 2% margin) down to the feet, shoulder to
-  shoulder, with arms and hands included (hands are estimated past the wrists). Any of that is occupied whenever it
-  appears during the text's time on screen, for example arms swinging overhead.
-- **Order it tries:** first the free band **above the head**, then **below the feet**. Text never goes over the
-  torso by choice.
-- **Safe zones:** in vertical video it also stays out of the app safe zones (top 210 px and bottom 420 px of 1920, the
-  same as the web app). Other sizes use 6% at the top and 10% at the bottom.
+- **The whole body counts as occupied:** from the top of the head down to the feet, shoulder to shoulder, with arms
+  and hands included (hands are estimated past the wrists). Any of that is occupied whenever it appears during the
+  text's time on screen, for example arms swinging overhead.
+  - The head top is measured from the ears: 1.6 ear-widths above them. On the test clips, with a cap on, that lands
+    8–30 px above the real top of the head. Auto framing still uses its own looser head estimate, so framing
+    doesn't change.
+- **Order it tries:** first **above the head**, then **below the feet**. Text never goes over the torso by choice.
+- **Where above the head:** at the **bottom** of the free band, sitting just above the head with a **3%** margin
+  (58 px at 1920 high). Below the feet, text is centered in the band.
+- **Safe zones:** in vertical video it also stays out of the app safe zones (top 210 px = 10.9% and bottom 420 px =
+  21.9% of 1920, the same as the web app). Other sizes use 6% at the top and 10% at the bottom.
+- **Margins:** every render with auto text logs the margins it uses, for example
+  `text placement margins: top safe zone 210 px (10.9%), bottom safe zone 420 px (21.9%), head margin 58 px (3.0%), text spacing 29 px (1.5%)`.
+  Text spacing is the gap kept between two pieces of text, and between text and the feet. The slide-in's 48 px rise happens inside the
+  head margin, so it isn't reserved separately.
 - **Other text:** it keeps clear of the header and any other text on screen at the same time.
 - **Zooming out to make room:** if a text finds no free band at all, and it's on screen during a clip with
   `"auto_frame": true`, that clip zooms out (down to 1.0×) to open space above the head. Every text is placed
   again at each step. The search narrows to within 0.0005× of the **least** zoom-out that fits, so the band above
   the head is just the text plus its margin.
   - The feet stay where they were in the frame, so the extra room opens up above the head.
-  - In a zoomed-out clip, auto-placed text sits at the **top** of its free band, flush under the safe zone or the
-    header (29 px text spacing), so no empty space is left above it. The margin between the text and the head is
-    2% of the frame height plus the 29 px spacing.
-  - A clip has one steady zoom, so when several texts need room, the one that needs the most decides it. The others
-    then have spare room below them, between the text and the head.
-  - The zoom it settles on is logged, for example `clip 1: zoomed out 1.942x -> 1.884x so 'Knee over the *big toe*' (1.5-4.5 s) has a clear band`.
+  - A clip has one steady zoom, so when several texts need room, the one that needs the most decides it. The
+    others still sit just above the head, with any spare room above them.
+  - The zoom it settles on is logged, for example `clip 1: zoomed out 2.146x -> 2.097x so 'Knee over the *big toe*' (1.5-4.5 s) has a clear band`.
   - If even 1.0× doesn't help, the clip's framing is left unchanged and the next fallback applies.
   - Text that already fits above the head or below the feet never changes the framing.
 - **Fallbacks:** if nothing is clear even after zooming out, it takes the spot with the least overlap and logs
@@ -278,6 +283,10 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
+- **1.2.3**: auto text above the head sits at the bottom of its band with a 3% head margin (was: top of the band
+  when zoomed out, else centered). The head top is measured from the ears (about 50 px tighter), the slide-in rise is no
+  longer reserved, and the margins are logged. Clips zoom out much less: the 2.146× correct-position test clip now
+  goes to 2.097×, where 1.2.2 took it to 1.945×. Only specs with `"y": "auto"` change.
 - **1.2.2**: the zoom-out for text stops at the least zoom-out that fits (to within 0.0005×, not 0.02× steps), and in a
   zoomed-out clip auto-placed text sits at the top of its band, so no empty space is left above it. Only specs where a clip
   zoomed out for text change: they zoom out slightly less and the text sits a little higher.

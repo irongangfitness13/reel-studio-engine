@@ -24,6 +24,8 @@ from .brand import Brand
 from .text import TextRenderer
 
 FPS = 30
+HEAD_MARGIN = 0.03     # clear space between auto-placed text and the top of the head (fraction of height)
+TEXT_GAP = 0.015       # space between two pieces of text, and between text and the feet (fraction of height)
 SIZES = {"vertical": (1080, 1920), "9:16": (1080, 1920), "square": (1080, 1080), "1:1": (1080, 1080),
          "portrait": (1080, 1350), "4:5": (1080, 1350), "landscape": (1920, 1080), "16:9": (1920, 1080)}
 
@@ -310,7 +312,7 @@ class Job:
             if not data:
                 continue
             src_t = sg["a"] + ((t - sg["start"]) if sg["kind"] == "play" else 0)
-            bb = pose.body_box(pose.at(data, src_t))
+            bb = pose.body_box(pose.at(data, src_t), aspect=clip["info"]["width"] / clip["info"]["height"])
             if not bb:
                 continue
             (dx, dy, dw, dh), _ = frame_rect(clip["view"], clip["info"]["width"], clip["info"]["height"], self.W, self.H)
@@ -333,26 +335,24 @@ class Job:
         if not z:
             return default_y
         lo_safe, hi_safe = self.safe_band()
-        m = 0.015 * self.H
+        m = TEXT_GAP * self.H
         taken = [o for o in self.__dict__.setdefault("_placed", []) if o[0] < t1 and t0 < o[1]]
-        body = (z["body"][1] - 0.02 * self.H, z["body"][3])          # head-top margin
+        body = (z["body"][1] - HEAD_MARGIN * self.H, z["body"][3])   # margin above the head
         blocks = [body] + [(o[2], o[3]) for o in taken]
-        free = lambda c: all(c + down + m <= b0 or c - up - m >= b1 for b0, b1 in blocks) \
+        free = lambda c: all(c + down + (0 if i == 0 else m) <= b0 or c - up - m >= b1
+                             for i, (b0, b1) in enumerate(blocks)) \
             and lo_safe <= c - up and c + down <= hi_safe
-        bands = [(lo_safe, body[0] - m),                    # above the head
+        bands = [(lo_safe, body[0]),                        # above the head (margin already in body[0])
                  (body[1] + m, hi_safe)]                    # below the feet
-        # In a clip zoomed out to make room for text, the text sits at the top of its band so no
-        # empty space is left above it; otherwise it is centred in the band.
-        zoomed = any(c.get("af") and c["af"].get("cur", c["af"]["zoom"]) < c["af"]["zoom"] and any(
-            g["clip"] == c["index"] and g["start"] < t1 and t0 < g["start"] + g["dur"] for g in self.segs)
-            for c in self.clips)
+        # Above the head, text sits at the bottom of the band: just over the head, HEAD_MARGIN clear.
+        # Below the feet it is centred in the band.
         for bi, (b0, b1) in enumerate(bands):
             c_lo, c_hi = b0 + up, b1 - down
             if c_lo > c_hi:
                 continue
             mid, step = (c_lo + c_hi) / 2, 0.005 * self.H
             n = int((c_hi - c_lo) / 2 / step) + 1
-            anchor = c_lo if zoomed and bi == 0 else mid
+            anchor = c_hi if bi == 0 else mid
             for c in sorted([mid + k * step for k in range(-n, n + 1)] + [c_lo, c_hi], key=lambda c: abs(c - anchor)):
                 if c_lo <= c <= c_hi and free(c):            # middle of the band first, then outward
                     self._placed.append((t0, t1, c - up, c + down))
@@ -416,6 +416,11 @@ class Job:
         cy = float(cstyle.get("y", 0.6)) if cauto else float(opt.get("y", cstyle.get("y", 0.6)))
         self._caption_y = cy
         ovs = list(enumerate(self.overlay_list()))
+        if any(o.get("y") == "auto" for _, o in ovs) or cauto:
+            lo_safe, hi_safe = self.safe_band()
+            self.log(f"  text placement margins: top safe zone {lo_safe:.0f} px ({lo_safe / self.H:.1%}), bottom safe zone "
+                     f"{self.H - hi_safe:.0f} px ({1 - hi_safe / self.H:.1%}), head margin {HEAD_MARGIN * self.H:.0f} px "
+                     f"({HEAD_MARGIN:.1%}), text spacing {TEXT_GAP * self.H:.0f} px ({TEXT_GAP:.1%})")
 
         def layout():
             self._placed, self._fixed, self._failed, self.placements = [], [], [], []
@@ -428,8 +433,8 @@ class Job:
                 up, down = self.text.extent(ov.get("text", ""), style, scale)
                 y = ov.get("y")
                 if y == "auto":
-                    y = self.place(up, down + (48 * self.text.s if ov.get("anim", "slide") == "slide" else 0),
-                                   t0, t1, float(style.get("y", 0.5)), label=repr(ov.get("text", "")))
+                    # (The slide-in's 48 px rise happens inside the head margin, so it isn't reserved.)
+                    y = self.place(up, down, t0, t1, float(style.get("y", 0.5)), label=repr(ov.get("text", "")))
                     self.placements.append({"overlay": k, "text": ov.get("text", ""), "y": y})
                 else:
                     self.reserve(t0, t1, float(style.get("y", 0.5) if y is None else y), up, down)

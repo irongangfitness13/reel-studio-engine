@@ -85,7 +85,10 @@ def smoothed(data, t, names, radius=4):
     return out
 
 
-def body_box(lm):
+HEAD_ABOVE_EARS = 1.6     # head top (with a cap) sits ~1.4-1.55 ear-widths above the ears, front view
+
+
+def body_box(lm, aspect=None):
     """Normalized source-frame boxes for a pose: whole body (with an estimated head top), the
     occupied area text must avoid (body plus hands past the wrists), face, and the knee and foot
     areas. None if the body isn't visible enough."""
@@ -113,7 +116,14 @@ def body_box(lm):
             return None
         return (min(p[0] for p in pts) - pad, min(p[1] for p in pts) - pad,
                 max(p[0] for p in pts) + pad, max(p[1] for p in pts) + pad)
-    occ = (min(xs + [h[0] for h in hands]), min([top] + [h[1] for h in hands]),
+    # Text placement uses a tighter head top measured from the ears (aspect = source width / height,
+    # so ear width converts to vertical units). Auto framing keeps the older, looser estimate.
+    occ_top = top
+    if aspect and "lEar" in vis and "rEar" in vis:
+        ear_y = (vis["lEar"][1] + vis["rEar"][1]) / 2
+        head_top = ear_y - HEAD_ABOVE_EARS * abs(vis["lEar"][0] - vis["rEar"][0]) * aspect
+        occ_top = min(min(ys), head_top)
+    occ = (min(xs + [h[0] for h in hands]), min([occ_top] + [h[1] for h in hands]),
            max(xs + [h[0] for h in hands]), max(ys + [h[1] for h in hands]))
     return {"body": (min(xs), top, max(xs), max(ys)), "occupied": occ, "face": face,
             "knees": area(("lKnee", "rKnee"), 0.04),
