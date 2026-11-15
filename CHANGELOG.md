@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.0
+
+- **`auto_correct`** (spec-wide default, or per clip / split pane; off by default):
+  - **Level:** measures camera tilt from straight vertical edges in the scene (person masked out, vanishing point,
+    so camera pitch doesn't fool it) on 5 frames, and turns the picture back. It levels only when the frames agree;
+    leans under 0.5° or over 20° are left alone. The crop zooms in just enough to hide the rotated corners.
+  - **Centre:** moves the person to the middle of the frame, zooming in up to 1.5× when the source has no room to pan.
+  - **Rotate:** spots pictures stored sideways or upside down and warns; `{"rotate": true}` turns them.
+- Manual `"tilt"` (degrees clockwise) and `"turn"` (90 / 180 / 270) on clips and panes.
+- Pose lines, auto framing, labels and text placement use the corrected picture; `toe_points` are moved with it.
+- `--dry-run` shows a `correction` entry for corrected clips and panes. `doctor` checks OpenCV.
+- `opencv-contrib-python==5.0.0.93` is pinned (mediapipe already installs it).
+- **Compatibility:** specs without auto_correct, tilt or turn render exactly as in 1.3.0: identical dry runs for every
+  test spec, and byte-identical MP4s for the compat spec and split Test A. The web app is unchanged.
+
 ## 1.3.0
 
 - **Split screen:** a clip can be `{"type": "split", ...}` with 2–4 panes in a `side_by_side`, `stacked` or `grid`

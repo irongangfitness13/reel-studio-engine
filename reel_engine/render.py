@@ -15,11 +15,12 @@ import statistics
 import subprocess
 import sys
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image
 
-from . import color, deadtime, media, pose, reps, speech
+from . import color, deadtime, geometry, media, pose, reps, speech
 from .brand import Brand
 from .text import TextRenderer
 
@@ -78,10 +79,41 @@ def frame_rect(clip, sw, sh, W, H):
     zoom = max(1.0, float(clip.get("zoom", 1)))
     fx = min(1.0, max(0.0, float(clip.get("focus_x", 0.5))))
     fy = min(1.0, max(0.0, float(clip.get("focus_y", 0.5))))
+    if clip.get("tilt"):
+        zoom, fx, fy = level_fill(zoom, fx, fy, sw, sh, W, H, float(clip["tilt"]))
     s = max(W / sw, H / sh) * zoom
     w2, h2 = max(W, round(sw * s / 2) * 2), max(H, round(sh * s / 2) * 2)
     cx, cy = round((w2 - W) * fx), round((h2 - H) * fy)
     return (-cx, -cy, w2, h2), f"scale={w2}:{h2},crop={W}:{H}:{cx}:{cy}"
+
+
+def _window(zoom, fx, fy, sw, sh, W, H):
+    s = max(W / sw, H / sh) * zoom
+    w2, h2 = max(W, round(sw * s / 2) * 2), max(H, round(sh * s / 2) * 2)
+    cx, cy = round((w2 - W) * fx), round((h2 - H) * fy)
+    kx, ky = sw / w2, sh / h2
+    return cx * kx, cy * ky, (cx + W) * kx, (cy + H) * ky, w2, h2
+
+
+@lru_cache(maxsize=4096)
+def level_fill(zoom, fx, fy, sw, sh, W, H, tilt):
+    """Zoom and focus for a levelled clip: the least extra zoom (0.5 % steps) that keeps the rotated
+    picture's empty corners out of the crop, holding the crop's centre (eased toward the middle if needed)."""
+    x0, y0, x1, y1, _, _ = _window(zoom, fx, fy, sw, sh, W, H)
+    if geometry.window_ok(x0, y0, x1, y1, sw, sh, tilt):
+        return zoom, fx, fy
+    ux, uy = (x0 + x1) / 2, (y0 + y1) / 2
+    for k in range(1, 400):
+        z = zoom * 1.005 ** k
+        m = min(1.0, k / 150)                        # ease the centre toward the middle as zoom grows
+        cx, cy = ux + (sw / 2 - ux) * m * 0.5, uy + (sh / 2 - uy) * m * 0.5
+        s = max(W / sw, H / sh) * z
+        w2, h2 = max(W, round(sw * s / 2) * 2), max(H, round(sh * s / 2) * 2)
+        nfx = min(1.0, max(0.0, (cx * w2 / sw - W / 2) / (w2 - W))) if w2 > W else 0.5
+        nfy = min(1.0, max(0.0, (cy * h2 / sh - H / 2) / (h2 - H))) if h2 > H else 0.5
+        if geometry.window_ok(*_window(z, nfx, nfy, sw, sh, W, H)[:4], sw, sh, tilt):
+            return round(z, 4), nfx, nfy
+    return zoom, fx, fy
 
 
 class Job:
@@ -157,33 +189,191 @@ class Job:
             raise FileNotFoundError(f"model not found: {p} (copy it from Engine Assets/models or set REEL_ENGINE_POSE_MODEL)")
         return None
 
-    def source_pose(self, src, lo=None, hi=None, required=True, why=""):
+    def source_pose(self, src, lo=None, hi=None, required=True, why="", turn=0):
         """Pose samples for a source file: a whole-file analysis if one is cached (e.g. from
-        `reel-engine reps`), otherwise the [lo, hi] range, analyzed once and cached."""
+        `reel-engine reps`), otherwise the [lo, hi] range, analyzed once and cached. turn: analyze the
+        picture turned clockwise by 90/180/270 (cached separately)."""
         memo = self.__dict__.setdefault("_pose_memo", {})
-        key = (str(src), lo, hi)
+        key = (str(src), lo, hi, turn)
+        tk = f"-turn{turn}" if turn else ""
         if key in memo:
             return memo[key]
         model = self.pose_model(required)
         data = None
         if model:
-            full = self.cache_file("pose", src, f"v{pose.VERSION}-full")
+            full = self.cache_file("pose", src, f"v{pose.VERSION}-full{tk}")
             if full.exists():
                 data = json.loads(full.read_text())
             elif lo is None:
                 self.log(f"  tracking pose in {Path(src).name}{why}…")
-                data = self.cached("pose", src, f"v{pose.VERSION}-full", lambda: self.quiet(pose.analyze, src, model))
+                data = self.cached("pose", src, f"v{pose.VERSION}-full{tk}",
+                                   lambda: self.quiet(pose.analyze, src, model, 0.0, None, turn))
             else:
-                if not self.cache_file("pose", src, f"v{pose.VERSION}-{lo:.3f}-{hi:.3f}").exists():
+                if not self.cache_file("pose", src, f"v{pose.VERSION}-{lo:.3f}-{hi:.3f}{tk}").exists():
                     self.log(f"  tracking pose in {Path(src).name} {lo:.1f}-{hi:.1f} s{why}…")
-                data = self.cached("pose", src, f"v{pose.VERSION}-{lo:.3f}-{hi:.3f}",
-                                   lambda: self.quiet(pose.analyze, src, model, lo, hi))
+                data = self.cached("pose", src, f"v{pose.VERSION}-{lo:.3f}-{hi:.3f}{tk}",
+                                   lambda: self.quiet(pose.analyze, src, model, lo, hi, turn))
         memo[key] = data
         return data
 
     def clip_pose(self, clip, required=True, why=""):
-        same = [c for c in self.clips if c["src"] == clip["src"]]
-        return self.source_pose(clip["src"], min(c["in"] for c in same), max(c["out"] for c in same), required, why)
+        turn = clip.get("turn", 0)
+        same = [c for c in self.clips if c["src"] == clip["src"] and c.get("turn", 0) == turn] or [clip]
+        data = self.source_pose(clip["src"], min(c["in"] for c in same), max(c["out"] for c in same), required, why, turn)
+        return self.levelled(clip, data)
+
+    def levelled(self, c, data):
+        """Pose samples as they appear after the clip is levelled (memoized per data and angle)."""
+        tilt = c["view"].get("tilt")
+        if not data or not tilt:
+            return data
+        memo = self.__dict__.setdefault("_level_memo", {})
+        key = (id(data), float(tilt))
+        if key not in memo:
+            memo[key] = (data, geometry.level_pose(data, c["info"]["width"], c["info"]["height"], float(tilt)))
+        return memo[key][1]
+
+    # ---- straightening: turn, level, centre ---------------------------------------------------
+    def setup_geometry(self, c, where):
+        """Validate turn / tilt / auto_correct and apply a manual quarter turn (swaps width and height)."""
+        spec = c["spec"]
+        turn = spec.get("turn", 0)
+        if turn not in (0, 90, 180, 270):
+            raise SpecError(f"{where}: turn must be 0, 90, 180 or 270 (degrees clockwise)")
+        tilt = spec.get("tilt")
+        if tilt is not None and (not isinstance(tilt, (int, float)) or isinstance(tilt, bool) or abs(tilt) > 45):
+            raise SpecError(f"{where}: tilt must be degrees between -45 and 45 (+ = the picture leans clockwise)")
+        ac = spec.get("auto_correct", self.spec.get("auto_correct", False))
+        if ac is True:
+            ac = {}
+        elif ac in (False, None):
+            ac = None
+        elif not isinstance(ac, dict) or set(ac) - {"level", "center", "rotate"}:
+            raise SpecError(f'{where}: auto_correct must be true, false or {{"level", "center", "rotate"}}')
+        c["fix"] = None if ac is None else {"level": ac.get("level", True), "center": ac.get("center", True),
+                                            "rotate": ac.get("rotate", "warn")}
+        c["where"], c["fixes"] = where, {}
+        self.set_turn(c, turn)
+
+    def set_turn(self, c, turn):
+        c["turn"] = turn
+        w, h = geometry.turned_size(c["info"]["width"], c["info"]["height"], turn)
+        c["info"] = {**media.probe(c["src"]), "width": w, "height": h}
+
+    def apply_corrections(self):
+        for clip in self.clips:
+            for c in clip["panes"] if clip.get("type") == "split" else [clip]:
+                if c.get("fix"):
+                    self.correct(c)
+
+    def correct(self, c):
+        fix, spec, where = c["fix"], c["spec"], c["where"]
+        src, a, b = c["src"], c["in"], c["out"]
+        times = [a + (b - a) * k / 4 for k in (0.4, 1, 2, 3, 3.6)]
+        # 1. quarter turns (sideways or upside-down picture with no rotation flag)
+        if fix["rotate"] and "turn" not in spec:
+            model = self.pose_model(required=False)
+            if model:
+                sc = self.cached("turn", src, f"v1-{a:.2f}-{b:.2f}", lambda: self.quiet(
+                    geometry.measure_turn, src, times[1:4], model))
+                sc = {int(k): v for k, v in sc.items()}
+                best = max(sc, key=sc.get)
+                if best and sc[best] >= 0.5 and sc[0] < 0.25:
+                    if fix["rotate"] is True:
+                        self.set_turn(c, best)
+                        c["fixes"]["turn"] = best
+                        self.log(f"  {where}: picture was sideways/upside down; turned {best} deg clockwise")
+                    else:
+                        self.log(f"  WARNING {where}: the person looks upright only when the picture is turned {best} deg "
+                                 f'clockwise. If it really is sideways, add "turn": {best} (or "auto_correct": '
+                                 f'{{"rotate": true}}). Floor exercises can look like this too, so it is not turned automatically.')
+        # 2. level (camera roll), from straight vertical edges in the scene, person masked out
+        if fix["level"] and spec.get("tilt") is None:
+            turn = c["turn"]
+            data = self.source_pose(src, a, b, required=False, why=" for levelling", turn=turn)
+            people = {}
+            for t in times:
+                bb = pose.body_box(pose.at(data, t), aspect=c["info"]["width"] / c["info"]["height"]) if data else None
+                if bb:
+                    people[t] = bb["occupied"]
+            m = self.cached("level", src, f"v1-t{turn}-{a:.3f}-{b:.3f}",
+                            lambda: geometry.measure_tilt(src, times, turn, people))
+            if m["tilt"] is None or not m["confident"]:
+                self.log(f"  {where}: level not changed ({m['why']})")
+            elif abs(m["tilt"]) < 0.5:
+                self.log(f"  {where}: already level ({m['tilt']:+.1f} deg)")
+            elif abs(m["tilt"]) > 20:
+                self.log(f"  WARNING {where}: measured a {m['tilt']:+.1f} deg lean, too large to trust; not levelled "
+                         f'(set "tilt" by hand if it is real)')
+            else:
+                c["view"]["tilt"] = m["tilt"]
+                c["fixes"]["tilt"] = m["tilt"]
+                self.log(f"  {where}: levelled: the picture leaned {abs(m['tilt']):.1f} deg "
+                         f"{'clockwise' if m['tilt'] > 0 else 'counter-clockwise'}")
+        # 3. centre the person (only when the spec doesn't frame the clip itself)
+        if fix["center"] and not spec.get("auto_frame") and spec.get("fit") != "fit" \
+                and spec.get("focus_x") is None and spec.get("focus_y") is None:
+            self.center(c)
+
+    def center(self, c):
+        """Put the body's middle at the frame's middle; may zoom in up to 1.5x (never past the
+        1.5x upscale cap, never below the spec's zoom) when the source has no room to pan."""
+        data = self.pane_pose(c, " for centring") if c.get("box") else self.clip_pose(c, required=False, why=" for centring")
+        boxes = []
+        for i, fr in enumerate((data or {}).get("frames", [])):
+            t = data["start"] + i / data["fps"]
+            bb = pose.body_box(fr) if c["in"] <= t <= c["out"] else None
+            if bb:
+                boxes.append(bb["body"])
+        if len(boxes) < 3:
+            self.log(f"  {c['where']}: no body found to centre")
+            return
+        xc = statistics.median((b[0] + b[2]) / 2 for b in boxes)
+        yc = statistics.median((b[1] + b[3]) / 2 for b in boxes)
+        sw, sh = c["info"]["width"], c["info"]["height"]
+        W, H = c["box"][2:] if c.get("box") else (self.W, self.H)
+        v = c["view"]
+        z0 = max(1.0, float(spec_zoom)) if (spec_zoom := c["spec"].get("zoom")) is not None else 1.0
+        s0 = max(W / sw, H / sh)
+        zmax = z0 if c["spec"].get("zoom") is not None else max(z0, min(1.5, max(1.0, 1.5 / s0)))
+
+        def at(z):
+            s = s0 * z
+            w2, h2 = max(W, round(sw * s / 2) * 2), max(H, round(sh * s / 2) * 2)
+            fx = min(1.0, max(0.0, (xc * w2 - W / 2) / (w2 - W))) if w2 > W else 0.5
+            fy = min(1.0, max(0.0, (yc * h2 - H / 2) / (h2 - H))) if h2 > H else 0.5
+            return fx, fy, abs((fx * (w2 - W) + W / 2) / w2 - xc) * w2
+
+        before = at(z0)[2] if v.get("focus_x") is None else None
+        z = z0
+        while at(z)[2] > 0.02 * W and z < zmax:
+            z = min(zmax, z * 1.01)
+        fx, fy, off = at(z)
+        v.update(zoom=round(z, 3), focus_x=round(fx, 3), focus_y=round(fy, 3))
+        c["fixes"]["center"] = {"zoom": round(z, 3), "focus_x": round(fx, 3), "focus_y": round(fy, 3)}
+        msg = f"  {c['where']}: centred on the person"
+        if before is not None and before > 0.02 * W:
+            msg += f" (was {before / W:.0%} of the width off centre"
+            msg += f", now {off / W:.0%}" if off > 0.02 * W else ""
+            msg += f"; zoomed {z:.2f}x to make room)" if z > z0 + 1e-3 else ")"
+        self.log(msg)
+
+    def level_toes(self, c, data):
+        """toe_points are measured on the stored picture; move them into the levelled one (at toe height)."""
+        tp = c["spec"].get("toe_points")
+        tilt = c["view"].get("tilt")
+        if not tp or not tilt or not data:
+            return tp
+        sw, sh = c["info"]["width"], c["info"]["height"]
+        fr = c["spec"].get("freeze") or []
+        t = float(fr[0]["at"]) if fr else c["in"]
+        feet = sorted(pose.smoothed(data, t, ("lFoot", "rFoot")).values(), key=lambda v: v[0])
+        out = {}
+        for side, X in tp.items():
+            f = (feet[0] if side == "left" else feet[-1]) if feet else None
+            y = geometry.unlevel_point(f[0], f[1], sw, sh, float(tilt))[1] if f else 0.9
+            out[side] = geometry.level_point(float(X), y, sw, sh, float(tilt))[0]
+        return out
 
     # ---- timeline ---------------------------------------------------------------------------
     def build_timeline(self):
@@ -218,6 +408,7 @@ class Job:
             self.check_pose_opts(c, f"clip {ci + 1}")
             clip = {"index": ci, "src": src, "info": info, "in": a, "out": b, "spec": c, "view": dict(c), "color": grade,
                     "pose": [x for x in (c.get("pose") or []) if x in pose.LINES], "start": t}
+            self.setup_geometry(clip, f"clip {ci + 1}")
             pieces = self.insert_freezes([["play", x, y] for x, y in keep], freezes, a, b)
             for kind, x, y in pieces:
                 dur = (y - x) if kind == "play" else y
@@ -314,6 +505,7 @@ class Job:
                           "in_spec": a, "spec": pc, "view": dict(pc), "freezes": freezes, "box": boxes[j],
                           "color": self.grade(pc, src, a, b, default_color, pw),
                           "pose": [x for x in (pc.get("pose") or []) if x in pose.LINES]})
+            self.setup_geometry(panes[-1], pw)
         if sync == "freeze":
             missing = [p["index"] + 1 for p in panes if not p["freezes"]]
             if missing:
@@ -382,8 +574,9 @@ class Job:
         g = p["pieces"][-1]
         return g["a"] if g["kind"] == "freeze" else max(g["a"], g["b"] - 1.0 / FPS)
 
-    def pane_pose(self, p, why):
-        return self.source_pose(p["src"], p["in"], p["out"], required=False, why=why)
+    def pane_pose(self, p, why, required=False):
+        return self.levelled(p, self.source_pose(p["src"], p["in"], p["out"], required=required, why=why,
+                                                 turn=p.get("turn", 0)))
 
     def pane_box(self, p, lt):
         """Occupied body box and face box (output pixels) of pane `p` at split-local time `lt`."""
@@ -465,6 +658,17 @@ class Job:
             self.log(f"  {p['name']}: auto_frame zoom {v['zoom']}x, focus ({v['focus_x']}, {v['focus_y']})"
                      f"{' (body width sets the zoom)' if p['af']['limit'] == 'width' else ''}")
 
+    def correction_info(self, c):
+        """Dry-run detail for a clip or pane that was turned, levelled or centred (nothing otherwise)."""
+        if not (c.get("fix") or c.get("turn") or c["view"].get("tilt")):
+            return {}
+        W, H = c["box"][2:] if c.get("box") else (self.W, self.H)
+        sw, sh = c["info"]["width"], c["info"]["height"]
+        (_, _, dw, _), _ = frame_rect(c["view"], sw, sh, W, H)
+        return {"correction": {"turn": c.get("turn", 0), "tilt": c["view"].get("tilt") or 0.0,
+                               "applied": c.get("fixes", {}),
+                               "effective_zoom": round(dw / (sw * max(W / sw, H / sh)), 3)}}
+
     def split_framing(self, clip):
         """Dry-run detail: each pane's box, zoom, focus, visible source crop and freeze alignment."""
         out = []
@@ -480,7 +684,8 @@ class Job:
                         "in": p["in"], "out": p["out"], "trimmed_start": round(p["in"] - p["in_spec"], 3),
                         "freeze_at": fr["a"] if fr else None,
                         "freeze_on_timeline": round(clip["start"] + fr["lstart"], 3) if fr else None,
-                        "freeze_hold": fr["dur"] if fr else None, "holds_last_frame": p["hold_end"]})
+                        "freeze_hold": fr["dur"] if fr else None, "holds_last_frame": p["hold_end"],
+                        **self.correction_info(p)})
         return {"clip": clip["index"] + 1, "type": "split", "layout": clip["layout"], "sync": clip["sync"],
                 "match_scale": clip["match_scale"], "duration": round(clip["dur"], 3), "panes": out}
 
@@ -867,6 +1072,8 @@ class Job:
             rect, _ = frame_rect(clip["view"], clip["info"]["width"], clip["info"]["height"], self.W, self.H)
             opts = {k: clip["spec"][k] for k in ("toe_offset", "toe_offset_left", "toe_offset_right", "toe_points")
                     if clip["spec"].get(k) is not None}
+            if opts.get("toe_points"):
+                opts["toe_points"] = self.level_toes(clip, data)
             opts["knee_marker"] = clip["spec"].get("knee_marker", False)
             n = 0
             for sg in (s for s in self.segs if s["clip"] == clip["index"]):
@@ -889,11 +1096,13 @@ class Job:
         for p in clip["panes"]:
             if not p["pose"] and not p["spec"].get("knee_marker"):
                 continue
-            data = self.source_pose(p["src"], p["in"], p["out"], why=" for pose lines")
+            data = self.pane_pose(p, " for pose lines", required=True)
             _, _, pw, ph = p["box"]
             rect, _ = frame_rect(p["view"], p["info"]["width"], p["info"]["height"], pw, ph)
             opts = {k: p["spec"][k] for k in ("toe_offset", "toe_offset_left", "toe_offset_right", "toe_points")
                     if p["spec"].get(k) is not None}
+            if opts.get("toe_points"):
+                opts["toe_points"] = self.level_toes(p, data)
             opts["knee_marker"] = p["spec"].get("knee_marker", False)
             opts["px_scale"] = min(self.W, self.H) / 1080
             panes.append((p, data, pose.at(data, p["in"]), rect, opts))
@@ -1005,6 +1214,7 @@ class Job:
             for j, p in enumerate(clip["panes"]):
                 x0, y0, pw, ph = p["box"]
                 _, frame = frame_rect(p["view"], p["info"]["width"], p["info"]["height"], pw, ph)
+                frame = geometry.pre_filter(p.get("turn", 0), p["view"].get("tilt") or 0) + frame
                 grade = color.ffmpeg_filter(p["color"])
                 labels, audio = [], []
                 for m, g in enumerate(p["pieces"]):
@@ -1036,6 +1246,7 @@ class Job:
                 continue
             c, info = clip["spec"], clip["info"]
             _, frame = frame_rect(clip["view"], info["width"], info["height"], W, H)
+            frame = geometry.pre_filter(clip.get("turn", 0), clip["view"].get("tilt") or 0) + frame
             grade = color.ffmpeg_filter(clip["color"])
             if sg["kind"] == "play":
                 vi = inp("-ss", f"{sg['a']:.3f}", "-t", f"{sg['dur']:.3f}", "-i", str(clip["src"]))
@@ -1136,6 +1347,7 @@ class Job:
         self.log(f"Reel Engine: {self.W}x{self.H}, brand {self.brand.get('name')}")
         self.build_timeline()
         self.log(f"  timeline: {len(self.segs)} segments, {self.main_dur:.2f} s before end card")
+        self.apply_corrections()
         self.apply_auto_frame()
         work = Path(tempfile.mkdtemp(prefix="reel-engine-"))
         try:
@@ -1166,7 +1378,8 @@ class Job:
                 print(json.dumps({"segments": self.segs, "captions": getattr(self, "captions", []),
                                   "framing": [self.split_framing(c) if c.get("type") == "split" else
                                               {"clip": c["index"] + 1, **{k: c["view"].get(k) for k in
-                                               ("fit", "zoom", "focus_x", "focus_y")}} for c in self.clips],
+                                               ("fit", "zoom", "focus_x", "focus_y")}, **self.correction_info(c)}
+                                              for c in self.clips],
                                   "placements": self.placements,
                                   "duration": round(total, 3), "ffmpeg": [media.ffmpeg(), *args]},
                                  indent=2, default=str))

@@ -22,7 +22,7 @@ LINES = ("shoulders", "hips", "spine", "legs", "setup", "head", "plumb", "toe_pl
 VERSION = 2          # bump when KEEP changes, so cached analyses are redone
 
 
-def analyze(path, model_path, start=0.0, end=None):
+def analyze(path, model_path, start=0.0, end=None, turn=0):
     """-> {"fps", "start", "frames": [ {name: (x, y, visibility)} | None ]} for [start, end]."""
     import mediapipe as mp
     from mediapipe.tasks.python import BaseOptions, vision
@@ -32,7 +32,7 @@ def analyze(path, model_path, start=0.0, end=None):
         min_pose_detection_confidence=0.5, min_tracking_confidence=0.5)
     frames = []
     with vision.PoseLandmarker.create_from_options(opts) as lm:
-        for i, (t, rgb) in enumerate(media.frames_rgb(path, FPS, 640, start, end)):
+        for i, (t, rgb) in enumerate(media.frames_rgb(path, FPS, 640, start, end, turn)):
             img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb.copy())
             r = lm.detect_for_video(img, round(i * 1000 / FPS) + 1)
             if r.pose_landmarks:

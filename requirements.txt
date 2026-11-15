@@ -4,3 +4,4 @@ numpy==2.5.4
 imageio-ffmpeg==0.8.1      # static ffmpeg build with libx264, used when no ffmpeg is on PATH
 pywhispercpp==1.5.1        # whisper.cpp speech-to-text (captions)
 mediapipe==1.2.3           # pose tracking (reference lines)
+opencv-contrib-python==5.0.0.93  # comes with mediapipe; line detection for auto_correct levelling

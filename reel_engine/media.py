@@ -55,17 +55,20 @@ def audio_pcm(path, rate=16000):
     return np.frombuffer(out, dtype=np.float32)
 
 
-def frames_rgb(path, fps, width, start=None, end=None):
-    """Yield (time, HxWx3 uint8 array) at a fixed rate, scaled to `width` (height keeps aspect)."""
+def frames_rgb(path, fps, width, start=None, end=None, turn=0):
+    """Yield (time, HxWx3 uint8 array) at a fixed rate, scaled to `width` (height keeps aspect).
+    turn: 90/180/270 turns the picture clockwise first."""
     info = probe(path)
-    height = max(2, round(info["height"] * width / info["width"] / 2) * 2)
+    w, h = (info["height"], info["width"]) if turn in (90, 270) else (info["width"], info["height"])
+    height = max(2, round(h * width / w / 2) * 2)
+    pre = {90: "transpose=1,", 180: "hflip,vflip,", 270: "transpose=2,"}.get(turn, "")
     args = ["-v", "error"]
     if start:
         args += ["-ss", f"{start:.3f}"]
     args += ["-i", str(path)]
     if end is not None:
         args += ["-t", f"{end - (start or 0):.3f}"]
-    args += ["-an", "-vf", f"fps={fps},scale={width}:{height}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    args += ["-an", "-vf", f"{pre}fps={fps},scale={width}:{height}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     proc = subprocess.Popen([ffmpeg(), *args], stdout=subprocess.PIPE)
     size, i = width * height * 3, 0
     try:

@@ -87,6 +87,8 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
                                  //   "y": "auto" places each caption clear of the body (see Text placement)
   "color": false,                // default for every clip: false | "auto" | {exposure, contrast, ...}
   "dead_time": false,            // default for every clip: false | true | {"mode","min_gap"}
+  "auto_correct": false,         // default for every clip and pane: level tilted footage and centre the
+                                 //   person (see Auto correct); or {"level","center","rotate"}
   "watermark": true,             // logo in the corner (brand setting by default)
   "endcard": true,               // append the brand end card
   "loudnorm": true,              // normalise loudness to -14 LUFS
@@ -99,6 +101,9 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
       "fit": "fill",             // "fill" = crop to fill the frame (default), "fit" = whole frame on black
       "zoom": 1.0, "focus_x": 0.5, "focus_y": 0.5,   // fill mode: extra zoom and crop position (0..1)
       "auto_frame": true,        // set zoom/focus from the pose instead (see Auto framing)
+      "auto_correct": true,      // level a tilted picture and centre the person (overrides the spec default)
+      "tilt": 2.5,               // or level by hand: degrees the picture leans clockwise (- = counter-clockwise)
+      "turn": 90,                // turn a sideways picture upright: 90 / 180 / 270 degrees clockwise
       "volume": 1.0, "muted": false,
       "color": "auto",           // or {"exposure":0..±1 stops, "contrast":0.6..1.6, "saturation":0..2,
                                  //     "temperature":-1..1 (warm +), "tint":-1..1 (magenta +)}
@@ -180,6 +185,40 @@ Pose lines:
   body comes out smaller. 4K footage into a 1080×1920 reel can zoom up to 3×. Into a 2160×3840 reel it can zoom up to 1.5×.
 - With no body found, the clip keeps its own framing and a warning is logged.
 
+### Auto correct
+
+`"auto_correct": true` (for the whole spec, or on a clip or split pane) fixes footage that comes in tilted,
+sideways or off-center. It's off by default, so existing specs render as before.
+
+- **Level (camera tilt):** the engine finds straight near-vertical edges in the scene (door frames, racks, pillars,
+  box edges), ignores the person, and works out where those edges meet. That gives the camera's lean even when
+  the camera points up or down, where vertical edges lean in toward each other. The picture is turned back
+  by that amount, measured on 5 frames across the clip.
+  - It only levels when the frames agree (within 0.6°) and enough edges line up. Leans under 0.5° are left alone,
+    and anything over 20° is treated as a misreading. Each case is logged, for example
+    `clip 1: levelled: the picture leaned 2.1 deg clockwise` or `clip 1: level not changed (not enough straight vertical edges in the scene)`.
+  - Levelling never shows empty corners: the crop zooms in just enough to hide them (often not at all when
+    the clip is already zoomed, such as with `auto_frame`).
+  - Set `"tilt"` by hand to override it (degrees the picture leans clockwise; negative for counter-clockwise).
+  - Footage with few straight edges (outdoors, plain walls) isn't levelled.
+- **Centre:** the person's middle (median over the clip) is moved to the middle of the frame. If the source has no
+  room to pan, it zooms in up to 1.5× (never past the 1.5× upscale cap). The log says how far off it was and
+  where it ended. Centring is skipped when the clip sets `focus_x` / `focus_y`, uses `auto_frame` (which
+  centres anyway) or `"fit": "fit"`. A clip with its own `zoom` keeps that zoom and only pans.
+- **Sideways or upside-down pictures:** files with a rotation flag were always shown upright. For a picture that
+  is stored sideways, auto_correct checks which quarter turn makes the person stand upright. It **warns** rather
+  than turning it, because a plank or a bridge filmed the right way up looks the same to it. Use `"turn": 90`
+  (or 180 / 270, degrees clockwise) on the clip, or `"auto_correct": {"rotate": true}` to let it turn by itself.
+- Pick parts: `{"level": true, "center": false, "rotate": false}`. Missing parts default to level and centre on,
+  rotate warn.
+- Pose lines, auto framing and text placement all use the corrected picture. `toe_points` are still measured on
+  the stored picture (as you see the file) and are moved with the levelling automatically. On a clip with
+  `"turn"`, measure them on the turned picture.
+- `--dry-run` adds a `correction` entry to that clip or pane under `framing`: `turn`, `tilt`, what was applied, and
+  the `effective_zoom` after any corner zoom.
+- `reel-engine reps` reads the stored picture, so for a sideways file its hip heights mean nothing; levelling
+  doesn't affect it.
+
 ### Split screen
 
 A clip with `"type": "split"` shows 2–4 clips at once, so the viewer sees the knee-to-toe-line difference at the
@@ -190,8 +229,8 @@ clip → the end card. [`examples/split.json`](examples/split.json) is Test A be
   wide), `stacked` puts 2 or 3 wide panes top to bottom, and `grid` is 2×2 (an empty cell is brand black). Panes are
   separated by the divider. Sizes and positions are kept to even pixels, so a divider rounds to an even width.
 - **Panes** take the same fields as a clip: `source`, `in`, `out`, `zoom`, `focus_x`, `focus_y`, `auto_frame`,
-  `color`, `volume`, `muted`, `freeze`, `pose`, `toe_points`, `toe_offset` / `toe_offset_left` / `toe_offset_right`,
-  `knee_marker`. `dead_time` isn't used in panes.
+  `auto_correct`, `tilt`, `turn`, `color`, `volume`, `muted`, `freeze`, `pose`, `toe_points`, `toe_offset` /
+  `toe_offset_left` / `toe_offset_right`, `knee_marker`. `dead_time` isn't used in panes.
 - **Sync** (`"sync": "freeze"`, the default): every pane needs a freeze, and each pane's **first** freeze lines up
   at the same moment on the finished timeline. The run-in before the freeze is the shortest pane's run-in; panes
   with a longer run-in are trimmed at the start, so all panes start together. The freezes hold together for the
@@ -326,7 +365,7 @@ Pose tracking of a 48-second 4K/60 clip took about 25 s. A 7.5-second 2160×3840
 ## Tests
 
 ```bash
-python -m unittest discover tests      # split-screen geometry and timing; no video or models needed
+python -m unittest discover tests      # split screen and levelling maths; no video or models needed
 ```
 
 ## How it works
@@ -339,6 +378,7 @@ python -m unittest discover tests      # split-screen geometry and timing; no vi
 | Text, captions and pose lines drawn as transparent PNGs | Pillow, a port of Reel Studio's canvas renderer |
 | Dead time | ffmpeg `silencedetect` plus frame-difference motion (`tblend` + `signalstats`) |
 | Auto color | gray-world white balance, mid-gray exposure, 2–98 % contrast stretch |
+| Auto correct (level) | OpenCV line segment detector (OpenCV comes with mediapipe), vanishing point by RANSAC, ffmpeg `rotate` |
 
 Same math as the web app: the frame/crop, color matrix, caption chunking (3 words / 18
 characters, breaks at pauses and sentence ends), overlay motion and the −14 LUFS loudness target.
@@ -365,4 +405,5 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.3.0** adds split screen (`"type": "split"`).
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.4.0** adds `auto_correct` (level tilted footage, centre the person,
+spot sideways pictures).

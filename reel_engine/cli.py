@@ -79,7 +79,7 @@ def cmd_doctor(a):
                 line(p.exists(), f"brand {key}", str(p))
     except FileNotFoundError as e:
         line(False, "brand", str(e))
-    for mod in ("PIL", "numpy", "pywhispercpp", "mediapipe"):
+    for mod in ("PIL", "numpy", "pywhispercpp", "mediapipe", "cv2"):
         try:
             __import__(mod); line(True, f"python package {mod}")
         except Exception as e:
