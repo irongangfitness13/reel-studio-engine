@@ -281,6 +281,7 @@ bodies come out smaller than side by side. Side by side is the better layout for
     8–30 px above the real top of the head. Auto framing still uses its own looser head estimate, so framing
     doesn't change.
 - **Order it tries:** first **above the head**, then **below the feet**. Text never goes over the torso by choice.
+  (Captions follow their own rule, below.)
 - **Where above the head:** at the **bottom** of the free band, sitting just above the head with a **3%** margin
   (58 px at 1920 high). Below the feet, text is centered in the band.
 - **Safe zones:** in vertical video it also stays out of the app safe zones (top 210 px = 10.9% and bottom 420 px =
@@ -300,15 +301,25 @@ bodies come out smaller than side by side. Side by side is the better layout for
   - The zoom it settles on is logged, for example `clip 1: zoomed out 2.146x -> 2.097x so 'Knee over the *big toe*' (1.5-4.5 s) has a clear band`.
   - If even 1.0× doesn't help, the clip's framing is left unchanged and the next fallback applies.
   - Text that already fits above the head or below the feet never changes the framing.
+- **Captions use ONE steady height per clip.** With `"y": "auto"`, all of a clip's captions are placed together and
+  stay at the same height for that whole clip (each clip in the timeline, and each split, gets its own):
+  1. **Above the head, if every caption fits there.** Their bottom edges line up 3% above the highest the head
+     reaches during any of them. A two-line caption grows upward, away from the head.
+  2. **Otherwise just below the chin.** Their top edges line up 1.5% under the chin, so a two-line caption grows
+     downward. On a talking head that's about 0.7 of the frame height. The chin is the median over the clip,
+     estimated as 0.55 ear-widths below the nose (front view). During a split, the chin comes from the pane whose
+     audio plays. With no face found, captions are centred at 0.7.
+  - Below the feet isn't used for captions.
+  - Before falling back below the chin, an auto-framed clip still zooms out to try to make room above the head,
+    as for other text.
+  - Other text (overlays, the header) is kept clear. If something is in the way, the whole clip's captions move
+    together to the nearest clear height.
+  - It's logged once per clip, for example
+    `WARNING: no free band above the head for captions in clip 1 at 0.1-6.7 s; placed all 8 just below the chin (top edge at 0.541)`.
+  - `--dry-run` lists each clip's caption band under `placements`, for example
+    `{"captions": 1, "count": 8, "band": "below the chin", "top_edge": 0.5413}`.
 - **Captions never sit in the bottom 20%** of a vertical frame: with `"y": "auto"`, a caption's bottom edge stays
   at or above 80% of the height. The app safe zone (21.9%) already keeps them higher than that.
-- **Caption fallback:** a caption with no free band, even after zooming out, goes **just below the chin**. Its top
-  edge sits 1.5% under the chin, at one steady height for the whole clip, so captions don't jump around. On a
-  talking head that's about 0.7 of the frame height. The chin is the median over the clip, estimated as 0.55
-  ear-widths below the nose (front view). With no face found, captions are centred at 0.7. If another text is in
-  the way, the caption moves to the nearest clear height. It's logged as
-  `WARNING: no free band for caption '...' at 1.4-2.5 s; placed just below the chin (y 0.577)`. During a split, the
-  chin comes from the pane whose audio plays.
 - **Fallbacks (other text):** if nothing is clear even after zooming out, it takes the spot with the least overlap and logs
   a warning. Covering the face or other text counts 10 times as bad as covering the rest of the body, so text
   ends up on the body below the face rather than stacked on other text. With no pose data (no body, or no pose model)
@@ -414,5 +425,5 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.4.1**: `"y": "auto"` captions with no free band go just below the chin,
-never into the bottom 20% of a vertical frame.
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.4.2**: `"y": "auto"` captions keep one steady height per clip (above the head
+if all fit, otherwise just below the chin).

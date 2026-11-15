@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.2
+
+- `"y": "auto"` captions use **one steady height per clip** instead of moving caption by caption. Above the head if
+  every caption in the clip fits there (bottom edges in line), otherwise just below the chin (top edges in line).
+  Other text moves the whole clip's captions together. Below the feet is no longer used for captions.
+- Logged once per clip; `--dry-run` lists each clip's caption band under `placements`.
+- **Compatibility:** only specs with `"y": "auto"` captions change. Of the test specs, `wide.json` changed: 6 of its 8
+  captions sat above the head at 6 different heights (0.16–0.21) and 2 below the chin (0.42); one of them doesn't fit
+  above the head, so now all 8 sit at 0.42, below the chin. Everything
+  else is unchanged.
+
 ## 1.4.1
 
 - `"y": "auto"` captions never sit in the bottom 20% of a vertical frame (bottom edge at or above 80% of the height).
