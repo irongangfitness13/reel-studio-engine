@@ -1,0 +1,64 @@
+{
+  "captions": false,
+  "clips": [
+    {
+      "type": "split",
+      "layout": "side_by_side",
+      "sync": "freeze",
+      "panes": [
+        {
+          "source": "W01-02 Squat Correct Position.mov",
+          "in": 8.4,
+          "out": 11.4,
+          "freeze": [
+            {
+              "at": 10.4,
+              "duration": 3
+            }
+          ],
+          "label": "CORRECT",
+          "toe_points": {
+            "left": 0.357,
+            "right": 0.494
+          },
+          "pose": [
+            "legs",
+            "toe_plumb"
+          ],
+          "knee_marker": true,
+          "auto_frame": true,
+          "muted": true
+        },
+        {
+          "source": "W01 Squat Knee Cave In.mov",
+          "in": 9.0,
+          "out": 12.0,
+          "freeze": [
+            {
+              "at": 11.0,
+              "duration": 3
+            }
+          ],
+          "label": "CAVE",
+          "toe_points": {
+            "left": 0.359,
+            "right": 0.505
+          },
+          "pose": [
+            "legs",
+            "toe_plumb"
+          ],
+          "knee_marker": true,
+          "auto_frame": true,
+          "muted": true
+        }
+      ]
+    },
+    {
+      "source": "W01-02 Squat Knee Tracking Drill (Yoga Block Between Thighs).mov",
+      "in": 10,
+      "out": 15,
+      "muted": true
+    }
+  ]
+}

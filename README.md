@@ -111,6 +111,27 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
       "toe_offset_left": 0.15, "toe_offset_right": 0.1,   // per foot (side of the frame); override toe_offset
       "toe_points": {"left": 0.37, "right": 0.50},       // exact line positions, fraction of source width
       "knee_marker": true        // dot on each knee (works with or without other lines)
+    },
+    {                            // a split-screen clip: panes play at once (see Split screen)
+      "type": "split",
+      "layout": "side_by_side",  // "side_by_side" (2-3 panes), "stacked" (2-3), "grid" (2x2, 2-4 panes)
+      "sync": "freeze",          // "freeze" (default): every pane hits its first freeze together | "none"
+      "match_scale": true,       // auto-framed panes share one scale, so bodies are the same size
+      "divider": 6,              // px at 1080 wide (scales with the frame); 0 = none;
+                                 //   or {"width": 6, "color": "#000000"} (color: hex or brand color name)
+      "audio": "none",           // "none" (default) or a pane index (0 = first pane) whose sound plays
+      "label_always": false,     // true: pane labels stay up for the whole split, not just the freeze
+      "panes": [                 // each pane takes the same fields as a clip (no dead_time), plus:
+        {"source": "correct.mov", "in": 8.4, "out": 11.4, "freeze": [{"at": 10.4, "duration": 3}],
+         "auto_frame": true, "pose": ["legs", "toe_plumb"], "knee_marker": true, "muted": true,
+         "toe_points": {"left": 0.357, "right": 0.494},
+         "label": "CORRECT",     // short text in the headline style, inside this pane
+         "label_color": "accent" // optional: hex or brand color name
+        },
+        {"source": "cave.mov", "in": 9.0, "out": 12.0, "freeze": [{"at": 11.0, "duration": 3}],
+         "auto_frame": true, "pose": ["legs", "toe_plumb"], "knee_marker": true, "muted": true,
+         "toe_points": {"left": 0.359, "right": 0.505}, "label": "CAVE"}
+      ]
     }
   ],
 
@@ -158,6 +179,58 @@ Pose lines:
 - Zoom is capped so the source is never upscaled more than 1.5×. When the cap applies, a warning is logged and the
   body comes out smaller. 4K footage into a 1080×1920 reel can zoom up to 3×. Into a 2160×3840 reel it can zoom up to 1.5×.
 - With no body found, the clip keeps its own framing and a warning is logged.
+
+### Split screen
+
+A clip with `"type": "split"` shows 2–4 clips at once, so the viewer sees the knee-to-toe-line difference at the
+same moment in every pane. It sits in `clips` like any other clip, for example split screen → a full-screen drill
+clip → the end card. [`examples/split.json`](examples/split.json) is Test A below as a ready spec.
+
+- **Layouts:** `side_by_side` puts 2 or 3 tall panes across the frame (two panes in 1080×1920 are 536 and 538 px
+  wide), `stacked` puts 2 or 3 wide panes top to bottom, and `grid` is 2×2 (an empty cell is brand black). Panes are
+  separated by the divider. Sizes and positions are kept to even pixels, so a divider rounds to an even width.
+- **Panes** take the same fields as a clip: `source`, `in`, `out`, `zoom`, `focus_x`, `focus_y`, `auto_frame`,
+  `color`, `volume`, `muted`, `freeze`, `pose`, `toe_points`, `toe_offset` / `toe_offset_left` / `toe_offset_right`,
+  `knee_marker`. `dead_time` isn't used in panes.
+- **Sync** (`"sync": "freeze"`, the default): every pane needs a freeze, and each pane's **first** freeze lines up
+  at the same moment on the finished timeline. The run-in before the freeze is the shortest pane's run-in; panes
+  with a longer run-in are trimmed at the start, so all panes start together. The freezes hold together for the
+  longest freeze duration given. After the freeze each pane plays on, and a pane that ends sooner **holds its last
+  frame** (never black). The split lasts as long as its longest pane. With `"sync": "none"` each pane simply
+  plays its own `in`→`out` with its own freezes, from the same start.
+- **Framing:** each pane is framed for its own box. `auto_frame` fits the whole body, hands included, into the pane:
+  about 80% of the pane height, narrower if the body's width sets the limit (common in three tall panes). Feet stay
+  in frame, and the 1.5× upscale cap applies. With `match_scale` (default `true`), every auto-framed pane uses the
+  same source-to-screen scale, the smallest any pane needs, so clips filmed from the same camera spot show bodies
+  the same size. Each pane is still centred on its own body.
+- **Pose lines** draw inside their pane only, at the frame's line widths. `toe_points` are still fractions of the
+  **source** frame width, measured on that pane's freeze frame, exactly as for a normal clip.
+- **Labels:** a pane's `label` is drawn in the brand's headline style, centred in its pane and placed the way
+  `"y": "auto"` is: above the head (3% clear), then below the feet. It's shown only while that pane is frozen,
+  unless `"label_always": true` is set on the split or on the pane. Labels that sit above heads in one row line up
+  at one height. A label is scaled down (to 60% at most) to fit the pane on one line, and wraps after that.
+  - If a centred body leaves too little room under the top safe zone, the body is moved down in its pane first
+    (feet stay at least 3% above the pane's bottom edge), if that alone makes room.
+  - In a wide pane (`stacked`, `grid`) with no room above the head or below the feet, the label goes **beside** the
+    head, on the side with more room.
+  - Otherwise the auto-framed panes zoom out, as for full-screen text. With `match_scale` all of the split's
+    auto-framed panes zoom out together, so the sizes stay matched. The last resort is least overlap, with a warning.
+  - Labels keep clear of captions and other text on screen at the same time.
+- **Overlays** still span the full frame and use the finished timeline. During a split, `"y": "auto"` avoids the
+  bodies in **all** panes. With stacked or grid panes there's usually no free band across the whole frame, so give
+  overlays a fixed `y` there, or use pane labels.
+- **Audio:** none by default. `"audio": 1` plays the second pane's sound (respecting its `muted` / `volume`).
+  Captions are off during a split unless the pane with audio has speech; then they come from that pane.
+- **Divider:** `6` px by default, scaled with the frame (12 px at 2160 wide), in the brand's `dark` color, or its
+  `canvas` color (black for Iron Gang) if there's no `dark`. `0` turns it off.
+- `--dry-run` lists each split under `framing` with `type: "split"` and, per pane, its `box` in the frame, final
+  `zoom` and `focus`, the visible source `crop` in source pixels, `in`/`out` after trimming, `trimmed_start`,
+  `freeze_at` (source seconds), `freeze_on_timeline`, `freeze_hold` and `holds_last_frame`. Labels are listed under
+  `placements` with their pane and `y` (and `x` when placed beside the head).
+- Use `reel-engine reps` on each source to pick each pane's freeze `at`.
+
+Stacked panes from vertical footage are wide and short, so a filled pane shows the source's full width and the
+bodies come out smaller than side by side. Side by side is the better layout for front-view knee comparisons.
 
 ### Text placement
 
@@ -218,6 +291,9 @@ afterwards doesn't track again.
 
 ## Example
 
+[`examples/split.json`](examples/split.json): correct vs cave side by side, frozen together at the bottom, then a
+full-screen drill clip (sources are relative to the spec file, so copy the clips next to it or edit the paths).
+
 [`examples/example.json`](examples/example.json) uses every feature on one clip:
 - the header, auto color and captions
 - dead-time cutting
@@ -246,6 +322,12 @@ Pose tracking of a 48-second 4K/60 clip took about 25 s. A 7.5-second 2160×3840
 - `"crf": 16` gives about 25 Mbps on vertical gym footage, which is a good upload master. The default of 18 is lighter.
 - For landscape from vertical footage, use `"fit": "fit"`, which centers the clip with black side bars. `"fill"`
   crops the middle third of the frame instead.
+
+## Tests
+
+```bash
+python -m unittest discover tests      # split-screen geometry and timing; no video or models needed
+```
 
 ## How it works
 
@@ -283,23 +365,4 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-- **1.2.3**: auto text above the head sits at the bottom of its band with a 3% head margin (was: top of the band
-  when zoomed out, else centered). The head top is measured from the ears (about 50 px tighter), the slide-in rise is no
-  longer reserved, and the margins are logged. Clips zoom out much less: the 2.146× correct-position test clip now
-  goes to 2.097×, where 1.2.2 took it to 1.945×. Only specs with `"y": "auto"` change.
-- **1.2.2**: the zoom-out for text stops at the least zoom-out that fits (to within 0.0005×, not 0.02× steps), and in a
-  zoomed-out clip auto-placed text sits at the top of its band, so no empty space is left above it. Only specs where a clip
-  zoomed out for text change: they zoom out slightly less and the text sits a little higher.
-- **1.2.1**: `"y": "auto"` treats the whole body as occupied (head top plus a margin, to the feet, arms and hands
-  included), so text goes above the head, then below the feet, then the clip zooms out. It no longer goes over the torso.
-  The least-overlap fallback now avoids the face and other text first. **Specs with `"y": "auto"` can place text
-  differently, and auto-framed clips under it may zoom out more than in 1.2.0.** Everything else renders
-  byte-identically, including auto framing itself.
-- **1.2.0**: when `"y": "auto"` text finds no free band, auto-framed clips under it zoom out (down to 1.0×,
-  feet kept in place) until it fits, and the zoom is logged. Specs where every text already fits render
-  byte-identically to 1.1.0.
-- **1.1.0**: `toe_points` (exact toe-line positions) and the per-foot `toe_offset_left` / `toe_offset_right`.
-  A negative `toe_offset` now moves the line outward. Before, it moved inward like a positive one.
-  Specs with no offset or a positive offset render byte-identically to 1.0.0.
-- **1.0.0**: first release, plus `toe_plumb`, `knee_marker`, `auto_frame`, `"y": "auto"`, `reel-engine reps`
-  and the 4K sizes.
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.3.0** adds split screen (`"type": "split"`).

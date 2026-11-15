@@ -74,20 +74,25 @@ class TextRenderer:
             pending = False
         return [{"words": ws, "width": (ws[-1]["x"] + ws[-1]["w"]) if ws else 0} for ws in lines]
 
-    def _measure(self, text, style, scale):
+    def _measure(self, text, style, scale, max_w=None):
         s = self.s
         size = style["size"] * scale * s
         font = _font(self.brand.font_path(style["font"]), size)
         raw = text.upper() if style.get("caps") else text
-        lines = self._layout(font, self._words(raw, self.color(style.get("color"))), style.get("maxWidth", 900) * s)
+        wrap = style.get("maxWidth", 900) * s if max_w is None else min(style.get("maxWidth", 900) * s, max_w)
+        lines = self._layout(font, self._words(raw, self.color(style.get("color"))), wrap)
         cap_h = -font.getbbox("H", anchor="ls")[1] or size * 0.7
         lh = size * style.get("lineHeight", 1.0)
         block_w = max([ln["width"] for ln in lines] + [1])
         return font, lines, cap_h, lh, block_w, len(lines) * lh
 
-    def extent(self, text, style, scale=1.0):
+    def width(self, text, style, scale=1.0, max_w=None):
+        """Width of the widest line (text only, without box padding)."""
+        return self._measure(text, style, scale, max_w)[4]
+
+    def extent(self, text, style, scale=1.0, max_w=None):
         """Pixels the drawn block reaches above and below its centre y (box, rule and shadow)."""
-        _, _, _, _, _, block_h = self._measure(text, style, scale)
+        _, _, _, _, _, block_h = self._measure(text, style, scale, max_w)
         s = self.s
         box = style.get("box") or {}
         rule = style.get("rule") or {}
@@ -97,14 +102,15 @@ class TextRenderer:
         down = block_h / 2 + max(box.get("padY", 0), stroke) * s + max(rule.get("height", 0), shadow.get("y", 0)) * s
         return up, down
 
-    def draw(self, img, text, style, y=None, scale=1.0):
-        """Draw `text` in `style` (a brand style dict) onto an RGBA image."""
+    def draw(self, img, text, style, y=None, scale=1.0, x=None, max_w=None):
+        """Draw `text` in `style` (a brand style dict) onto an RGBA image. x: centre in pixels
+        (default: frame centre); max_w: narrower wrap width in pixels (e.g. a split-screen pane)."""
         if not (text or "").strip():
             return
         s = self.s
-        font, lines, cap_h, lh, block_w, block_h = self._measure(text, style, scale)
+        font, lines, cap_h, lh, block_w, block_h = self._measure(text, style, scale, max_w)
         cy = (style.get("y", 0.5) if y is None else y) * self.H
-        top, left = cy - block_h / 2, (self.W - block_w) / 2
+        top, left = cy - block_h / 2, (self.W - block_w) / 2 if x is None else x - block_w / 2
         box = style.get("box") or {}
         px, py = box.get("padX", 0) * s, box.get("padY", 0) * s
         rect = (left - px, top - py, left + block_w + px, top + block_h + py)
@@ -133,8 +139,8 @@ class TextRenderer:
                            stroke_width=max(1, round(stroke["width"] * s)), stroke_fill=sc)
                 d.text((x, base), w["text"], font=font, anchor="ls", fill=hex_rgba(w["color"]))
 
-    def png(self, path, text, style, y=None, scale=1.0):
+    def png(self, path, text, style, y=None, scale=1.0, x=None, max_w=None):
         img = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0))
-        self.draw(img, text, style, y, scale)
+        self.draw(img, text, style, y, scale, x, max_w)
         img.save(path, optimize=False, compress_level=1)
         return path

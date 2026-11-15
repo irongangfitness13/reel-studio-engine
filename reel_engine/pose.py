@@ -138,7 +138,7 @@ def draw(img, now, setup, rect, lines, brand, W, H, steady=None, opts=None):
     opts = opts or {}
     if not now or not (lines or opts.get("knee_marker")):
         return False
-    s = min(W, H) / 1080
+    s = opts.get("px_scale") or min(W, H) / 1080          # px_scale: a split pane uses the frame's scale
     style = brand.pose
     line_c = brand.colors.get(style.get("line"), style.get("line") or "#D4B896")
     ref_c = style.get("reference", "#FFFFFF")

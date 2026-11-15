@@ -30,8 +30,26 @@ SIZES = {"vertical": (1080, 1920), "9:16": (1080, 1920), "square": (1080, 1080),
          "portrait": (1080, 1350), "4:5": (1080, 1350), "landscape": (1920, 1080), "16:9": (1920, 1080)}
 
 
+LAYOUTS = ("side_by_side", "stacked", "grid")
+
+
 class SpecError(ValueError):
     pass
+
+
+def split_boxes(layout, n, W, H, d):
+    """Pane boxes (x, y, w, h) in the output frame, d px apart; sizes and positions kept even."""
+    def cuts(L, k):
+        size = (L - (k - 1) * d) // k
+        size -= size % 2
+        out, x = [], 0
+        for i in range(k):
+            w = size if i < k - 1 else L - x
+            out.append((x, w)); x += w + d
+        return out
+    cols, rows = {"grid": (2, 2), "stacked": (1, n)}.get(layout, (n, 1))
+    xs, ys = cuts(W, cols), cuts(H, rows)
+    return [(xs[k % cols][0], ys[k // cols][0], xs[k % cols][1], ys[k // cols][1]) for k in range(n)]
 
 
 def parse_size(v):
@@ -173,7 +191,15 @@ class Job:
         default_dead = self.spec.get("dead_time", False)
         default_color = self.spec.get("color", False)
         clips, segs, t = [], [], 0.0
+        self.labels = []
         for ci, c in enumerate(raw):
+            if c.get("type") == "split":
+                clip = self.build_split(ci, c, t, default_color)
+                segs.append({"clip": ci, "kind": "split", "a": 0.0, "b": clip["dur"], "dur": clip["dur"], "start": t})
+                t += clip["dur"]
+                clip["end"] = t
+                clips.append(clip)
+                continue
             src = self.source(c)
             info = media.probe(src)
             a = max(0.0, float(c.get("in", 0)))
@@ -187,39 +213,12 @@ class Job:
                 self.log(f"  clip {ci + 1}: dead time removed {round((b - a) - sum(y - x for x, y in keep), 2)} s")
             else:
                 keep = [[a, b]]
-            grade = c.get("color", default_color)
-            if grade is True or grade == "auto":
-                grade = color.auto(src, (a + b) / 2)
-                self.log(f"  clip {ci + 1}: auto color {grade}")
-            elif not isinstance(grade, dict):
-                grade = None
+            grade = self.grade(c, src, a, b, default_color, f"clip {ci + 1}")
             freezes = sorted((float(f["at"]), float(f.get("duration", 1.0))) for f in c.get("freeze", []))
-            tp = c.get("toe_points")
-            if tp is not None:
-                if not isinstance(tp, dict) or not tp or set(tp) - {"left", "right"} or not all(
-                        isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 for v in tp.values()):
-                    raise SpecError(f'clip {ci + 1}: toe_points must be {{"left": X, "right": Y}} with X, Y '
-                                    f'between 0 and 1 (fractions of the source frame width)')
-            for k in ("toe_offset", "toe_offset_left", "toe_offset_right"):
-                v = c.get(k)
-                if v is not None and (not isinstance(v, (int, float)) or isinstance(v, bool) or abs(v) > 2):
-                    raise SpecError(f"clip {ci + 1}: {k} must be a number of foot lengths between -2 and 2")
+            self.check_pose_opts(c, f"clip {ci + 1}")
             clip = {"index": ci, "src": src, "info": info, "in": a, "out": b, "spec": c, "view": dict(c), "color": grade,
                     "pose": [x for x in (c.get("pose") or []) if x in pose.LINES], "start": t}
-            pieces = []
-            for x, y in keep:
-                pieces.append(["play", x, y])
-            for at, dur in freezes:
-                at = min(max(at, a), b - 0.05)
-                for k, p in enumerate(pieces):          # split the play piece that contains `at`
-                    if p[0] == "play" and p[1] <= at < p[2]:
-                        pieces[k:k + 1] = [x for x in (["play", p[1], at], ["freeze", at, dur], ["play", at, p[2]])
-                                           if x[0] == "freeze" or x[2] - x[1] > 0.02]
-                        break
-                else:                                     # inside a removed stretch: next kept point
-                    k = next((k for k, p in enumerate(pieces) if p[0] == "play" and p[1] >= at), len(pieces))
-                    at2 = pieces[k][1] if k < len(pieces) else pieces[-1][2] - 0.05
-                    pieces.insert(k, ["freeze", at2, dur])
+            pieces = self.insert_freezes([["play", x, y] for x, y in keep], freezes, a, b)
             for kind, x, y in pieces:
                 dur = (y - x) if kind == "play" else y
                 segs.append({"clip": ci, "kind": kind, "a": x, "b": y if kind == "play" else x,
@@ -230,12 +229,270 @@ class Job:
         self.clips, self.segs, self.main_dur = clips, segs, t
         return segs
 
+    def grade(self, c, src, a, b, default_color, where):
+        grade = c.get("color", default_color)
+        if grade is True or grade == "auto":
+            grade = color.auto(src, (a + b) / 2)
+            self.log(f"  {where}: auto color {grade}")
+        elif not isinstance(grade, dict):
+            grade = None
+        return grade
+
+    @staticmethod
+    def check_pose_opts(c, where):
+        tp = c.get("toe_points")
+        if tp is not None:
+            if not isinstance(tp, dict) or not tp or set(tp) - {"left", "right"} or not all(
+                    isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 for v in tp.values()):
+                raise SpecError(f'{where}: toe_points must be {{"left": X, "right": Y}} with X, Y '
+                                f'between 0 and 1 (fractions of the source frame width)')
+        for k in ("toe_offset", "toe_offset_left", "toe_offset_right"):
+            v = c.get(k)
+            if v is not None and (not isinstance(v, (int, float)) or isinstance(v, bool) or abs(v) > 2):
+                raise SpecError(f"{where}: {k} must be a number of foot lengths between -2 and 2")
+
+    @staticmethod
+    def insert_freezes(pieces, freezes, a, b):
+        """Split play pieces [["play", x, y], ...] at each freeze (at, duration)."""
+        for at, dur in freezes:
+            at = min(max(at, a), b - 0.05)
+            for k, p in enumerate(pieces):          # split the play piece that contains `at`
+                if p[0] == "play" and p[1] <= at < p[2]:
+                    pieces[k:k + 1] = [x for x in (["play", p[1], at], ["freeze", at, dur], ["play", at, p[2]])
+                                       if x[0] == "freeze" or x[2] - x[1] > 0.02]
+                    break
+            else:                                     # inside a removed stretch: next kept point
+                k = next((k for k, p in enumerate(pieces) if p[0] == "play" and p[1] >= at), len(pieces))
+                at2 = pieces[k][1] if k < len(pieces) else pieces[-1][2] - 0.05
+                pieces.insert(k, ["freeze", at2, dur])
+        return pieces
+
+    # ---- split screen -----------------------------------------------------------------------
+    def build_split(self, ci, c, t, default_color):
+        """A {"type": "split"} clip: 2-4 panes playing at once, each framed for its own box."""
+        n, where = ci + 1, f"clip {ci + 1} (split)"
+        layout = c.get("layout", "side_by_side")
+        if layout not in LAYOUTS:
+            raise SpecError(f"{where}: layout must be one of {', '.join(LAYOUTS)}")
+        raw = c.get("panes")
+        if not isinstance(raw, list) or not 2 <= len(raw) <= (4 if layout == "grid" else 3):
+            raise SpecError(f"{where}: panes must be a list of 2 to {4 if layout == 'grid' else 3} panes for {layout}")
+        sync = c.get("sync", "freeze")
+        if sync not in ("freeze", "none"):
+            raise SpecError(f'{where}: sync must be "freeze" or "none"')
+        div = c.get("divider", {})
+        if div is False or div is None:
+            div = {"width": 0}
+        elif isinstance(div, (int, float)) and not isinstance(div, bool):
+            div = {"width": div}
+        if not isinstance(div, dict) or not isinstance(div.get("width", 6), (int, float)) or div.get("width", 6) < 0:
+            raise SpecError(f'{where}: divider must be a width in px, 0, or {{"width": 6, "color": "#000000"}}')
+        dw = float(div.get("width", 6)) * min(self.W, self.H) / 1080
+        dw = 0 if dw <= 0 else max(2, round(dw / 2) * 2)          # even pixels keep the 4:2:0 picture clean
+        dcol = self.brand.colors.get(div.get("color") or "dark",
+                                     div.get("color") or self.brand.colors.get("canvas", "#000000"))
+        audio = c.get("audio", "none")
+        if audio not in ("none", None) and (not isinstance(audio, int) or isinstance(audio, bool)
+                                            or not 0 <= audio < len(raw)):
+            raise SpecError(f'{where}: audio must be "none" or a pane index (0 = first pane) below {len(raw)}')
+        boxes = split_boxes(layout, len(raw), self.W, self.H, dw)
+        panes = []
+        for j, pc in enumerate(raw):
+            pw = f"{where} pane {j + 1}"
+            if not isinstance(pc, dict):
+                raise SpecError(f"{pw}: each pane must be an object")
+            src = self.source(pc)
+            info = media.probe(src)
+            a = max(0.0, float(pc.get("in", 0)))
+            b = min(info["duration"], float(pc["out"])) if pc.get("out") is not None else info["duration"]
+            if b - a < 0.1:
+                raise SpecError(f"{pw}: in/out leaves less than 0.1 s")
+            self.check_pose_opts(pc, pw)
+            freezes = sorted((min(max(float(f["at"]), a), b - 0.05), float(f.get("duration", 1.0)))
+                             for f in pc.get("freeze", []))
+            panes.append({"index": j, "name": f"clip {n} pane {j + 1}", "src": src, "info": info, "in": a, "out": b,
+                          "in_spec": a, "spec": pc, "view": dict(pc), "freezes": freezes, "box": boxes[j],
+                          "color": self.grade(pc, src, a, b, default_color, pw),
+                          "pose": [x for x in (pc.get("pose") or []) if x in pose.LINES]})
+        if sync == "freeze":
+            missing = [p["index"] + 1 for p in panes if not p["freezes"]]
+            if missing:
+                raise SpecError(f'{where}: sync "freeze" needs a freeze in every pane (missing in pane '
+                                f'{", ".join(map(str, missing))}); add one or set "sync": "none"')
+            lead = min(p["freezes"][0][0] - p["in"] for p in panes)          # shortest run-in to the freeze
+            hold = max(p["freezes"][0][1] for p in panes)
+            for p in panes:
+                at = p["freezes"][0][0]
+                p["in"] = round(at - lead, 4)                                    # trim the longer run-ins
+                p["freezes"] = [(at, hold)] + p["freezes"][1:]
+        for p in panes:
+            p["pieces"], lt = [], 0.0
+            for kind, x, y in self.insert_freezes([["play", p["in"], p["out"]]], list(p["freezes"]), p["in"], p["out"]):
+                dur = (y - x) if kind == "play" else y
+                p["pieces"].append({"kind": kind, "a": x, "b": y if kind == "play" else x, "dur": dur, "lstart": lt})
+                lt += dur
+            p["dur"] = lt
+        total = max(p["dur"] for p in panes)
+        for p in panes:
+            p["hold_end"] = round(total - p["dur"], 3)
+            if p["spec"].get("label"):
+                frozen = [(g["lstart"], g["lstart"] + g["dur"]) for g in p["pieces"] if g["kind"] == "freeze"]
+                spans = [(0.0, total)] if c.get("label_always") or p["spec"].get("label_always") else frozen
+                if not spans:
+                    self.log(f"  WARNING {p['name']}: label {p['spec']['label']!r} has no freeze to show on; "
+                             f'set "label_always": true to show it throughout')
+                style = dict(self.brand.styles["headline"])
+                if p["spec"].get("label_color"):
+                    style["color"] = p["spec"]["label_color"]
+                for k0, k1 in spans:
+                    self.labels.append({"clip": ci, "pane": p["index"], "region": (ci, p["index"]),
+                                        "text": str(p["spec"]["label"]), "style": style,
+                                        "start": round(t + k0, 4), "end": round(t + k1, 4)})
+        for lb in self.labels:                      # fit each label on one line in its pane if possible
+            if lb["clip"] != ci:
+                continue
+            pw = boxes[lb["pane"]][2]
+            pad = (lb["style"].get("box") or {}).get("padX", 0) * self.text.s
+            lb["max_w"] = max(40.0, pw - 2 * pad - 2 * TEXT_GAP * self.W)
+            lb["scale"] = 1.0
+            while lb["scale"] > 0.6 and self.text.width(lb["text"], lb["style"], lb["scale"]) > lb["max_w"]:
+                lb["scale"] = round(lb["scale"] - 0.05, 2)
+            lb["half_w"] = self.text.width(lb["text"], lb["style"], lb["scale"], lb["max_w"]) / 2 + pad
+        msg = f"  {where}: {layout}, {len(panes)} panes, {total:.2f} s"
+        if sync == "freeze":
+            msg += f"; freezes aligned at {lead:.2f} s into the split, held {hold:.2f} s together"
+            trims = [f"pane {p['index'] + 1} {p['in'] - p['in_spec']:.2f} s" for p in panes if p["in"] - p["in_spec"] > 0.001]
+            if trims:
+                msg += f" (run-in trimmed: {', '.join(trims)})"
+        self.log(msg)
+        holds = [f"pane {p['index'] + 1} {p['hold_end']:.2f} s" for p in panes if p["hold_end"] > 0.01]
+        if holds:
+            self.log(f"  {where}: shorter panes hold their last frame: {', '.join(holds)}")
+        return {"index": ci, "type": "split", "src": None, "spec": c, "view": {}, "pose": [], "color": None,
+                "layout": layout, "panes": panes, "sync": sync, "dur": total, "start": t,
+                "divider": {"width": dw, "color": dcol}, "match_scale": c.get("match_scale", True) is not False,
+                "audio_pane": None if audio in ("none", None) else panes[audio]}
+
+    @staticmethod
+    def pane_at(p, lt):
+        """Source time shown by pane `p` at split-local time `lt` (holding the last frame after its end)."""
+        for g in p["pieces"]:
+            if lt < g["lstart"] + g["dur"]:
+                return g["a"] + (max(0.0, lt - g["lstart"]) if g["kind"] == "play" else 0.0)
+        g = p["pieces"][-1]
+        return g["a"] if g["kind"] == "freeze" else max(g["a"], g["b"] - 1.0 / FPS)
+
+    def pane_pose(self, p, why):
+        return self.source_pose(p["src"], p["in"], p["out"], required=False, why=why)
+
+    def pane_box(self, p, lt):
+        """Occupied body box and face box (output pixels) of pane `p` at split-local time `lt`."""
+        data = self.pane_pose(p, " for text placement")
+        if not data:
+            return None
+        sw, sh = p["info"]["width"], p["info"]["height"]
+        bb = pose.body_box(pose.at(data, self.pane_at(p, lt)), aspect=sw / sh)
+        if not bb:
+            return None
+        x0, y0, pw, ph = p["box"]
+        (dx, dy, dw, dh), _ = frame_rect(p["view"], sw, sh, pw, ph)
+        px = lambda b: (x0 + max(0, min(pw, dx + b[0] * dw)), y0 + max(0, min(ph, dy + b[1] * dh)),
+                        x0 + max(0, min(pw, dx + b[2] * dw)), y0 + max(0, min(ph, dy + b[3] * dh)))
+        return px(bb["occupied"]), px(bb["face"]) if bb.get("face") else None
+
+    def frame_split(self, clip):
+        """auto_frame for each pane: the whole body (hands included) fits the pane's own box, about
+        80 % of its height, never upscaling more than 1.5x. match_scale: one source-to-output scale
+        for every auto-framed pane, so bodies filmed from the same spot are the same size."""
+        afs = []
+        for p in clip["panes"]:
+            if not p["spec"].get("auto_frame"):
+                continue
+            data = self.pane_pose(p, " for auto framing")
+            boxes = []
+            for i, fr in enumerate((data or {}).get("frames", [])):
+                t = data["start"] + i / data["fps"]
+                bb = pose.body_box(fr) if p["in"] <= t <= p["out"] else None
+                if bb:
+                    boxes.append((bb["body"], bb["occupied"]))
+            if len(boxes) < 3:
+                self.log(f"  WARNING {p['name']}: auto_frame found no body; keeping the pane's own framing")
+                continue
+            pct = lambda v, q: sorted(v)[min(len(v) - 1, int(q * len(v)))]
+            top = pct([b[1] for b, _ in boxes], 0.05)
+            bottom = min(1.0, pct([b[3] for b, _ in boxes], 0.95) + 0.012)
+            left = pct([o[0] for _, o in boxes], 0.05)
+            right = pct([o[2] for _, o in boxes], 0.95)
+            xc = statistics.median((b[0] + b[2]) / 2 for b, _ in boxes)
+            sw, sh = p["info"]["width"], p["info"]["height"]
+            _, _, pw, ph = p["box"]
+            s0 = max(pw / sw, ph / sh)
+            zh = 0.8 * ph / max(1.0, (bottom - top) * sh * s0)
+            zw = 0.9 * pw / max(1.0, (right - left) * sw * s0)
+            zoom, cap = min(zh, zw), max(1.0, 1.5 / s0)
+            if zoom > cap:
+                self.log(f"  WARNING {p['name']}: auto_frame wanted {zoom:.2f}x zoom; capped at {cap:.2f}x so the "
+                         f"source isn't upscaled more than 1.5x")
+                zoom = cap
+            p["af"] = {"top": top, "bottom": bottom, "xc": xc, "s0": s0, "zoom": max(1.0, zoom),
+                       "limit": "width" if zw < zh else "height"}
+            afs.append(p)
+        if clip["match_scale"] and len(afs) > 1:
+            scale = min(p["af"]["s0"] * p["af"]["zoom"] for p in afs)
+            for p in afs:
+                p["af"]["zoom"] = max(1.0, scale / p["af"]["s0"])
+            self.log(f"  clip {clip['index'] + 1}: match_scale: auto-framed panes share one scale "
+                     f"({scale:.3f} output px per source px)")
+        lo_safe, _ = self.safe_band()
+        for p in afs:
+            self.set_frame(p, p["af"]["zoom"])
+            v, sh, (_, y0, _, ph) = p["view"], p["info"]["height"], p["box"]
+            h2 = max(ph, round(sh * p["af"]["s0"] * v["zoom"] / 2) * 2)
+            cy = round((h2 - ph) * v["focus_y"])
+            p["af"]["feet_at"] = (p["af"]["bottom"] * h2 - cy) / ph
+            # A label goes above the head: if the centred body leaves too little room under the
+            # top safe zone, move the body down (feet stay in the pane) before anything is zoomed.
+            tall = max((sum(self.text.extent(lb["text"], lb["style"], lb["scale"], lb["max_w"]))
+                        for lb in self.labels if lb["region"] == (clip["index"], p["index"])), default=0)
+            if tall and h2 > ph:
+                limit = max(lo_safe, y0 + TEXT_GAP * self.H if y0 > 0 else 0) - y0
+                need = limit + tall + HEAD_MARGIN * self.H - (p["af"]["top"] * h2 - cy)
+                shift = min(need, 0.97 * ph - p["af"]["bottom"] * h2 + cy, cy)
+                if need > 1 and shift >= need:              # only when it opens the whole room
+                    p["af"]["feet_at"] = (p["af"]["bottom"] * h2 - cy + shift) / ph
+                    self.set_frame(p, p["af"]["zoom"], keep_feet=True)
+                    self.log(f"  {p['name']}: body moved down {shift:.0f} px to open room for its label")
+            self.log(f"  {p['name']}: auto_frame zoom {v['zoom']}x, focus ({v['focus_x']}, {v['focus_y']})"
+                     f"{' (body width sets the zoom)' if p['af']['limit'] == 'width' else ''}")
+
+    def split_framing(self, clip):
+        """Dry-run detail: each pane's box, zoom, focus, visible source crop and freeze alignment."""
+        out = []
+        for p in clip["panes"]:
+            sw, sh = p["info"]["width"], p["info"]["height"]
+            x0, y0, pw, ph = p["box"]
+            (dx, dy, dw, dh), _ = frame_rect(p["view"], sw, sh, pw, ph)
+            fr = next((g for g in p["pieces"] if g["kind"] == "freeze"), None)
+            out.append({"pane": p["index"] + 1, "source": p["src"].name, "box": [x0, y0, pw, ph],
+                        **{k: p["view"].get(k) for k in ("fit", "zoom", "focus_x", "focus_y")},
+                        "crop": {"x": round(-dx / dw * sw), "y": round(-dy / dh * sh),
+                                 "w": round(min(pw, dw) / dw * sw), "h": round(min(ph, dh) / dh * sh)},
+                        "in": p["in"], "out": p["out"], "trimmed_start": round(p["in"] - p["in_spec"], 3),
+                        "freeze_at": fr["a"] if fr else None,
+                        "freeze_on_timeline": round(clip["start"] + fr["lstart"], 3) if fr else None,
+                        "freeze_hold": fr["dur"] if fr else None, "holds_last_frame": p["hold_end"]})
+        return {"clip": clip["index"] + 1, "type": "split", "layout": clip["layout"], "sync": clip["sync"],
+                "match_scale": clip["match_scale"], "duration": round(clip["dur"], 3), "panes": out}
+
     # ---- auto framing -----------------------------------------------------------------------
     def apply_auto_frame(self):
         """Clips with "auto_frame": true get one steady zoom + focus that makes the body about
         80 % of the frame height, centred (≈10 % headroom, feet in frame), never upscaling the
         source more than 1.5x."""
         for clip in self.clips:
+            if clip.get("type") == "split":
+                self.frame_split(clip)
+                continue
             if not clip["spec"].get("auto_frame"):
                 continue
             n = clip["index"] + 1
@@ -278,15 +535,16 @@ class Job:
         af = clip["af"]
         af["cur"], af["keep_feet"] = zoom, keep_feet
         sw, sh = clip["info"]["width"], clip["info"]["height"]
+        W, H = clip["box"][2:] if clip.get("box") else (self.W, self.H)      # a split pane frames its own box
         s = af["s0"] * zoom
-        w2, h2 = max(self.W, round(sw * s / 2) * 2), max(self.H, round(sh * s / 2) * 2)
-        if h2 <= self.H:
+        w2, h2 = max(W, round(sw * s / 2) * 2), max(H, round(sh * s / 2) * 2)
+        if h2 <= H:
             fy = 0.5
         elif keep_feet:
-            fy = (af["bottom"] * h2 - af["feet_at"] * self.H) / (h2 - self.H)
+            fy = (af["bottom"] * h2 - af["feet_at"] * H) / (h2 - H)
         else:
-            fy = ((af["top"] + af["bottom"]) / 2 * h2 - self.H / 2) / (h2 - self.H)
-        fx = (af["xc"] * w2 - self.W / 2) / (w2 - self.W) if w2 > self.W else 0.5
+            fy = ((af["top"] + af["bottom"]) / 2 * h2 - H / 2) / (h2 - H)
+        fx = (af["xc"] * w2 - W / 2) / (w2 - W) if w2 > W else 0.5
         clip["view"].update(fit="fill", zoom=round(zoom, 3),
                             focus_x=round(min(1, max(0, fx)), 3), focus_y=round(min(1, max(0, fy)), 3))
 
@@ -298,9 +556,10 @@ class Job:
             return 210 / 1920 * self.H, self.H - 420 / 1920 * self.H
         return 0.06 * self.H, self.H - 0.10 * self.H
 
-    def body_zones(self, t0, t1):
+    def body_zones(self, t0, t1, region=None):
         """Where the person is (output pixels) during [t0, t1]: the union of the whole body box
-        (head top to feet, arms and hands included). None without pose data."""
+        (head top to feet, arms and hands included); during a split, the bodies in every pane, or
+        only pane region=(clip, pane). None without pose data."""
         times = [t0 + k * 0.2 for k in range(int(max(0.0, t1 - t0) / 0.2) + 1)] + [max(t0, t1 - 0.02)]
         body, face = None, None
         for t in times:
@@ -308,6 +567,18 @@ class Job:
             if not sg:
                 continue
             clip = self.clips[sg["clip"]]
+            if clip.get("type") == "split" or region:
+                if clip.get("type") != "split" or (region and region[0] != clip["index"]):
+                    continue
+                for p in clip["panes"] if region is None else [clip["panes"][region[1]]]:
+                    r = self.pane_box(p, t - sg["start"])
+                    if not r:
+                        continue
+                    b, f = r
+                    body = b if body is None else (min(body[0], b[0]), min(body[1], b[1]), max(body[2], b[2]), max(body[3], b[3]))
+                    if f:
+                        face = f if face is None else (min(face[0], f[0]), min(face[1], f[1]), max(face[2], f[2]), max(face[3], f[3]))
+                continue
             data = self.clip_pose(clip, required=False, why=" for text placement")
             if not data:
                 continue
@@ -326,17 +597,24 @@ class Job:
             return None
         return {"body": body, "face": face}
 
-    def place(self, up, down, t0, t1, default_y, label="text"):
+    def place(self, up, down, t0, t1, default_y, label="text", region=None, half_w=None):
         """Centre y (0..1) for a text block reaching `up`/`down` px from its centre, in the free band
         above the head, else below the feet. The whole body (head top plus a margin, to the feet,
         arms and hands included) is occupied; so are the safe zones and other text on screen.
         No fit: recorded as failed (plan_text may zoom out) and placed at least overlap."""
-        z = self.body_zones(t0, t1)
-        if not z:
-            return default_y
         lo_safe, hi_safe = self.safe_band()
         m = TEXT_GAP * self.H
-        taken = [o for o in self.__dict__.setdefault("_placed", []) if o[0] < t1 and t0 < o[1]]
+        self.how, self.x = "band", None
+        if region:                                  # a split pane's label: stays inside that pane
+            _, y0, _, ph = self.clips[region[0]]["panes"][region[1]]["box"]
+            lo_safe, hi_safe = max(lo_safe, y0 + (m if y0 > 0 else 0)), min(hi_safe, y0 + ph - m)
+            default_y = (lo_safe + up) / self.H
+        z = self.body_zones(t0, t1, region)
+        if not z:
+            return round(default_y, 4) if region else default_y
+        # Text in another pane doesn't collide with this pane's label (full-frame text collides with all).
+        taken = [o for o in self.__dict__.setdefault("_placed", []) if o[0] < t1 and t0 < o[1]
+                 and (o[4] != "captions" if region is None else o[4] in (None, "captions", region))]
         body = (z["body"][1] - HEAD_MARGIN * self.H, z["body"][3])   # margin above the head
         blocks = [body] + [(o[2], o[3]) for o in taken]
         free = lambda c: all(c + down + (0 if i == 0 else m) <= b0 or c - up - m >= b1
@@ -355,8 +633,25 @@ class Job:
             anchor = c_hi if bi == 0 else mid
             for c in sorted([mid + k * step for k in range(-n, n + 1)] + [c_lo, c_hi], key=lambda c: abs(c - anchor)):
                 if c_lo <= c <= c_hi and free(c):            # middle of the band first, then outward
-                    self._placed.append((t0, t1, c - up, c + down))
+                    self._placed.append((t0, t1, c - up, c + down, region))
                     return round(c / self.H, 4)
+        if region and half_w:
+            # A wide pane (stacked, grid): beside the body, level with the head, on the roomier side.
+            x0, _, pw, _ = self.clips[region[0]]["panes"][region[1]]["box"]
+            mx = TEXT_GAP * self.W
+            sides = sorted([(z["body"][0] - mx - (x0 + mx), (x0 + mx + z["body"][0] - mx) / 2),
+                            (x0 + pw - mx - (z["body"][2] + mx), (z["body"][2] + mx + x0 + pw - mx) / 2)], reverse=True)
+            room, cx = sides[0]
+            text_free = lambda c: all(c + down + m <= b0 or c - up - m >= b1 for b0, b1 in blocks[1:])
+            if room >= 2 * half_w:
+                c_lo, c_hi = lo_safe + up, hi_safe - down
+                anchor = min(max(z["body"][1] + up, c_lo), c_hi)
+                for c in sorted([c_lo + k * 0.005 * self.H for k in range(int((c_hi - c_lo) / (0.005 * self.H)) + 1)],
+                                key=lambda c: abs(c - anchor)):
+                    if text_free(c):
+                        self.how, self.x = "side", round(cx, 1)
+                        self._placed.append((t0, t1, c - up, c + down, region))
+                        return round(c / self.H, 4)
         # Nothing clear: the spot inside the safe band that overlaps the body and other text least.
         best, best_cost = default_y * self.H, float("inf")
         c = lo_safe + up
@@ -369,14 +664,15 @@ class Job:
             if cost < best_cost:
                 best, best_cost = c, cost
             c += 0.005 * self.H
-        self._failed.append({"t0": t0, "t1": t1, "up": up, "down": down, "label": label})
-        self._placed.append((t0, t1, best - up, best + down))
+        self.how = "fallback"
+        self._failed.append({"t0": t0, "t1": t1, "up": up, "down": down, "label": label, "region": region})
+        self._placed.append((t0, t1, best - up, best + down, region))
         return round(best / self.H, 4)
 
     def reserve(self, t0, t1, y, up, down):
         """Record text placed at a fixed y so auto-placed text keeps clear of it."""
         c = y * self.H
-        self.__dict__.setdefault("_placed", []).append((t0, t1, c - up, c + down))
+        self.__dict__.setdefault("_placed", []).append((t0, t1, c - up, c + down, None))
         self.__dict__.setdefault("_fixed", []).append((t0, t1, c - up, c + down))
 
     # ---- layers -----------------------------------------------------------------------------
@@ -391,6 +687,20 @@ class Job:
         model = self.model(os.environ.get("REEL_ENGINE_WHISPER_NAME", "ggml-small.en.bin"), "REEL_ENGINE_WHISPER_MODEL")
         timed = []
         for clip in self.clips:
+            if clip.get("type") == "split":         # captions only from the pane whose audio plays
+                p = clip["audio_pane"]
+                if p is None or p["spec"].get("muted"):
+                    continue
+                self.log(f"  transcribing {p['name']}…")
+                words = self.cached("words", p["src"], model.name, lambda: self.quiet(speech.transcribe, p["src"], model))
+                for g in (g for g in p["pieces"] if g["kind"] == "play"):
+                    s0 = clip["start"] + g["lstart"]
+                    for w in words:
+                        if g["a"] - 0.05 <= w["s"] < g["b"]:
+                            timed.append({"text": w["w"].strip(), "group": clip["index"], "group_end": clip["end"],
+                                          "t0": s0 + max(0.0, w["s"] - g["a"]),
+                                          "t1": min(s0 + g["dur"], s0 + (w["e"] - g["a"]))})
+                continue
             self.log(f"  transcribing clip {clip['index'] + 1}…")
             words = self.cached("words", clip["src"], model.name,
                                 lambda: self.quiet(speech.transcribe, clip["src"], model))
@@ -416,7 +726,7 @@ class Job:
         cy = float(cstyle.get("y", 0.6)) if cauto else float(opt.get("y", cstyle.get("y", 0.6)))
         self._caption_y = cy
         ovs = list(enumerate(self.overlay_list()))
-        if any(o.get("y") == "auto" for _, o in ovs) or cauto:
+        if any(o.get("y") == "auto" for _, o in ovs) or cauto or self.labels:
             lo_safe, hi_safe = self.safe_band()
             self.log(f"  text placement margins: top safe zone {lo_safe:.0f} px ({lo_safe / self.H:.1%}), bottom safe zone "
                      f"{self.H - hi_safe:.0f} px ({1 - hi_safe / self.H:.1%}), head margin {HEAD_MARGIN * self.H:.0f} px "
@@ -425,40 +735,63 @@ class Job:
         def layout():
             self._placed, self._fixed, self._failed, self.placements = [], [], [], []
             oy = {}
-            for k, ov in sorted(ovs, key=lambda kv: kv[1].get("y") == "auto"):   # fixed text first
+            fixed = [kv for kv in ovs if kv[1].get("y") != "auto"]
+            for k, ov in fixed:
+                style = self.brand.styles[ov.get("type", "headline")]
+                up, down = self.text.extent(ov.get("text", ""), style, float(ov.get("scale", 1)))
+                t0 = max(0.0, float(ov.get("start", 0)))
+                t1 = min(self.main_dur, float(ov.get("end", self.main_dur)))
+                self.reserve(t0, t1, float(style.get("y", 0.5) if ov.get("y") is None else ov["y"]), up, down)
+                oy[k] = ov.get("y")
+            if self.labels and not cauto:           # labels also keep clear of captions at a fixed height
+                for c in self.captions:
+                    up, down = self.text.extent(c["text"], cstyle)
+                    self._placed.append((c["start"], c["end"], cy * self.H - up, cy * self.H + down, "captions"))
+            for lb in self.labels:                  # split-pane labels: after fixed text, before auto text
+                up, down = self.text.extent(lb["text"], lb["style"], lb["scale"], lb["max_w"])
+                lb["y"] = self.place(up, down, lb["start"], lb["end"], None, label=f"pane label {lb['text']!r}",
+                                     region=lb["region"], half_w=lb["half_w"])
+                lb["how"], lb["x"] = self.how, self.x
+            for k, ov in [kv for kv in ovs if kv[1].get("y") == "auto"]:
                 style = self.brand.styles[ov.get("type", "headline")]
                 scale = float(ov.get("scale", 1))
                 t0 = max(0.0, float(ov.get("start", 0)))
                 t1 = min(self.main_dur, float(ov.get("end", self.main_dur)))
                 up, down = self.text.extent(ov.get("text", ""), style, scale)
-                y = ov.get("y")
-                if y == "auto":
-                    # (The slide-in's 48 px rise happens inside the head margin, so it isn't reserved.)
-                    y = self.place(up, down, t0, t1, float(style.get("y", 0.5)), label=repr(ov.get("text", "")))
-                    self.placements.append({"overlay": k, "text": ov.get("text", ""), "y": y})
-                else:
-                    self.reserve(t0, t1, float(style.get("y", 0.5) if y is None else y), up, down)
-                oy[k] = y
+                # (The slide-in's 48 px rise happens inside the head margin, so it isn't reserved.)
+                oy[k] = self.place(up, down, t0, t1, float(style.get("y", 0.5)), label=repr(ov.get("text", "")))
+                self.placements.append({"overlay": k, "text": ov.get("text", ""), "y": oy[k]})
             for c in self.captions:
                 c.pop("y", None)
                 if cauto:
                     up, down = self.text.extent(c["text"], cstyle)
                     c["y"] = self.place(up, down, c["start"], c["end"], cy, label=f"caption {c['text']!r}")
-            return oy, [(f["t0"], f["t1"], f["label"]) for f in self._failed]     # in placement order
+            rows = {}                               # labels side by side in one row line up at one height
+            for lb in (lb for lb in self.labels if lb["how"] == "band"):
+                box = self.clips[lb["clip"]]["panes"][lb["pane"]]["box"]
+                rows.setdefault((lb["clip"], box[1], lb["start"], lb["end"]), []).append(lb)
+            for row in rows.values():
+                y = min(lb["y"] for lb in row)
+                for lb in row:
+                    lb["y"] = y
+            for lb in self.labels:
+                self.placements.append({"label": lb["text"], "clip": lb["clip"] + 1, "pane": lb["pane"] + 1,
+                                        "start": lb["start"], "end": lb["end"], "y": lb["y"],
+                                        **({"x": round(lb["x"] / self.W, 4)} if lb["x"] is not None else {})})
+            return oy, [(f["t0"], f["t1"], f["label"], f["region"]) for f in self._failed]   # in placement order
 
         oy, failed = layout()
         given_up = set()
         while any(f not in given_up for f in failed):
             key = next(f for f in failed if f not in given_up)                   # first text that failed
-            t0, t1, label = key
-            clips = [c for c in self.clips if c.get("af") and c["af"]["cur"] > 1.0 and any(
-                g["clip"] == c["index"] and g["start"] < t1 and t0 < g["start"] + g["dur"] for g in self.segs)]
-            start = {c["index"]: (c["af"]["cur"], c["af"]["keep_feet"]) for c in clips}
+            t0, t1, label, region = key
+            clips = self.zoomables(t0, t1, region)
+            start = {id(c): (c["af"]["cur"], c["af"]["keep_feet"]) for c in clips}
             fixed = False
 
             def try_out(d):                         # zoom every clip under the text out by d
                 for c in clips:
-                    self.set_frame(c, max(1.0, start[c["index"]][0] - d), keep_feet=True)
+                    self.set_frame(c, max(1.0, start[id(c)][0] - d), keep_feet=True)
                 return layout()
 
             k = 0
@@ -478,7 +811,7 @@ class Job:
                             hi = mid
                     oy, failed = try_out(hi)
                     for c in clips:
-                        self.log(f"  clip {c['index'] + 1}: zoomed out {start[c['index']][0]:.3f}x -> "
+                        self.log(f"  {c.get('name') or 'clip %d' % (c['index'] + 1)}: zoomed out {start[id(c)][0]:.3f}x -> "
                                  f"{c['view']['zoom']:.3f}x so {label} ({t0:.1f}-{t1:.1f} s) has a clear band")
                     fixed = True
                     break
@@ -489,13 +822,26 @@ class Job:
                     self.log(f"  {label} ({t0:.1f}-{t1:.1f} s): zooming out to 1.0x still leaves no clear band; "
                              f"framing unchanged")
                     for c in clips:
-                        self.set_frame(c, *start[c["index"]])
+                        self.set_frame(c, *start[id(c)])
                     oy, failed = layout()
                 given_up.add(key)
         for f in self._failed:
             self.log(f"  WARNING: no free band for {f['label']} at {f['t0']:.1f}-{f['t1']:.1f} s; "
                      f"placed where it overlaps the body least")
         return oy
+
+    def zoomables(self, t0, t1, region=None):
+        """Auto-framed clips (and split panes) under text at [t0, t1] that can still zoom out.
+        A pane label zooms out its own pane, or every auto-framed pane of the split with match_scale."""
+        over = lambda c: any(g["clip"] == c["index"] and g["start"] < t1 and t0 < g["start"] + g["dur"]
+                             for g in self.segs)
+        out = [] if region else [c for c in self.clips if c.get("af") and c["af"]["cur"] > 1.0 and over(c)]
+        for c in self.clips:
+            if c.get("type") != "split" or not over(c) or (region and region[0] != c["index"]):
+                continue
+            panes = c["panes"] if not region or c["match_scale"] else [c["panes"][region[1]]]
+            out += [p for p in panes if p.get("af") and p["af"]["cur"] > 1.0]
+        return out
 
     def caption_frames(self, work):
         style = self.brand.caption_style
@@ -510,6 +856,9 @@ class Job:
         out = []
         model = None
         for clip in self.clips:
+            if clip.get("type") == "split":
+                out += self.split_pose_frames(clip, work)
+                continue
             if not clip["pose"] and not clip["spec"].get("knee_marker"):
                 continue
             same = [c for c in self.clips if c["src"] == clip["src"]]
@@ -532,6 +881,45 @@ class Job:
                     img.save(png, compress_level=1)
                     end = sg["start"] + (steps[k + 1] if k + 1 < len(steps) else sg["dur"])
                     out.append({"start": sg["start"] + dt, "end": end, "png": png})
+        return out
+
+    def split_pose_frames(self, clip, work):
+        """Pose lines for every pane, drawn in the pane's own box (clipped to it) at the frame's scale."""
+        panes = []
+        for p in clip["panes"]:
+            if not p["pose"] and not p["spec"].get("knee_marker"):
+                continue
+            data = self.source_pose(p["src"], p["in"], p["out"], why=" for pose lines")
+            _, _, pw, ph = p["box"]
+            rect, _ = frame_rect(p["view"], p["info"]["width"], p["info"]["height"], pw, ph)
+            opts = {k: p["spec"][k] for k in ("toe_offset", "toe_offset_left", "toe_offset_right", "toe_points")
+                    if p["spec"].get(k) is not None}
+            opts["knee_marker"] = p["spec"].get("knee_marker", False)
+            opts["px_scale"] = min(self.W, self.H) / 1080
+            panes.append((p, data, pose.at(data, p["in"]), rect, opts))
+        if not panes:
+            return []
+        sg = next(g for g in self.segs if g["clip"] == clip["index"])
+        steps = [i / pose.FPS for i in range(max(1, math.ceil(sg["dur"] * pose.FPS - 1e-6)))]
+        out, last, n = [], None, 0
+        for k, lt in enumerate(steps):
+            end = sg["start"] + (steps[k + 1] if k + 1 < len(steps) else sg["dur"])
+            times = tuple(round(self.pane_at(p, lt), 4) for p, *_ in panes)
+            if times == last:                       # every pane still frozen on the same frame
+                out[-1]["end"] = end
+                continue
+            img, drew = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0)), False
+            for (p, data, setup, rect, opts), st in zip(panes, times):
+                x0, y0, pw, ph = p["box"]
+                im = pose.frame(pose.at(data, st), setup, rect, p["pose"], self.brand, pw, ph, data, st, opts)
+                if im is not None:
+                    img.alpha_composite(im, (x0, y0)); drew = True
+            last = times if drew else None
+            if not drew:
+                continue
+            png = work / f"pose{clip['index']:02d}_{n:05d}.png"; n += 1
+            img.save(png, compress_level=1)
+            out.append({"start": sg["start"] + lt, "end": end, "png": png})
         return out
 
     def write_layer(self, work, name, frames):
@@ -587,8 +975,65 @@ class Job:
             si = inp("-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo")
             level(f"{si}:a", dur, 0, out)
 
+        def hexcol(c):
+            c = c.lstrip("#")
+            c = "".join(ch * 2 for ch in c) if len(c) == 3 else c[:6]
+            return f"0x{c.upper()}"
+
+        def piece(src, info, kind, a, dur, frame, grade, out):
+            if kind == "play":
+                vi = inp("-ss", f"{a:.3f}", "-t", f"{dur:.3f}", "-i", str(src))
+                graph.append(f"[{vi}:v]{frame},setsar=1,fps={FPS}{grade},format=yuv420p,setpts=PTS-STARTPTS[{out}]")
+            else:
+                at = min(a, max(0.0, info["duration"] - 0.15))
+                nf = max(1, round(dur * FPS))
+                vi = inp("-ss", f"{at:.3f}", "-t", "1", "-i", str(src))
+                graph.append(f"[{vi}:v]trim=end_frame=1,setpts=PTS-STARTPTS,{frame},setsar=1{grade},"
+                             f"loop=loop={nf - 1}:size=1:start=0,setpts=N/{FPS}/TB,format=yuv420p[{out}]")
+            return vi
+
+        def split(i, sg, clip):
+            total = sg["dur"]
+            graph.append(f"color=c={hexcol(clip['divider']['color'])}:s={W}x{H}:r={FPS}:d={total:.3f},"
+                         f"format=yuv420p,setsar=1[s{i}bg]")
+            cur = f"s{i}bg"
+            boxes = split_boxes(clip["layout"], 4, W, H, clip["divider"]["width"]) if clip["layout"] == "grid" else []
+            for k, (x0, y0, pw, ph) in enumerate(boxes[len(clip["panes"]):]):      # empty grid cell
+                graph.append(f"[{cur}]drawbox=x={x0}:y={y0}:w={pw}:h={ph}:t=fill:"
+                             f"color={hexcol(self.brand.colors.get('canvas', '#000000'))}[s{i}e{k}]")
+                cur = f"s{i}e{k}"
+            for j, p in enumerate(clip["panes"]):
+                x0, y0, pw, ph = p["box"]
+                _, frame = frame_rect(p["view"], p["info"]["width"], p["info"]["height"], pw, ph)
+                grade = color.ffmpeg_filter(p["color"])
+                labels, audio = [], []
+                for m, g in enumerate(p["pieces"]):
+                    vi = piece(p["src"], p["info"], g["kind"], g["a"], g["dur"], frame, grade, f"s{i}p{j}k{m}")
+                    labels.append(f"[s{i}p{j}k{m}]")
+                    if p is clip["audio_pane"]:
+                        lab = f"s{i}a{m}"
+                        vol = 0.0 if p["spec"].get("muted") else float(p["spec"].get("volume", 1))
+                        if g["kind"] == "play" and p["info"]["has_audio"]:
+                            level(f"{vi}:a", g["dur"], vol, lab)
+                        else:
+                            silence(g["dur"], lab)
+                        audio.append(f"[{lab}]")
+                graph.append(f"{''.join(labels)}concat=n={len(labels)}:v=1:a=0,"
+                             f"tpad=stop_mode=clone:stop_duration={total:.3f},trim=duration={total:.3f},"
+                             f"setpts=PTS-STARTPTS[s{i}p{j}]")
+                graph.append(f"[{cur}][s{i}p{j}]overlay=x={x0}:y={y0}:eof_action=pass[s{i}c{j}]")
+                cur = f"s{i}c{j}"
+                if audio:
+                    graph.append(f"{''.join(audio)}concat=n={len(audio)}:v=0:a=1,apad,atrim=0:{total:.3f}[a{i}]")
+            graph.append(f"[{cur}]trim=duration={total:.3f},setpts=PTS-STARTPTS,format=yuv420p[v{i}]")
+            if clip["audio_pane"] is None:
+                silence(total, f"a{i}")
+
         for i, sg in enumerate(self.segs):
             clip = self.clips[sg["clip"]]
+            if sg["kind"] == "split":
+                split(i, sg, clip)
+                continue
             c, info = clip["spec"], clip["info"]
             _, frame = frame_rect(clip["view"], info["width"], info["height"], W, H)
             grade = color.ffmpeg_filter(clip["color"])
@@ -706,6 +1151,12 @@ class Job:
                 png = work / f"ov{k:03d}.png"
                 self.text.png(png, ov.get("text", ""), style, oy[k], float(ov.get("scale", 1)))
                 ovs.append((ov, png))
+            for k, lb in enumerate(self.labels):      # split-pane labels, centred in their pane
+                x0, _, pw, _ = self.clips[lb["clip"]]["panes"][lb["pane"]]["box"]
+                png = work / f"label{k:03d}.png"
+                self.text.png(png, lb["text"], lb["style"], lb["y"], lb["scale"],
+                              lb["x"] if lb["x"] is not None else x0 + pw / 2, lb["max_w"])
+                ovs.append(({"start": lb["start"], "end": lb["end"], "anim": "slide"}, png))
             cf = self.caption_frames(work)
             if cf:
                 layers.append((self.write_layer(work, "captions", cf), "over"))
@@ -713,7 +1164,8 @@ class Job:
             args, total = self.command(work, layers, ovs)
             if dry_run:
                 print(json.dumps({"segments": self.segs, "captions": getattr(self, "captions", []),
-                                  "framing": [{"clip": c["index"] + 1, **{k: c["view"].get(k) for k in
+                                  "framing": [self.split_framing(c) if c.get("type") == "split" else
+                                              {"clip": c["index"] + 1, **{k: c["view"].get(k) for k in
                                                ("fit", "zoom", "focus_x", "focus_y")}} for c in self.clips],
                                   "placements": self.placements,
                                   "duration": round(total, 3), "ffmpeg": [media.ffmpeg(), *args]},
