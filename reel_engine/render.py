@@ -27,6 +27,9 @@ from .text import TextRenderer
 FPS = 30
 HEAD_MARGIN = 0.03     # clear space between auto-placed text and the top of the head (fraction of height)
 TEXT_GAP = 0.015       # space between two pieces of text, and between text and the feet (fraction of height)
+CAPTION_LIMIT = 0.8    # vertical frames: an auto caption's bottom edge never goes below 80 % of the height
+CAPTION_FALLBACK = 0.7 # auto caption with no free band and no face found: centre at 70 % of the height
+CHIN_BELOW_NOSE = 0.55 # chin estimate: this many ear-widths below the nose (front view)
 SIZES = {"vertical": (1080, 1920), "9:16": (1080, 1920), "square": (1080, 1080), "1:1": (1080, 1080),
          "portrait": (1080, 1350), "4:5": (1080, 1350), "landscape": (1920, 1080), "16:9": (1920, 1080)}
 
@@ -802,13 +805,18 @@ class Job:
             return None
         return {"body": body, "face": face}
 
-    def place(self, up, down, t0, t1, default_y, label="text", region=None, half_w=None):
+    def place(self, up, down, t0, t1, default_y, label="text", region=None, half_w=None, caption=False):
         """Centre y (0..1) for a text block reaching `up`/`down` px from its centre, in the free band
         above the head, else below the feet. The whole body (head top plus a margin, to the feet,
         arms and hands included) is occupied; so are the safe zones and other text on screen.
-        No fit: recorded as failed (plan_text may zoom out) and placed at least overlap."""
+        No fit: recorded as failed (plan_text may zoom out) and placed at least overlap, or for a
+        caption, at one steady spot just below the chin. In a vertical frame a caption's bottom edge
+        never goes below CAPTION_LIMIT."""
         lo_safe, hi_safe = self.safe_band()
         m = TEXT_GAP * self.H
+        if caption and self.H / self.W >= 1.5:
+            hi_safe = min(hi_safe, CAPTION_LIMIT * self.H)
+            default_y = min(default_y, (hi_safe - down) / self.H)
         self.how, self.x = "band", None
         if region:                                  # a split pane's label: stays inside that pane
             _, y0, _, ph = self.clips[region[0]]["panes"][region[1]]["box"]
@@ -857,6 +865,8 @@ class Job:
                         self.how, self.x = "side", round(cx, 1)
                         self._placed.append((t0, t1, c - up, c + down, region))
                         return round(c / self.H, 4)
+        if caption:
+            return self.below_chin(up, down, t0, t1, blocks[1:], lo_safe, hi_safe, label)
         # Nothing clear: the spot inside the safe band that overlaps the body and other text least.
         best, best_cost = default_y * self.H, float("inf")
         c = lo_safe + up
@@ -873,6 +883,69 @@ class Job:
         self._failed.append({"t0": t0, "t1": t1, "up": up, "down": down, "label": label, "region": region})
         self._placed.append((t0, t1, best - up, best + down, region))
         return round(best / self.H, 4)
+
+    def below_chin(self, up, down, t0, t1, texts, lo, hi, label):
+        """Fallback for an auto caption with no free band: its top edge just below the chin (one steady
+        height per clip), or centred at CAPTION_FALLBACK with no face; nudged off other text if it can be."""
+        chin = self.chin(t0, t1)
+        m = TEXT_GAP * self.H
+        c_lo, c_hi = lo + up, hi - down
+        want = chin + m + up if chin is not None else CAPTION_FALLBACK * self.H
+        want = min(max(want, c_lo), c_hi)
+        step = 0.005 * self.H
+        spots = [want] + sorted((c for k in range(1, 400) for c in (want + k * step, want - k * step)
+                                 if c_lo <= c <= c_hi), key=lambda c: (abs(c - want), c < want))
+        clear = lambda c: all(c + down + m <= b0 or c - up - m >= b1 for b0, b1 in texts)
+        c = next((c for c in spots if clear(c)), want)
+        self.how = "fallback"
+        self._failed.append({"t0": t0, "t1": t1, "up": up, "down": down, "label": label, "region": None,
+                             "spot": f"just below the chin (y {c / self.H:.3f})" if chin is not None
+                             else f"at y {c / self.H:.3f} (no face found)"})
+        self._placed.append((t0, t1, c - up, c + down, None))
+        return round(c / self.H, 4)
+
+    def chin(self, t0, t1):
+        """Chin height (output px) for the clip under [t0, t1]: the median over that whole clip, so
+        fallback captions stay at one height. During a split, the chin of the pane with the audio."""
+        mid = (t0 + t1) / 2
+        sg = next((g for g in self.segs if g["start"] <= mid < g["start"] + g["dur"]), None)
+        if not sg:
+            return None
+        clip = self.clips[sg["clip"]]
+        if clip.get("type") == "split":
+            c, (x0, y0, W, H) = clip["audio_pane"], (clip["audio_pane"] or {}).get("box", (0, 0, 0, 0))
+            if c is None:
+                return None
+        else:
+            c, (x0, y0, W, H) = clip, (0, 0, self.W, self.H)
+        key = (id(c), tuple(sorted((k, str(v)) for k, v in c["view"].items())))
+        memo = self.__dict__.setdefault("_chin_memo", {})
+        if key in memo:
+            return memo[key]
+        data = self.pane_pose(c, " for caption placement") if c.get("box") else \
+            self.clip_pose(c, required=False, why=" for caption placement")
+        ys = []
+        if data:
+            sw, sh = c["info"]["width"], c["info"]["height"]
+            (_, dy, _, dh), _ = frame_rect(c["view"], sw, sh, W, H)
+            if c.get("box"):
+                times = [c["in"] + k * 0.2 for k in range(int((c["out"] - c["in"]) / 0.2) + 1)]
+            else:
+                times = [g["a"] + k * 0.2 for g in self.segs if g["clip"] == clip["index"] and g["kind"] == "play"
+                         for k in range(int(g["dur"] / 0.2) + 1)]
+            for t in times:
+                lm = pose.at(data, t)
+                vis = {k: v for k, v in (lm or {}).items() if v[2] > 0.5}
+                if all(k in vis for k in ("nose", "lEar", "rEar")):
+                    # front view: the chin sits about 0.55 ear-widths below the nose
+                    y = vis["nose"][1] + CHIN_BELOW_NOSE * abs(vis["lEar"][0] - vis["rEar"][0]) * sw / sh
+                else:
+                    bb = pose.body_box(lm, aspect=sw / sh)
+                    y = bb["face"][3] if bb and bb.get("face") else None
+                if y is not None:
+                    ys.append(y0 + dy + y * dh)
+        memo[key] = statistics.median(ys) if ys else None
+        return memo[key]
 
     def reserve(self, t0, t1, y, up, down):
         """Record text placed at a fixed y so auto-placed text keeps clear of it."""
@@ -970,7 +1043,8 @@ class Job:
                 c.pop("y", None)
                 if cauto:
                     up, down = self.text.extent(c["text"], cstyle)
-                    c["y"] = self.place(up, down, c["start"], c["end"], cy, label=f"caption {c['text']!r}")
+                    c["y"] = self.place(up, down, c["start"], c["end"], cy, label=f"caption {c['text']!r}",
+                                        caption=True)
             rows = {}                               # labels side by side in one row line up at one height
             for lb in (lb for lb in self.labels if lb["how"] == "band"):
                 box = self.clips[lb["clip"]]["panes"][lb["pane"]]["box"]
@@ -1032,7 +1106,7 @@ class Job:
                 given_up.add(key)
         for f in self._failed:
             self.log(f"  WARNING: no free band for {f['label']} at {f['t0']:.1f}-{f['t1']:.1f} s; "
-                     f"placed where it overlaps the body least")
+                     f"placed {f.get('spot') or 'where it overlaps the body least'}")
         return oy
 
     def zoomables(self, t0, t1, region=None):

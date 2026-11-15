@@ -300,7 +300,16 @@ bodies come out smaller than side by side. Side by side is the better layout for
   - The zoom it settles on is logged, for example `clip 1: zoomed out 2.146x -> 2.097x so 'Knee over the *big toe*' (1.5-4.5 s) has a clear band`.
   - If even 1.0× doesn't help, the clip's framing is left unchanged and the next fallback applies.
   - Text that already fits above the head or below the feet never changes the framing.
-- **Fallbacks:** if nothing is clear even after zooming out, it takes the spot with the least overlap and logs
+- **Captions never sit in the bottom 20%** of a vertical frame: with `"y": "auto"`, a caption's bottom edge stays
+  at or above 80% of the height. The app safe zone (21.9%) already keeps them higher than that.
+- **Caption fallback:** a caption with no free band, even after zooming out, goes **just below the chin**. Its top
+  edge sits 1.5% under the chin, at one steady height for the whole clip, so captions don't jump around. On a
+  talking head that's about 0.7 of the frame height. The chin is the median over the clip, estimated as 0.55
+  ear-widths below the nose (front view). With no face found, captions are centred at 0.7. If another text is in
+  the way, the caption moves to the nearest clear height. It's logged as
+  `WARNING: no free band for caption '...' at 1.4-2.5 s; placed just below the chin (y 0.577)`. During a split, the
+  chin comes from the pane whose audio plays.
+- **Fallbacks (other text):** if nothing is clear even after zooming out, it takes the spot with the least overlap and logs
   a warning. Covering the face or other text counts 10 times as bad as covering the rest of the body, so text
   ends up on the body below the face rather than stacked on other text. With no pose data (no body, or no pose model)
   it uses the style's default y.
@@ -405,5 +414,5 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.4.0** adds `auto_correct` (level tilted footage, centre the person,
-spot sideways pictures).
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.4.1**: `"y": "auto"` captions with no free band go just below the chin,
+never into the bottom 20% of a vertical frame.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.1
+
+- `"y": "auto"` captions never sit in the bottom 20% of a vertical frame (bottom edge at or above 80% of the height).
+- When an auto caption finds no free band, it goes just below the chin (top edge 1.5% under it), at one steady height
+  per clip, instead of the least-overlap spot, which jumped between chunks. The chin is estimated from the nose and
+  ears; with no face found, captions are centred at 0.7 of the height.
+- **Compatibility:** only auto captions that had no free band move. Everything else renders exactly as in 1.4.0.
+  Of the test specs, only `wide.json` changed: two captions moved from 0.51 and 0.74 to 0.42 (below the chin).
+
 ## 1.4.0
 
 - **`auto_correct`** (spec-wide default, or per clip / split pane; off by default):
