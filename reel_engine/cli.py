@@ -1,6 +1,7 @@
 """reel-engine command line.
 
   reel-engine render INPUT.mp4 SPEC.json -o OUT.mp4 [--assets DIR]
+  reel-engine cover [INPUT.mp4] SPEC.json -o COVER.jpg   # only the cover image (see "cover" in the spec)
   reel-engine transcribe INPUT.mp4                # word timings as JSON (for writing overlays)
   reel-engine reps INPUT.mov [--in S --out S]     # bottom of each squat rep as JSON (for freezes)
   reel-engine doctor                              # check ffmpeg, encoders, models, fonts
@@ -25,6 +26,15 @@ def cmd_render(a):
     job = Job(spec, a.input, a.output, a.assets, spec_dir=spec_path.parent, cache=a.cache,
               log=(lambda *x: None) if a.quiet else (lambda *x: print(*x, file=sys.stderr, flush=True)))
     job.run(keep_work=a.keep_work, dry_run=a.dry_run)
+
+
+def cmd_cover(a):
+    from .render import Job
+    spec_path = Path(a.spec)
+    spec = json.loads(spec_path.read_text())
+    job = Job(spec, a.input, a.output, a.assets, spec_dir=spec_path.parent, cache=a.cache,
+              log=(lambda *x: None) if a.quiet else (lambda *x: print(*x, file=sys.stderr, flush=True)))
+    job.run(keep_work=a.keep_work, dry_run=a.dry_run, cover_only=True, cover_out=a.output)
 
 
 def cmd_transcribe(a):
@@ -101,6 +111,16 @@ def main(argv=None):
     r.add_argument("--dry-run", action="store_true", help="print the timeline and ffmpeg command, don't render")
     r.add_argument("-q", "--quiet", action="store_true")
     r.set_defaults(fn=cmd_render)
+    c = sub.add_parser("cover", help="make only the cover image (spec \"cover\" settings; frame from the reel by default)")
+    c.add_argument("input", nargs="?", help="video file (clips without a 'source' use this)")
+    c.add_argument("spec", help="JSON spec file")
+    c.add_argument("-o", "--output", required=True, help="cover image (.jpg or .png)")
+    c.add_argument("--assets", default=default_assets())
+    c.add_argument("--cache", help="cache folder for transcripts and pose data")
+    c.add_argument("--keep-work", action="store_true")
+    c.add_argument("--dry-run", action="store_true", help="print the cover plan, don't make it")
+    c.add_argument("-q", "--quiet", action="store_true")
+    c.set_defaults(fn=cmd_cover)
     t = sub.add_parser("transcribe", help="print word timings as JSON")
     t.add_argument("input")
     t.add_argument("--assets", default=default_assets())
@@ -116,7 +136,7 @@ def main(argv=None):
     d.add_argument("--assets", default=default_assets())
     d.set_defaults(fn=cmd_doctor)
     a = p.parse_args(argv)
-    if a.cmd == "render" and a.input and a.input.endswith(".json") and a.spec and not a.spec.endswith(".json"):
+    if a.cmd in ("render", "cover") and a.input and a.input.endswith(".json") and a.spec and not a.spec.endswith(".json"):
         a.input, a.spec = a.spec, a.input
     try:
         a.fn(a)

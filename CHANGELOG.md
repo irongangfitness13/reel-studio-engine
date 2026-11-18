@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0
+
+- **Cover images** for reels / shorts, only when asked for: `"cover"` in a render spec writes `<name>.cover.jpg` next to
+  the video, and `reel-engine cover SPEC.json -o cover.jpg` makes only the cover.
+  - From a frame of the reel (`"at"`: seconds or `"auto"`: the freeze, else the sharpest full-body frame, preferring a
+    rep's bottom), from the brand logo (on the canvas colour or a blurred frame), or from your own still image.
+  - Optional title and subtitle in the brand's styles, inside the 3:4 profile-grid crop, above the head (frame covers
+    zoom auto-framed clips and split panes out to make room, and keep clear of pane labels), else 90% / 80% size, else
+    below the chin or feet. The cover is planned in its own pass, so the video's framing never changes.
+  - Choose what of the reel shows (`"show"`: pose lines, pane labels, overlays, captions); `"logo": true` adds a
+    corner logo. JPEG or PNG.
+- **Compatibility:** specs without `"cover"` render exactly as in 1.4.2 (identical dry runs for 7 test specs, and
+  byte-identical MP4s for the compat and split specs) and write no cover.
+
 ## 1.4.2
 
 - `"y": "auto"` captions use **one steady height per clip** instead of moving caption by caption. Above the head if

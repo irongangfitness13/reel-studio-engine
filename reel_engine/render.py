@@ -18,9 +18,10 @@ import tempfile
 from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
-from . import color, deadtime, geometry, media, pose, reps, speech
+from . import color, cover, deadtime, geometry, media, pose, reps, speech
 from .brand import Brand
 from .text import TextRenderer
 
@@ -672,6 +673,264 @@ class Job:
                                "applied": c.get("fixes", {}),
                                "effective_zoom": round(dw / (sw * max(W / sw, H / sh)), 3)}}
 
+    # ---- cover image ----------------------------------------------------------------------------
+    COVER_SHOW = ("lines", "labels", "overlays", "captions")
+
+    def cover_opts(self, cover_only=False):
+        """The spec's "cover" settings, checked and filled in; None when the spec asks for no cover."""
+        cv = self.spec.get("cover")
+        if cv is None or cv is False:
+            if not cover_only:
+                return None
+            cv = {}
+        if cv is True:
+            cv = {}
+        if not isinstance(cv, dict):
+            raise SpecError('cover must be true or an object like {"from": "frame", "title": "..."}')
+        cv = dict(cv)
+        src = cv.setdefault("from", "image" if cv.get("image") else "frame")
+        if src not in ("frame", "logo", "image"):
+            raise SpecError('cover "from" must be "frame", "logo" or "image"')
+        if src == "image" and not cv.get("image"):
+            raise SpecError('cover "from": "image" needs "image": "path/to/still.jpg"')
+        if src == "logo" and not self.brand.get("logo"):
+            raise SpecError("cover from the logo: the brand has no logo")
+        at = cv.setdefault("at", "auto")
+        if at != "auto" and (not isinstance(at, (int, float)) or isinstance(at, bool) or at < 0):
+            raise SpecError('cover "at" must be "auto" or seconds on the finished timeline')
+        show = cv.setdefault("show", ["lines", "labels"])
+        if not isinstance(show, list) or set(show) - set(self.COVER_SHOW):
+            raise SpecError(f'cover "show" is a list of: {", ".join(self.COVER_SHOW)}')
+        ty = cv.setdefault("title_y", "auto")
+        if ty != "auto" and (not isinstance(ty, (int, float)) or isinstance(ty, bool) or not 0 <= ty <= 1):
+            raise SpecError('cover "title_y" must be "auto" or 0..1')
+        for k, d in (("title_style", "title"), ("subtitle_style", "header")):
+            if cv.setdefault(k, d) not in self.brand.styles:
+                raise SpecError(f"cover {k} {cv[k]!r}: brand has {', '.join(self.brand.styles)}")
+        if cv.setdefault("background", "canvas") not in ("canvas", "frame"):
+            raise SpecError('cover "background" (logo covers) must be "canvas" or "frame"')
+        return cv
+
+    def cover_path(self, cv, explicit=None):
+        if explicit:
+            return Path(explicit)
+        if cv.get("output"):
+            p = Path(cv["output"])
+            return p if p.is_absolute() else self.out.parent / p
+        return self.out.with_name(self.out.stem + ".cover.jpg")
+
+    def cover_time(self, cv):
+        """The moment on the finished timeline the cover is taken from: "at", else the first freeze
+        (just after any pane labels have slid in), else the best frame: sharp, the whole body visible,
+        preferring the bottom of a rep."""
+        if cv["at"] != "auto":
+            return min(float(cv["at"]), max(0.0, self.main_dur - 0.05))
+        for g in self.segs:
+            if g["kind"] == "freeze":
+                return round(g["start"] + min(0.3, g["dur"] / 2), 3)
+            if g["kind"] == "split":
+                p = self.clips[g["clip"]]["panes"][0]
+                f = next((x for x in p["pieces"] if x["kind"] == "freeze"), None)
+                return round(g["start"] + (f["lstart"] + min(0.3, f["dur"] / 2) if f else g["dur"] / 2), 3)
+        cand = []
+        for g in (g for g in self.segs if g["kind"] == "play"):
+            n = max(1, min(12, int(g["dur"] / 0.5)))
+            cand += [(g, g["start"] + g["dur"] * (k + 0.5) / n, 1.0) for k in range(n)]
+        cand = cand[:: max(1, len(cand) // 30)]
+        for clip in (c for c in self.clips if c.get("type") != "split"):    # rep bottoms score higher
+            data = self.clip_pose(clip, required=False, why=" for the cover")
+            for r in (reps.find_reps(data, clip["in"], clip["out"]) if data else []):
+                for g in (g for g in self.segs if g["clip"] == clip["index"] and g["kind"] == "play"):
+                    if g["a"] <= r["bottom"] + 0.1 < g["b"]:
+                        cand.append((g, g["start"] + r["bottom"] + 0.1 - g["a"], 1.3))
+        best, best_score = (cand[0][1] if cand else 0.0), -1.0
+        for g, t, bonus in cand:
+            clip = self.clips[g["clip"]]
+            src_t = g["a"] + (t - g["start"])
+            rgb = geometry.grab(clip["src"], src_t, 360, clip.get("turn", 0))
+            if rgb is None:
+                continue
+            lm = pose.at(self.clip_pose(clip, required=False, why=" for the cover"), src_t) or {}
+            vis = [lm[k][2] for k in ("nose", "lShoulder", "rShoulder", "lHip", "rHip", "lKnee", "rKnee",
+                                      "lAnkle", "rAnkle") if k in lm]
+            sc = bonus * cover.score(sum(vis) / 9 if vis else 0.0, cover.sharpness(rgb))
+            if sc > best_score:
+                best, best_score = t, sc
+        return round(best, 3)
+
+    def cover_person(self, t):
+        """Head top, chin and feet (output px) of the person on screen at timeline time t."""
+        sg = next((g for g in self.segs if g["start"] <= t < g["start"] + g["dur"]), None)
+        if not sg:
+            return None
+        clip = self.clips[sg["clip"]]
+        parts = clip["panes"] if clip.get("type") == "split" else [clip]
+        found = []
+        for c in parts:
+            if c.get("box"):
+                lt = t - sg["start"]
+                data, src_t, (x0, y0, W, H) = self.pane_pose(c, " for the cover"), self.pane_at(c, lt), c["box"]
+            else:
+                data = self.clip_pose(c, required=False, why=" for the cover")
+                src_t, (x0, y0, W, H) = sg["a"] + ((t - sg["start"]) if sg["kind"] == "play" else 0), (0, 0, self.W, self.H)
+            sw, sh = c["info"]["width"], c["info"]["height"]
+            pl = cover.person_lines(pose.at(data, src_t) if data else None, sw / sh)
+            if pl:
+                (_, dy, _, dh), _ = frame_rect(c["view"], sw, sh, W, H)
+                py = lambda v: None if v is None else y0 + dy + v * dh
+                found.append({k: py(v) for k, v in pl.items()})
+        if not found:
+            return None
+        return {"head": min(f["head"] for f in found), "feet": max(f["feet"] for f in found),
+                "chin": found[0]["chin"] if len(found) == 1 else None}
+
+    def plan_cover_text(self, cv):
+        """Plan the video's text plus the cover's title and subtitle as auto text at the cover moment, so
+        they go above the head (clear of pane labels), and auto-framed clips and panes zoom out to make
+        room. Tries the title at 100 %, 90 % and 80 % size. Sets self._cover_planned (or None)."""
+        t, items = self._cover_t, self.cover_text(cv)
+        self._cover_ovs, self._cover_planned = [], None
+        if not items or cv["title_y"] != "auto":
+            return self.plan_text()
+        t0, t1 = max(0.0, t - 0.02), min(self.main_dur, t + 0.02)
+        for sc in (1.0, 0.9, 0.8):
+            # nearest the head first: the subtitle, then the title above it
+            self._cover_ovs = [{"type": cv[f"{key}_style"], "text": text, "y": "auto", "start": t0, "end": t1,
+                                "scale": scale * sc, "anim": "cut", "_cover": True}
+                               for key, (text, style, scale, *_) in reversed(list(zip(
+                                   [k for k in ("title", "subtitle") if cv.get(k)], items)))]
+            self._trial = True                      # a size that doesn't fit isn't worth a warning
+            oy = self.plan_text()
+            self._trial = False
+            mine = {repr(o["text"]) for o in self._cover_ovs}
+            if not any(f["label"] in mine for f in self._failed):
+                n = len(self.overlay_list())
+                ys = {o["text"]: oy[n - len(self._cover_ovs) + i] for i, o in enumerate(self._cover_ovs)}
+                self._cover_planned = [(text, style, scale * sc, ys[text]) for text, style, scale, *_ in items]
+                return oy
+        self._cover_ovs = []                        # no clear band: the cover places its text itself
+        return self.plan_text()
+
+    def cover_text(self, cv, sc=1.0):
+        items = []
+        for key in ("title", "subtitle"):
+            if cv.get(key):
+                style = self.brand.styles[cv[f"{key}_style"]]
+                scale = float(cv.get(f"{key}_scale", 1)) * sc
+                up, down = self.text.extent(str(cv[key]), style, scale)
+                items.append((str(cv[key]), style, scale, up, down))
+        return items
+
+    def cover_plan(self, cv, t, path):
+        plan = {k: cv[k] for k in ("from", "title", "subtitle", "title_y") if cv.get(k) is not None}
+        if cv["from"] == "frame" or cv.get("background") == "frame":
+            plan["at"] = t
+        if cv["from"] == "frame":
+            plan["show"] = cv["show"]
+        if cv["from"] == "image":
+            plan["image"] = str(self.spec_dir / cv["image"])
+        plan["output"] = str(path)
+        return plan
+
+    def still(self, work, named, ovs, show, t):
+        """One frame of the finished timeline at t with only the layers in `show`, as an RGBA image."""
+        png = work / f"cover_{t:.3f}.png"
+        layers = [named[k] for k in ("lines", "captions") if k in show and k in named]
+        sel = [o for o in ovs if ("labels" if o[0].get("_label") else "overlays") in show]
+        args, _ = self.command(work, layers, sel, still=(t, png))
+        proc = subprocess.run([media.ffmpeg(), *args], capture_output=True, text=True)
+        if proc.returncode != 0 or not png.exists():
+            raise RuntimeError("ffmpeg failed making the cover frame:\n" + "\n".join(proc.stderr.strip().splitlines()[-10:]))
+        return Image.open(png).convert("RGBA")
+
+    def make_cover(self, work, named, ovs, cv, t, path):
+        W, H = self.W, self.H
+        items, person, under = self.cover_text(cv), None, None
+        if cv["from"] == "frame":
+            img = self.still(work, named, ovs, cv["show"], t)
+            person = self.cover_person(t)
+            what = f"frame at {t:.2f} s"
+            planned = getattr(self, "_cover_planned", None)
+            if planned:                               # placed above the head by the text planner
+                for text, style, scale, y in planned:
+                    self.text.draw(img, text, style, y, scale)
+                return self.finish_cover(img, cv, [], person, None, what + "; text above the head", path)
+        else:
+            img = self.cover_base(cv, work, named, ovs, t)
+            person = getattr(self, "_still_person", None)
+            what = "logo" if cv["from"] == "logo" else f"image {cv['image']}"
+        if cv["from"] == "logo":
+            under = self.place_logo(img, bool(items))
+        return self.finish_cover(img, cv, items, person, under, what, path)
+
+    def cover_base(self, cv, work=None, named=None, ovs=None, t=None):
+        W, H = self.W, self.H
+        if cv["from"] == "image":
+            p = Path(cv["image"])
+            p = p if p.is_absolute() else self.spec_dir / p
+            if not p.exists():
+                raise FileNotFoundError(f"cover image not found: {p}")
+            img = cover.fill(Image.open(p), W, H, float(cv.get("focus_x", 0.5)), float(cv.get("focus_y", 0.5)))
+            self._still_person = None
+            model = self.pose_model(required=False)
+            if model:
+                lm = self.quiet(cover.still_pose, np.asarray(img), model)
+                pl = cover.person_lines(lm, W / H)
+                self._still_person = {k: None if v is None else v * H for k, v in pl.items()} if pl else None
+            return img.convert("RGBA")
+        if cv.get("background") == "frame":           # logo over a blurred, darkened frame of the reel
+            return cover.backdrop(self.still(work, named, ovs, [], t)).convert("RGBA")
+        return Image.new("RGBA", (W, H), self.text.color(self.brand.colors.get("canvas", "#000000")))
+
+    def place_logo(self, img, with_text):
+        """Draw the logo centred (higher up when a title follows); returns its bottom edge (px)."""
+        W, H = img.size
+        lo, hi = cover.text_zone(W, H)
+        logo = cover.logo_image(self.brand)
+        w = min(0.62 * W, (0.42 if with_text else 0.6) * (hi - lo) * logo.width / logo.height)
+        logo = logo.resize((round(w), round(w * logo.height / logo.width)), Image.LANCZOS)
+        cy = lo + (hi - lo) * (0.36 if with_text else 0.5)
+        y = round(cy - logo.height / 2)
+        img.alpha_composite(logo, (round((W - logo.width) / 2), y))
+        return y + logo.height
+
+    def finish_cover(self, img, cv, items, person, under, what, path):
+        W, H = img.size
+        how = ""
+        if items:
+            fixed = None if cv["title_y"] == "auto" else float(cv["title_y"])
+            heights = lambda its: [u + d for *_, u, d in its]
+            top, how = cover.place_stack(heights(items), W, H, person, fixed, under)
+            if how in ("below the chin", "below the feet") or how.startswith("top of the safe area"):
+                for sc in (0.9, 0.8):               # a smaller title above the head beats a full one below
+                    smaller = self.cover_text(cv, sc)
+                    t2, h2 = cover.place_stack(heights(smaller), W, H, person, fixed, under)
+                    if h2 == "above the head":
+                        items, top, how = smaller, t2, f"above the head (at {round(sc * 100)}% size)"
+                        break
+            cover.draw_stack(img, self.text, items, top)
+            how = f"; text {how}"
+            if how.startswith("; text top of the safe area"):
+                self.log("  WARNING cover: no clear space for the title; it overlaps the person "
+                         '(set "title_y", or pick another frame with "at")')
+        if cv.get("logo") and cv["from"] != "logo" and self.brand.get("logo"):
+            cover.badge(img, self.brand, self.text.s)
+        cover.save(img, Path(path), int(cv.get("quality", 92)))
+        self.log(f"  cover: {what}{how} -> {path}")
+        return Path(path)
+
+    def cover_without_video(self, cv, cover_out, dry_run):
+        """`reel-engine cover` for a logo or still-image cover: no timeline, no video work."""
+        path = self.cover_path(cv, cover_out)
+        if dry_run:
+            print(json.dumps({"cover": self.cover_plan(cv, None, path)}, indent=2, default=str))
+            return None
+        img = self.cover_base(cv)
+        items = self.cover_text(cv)
+        under = self.place_logo(img, bool(items)) if cv["from"] == "logo" else None
+        what = "logo" if cv["from"] == "logo" else f"image {cv['image']}"
+        return self.finish_cover(img, cv, items, getattr(self, "_still_person", None), under, what, path)
+
     def split_framing(self, clip):
         """Dry-run detail: each pane's box, zoom, focus, visible source crop and freeze alignment."""
         out = []
@@ -759,7 +1018,10 @@ class Job:
     # ---- text placement ---------------------------------------------------------------------
     def safe_band(self):
         """Vertical area text may use: below the app's top bar and above its bottom caption block
-        (same zones as Reel Studio's preview: 210 px top / 420 px bottom of 1920)."""
+        (same zones as Reel Studio's preview: 210 px top / 420 px bottom of 1920). While a cover is planned,
+        the cover's own zone (also inside the profile grid's 3:4 crop)."""
+        if getattr(self, "_cover_mode", False):
+            return cover.text_zone(self.W, self.H)
         if self.H / self.W >= 1.5:
             return 210 / 1920 * self.H, self.H - 420 / 1920 * self.H
         return 0.06 * self.H, self.H - 0.10 * self.H
@@ -1142,7 +1404,7 @@ class Job:
                         self.set_frame(c, *start[id(c)])
                     oy, failed = layout()
                 given_up.add(key)
-        for f in self._failed:
+        for f in ([] if getattr(self, "_trial", False) else self._failed):
             if f.get("spot"):
                 self.log(f"  WARNING: no free band above the head for {f['label']} at {f['t0']:.1f}-{f['t1']:.1f} s; "
                          f"placed {f['spot']}")
@@ -1276,13 +1538,16 @@ class Job:
             ovs.append({"type": self.brand.get("plan", {}).get("headerStyle", "header"), "anim": "cut",
                         "start": 0, "end": self.main_dur, **h})
         ovs += self.spec.get("overlays", [])
+        ovs += getattr(self, "_cover_ovs", [])          # cover text being planned (cover-only runs)
         for o in ovs:
             if o.get("type", "headline") not in self.brand.styles:
                 raise SpecError(f"overlay type {o.get('type')!r}: brand has {', '.join(self.brand.styles)}")
         return ovs
 
     # ---- ffmpeg -----------------------------------------------------------------------------
-    def command(self, work, layers, overlay_pngs):
+    def command(self, work, layers, overlay_pngs, still=None):
+        """The ffmpeg command for the reel; still=(t, path): one frame of the timeline at t instead
+        (no end card, no watermark, no audio), for a cover."""
         args = ["-y", "-hide_banner", "-nostats", "-progress", "pipe:1"]
         graph, n = [], 0
         W, H = self.W, self.H
@@ -1417,7 +1682,7 @@ class Job:
         add_layers("over")
 
         wm = self.brand.watermark
-        if self.spec.get("watermark", wm.get("enabled", False)) and self.brand.get("logo"):
+        if self.spec.get("watermark", wm.get("enabled", False)) and self.brand.get("logo") and still is None:
             li = inp("-loop", "1", "-framerate", str(FPS), "-i", str(self.brand.asset("logo")))
             s = self.text.s
             width, margin = round(int(wm.get("width", 150)) * s), round(int(wm.get("margin", 48)) * s)
@@ -1429,7 +1694,7 @@ class Job:
             cur = "wm"
 
         total = self.main_dur
-        if self.spec.get("endcard", True) and self.brand.get("endcard"):
+        if self.spec.get("endcard", True) and self.brand.get("endcard") and still is None:
             card = self.brand.asset("endcard")
             info = media.probe(card)
             same_shape = abs(info["width"] / info["height"] - W / H) < 0.02
@@ -1445,6 +1710,10 @@ class Job:
         else:
             graph.append(f"[{cur}]null[vout]")
             graph.append("[amain]anull[araw]")
+        if still is not None:
+            graph.append("[araw]anullsink")
+            return args + ["-filter_complex", ";".join(graph), "-map", "[vout]", "-ss", f"{still[0]:.3f}",
+                           "-frames:v", "1", "-update", "1", str(still[1])], total
         if self.spec.get("loudnorm", True):
             graph.append("[araw]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
         else:
@@ -1459,22 +1728,34 @@ class Job:
                  "-movflags", "+faststart", str(self.out)]
         return args, total
 
-    def run(self, keep_work=False, dry_run=False):
+    def run(self, keep_work=False, dry_run=False, cover_only=False, cover_out=None):
         self.log(f"Reel Engine: {self.W}x{self.H}, brand {self.brand.get('name')}")
+        cv = self.cover_opts(cover_only)
+        if cover_only and not cover.needs_video(cv):
+            return self.cover_without_video(cv, cover_out, dry_run)
         self.build_timeline()
         self.log(f"  timeline: {len(self.segs)} segments, {self.main_dur:.2f} s before end card")
         self.apply_corrections()
         self.apply_auto_frame()
+        if cover_only:
+            self._cover_t = self.cover_time(cv)
+            self._cover_mode = True
         work = Path(tempfile.mkdtemp(prefix="reel-engine-"))
         try:
-            layers = []
-            self.caption_chunks()
-            oy = self.plan_text()                     # may zoom auto-framed clips out: before any drawing
+            layers, named = [], {}
+            if cover_only and "captions" not in cv["show"]:
+                self.captions = []                    # a cover without captions needs no transcript
+            else:
+                self.caption_chunks()
+            oy = self.plan_cover_text(cv) if cover_only else self.plan_text()   # may zoom clips out: before drawing
             pf = self.pose_frames(work)
             if pf:
                 layers.append((self.write_layer(work, "pose", pf), "under"))
+                named["lines"] = layers[-1]
             ovs = []
             for k, ov in enumerate(self.overlay_list()):
+                if ov.get("_cover"):
+                    continue
                 style = self.brand.styles[ov.get("type", "headline")]
                 png = work / f"ov{k:03d}.png"
                 self.text.png(png, ov.get("text", ""), style, oy[k], float(ov.get("scale", 1)))
@@ -1484,20 +1765,28 @@ class Job:
                 png = work / f"label{k:03d}.png"
                 self.text.png(png, lb["text"], lb["style"], lb["y"], lb["scale"],
                               lb["x"] if lb["x"] is not None else x0 + pw / 2, lb["max_w"])
-                ovs.append(({"start": lb["start"], "end": lb["end"], "anim": "slide"}, png))
+                ovs.append(({"start": lb["start"], "end": lb["end"], "anim": "slide", "_label": True}, png))
             cf = self.caption_frames(work)
             if cf:
                 layers.append((self.write_layer(work, "captions", cf), "over"))
+                named["captions"] = layers[-1]
                 self.log(f"  captions: {len(cf)} chunks")
+            if cover_only:
+                t, path = self._cover_t, self.cover_path(cv, cover_out)
+                if dry_run:
+                    print(json.dumps({"cover": self.cover_plan(cv, t, path)}, indent=2, default=str))
+                    return None
+                return self.make_cover(work, named, ovs, cv, t, path)
             args, total = self.command(work, layers, ovs)
             if dry_run:
+                extra = {"cover": self.cover_plan(cv, self.cover_time(cv), self.cover_path(cv))} if cv else {}
                 print(json.dumps({"segments": self.segs, "captions": getattr(self, "captions", []),
                                   "framing": [self.split_framing(c) if c.get("type") == "split" else
                                               {"clip": c["index"] + 1, **{k: c["view"].get(k) for k in
                                                ("fit", "zoom", "focus_x", "focus_y")}, **self.correction_info(c)}
                                               for c in self.clips],
                                   "placements": self.placements,
-                                  "duration": round(total, 3), "ffmpeg": [media.ffmpeg(), *args]},
+                                  "duration": round(total, 3), "ffmpeg": [media.ffmpeg(), *args], **extra},
                                  indent=2, default=str))
                 return None
             self.out.parent.mkdir(parents=True, exist_ok=True)
@@ -1517,6 +1806,9 @@ class Job:
             if proc.wait() != 0:
                 raise RuntimeError("ffmpeg failed:\n" + "\n".join(err.strip().splitlines()[-15:]))
             self.log(f"Done: {self.out} ({total:.1f} s)")
+            if cv:                                    # its own pass: the cover's framing never changes the video
+                Job(self.spec, self.input, self.out, self.assets, self.spec_dir, self.cache, self.log).run(
+                    keep_work=keep_work, cover_only=True, cover_out=self.cover_path(cv))
             return self.out
         finally:
             if keep_work:

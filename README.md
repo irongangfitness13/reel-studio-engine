@@ -53,6 +53,7 @@ model for `pose` lines.
 | Command | What it does |
 |---|---|
 | `reel-engine render [INPUT] SPEC.json -o OUT.mp4` | Renders the reel. `INPUT` is used by every clip that has no `source`. |
+| `reel-engine cover [INPUT] SPEC.json -o COVER.jpg` | Makes only the cover image, from the spec's `"cover"` settings (a frame of the reel by default). See [Cover image](#cover-image). |
 | `reel-engine transcribe INPUT` | Prints word timings as JSON (`[{"w","s","e"}]`, in seconds), useful for timing overlays. |
 | `reel-engine reps INPUT [--in S --out S]` | Finds the bottom of each squat rep and prints JSON, used to place freeze frames. See [Finding reps](#finding-reps). |
 | `reel-engine doctor` | Checks the setup. Exits with 1 if anything is missing. |
@@ -150,7 +151,17 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
       "scale": 1.0,              // optional size multiplier
       "anim": "slide"            // "slide" (fade + 48 px rise, default) | "fade" | "cut"
     }
-  ]
+  ],
+
+  "cover": {                     // optional: also write a cover image (see Cover image). Leave it out for none.
+    "from": "frame",             // "frame" (from the reel, default) | "logo" | "image"
+    "at": "auto",                // frame covers: seconds on the finished timeline, or "auto"
+    "image": "still.jpg",        // image covers: a still, relative to the spec file
+    "title": "Knee over *toe*",  // optional; same markup as overlays
+    "subtitle": "Correct vs cave",
+    "logo": false,               // true: the brand logo in the watermark corner (frame and image covers)
+    "output": "cover.jpg"        // default: next to the video, <name>.cover.jpg (.png for PNG)
+  }
 }
 ```
 
@@ -184,6 +195,49 @@ Pose lines:
 - Zoom is capped so the source is never upscaled more than 1.5×. When the cap applies, a warning is logged and the
   body comes out smaller. 4K footage into a 1080×1920 reel can zoom up to 3×. Into a 2160×3840 reel it can zoom up to 1.5×.
 - With no body found, the clip keeps its own framing and a warning is logged.
+
+### Cover image
+
+A reel can come with a cover image (thumbnail) for Instagram / YouTube Shorts / TikTok. Nothing is made unless the
+spec asks: add `"cover"` to a render spec to get `<name>.cover.jpg` next to the video, or run
+`reel-engine cover SPEC.json -o cover.jpg` to make only the cover. `"cover": true` gives a plain frame cover.
+
+**Where the picture comes from** (`"from"`):
+- `"frame"` (default): a frame of the finished reel.
+  - `"at": "auto"` picks the moment: the first freeze frame (just after any pane labels slide in), the freeze of a
+    split, else the sharpest frame with the whole body visible, preferring the bottom of a rep. Or give seconds on
+    the finished timeline.
+  - `"show"` picks what of the reel is drawn on it: `"lines"` (pose lines, toe lines, knee markers) and `"labels"`
+    (split-pane labels) by default; add `"overlays"` (the reel's text and header) or `"captions"` if you want them.
+    The watermark and end card never are; use `"logo": true` for a corner logo.
+- `"logo"`: the brand logo, centred, on the brand's `canvas` colour, or with `"background": "frame"` over a
+  blurred, darkened frame of the reel (`"at"` picks it).
+- `"image"`: your own still, `"image": "still.jpg"` (relative to the spec file), scaled to fill the cover size and
+  cropped at `"focus_x"` / `"focus_y"` (0..1, centre by default). Phone photos are turned upright from their EXIF.
+
+**Title and subtitle** (both optional): `"title"` in the brand's `title` style, `"subtitle"` under it in the
+`header` style. Change them with `"title_style"` / `"subtitle_style"` (any brand style), size with `"title_scale"` /
+`"subtitle_scale"`, or pin the pair's centre with `"title_y"` (0..1).
+- **Inside what every app shows:** text stays within the middle 3:4 of a vertical cover (the Instagram profile
+  grid crops covers to it: 240 px top and bottom at 1920 high) and above the 420 px bottom caption block.
+- **Clear of the person:** above the head first, 3% clear. On a frame cover the cover is planned like the reel's
+  own auto text: auto-framed clips and split panes zoom out (feet kept in place) to make room above the head, and
+  the title keeps clear of pane labels. If it still doesn't fit, it tries the title at 90% and 80% size, then just
+  below the chin, then below the feet. A logo cover puts the text under the logo.
+- The cover is made in its own pass, so any zoom-out for the title changes only the cover, never the video.
+- The log says where the text went, for example `cover: frame at 2.30 s; text above the head -> out/reel.cover.jpg`.
+
+**Size and file:** the cover is the reel's size (1080×1920 by default, 2160×3840 for 4K). JPEG at quality 92 by
+default (`"quality"`), or PNG when the output ends in `.png`. `--dry-run` prints the cover plan (`"cover"`: source,
+moment, output).
+
+Examples:
+```jsonc
+"cover": {"title": "Knee over *toe*", "subtitle": "Correct vs cave"}                  // frame of the reel
+"cover": {"from": "logo", "title": "Squat *week*", "subtitle": "Knee tracking"}       // logo on black
+"cover": {"from": "logo", "background": "frame", "title": "Knee *tracking*"}          // logo on a blurred frame
+"cover": {"from": "image", "image": "still.jpg", "title": "Explosive *step up*", "logo": true}
+```
 
 ### Auto correct
 
@@ -425,5 +479,5 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.4.2**: `"y": "auto"` captions keep one steady height per clip (above the head
-if all fit, otherwise just below the chin).
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.5.0** adds cover images (`"cover"` in the spec, or
+`reel-engine cover`).
