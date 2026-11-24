@@ -1,0 +1,50 @@
+{
+  "captions": true,
+  "clips": [
+    {
+      "source": "intro.mov",
+      "in": 0,
+      "out": 7.5,
+      "parody": "monster_truck",
+      "fx_words": [
+        "Sunday",
+        "knees out",
+        "best squat ever"
+      ],
+      "speed": {
+        "from": 1.0,
+        "to": 0.8
+      }
+    },
+    {
+      "source": "talking-head.mov",
+      "in": 1.2,
+      "out": 25
+    }
+  ],
+  "overlays": [
+    {
+      "type": "impact",
+      "text": "SUNDAY *SUNDAY*",
+      "start": 0.2,
+      "end": 2.6,
+      "anim": "slam",
+      "y": 0.3
+    },
+    {
+      "type": "impact",
+      "text": "KNEES **OUT**",
+      "start": 4.6,
+      "end": 6.0,
+      "anim": "slam",
+      "y": 0.3
+    }
+  ],
+  "sfx": [
+    {
+      "at": 0.0,
+      "sound": "riser",
+      "gain_db": -10
+    }
+  ]
+}

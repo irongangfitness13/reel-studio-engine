@@ -48,6 +48,13 @@ def probe(path):
             "has_audio": bool(re.search(r"Stream #\S+.*?: Audio:", err))}
 
 
+@lru_cache(maxsize=64)
+def has_filter(name):
+    """Whether this ffmpeg build has a filter (rubberband, for example, is optional)."""
+    out = run(["-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    return any(len(parts) > 1 and parts[1] == name for parts in (line.split() for line in out.splitlines()))
+
+
 def audio_pcm(path, rate=16000):
     """Mono float32 samples, for whisper."""
     out = run(["-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"],

@@ -94,6 +94,12 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
   "endcard": true,               // append the brand end card
   "loudnorm": true,              // normalise loudness to -14 LUFS
   "crf": 18, "preset": "medium", // x264 quality (0-51, lower = better; 18 default, 16 for 4K masters) / speed
+  "sfx": [                       // sound effects on the finished timeline, mixed under the voice (see Parody effects)
+    {"at": 0.0, "sound": "boom", "gain_db": -3},     // built-in: boom | riser | whoosh | air_horn_synth
+    {"at": 2.5, "file": "sfx/horn.wav"},             // or your own file, relative to the spec (default -6 dB)
+    {"on": "fx_words", "sound": "boom"}              // one at the start of every fx_words phrase
+  ],
+  "sfx_on": "fx_words",          // shorthand: a boom at the start of every fx_words phrase
 
   "clips": [                     // played back to back; omit to use the whole INPUT once
     {
@@ -116,7 +122,26 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
       "toe_offset": 0.0,         // toe_plumb: shift each line toward the big toe, in foot lengths (- = outward)
       "toe_offset_left": 0.15, "toe_offset_right": 0.1,   // per foot (side of the frame); override toe_offset
       "toe_points": {"left": 0.37, "right": 0.50},       // exact line positions, fraction of source width
-      "knee_marker": true        // dot on each knee (works with or without other lines)
+      "knee_marker": true,       // dot on each knee (works with or without other lines)
+
+      // ---- parody effects (all optional; see Parody effects) ----
+      "parody": "monster_truck", // a preset bundle from brand/<brand>/parody.json; the clip's own fields win
+      "audio_fx": "loudspeaker", // voice effect: loudspeaker | trailer | radio | megaphone | robot, or an object:
+                                 //   {"preset", "pitch": -4 (semitones), "echo": {"delays_ms": [..], "decays": [..]},
+                                 //    "reverb": 0..1, "band": {"low_hz", "high_hz"}, "drive": 0..1,
+                                 //    "compress": true, "gain_db": 3, "ranges": [[2.1, 3.0]] (source seconds)}
+      "fx_words": ["knees out", "best squat ever"],  // the effect only on these phrases (found in the transcript)
+      "speed": 1.5,              // 0.25..4, or a ramp {"from": 1.0, "to": 0.5}; video and audio stay in sync
+      "speed_pitch": false,      // true: chipmunk / slow-mo voice (pitch follows speed) instead of keeping pitch
+      "hype": {                  // the commercial look
+        "grade": "hype",         // "hype" (contrast 1.4, saturation 1.35, warm shadows, vignette) or a color object
+        "punch_in": {"zoom": 1.12, "focus_y": 0.4, "step": 0.07, "on": "fx_words"},  // steps up per phrase
+        "shake": {"px": 10, "hz": 11, "on": "fx_words", "ms": 350},   // "on": "clip" shakes the whole clip
+        "flash": {"ms": 120, "color": "white", "on": "fx_words"}      // "on": "clip" = once, at its start
+      },
+      "sfx": [{"on": "fx_words", "sound": "boom", "gain_db": -4}, {"at": 1.2, "sound": "whoosh"}],
+                                 // this clip's sound effects: "at" in SOURCE seconds, or "on": "fx_words"
+      "captions": false          // no captions for this clip only (the spec's captions setting still applies)
     },
     {                            // a split-screen clip: panes play at once (see Split screen)
       "type": "split",
@@ -148,9 +173,14 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
       "start": 0.5, "end": 3.0,  // seconds on the finished timeline
       "y": 0.5,                  // optional vertical centre, 0 = top .. 1 = bottom (style default),
                                  //   or "auto" to place it clear of the body (see Text placement)
+      "x": 0.5,                  // optional horizontal centre, 0 = left .. 1 = right (default: centred)
       "scale": 1.0,              // optional size multiplier
-      "anim": "slide"            // "slide" (fade + 48 px rise, default) | "fade" | "cut"
-    }
+      "anim": "slide"            // "slide" (fade + 48 px rise, default) | "fade" | "cut" |
+                                 //   "slam" (hard cut in, scales down from 130% with a short shake)
+    },
+    {"type": "impact", "text": "SUNDAY *SUNDAY*", "start": 0.2, "end": 2.6, "anim": "slam", "y": 0.3}
+                                 // "impact": the big commercial headline style (brand.json; falls back to a
+                                 //   bigger title when a brand has none)
   ],
 
   "cover": {                     // optional: also write a cover image (see Cover image). Leave it out for none.
@@ -195,6 +225,97 @@ Pose lines:
 - Zoom is capped so the source is never upscaled more than 1.5×. When the cap applies, a warning is logged and the
   body comes out smaller. 4K footage into a 1080×1920 reel can zoom up to 3×. Into a 2160×3840 reel it can zoom up to 1.5×.
 - With no body found, the clip keeps its own framing and a warning is logged.
+
+### Parody effects
+
+For the over-the-top fake-commercial intro (monster-truck rally announcer, infomercial, movie trailer) before a
+normal talking head, all in one spec. Every field is optional; a spec without them renders exactly as before.
+
+**Voice: `audio_fx`** on a clip or split pane: a preset name or an object.
+- Presets: `"loudspeaker"` (stadium PA announcer: pitch down 4.3 semitones, 180–3,800 Hz band, compressor, slap echo at
+  140/290/450 ms), `"trailer"` (deep movie-trailer voice with a hall), `"radio"` (thin AM radio), `"megaphone"`
+  (narrow and driven), `"robot"`.
+- Object fields: `pitch` (semitones; the clip's length never changes), `echo` (`delays_ms`, `decays`), `reverb` (0..1),
+  `band` (`low_hz`, `high_hz`), `drive` (0..1, light saturation), `compress` (true), `gain_db`. With `"preset"` too,
+  the object's fields override the preset's.
+- Pitch uses ffmpeg's `rubberband` filter when the ffmpeg build has it (Homebrew's does), else `asetrate` + `atempo`
+  (same pitch and length, a little grainier; the pip-bundled ffmpeg the cloud may use). `reel-engine doctor` says which.
+- Every effect ends in a limiter, and each piece of the clip's sound is cut or padded to exactly its picture length,
+  so an echo tail never pushes the clips out of sync.
+
+**Only some words:** `"ranges": [[2.1, 3.0], [5.5, 6.5]]` in the object (source seconds), or `"fx_words": ["knees
+out", "best squat ever"]` on the clip. `fx_words` are found in the clip's speech-to-text transcript (the same cached
+whisper transcript captions use): every time the phrase is said, the effect fades in 30 ms before it and out 30 ms
+after. A near-miss on longer words is accepted (whisper hearing "squad" for "squat"); the log shows what was heard, and
+a phrase that isn't found is a warning, not an error.
+
+**Speed:** `"speed": 1.5` (0.25 to 4) or a ramp `{"from": 1.0, "to": 0.5}` (linear across the clip's source time).
+- The picture is retimed with `setpts`; the sound with `atempo` (chained past 0.5..2), keeping its pitch, or with
+  `"speed_pitch": true` the pitch follows the speed (chipmunk / slow-mo voice). A ramp's sound changes rate every 0.25 s.
+- Clip `in` / `out`, freeze `at`, `fx_words`, `ranges` and dead time stay in source seconds. The clip's length on the
+  finished timeline is worked out after speed, so overlays (finished-timeline seconds), captions, pose lines and cover
+  timing all line up. Freeze frames hold for their own `duration` regardless of speed.
+- Speed works on clips, not split panes.
+
+**Hype look: `"hype"`** on a clip.
+- `grade`: `"hype"` (contrast 1.4, saturation 1.35, slightly warm shadows, vignette) or a color object like the clip's
+  `color`. It replaces the clip's own `color`.
+- `punch_in`: `zoom` (extra zoom on top of the clip's framing, including auto framing) and `focus_y`. With `"step"` and
+  `"on": "fx_words"` it zooms in a further step at each phrase. The 1.5× upscale cap still applies; steps are trimmed
+  to fit it, with a warning.
+- `shake`: `px` (amplitude at 1080 wide), `hz`; for the whole clip, or `"on": "fx_words"` for `ms` after each phrase.
+- `flash`: `ms`, `color`. White fades out; any other colour is a hard flash. At the clip's start, or each phrase.
+
+**Sound effects: `"sfx"`.** At the top level, `"at"` is in finished-timeline seconds; on a clip, in that clip's source
+seconds. `"sound"` is a built-in (`"boom"`, `"riser"`, `"whoosh"`, `"air_horn_synth"`, synthesized, so no licences) or
+`"file"` is your own sound. `gain_db` defaults to -6 (under the voice). `"on": "fx_words"` drops one at the start of
+every effected phrase; top-level `"sfx_on": "fx_words"` is the shorthand for a boom on each.
+- With any effect in a spec, loudness is set in two passes (measure the finished mix, then apply it exactly), because
+  booms and echoes throw off one-pass loudnorm. It lands within a few tenths of -14 LUFS. Specs without effects keep
+  the one-pass filter and render exactly as before.
+
+**Captions off for one clip:** `"captions": false` on a clip, so the intro can carry big headline text without
+duplicate captions; the talking head after it still gets captions.
+
+**Impact text:** `"type": "impact"` is a big commercial headline style, and `"anim": "slam"` cuts it in at 130% and
+scales it down over 6 frames with a little shake. Any overlay can also take `"x"` (0..1 horizontal centre).
+
+**Presets: `"parody": "monster_truck"`** on a clip adds the preset's fields from `brand/<brand>/parody.json`; anything
+the clip sets itself wins (inside `hype`, field by field). Add `"infomercial"`, `"trailer"` and so on to that file
+without code changes. `monster_truck` is: loudspeaker voice, hype grade, punch-in steps, a white flash, a short shake
+and a boom on every phrase, and captions off for the clip.
+
+**`--dry-run`** adds `speed` (each clip's speed, source and output seconds, and its segments), `audio_fx` (the filter
+chain, pitch engine, ranges and the `fx_words` found), `hype`, and `sfx` (every sound effect's time, sound and gain).
+
+#### Worked example: a monster-truck intro, then the talking head
+
+[`examples/monster_truck.json`](examples/monster_truck.json):
+```json
+{
+  "captions": true,
+  "clips": [
+    {"source": "intro.mov", "in": 0, "out": 7.5, "parody": "monster_truck",
+     "fx_words": ["Sunday", "knees out", "best squat ever"], "speed": {"from": 1.0, "to": 0.8}},
+    {"source": "talking-head.mov", "in": 1.2, "out": 25}
+  ],
+  "overlays": [
+    {"type": "impact", "text": "SUNDAY *SUNDAY*", "start": 0.2, "end": 2.6, "anim": "slam", "y": 0.3},
+    {"type": "impact", "text": "KNEES **OUT**", "start": 4.6, "end": 6.0, "anim": "slam", "y": 0.3}
+  ],
+  "sfx": [{"at": 0.0, "sound": "riser", "gain_db": -10}]
+}
+```
+- Clip 1 gets the loudspeaker voice on just the three phrases, a boom, flash and punch-in step on each, the hype grade,
+  a slow-down from full speed to 0.8×, and no captions. Its 7.5 source seconds become about 8.4 s.
+- Clip 2 is the plain talking head with captions; it starts where clip 1 ends on the finished timeline.
+- Overlay times are finished-timeline seconds (check them with `--dry-run`, which prints each clip's output length).
+- Compared with before, there's no pre-processing with raw ffmpeg, no second reel and no re-concatenation.
+
+Tests: `python -m unittest discover tests` runs the fast unit tests. `REEL_ENGINE_E2E=1 python -m unittest
+tests.test_parody_e2e` renders this kind of two-clip spec from generated sample speech (macOS `say` or `espeak-ng`;
+set `REEL_ENGINE_SAMPLE_VIDEO` to put it over real footage) and checks the total duration, picture/sound sync within a
+frame at each clip boundary and after the speed ramp, -14 LUFS, and that the intro has no captions.
 
 ### Cover image
 
@@ -439,7 +560,8 @@ Pose tracking of a 48-second 4K/60 clip took about 25 s. A 7.5-second 2160×3840
 ## Tests
 
 ```bash
-python -m unittest discover tests      # split screen and levelling maths; no video or models needed
+python -m unittest discover tests      # unit tests; no video or models needed
+REEL_ENGINE_E2E=1 python -m unittest tests.test_parody_e2e   # one real render, measured (about a minute)
 ```
 
 ## How it works
@@ -453,6 +575,7 @@ python -m unittest discover tests      # split screen and levelling maths; no vi
 | Dead time | ffmpeg `silencedetect` plus frame-difference motion (`tblend` + `signalstats`) |
 | Auto color | gray-world white balance, mid-gray exposure, 2–98 % contrast stretch |
 | Auto correct (level) | OpenCV line segment detector (OpenCV comes with mediapipe), vanishing point by RANSAC, ffmpeg `rotate` |
+| Parody effects | ffmpeg `rubberband` or `asetrate`+`atempo` (pitch), `aecho`, `acompressor`, `asoftclip`, `afftfilt`, `setpts`/`atempo` (speed), `zoompan`/`eq`/`vignette` (hype), `aevalsrc` (sound effects), two-pass `loudnorm` |
 
 Same math as the web app: the frame/crop, color matrix, caption chunking (3 words / 18
 characters, breaks at pauses and sentence ends), overlay motion and the −14 LUFS loudness target.
@@ -479,5 +602,5 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.5.0** adds cover images (`"cover"` in the spec, or
-`reel-engine cover`).
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.6.0** adds parody-commercial effects: voice effects, word-range
+effects, speed, the hype look, sound effects, per-clip captions, slam text and `"parody"` presets.

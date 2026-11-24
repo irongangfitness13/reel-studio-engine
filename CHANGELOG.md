@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.6.0
+
+Parody-commercial effects, so an over-the-top fake-commercial intro and the talking head after it are one spec
+(no raw-ffmpeg pre-processing, second reel or re-concatenation). Every field is optional.
+
+- **`audio_fx`** on clips and split panes: presets `loudspeaker`, `trailer`, `radio`, `megaphone`, `robot`, or an
+  object with `pitch` (duration kept; rubberband when available, else asetrate + atempo), `echo`, `reverb`, `band`,
+  `drive`, `compress`, `gain_db`. Each piece's sound is trimmed or padded to its exact picture length.
+- **Word ranges:** `"ranges"` (source seconds) or **`fx_words`**, found in the whisper transcript (near-misses like
+  "squad" for "squat" accepted), with 30 ms ramps.
+- **`speed`** (0.25-4 or a `{"from", "to"}` ramp) with `setpts` / `atempo` (or `speed_pitch` for pitch that follows).
+  Freezes, overlays, captions, dead time, pose lines and covers stay in line; clip lengths are worked out after speed.
+- **`hype`**: `grade` ("hype" or a color object), `punch_in` (with steps per phrase), `shake`, `flash`; the 1.5x upscale
+  cap and auto framing are kept.
+- **`sfx`** at the top level (finished timeline) and on clips (source seconds), built-in synthesized `boom`, `riser`,
+  `whoosh`, `air_horn_synth` or your own files, and `"on": "fx_words"` / `"sfx_on": "fx_words"`. Specs with effects
+  get two-pass loudness, which lands within a few tenths of -14 LUFS.
+- **`"captions": false`** on a clip; **`"type": "impact"`** (new brand style) and **`"anim": "slam"`**; overlay **`"x"`**.
+- **`"parody": "monster_truck"`** presets from `brand/iron-gang/parody.json`; add more without code changes.
+- `--dry-run` prints `speed`, `audio_fx` (chain, ranges, phrases found), `hype` and `sfx`; `doctor` checks the effect
+  filters and reports rubberband (optional) and what falls back without it.
+- Tests: unit tests for every new field, and an end-to-end render test (`REEL_ENGINE_E2E=1`) that measures duration,
+  picture/sound sync at the clip boundary and after a speed ramp, loudness and captions.
+- **Compatibility:** specs that don't use the new fields render exactly as in 1.5.0 (identical dry runs for 8 test
+  specs; byte-identical MP4s for three of them). The brand gains an `impact` style and `parody.json`.
+
 ## 1.5.0
 
 - **Cover images** for reels / shorts, only when asked for: `"cover"` in a render spec writes `<name>.cover.jpg` next to

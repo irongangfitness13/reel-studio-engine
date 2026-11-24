@@ -8,6 +8,7 @@ H.264/AAC.
 """
 import hashlib
 import json
+import re
 import math
 import os
 import shutil
@@ -21,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import color, cover, deadtime, geometry, media, pose, reps, speech
+from . import color, cover, deadtime, fx, geometry, media, pose, reps, speech
 from .brand import Brand
 from .text import TextRenderer
 
@@ -394,6 +395,8 @@ class Job:
                 clip["end"] = t
                 clips.append(clip)
                 continue
+            if c.get("parody"):
+                c = fx.expand_parody(c, self.parody_presets(), f"clip {ci + 1}")
             src = self.source(c)
             info = media.probe(src)
             a = max(0.0, float(c.get("in", 0)))
@@ -413,16 +416,163 @@ class Job:
             clip = {"index": ci, "src": src, "info": info, "in": a, "out": b, "spec": c, "view": dict(c), "color": grade,
                     "pose": [x for x in (c.get("pose") or []) if x in pose.LINES], "start": t}
             self.setup_geometry(clip, f"clip {ci + 1}")
+            self.setup_effects(clip, f"clip {ci + 1}")
+            speed = clip.get("speed")
             pieces = self.insert_freezes([["play", x, y] for x, y in keep], freezes, a, b)
             for kind, x, y in pieces:
                 dur = (y - x) if kind == "play" else y
-                segs.append({"clip": ci, "kind": kind, "a": x, "b": y if kind == "play" else x,
-                             "dur": dur, "start": t})
+                sg = {"clip": ci, "kind": kind, "a": x, "b": y if kind == "play" else x, "dur": dur, "start": t}
+                if speed and kind == "play":      # v(x) = v0 + k * (seconds from the segment start)
+                    v_from, v_to = speed
+                    k = (v_to - v_from) / (b - a)
+                    sg["v0"], sg["k"] = v_from + k * (x - a), k
+                    sg["dur"] = dur = fx.out_time(y - x, sg["v0"], k)
+                segs.append(sg)
                 t += dur
             clip["end"] = t
             clips.append(clip)
         self.clips, self.segs, self.main_dur = clips, segs, t
         return segs
+
+    @staticmethod
+    def seg_out(sg, x):
+        """Output seconds into a segment for x source seconds from its start (speed aware)."""
+        return x if "v0" not in sg else fx.out_time(x, sg["v0"], sg["k"])
+
+    @staticmethod
+    def seg_src(sg, u):
+        """Source seconds from a segment's start for u output seconds into it (speed aware)."""
+        return u if "v0" not in sg else fx.src_time(u, sg["v0"], sg["k"])
+
+    def parody_presets(self):
+        if getattr(self, "_parody", None) is None:
+            f = self.brand.dir / "parody.json"
+            self._parody = json.loads(f.read_text()) if f.exists() else {}
+        return self._parody
+
+    def setup_effects(self, c, where):
+        """Check speed / audio_fx / fx_words / hype / captions / sfx on a clip or pane."""
+        spec = c["spec"]
+        sp = spec.get("speed")
+        if sp is not None:
+            if c.get("box"):
+                raise SpecError(f"{where}: speed works on clips, not split panes")
+            ok = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0.25 <= v <= 4
+            if ok(sp):
+                c["speed"] = None if sp == 1 else (float(sp), float(sp))
+            elif isinstance(sp, dict) and ok(sp.get("from", 1)) and ok(sp.get("to", 1)) and set(sp) <= {"from", "to"}:
+                c["speed"] = (float(sp.get("from", 1)), float(sp.get("to", 1)))
+            else:
+                raise SpecError(f'{where}: speed is a number from 0.25 to 4, or {{"from": 1.0, "to": 0.5}}')
+        try:
+            c["fx"], ranges = fx.resolve(spec.get("audio_fx"), where)
+            if spec.get("hype") is not None:
+                if c.get("box"):
+                    raise SpecError(f"{where}: hype works on clips, not split panes")
+                fx.check_hype(spec["hype"], where)
+        except fx.FxError as e:
+            raise SpecError(str(e))
+        c["fx_ranges"] = ranges
+        words = spec.get("fx_words")
+        if words is not None and (not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words)):
+            raise SpecError(f'{where}: fx_words is a list of phrases, like ["knees out", "best squat ever"]')
+        c["phrases"] = None
+        if spec.get("captions") not in (None, True, False):
+            raise SpecError(f"{where}: captions on a clip is true or false")
+        for e in spec.get("sfx") or []:
+            self.check_sfx(e, where, clip_level=True)
+
+    def check_sfx(self, e, where, clip_level=False):
+        if not isinstance(e, dict):
+            raise SpecError(f"{where}: each sfx is an object")
+        name = e.get("file") or e.get("sound")
+        if not name:
+            raise SpecError(f'{where}: sfx needs "file" (a path, or one of {", ".join(fx.SYNTH)})')
+        if name not in fx.SYNTH:
+            p = Path(name)
+            p = p if p.is_absolute() else self.spec_dir / p
+            if not p.exists():
+                raise FileNotFoundError(f"{where}: sfx file not found: {p} (built-in: {', '.join(fx.SYNTH)})")
+        if e.get("on") not in (None, "fx_words"):
+            raise SpecError(f'{where}: sfx "on" can only be "fx_words"')
+        if e.get("on") is None and not isinstance(e.get("at"), (int, float)):
+            raise SpecError(f'{where}: sfx needs "at" (seconds) or "on": "fx_words"')
+
+    def resolve_words(self):
+        """Find each clip's fx_words in its transcript (cached); they become the effect's ranges."""
+        model = None
+        for clip in self.clips:
+            for c in clip["panes"] if clip.get("type") == "split" else [clip]:
+                words = c["spec"].get("fx_words")
+                if not words:
+                    continue
+                model = model or self.model(os.environ.get("REEL_ENGINE_WHISPER_NAME", "ggml-small.en.bin"),
+                                            "REEL_ENGINE_WHISPER_MODEL")
+                tr = self.cached("words", c["src"], model.name, lambda: self.quiet(speech.transcribe, c["src"], model))
+                found, missing = fx.find_phrases(tr, words, c["in"], c["out"])
+                c["phrases"] = found
+                where = c.get("name") or f"clip {c['index'] + 1}"
+                for s0, e0, ph in found:
+                    self.log(f"  {where}: fx_words {ph!r} at {s0:.2f}-{e0:.2f} s")
+                for ph in missing:
+                    self.log(f"  WARNING {where}: fx_words {ph!r} not found in the transcript")
+
+    def fx_ranges(self, c):
+        """Source ranges the voice effect covers: explicit ranges plus fx_words; None = the whole clip."""
+        rs = list(c.get("fx_ranges") or [])
+        rs += [(s0, e0) for s0, e0, _ in (c.get("phrases") or [])]
+        return sorted(rs) or None
+
+    def cues(self, c):
+        """Source times of the cues for "on": "fx_words": phrase starts, or the clip's start without phrases."""
+        if c.get("phrases"):
+            return [s0 for s0, _, _ in c["phrases"]]
+        return [c["in"]]
+
+    def seg_cues(self, sg, c, on):
+        """Cue times (output seconds into segment sg) for "clip" (its first play segment) or "fx_words"."""
+        if on == "fx_words":
+            return [self.seg_out(sg, x - sg["a"]) for x in self.cues(c) if sg["a"] <= x < sg["b"]]
+        first = next(g for g in self.segs if g["clip"] == sg["clip"] and g["kind"] == "play")
+        return [0.0] if first is sg else []
+
+    def tl_time(self, clip, x):
+        """Finished-timeline seconds for source second x of a clip (None if it was cut)."""
+        for g in self.segs:
+            if g["clip"] == clip["index"] and g["kind"] == "play" and g["a"] - 1e-6 <= x < g["b"] + 1e-6:
+                return g["start"] + self.seg_out(g, x - g["a"])
+        return None
+
+    def sfx_events(self):
+        """[(timeline seconds, sound or file, gain_db)] from the spec's sfx, sfx_on and clips' sfx."""
+        ev = []
+        for e in self.spec.get("sfx") or []:
+            self.check_sfx(e, "sfx")
+            if e.get("on") == "fx_words":
+                for clip in self.clips:
+                    if clip.get("type") != "split" and clip["spec"].get("fx_words"):
+                        ev += [(self.tl_time(clip, x), e.get("file") or e.get("sound"), e.get("gain_db"))
+                               for x in self.cues(clip)]
+            else:
+                ev.append((float(e["at"]), e.get("file") or e.get("sound"), e.get("gain_db")))
+        on = self.spec.get("sfx_on")
+        if on:
+            o = {"on": "fx_words", "sound": "boom"} if on == "fx_words" else on
+            if not isinstance(o, dict) or o.get("on", "fx_words") != "fx_words":
+                raise SpecError('sfx_on is "fx_words" or {"sound": "boom", "gain_db": -4}')
+            for clip in self.clips:
+                if clip.get("type") != "split" and clip["spec"].get("fx_words"):
+                    ev += [(self.tl_time(clip, x), o.get("file") or o.get("sound", "boom"), o.get("gain_db"))
+                           for x in self.cues(clip)]
+        for clip in self.clips:
+            if clip.get("type") == "split":
+                continue
+            for e in clip["spec"].get("sfx") or []:
+                xs = self.cues(clip) if e.get("on") == "fx_words" else [float(e["at"])]
+                ev += [(self.tl_time(clip, x), e.get("file") or e.get("sound"), e.get("gain_db")) for x in xs]
+        ev = [(round(t, 3), n, -6.0 if g is None else float(g)) for t, n, g in ev
+              if t is not None and 0 <= t < self.main_dur]
+        return sorted(ev)
 
     def grade(self, c, src, a, b, default_color, where):
         grade = c.get("color", default_color)
@@ -510,6 +660,7 @@ class Job:
                           "color": self.grade(pc, src, a, b, default_color, pw),
                           "pose": [x for x in (pc.get("pose") or []) if x in pose.LINES]})
             self.setup_geometry(panes[-1], pw)
+            self.setup_effects(panes[-1], pw)
         if sync == "freeze":
             missing = [p["index"] + 1 for p in panes if not p["freezes"]]
             if missing:
@@ -742,11 +893,11 @@ class Job:
             for r in (reps.find_reps(data, clip["in"], clip["out"]) if data else []):
                 for g in (g for g in self.segs if g["clip"] == clip["index"] and g["kind"] == "play"):
                     if g["a"] <= r["bottom"] + 0.1 < g["b"]:
-                        cand.append((g, g["start"] + r["bottom"] + 0.1 - g["a"], 1.3))
+                        cand.append((g, g["start"] + self.seg_out(g, r["bottom"] + 0.1 - g["a"]), 1.3))
         best, best_score = (cand[0][1] if cand else 0.0), -1.0
         for g, t, bonus in cand:
             clip = self.clips[g["clip"]]
-            src_t = g["a"] + (t - g["start"])
+            src_t = g["a"] + self.seg_src(g, t - g["start"])
             rgb = geometry.grab(clip["src"], src_t, 360, clip.get("turn", 0))
             if rgb is None:
                 continue
@@ -772,7 +923,7 @@ class Job:
                 data, src_t, (x0, y0, W, H) = self.pane_pose(c, " for the cover"), self.pane_at(c, lt), c["box"]
             else:
                 data = self.clip_pose(c, required=False, why=" for the cover")
-                src_t, (x0, y0, W, H) = sg["a"] + ((t - sg["start"]) if sg["kind"] == "play" else 0), (0, 0, self.W, self.H)
+                src_t, (x0, y0, W, H) = sg["a"] + (self.seg_src(sg, t - sg["start"]) if sg["kind"] == "play" else 0), (0, 0, self.W, self.H)
             sw, sh = c["info"]["width"], c["info"]["height"]
             pl = cover.person_lines(pose.at(data, src_t) if data else None, sw / sh)
             if pl:
@@ -1052,11 +1203,11 @@ class Job:
             data = self.clip_pose(clip, required=False, why=" for text placement")
             if not data:
                 continue
-            src_t = sg["a"] + ((t - sg["start"]) if sg["kind"] == "play" else 0)
+            src_t = sg["a"] + (self.seg_src(sg, t - sg["start"]) if sg["kind"] == "play" else 0)
             bb = pose.body_box(pose.at(data, src_t), aspect=clip["info"]["width"] / clip["info"]["height"])
             if not bb:
                 continue
-            (dx, dy, dw, dh), _ = frame_rect(clip["view"], clip["info"]["width"], clip["info"]["height"], self.W, self.H)
+            (dx, dy, dw, dh), _ = frame_rect(self.seg_view(sg), clip["info"]["width"], clip["info"]["height"], self.W, self.H)
             px = lambda b: (dx + b[0] * dw, dy + b[1] * dh, dx + b[2] * dw, dy + b[3] * dh)
             b = px(bb["occupied"])
             body = b if body is None else (min(body[0], b[0]), min(body[1], b[1]), max(body[2], b[2]), max(body[3], b[3]))
@@ -1228,7 +1379,7 @@ class Job:
                 times = [c["in"] + k * 0.2 for k in range(int((c["out"] - c["in"]) / 0.2) + 1)]
             else:
                 times = [g["a"] + k * 0.2 for g in self.segs if g["clip"] == clip["index"] and g["kind"] == "play"
-                         for k in range(int(g["dur"] / 0.2) + 1)]
+                         for k in range(int((g["b"] - g["a"]) / 0.2) + 1)]
             for t in times:
                 lm = pose.at(data, t)
                 vis = {k: v for k, v in (lm or {}).items() if v[2] > 0.5}
@@ -1261,6 +1412,8 @@ class Job:
         model = self.model(os.environ.get("REEL_ENGINE_WHISPER_NAME", "ggml-small.en.bin"), "REEL_ENGINE_WHISPER_MODEL")
         timed = []
         for clip in self.clips:
+            if clip["spec"].get("captions") is False:   # captions off for this clip only
+                continue
             if clip.get("type") == "split":         # captions only from the pane whose audio plays
                 p = clip["audio_pane"]
                 if p is None or p["spec"].get("muted"):
@@ -1282,8 +1435,8 @@ class Job:
                 for w in words:
                     if sg["a"] - 0.05 <= w["s"] < sg["b"]:
                         timed.append({"text": w["w"].strip(), "group": clip["index"], "group_end": clip["end"],
-                                      "t0": sg["start"] + max(0.0, w["s"] - sg["a"]),
-                                      "t1": min(sg["start"] + sg["dur"], sg["start"] + (w["e"] - sg["a"]))})
+                                      "t0": sg["start"] + self.seg_out(sg, max(0.0, w["s"] - sg["a"])),
+                                      "t1": min(sg["start"] + sg["dur"], sg["start"] + self.seg_out(sg, w["e"] - sg["a"]))})
         timed.sort(key=lambda w: w["t0"])
         ch = speech.chunks(timed, int(opt.get("max_words", style.get("maxWords", 3))),
                            int(opt.get("max_chars", style.get("maxChars", 18))))
@@ -1311,7 +1464,7 @@ class Job:
             oy = {}
             fixed = [kv for kv in ovs if kv[1].get("y") != "auto"]
             for k, ov in fixed:
-                style = self.brand.styles[ov.get("type", "headline")]
+                style = self.ov_style(ov)
                 up, down = self.text.extent(ov.get("text", ""), style, float(ov.get("scale", 1)))
                 t0 = max(0.0, float(ov.get("start", 0)))
                 t1 = min(self.main_dur, float(ov.get("end", self.main_dur)))
@@ -1327,7 +1480,7 @@ class Job:
                                      region=lb["region"], half_w=lb["half_w"])
                 lb["how"], lb["x"] = self.how, self.x
             for k, ov in [kv for kv in ovs if kv[1].get("y") == "auto"]:
-                style = self.brand.styles[ov.get("type", "headline")]
+                style = self.ov_style(ov)
                 scale = float(ov.get("scale", 1))
                 t0 = max(0.0, float(ov.get("start", 0)))
                 t1 = min(self.main_dur, float(ov.get("end", self.main_dur)))
@@ -1447,7 +1600,8 @@ class Job:
             same = [c for c in self.clips if c["src"] == clip["src"]]
             data = self.clip_pose(clip, why=" for pose lines")
             setup = pose.at(data, min(c["in"] for c in same))
-            rect, _ = frame_rect(clip["view"], clip["info"]["width"], clip["info"]["height"], self.W, self.H)
+            first = next(g for g in self.segs if g["clip"] == clip["index"])
+            rect, _ = frame_rect(self.seg_view(first), clip["info"]["width"], clip["info"]["height"], self.W, self.H)
             opts = {k: clip["spec"][k] for k in ("toe_offset", "toe_offset_left", "toe_offset_right", "toe_points")
                     if clip["spec"].get(k) is not None}
             if opts.get("toe_points"):
@@ -1458,8 +1612,9 @@ class Job:
                 steps = [0.0] if sg["kind"] == "freeze" else \
                     [i / pose.FPS for i in range(max(1, math.ceil(sg["dur"] * pose.FPS - 1e-6)))]
                 for k, dt in enumerate(steps):
-                    img = pose.frame(pose.at(data, sg["a"] + dt), setup, rect, clip["pose"], self.brand, self.W, self.H,
-                                     data, sg["a"] + dt, opts)
+                    st = sg["a"] + self.seg_src(sg, dt)
+                    img = pose.frame(pose.at(data, st), setup, rect, clip["pose"], self.brand, self.W, self.H,
+                                     data, st, opts)
                     if img is None:
                         continue
                     png = work / f"pose{clip['index']:02d}_{n:05d}.png"; n += 1
@@ -1509,6 +1664,129 @@ class Job:
             out.append({"start": sg["start"] + lt, "end": end, "png": png})
         return out
 
+    def effect_segment(self, i, sg, clip, inp, graph, fx_audio, silence, grade):
+        """A play segment with speed, a voice effect or hype: exact output length either way."""
+        c, info = clip["spec"], clip["info"]
+        W, H = self.W, self.H
+        dur, span = sg["dur"], sg["b"] - sg["a"]
+        vi = inp("-ss", f"{sg['a']:.3f}", "-t", f"{span:.3f}", "-i", str(clip["src"]))
+        hype = c.get("hype") or {}
+        view = self.seg_view(sg)
+        pre = geometry.pre_filter(clip.get("turn", 0), view.get("tilt") or 0)
+        speed = (fx.setpts(sg["v0"], sg["k"]) + ",") if "v0" in sg else ""
+        punch, shake, flash = hype.get("punch_in"), hype.get("shake"), hype.get("flash")
+        steps = self.seg_cues(sg, clip, punch.get("on", "clip")) if punch and punch.get("step") else []
+        if punch and punch.get("on", "clip") == "clip":
+            steps = []                               # one steady punch-in, no steps
+        zp = ""
+        if steps or shake:
+            sp = self.text.s
+            base = fx.shake_margin(shake, sp, W)
+            step = float(punch.get("step", 0)) if punch else 0.0
+            sw, sh = info["width"], info["height"]
+            s0 = max(W / sw, H / sh)
+            allowed = max(1.0, 1.5 / (s0 * float(view.get("zoom", 1))))       # 1.5x upscale cap
+            want = fx.max_zoom(base, steps, step)
+            if want > allowed + 1e-6:
+                if steps:
+                    step = max(0.0, (allowed / base - 1) / len(steps))
+                self.log(f"  WARNING clip {clip['index'] + 1}: punch-in steps capped at {allowed:.2f}x "
+                         f"so the source isn't upscaled more than 1.5x")
+            m = min(fx.max_zoom(base, steps, step), allowed)          # render the frame m x larger
+            Wm, Hm = round(W * m / 2) * 2, round(H * m / 2) * 2
+            _, frame = frame_rect(view, info["width"], info["height"], Wm, Hm)
+            shake_on = (shake or {}).get("on", "clip")
+            zp = fx.zoompan(W, H, base, steps, step, shake,
+                            None if shake_on == "clip" else self.seg_cues(sg, clip, "fx_words"), sp)
+        else:
+            _, frame = frame_rect(view, info["width"], info["height"], W, H)
+        fl = ""
+        if flash:
+            cues = self.seg_cues(sg, clip, flash.get("on", "clip"))
+            fl = fx.flash_filters(flash, cues, W, H) if cues else ""
+        exact = f",tpad=stop_mode=clone:stop_duration=1,trim=duration={dur:.4f}" if "v0" in sg else ""
+        graph.append(f"[{vi}:v]{speed}{pre}{frame},setsar=1,fps={FPS}{zp}{grade}{fl},format=yuv420p{exact},"
+                     f"setpts=PTS-STARTPTS[v{i}]")
+        vol = 0.0 if c.get("muted") else float(c.get("volume", 1))
+        if info["has_audio"]:
+            fx_audio(f"{vi}:a", clip, sg, dur, vol, f"a{i}")
+        else:
+            silence(dur, f"a{i}")
+
+    def uses_effects(self):
+        """Whether any parody effect (speed, voice effect, hype, sound effects) is in the spec."""
+        return bool(self.spec.get("sfx") or self.spec.get("sfx_on") or any(
+            c.get("speed") or c.get("fx") or c["spec"].get("hype") or c["spec"].get("sfx")
+            for clip in self.clips for c in (clip["panes"] if clip.get("type") == "split" else [clip])))
+
+    def measure_loudness(self, work, layers, ovs):
+        """Two-pass loudness for specs with effects: one-pass loudnorm only estimates, and booms, echoes
+        and level jumps pull it off -14 LUFS. Pass 1 measures the finished mix; pass 2 applies it exactly."""
+        args, _ = self.command(work, layers, ovs, loud="measure")
+        self.log("  measuring loudness (two-pass, because of the effects)…")
+        err = subprocess.run([media.ffmpeg(), *args], capture_output=True, text=True).stderr
+        m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", err)
+        if not m:
+            self.log("  WARNING: loudness measurement failed; using one-pass loudness")
+            return None
+        vals = json.loads(m.group(0))
+        if any(vals.get(k) in (None, "-inf", "inf") for k in ("input_i", "input_tp", "input_lra", "input_thresh")):
+            return None
+        return vals
+
+    def effects_report(self):
+        """Dry-run detail for the parody effects: per-clip speed and output length, the audio filter
+        chain and its ranges, hype, and sound-effect placements. Empty when no effect is used."""
+        out = {}
+        rb = media.has_filter("rubberband")
+        speed, audio = [], []
+        for clip in self.clips:
+            for c in clip["panes"] if clip.get("type") == "split" else [clip]:
+                where = c.get("name") or f"clip {c['index'] + 1}"
+                if c.get("speed"):
+                    segs = [g for g in self.segs if g["clip"] == clip["index"]]
+                    speed.append({"clip": where, "speed": c["spec"]["speed"], "keep_pitch": not c["spec"].get("speed_pitch"),
+                                  "source_seconds": round(sum(g["b"] - g["a"] for g in segs if g["kind"] == "play"), 3),
+                                  "output_seconds": round(sum(g["dur"] for g in segs), 3),
+                                  "segments": [{"kind": g["kind"], "start": round(g["start"], 3), "dur": round(g["dur"], 3),
+                                                "source": [round(g["a"], 3), round(g["b"], 3)]} for g in segs]})
+                if c.get("fx"):
+                    rs = self.fx_ranges(c)
+                    audio.append({"clip": where, "chain": fx.chain(c["fx"], rb),
+                                  "pitch_engine": "rubberband" if rb else "asetrate+atempo",
+                                  "ranges": [[round(a, 3), round(b, 3)] for a, b in rs] if rs else "whole clip",
+                                  "fx_words": [{"phrase": ph, "source": [round(a, 3), round(b, 3)]}
+                                               for a, b, ph in (c.get("phrases") or [])]})
+        if speed:
+            out["speed"] = speed
+        if audio:
+            out["audio_fx"] = audio
+        hype = [{"clip": c["index"] + 1, **c["spec"]["hype"]} for c in self.clips if c["spec"].get("hype")]
+        if hype:
+            out["hype"] = hype
+        ev = self.sfx_events()
+        if ev:
+            out["sfx"] = [{"at": t, "sound": n, "gain_db": g} for t, n, g in ev]
+        return out
+
+    def seg_view(self, sg):
+        """The framing of a segment: the clip's, with a hype punch-in on top (focus_y if given)."""
+        clip = self.clips[sg["clip"]]
+        punch = (clip["spec"].get("hype") or {}).get("punch_in")
+        if not punch:
+            return clip["view"]
+        v = dict(clip["view"])
+        sw, sh = clip["info"]["width"], clip["info"]["height"]
+        s0 = max(self.W / sw, self.H / sh)
+        cap = max(1.0, 1.5 / s0)
+        z = float(v.get("zoom", 1)) * float(punch.get("zoom", 1))
+        if z > cap + 1e-6:
+            z = cap
+        v["zoom"] = round(z, 4)
+        if punch.get("focus_y") is not None:
+            v["focus_y"] = float(punch["focus_y"])
+        return v
+
     def write_layer(self, work, name, frames):
         folder = work / name
         folder.mkdir()
@@ -1540,12 +1818,48 @@ class Job:
         ovs += self.spec.get("overlays", [])
         ovs += getattr(self, "_cover_ovs", [])          # cover text being planned (cover-only runs)
         for o in ovs:
-            if o.get("type", "headline") not in self.brand.styles:
+            if o.get("type", "headline") not in self.brand.styles and o.get("type") != "impact":
                 raise SpecError(f"overlay type {o.get('type')!r}: brand has {', '.join(self.brand.styles)}")
+            if o.get("x") is not None and not (isinstance(o["x"], (int, float)) and 0 <= o["x"] <= 1):
+                raise SpecError("overlay x is the horizontal centre, 0..1")
+            if o.get("anim", "slide") not in ("slide", "fade", "cut", "slam"):
+                raise SpecError('overlay anim is "slide", "fade", "cut" or "slam"')
         return ovs
 
+    def ov_style(self, ov):
+        """An overlay's style; "impact" falls back to a bigger, heavier title when the brand has none."""
+        name = ov.get("type", "headline")
+        if name in self.brand.styles:
+            return self.brand.styles[name]
+        base = dict(self.brand.styles.get("title") or next(iter(self.brand.styles.values())))
+        base.update(size=round(base.get("size", 150) * 1.3), lineHeight=0.9, caps=True,
+                    stroke={"width": 7, "color": "#000000"}, shadow={"x": 10, "y": 10, "color": "#000000"})
+        return base
+
+    def slam_frames(self, work, k, ov, style, y, scale):
+        """An "anim": "slam" overlay: scales in from 130 % over 6 frames with a little shake, then holds.
+        -> an ffconcat listing of full-frame PNGs."""
+        steps = [(1.30, 0, 0), (1.18, 9, -6), (1.10, -8, 5), (1.05, 6, -3), (1.02, -3, 2), (1.0, 0, 0)]
+        x0 = None if ov.get("x") is None else float(ov["x"]) * self.W
+        s = self.text.s
+        start, end = max(0.0, float(ov.get("start", 0))), min(self.main_dur, float(ov.get("end", self.main_dur)))
+        lines, used = ["ffconcat version 1.0"], 0.0
+        for n, (f, dx, dy) in enumerate(steps):
+            img = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0))
+            self.text.draw(img, ov.get("text", ""), style, y + dy * s / self.H, scale * f,
+                           (self.W / 2 if x0 is None else x0) + dx * s)
+            png = work / f"slam{k:03d}_{n}.png"
+            img.save(png, compress_level=1)
+            d = (end - start - used) if n == len(steps) - 1 else 1 / FPS
+            lines += [f"file '{png.resolve()}'", f"duration {max(d, 1 / FPS):.4f}"]
+            used += d
+        lines.append(f"file '{png.resolve()}'")
+        listing = work / f"slam{k:03d}.ffconcat"
+        listing.write_text("\n".join(lines) + "\n")
+        return listing
+
     # ---- ffmpeg -----------------------------------------------------------------------------
-    def command(self, work, layers, overlay_pngs, still=None):
+    def command(self, work, layers, overlay_pngs, still=None, loud=None):
         """The ffmpeg command for the reel; still=(t, path): one frame of the timeline at t instead
         (no end card, no watermark, no audio), for a cover."""
         args = ["-y", "-hide_banner", "-nostats", "-progress", "pipe:1"]
@@ -1560,6 +1874,43 @@ class Job:
         def level(label, dur, vol, out):
             graph.append(f"[{label}]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
                          f"volume={vol:.3f},asetpts=PTS-STARTPTS,apad,atrim=0:{dur:.3f}[{out}]")
+
+        def fx_audio(label, c, sg, dur, vol, out):
+            """Audio of one play segment with speed and the clip's voice effect (whole, or gated to
+            its ranges with 30 ms ramps), trimmed or padded to exactly the segment's duration."""
+            pre = f"[{label}]aresample={fx.SR},aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS"
+            keep_pitch = not c["spec"].get("speed_pitch")
+            if "v0" in sg and abs(sg["k"]) < 1e-12:
+                pre += "," + fx.speed_audio(sg["v0"], keep_pitch)
+            elif "v0" in sg:                          # a ramp: 0.25 s source chunks, each at its own rate
+                span, n = sg["b"] - sg["a"], max(1, math.ceil((sg["b"] - sg["a"]) / 0.25))
+                graph.append(pre + f",asplit={n}" + "".join(f"[{out}r{j}]" for j in range(n)))
+                parts = []
+                for j in range(n):
+                    x0, x1 = span * j / n, span * (j + 1) / n
+                    o0, o1 = self.seg_out(sg, x0), self.seg_out(sg, x1)
+                    graph.append(f"[{out}r{j}]atrim={x0:.4f}:{x1:.4f},asetpts=PTS-STARTPTS,"
+                                 f"{fx.speed_audio((x1 - x0) / (o1 - o0), keep_pitch)},"
+                                 f"apad,atrim=0:{o1 - o0:.4f}[{out}q{j}]")
+                    parts.append(f"[{out}q{j}]")
+                graph.append("".join(parts) + f"concat=n={n}:v=0:a=1[{out}sp]")
+                pre = f"[{out}sp]asetpts=PTS-STARTPTS"
+            params = c.get("fx")
+            ranges = self.fx_ranges(c) if params else None
+            rb = media.has_filter("rubberband")
+            if params and ranges:                    # effect only inside the ranges
+                local = [(self.seg_out(sg, max(0.0, s0 - sg["a"])), self.seg_out(sg, min(sg["b"], e0) - sg["a"]))
+                         for s0, e0 in ranges if s0 < sg["b"] and e0 > sg["a"]]
+                if local:
+                    g = fx.gate(local)
+                    graph.append(pre + f",asplit=2[{out}d][{out}w]")
+                    graph.append(f"[{out}w]{fx.chain(params, rb)},volume='{g}':eval=frame[{out}wg]")
+                    graph.append(f"[{out}d]volume='1-({g})':eval=frame[{out}dg]")
+                    graph.append(f"[{out}dg][{out}wg]amix=inputs=2:normalize=0:duration=first[{out}m]")
+                    pre = f"[{out}m]anull"
+            elif params:
+                pre += "," + fx.chain(params, rb)
+            graph.append(pre + f",volume={vol:.3f},apad,atrim=0:{dur:.3f}[{out}]")
 
         def silence(dur, out):
             si = inp("-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo")
@@ -1604,7 +1955,9 @@ class Job:
                     if p is clip["audio_pane"]:
                         lab = f"s{i}a{m}"
                         vol = 0.0 if p["spec"].get("muted") else float(p["spec"].get("volume", 1))
-                        if g["kind"] == "play" and p["info"]["has_audio"]:
+                        if g["kind"] == "play" and p["info"]["has_audio"] and p.get("fx"):
+                            fx_audio(f"{vi}:a", p, g, g["dur"], vol, lab)
+                        elif g["kind"] == "play" and p["info"]["has_audio"]:
                             level(f"{vi}:a", g["dur"], vol, lab)
                         else:
                             silence(g["dur"], lab)
@@ -1626,9 +1979,15 @@ class Job:
                 split(i, sg, clip)
                 continue
             c, info = clip["spec"], clip["info"]
-            _, frame = frame_rect(clip["view"], info["width"], info["height"], W, H)
+            _, frame = frame_rect(self.seg_view(sg), info["width"], info["height"], W, H)
             frame = geometry.pre_filter(clip.get("turn", 0), clip["view"].get("tilt") or 0) + frame
             grade = color.ffmpeg_filter(clip["color"])
+            hype = c.get("hype")
+            if hype and hype.get("grade") is not None:
+                grade = fx.HYPE_GRADE if hype["grade"] == "hype" else color.ffmpeg_filter(hype["grade"])
+            if sg["kind"] == "play" and ("v0" in sg or clip.get("fx") or hype):
+                self.effect_segment(i, sg, clip, inp, graph, fx_audio, silence, grade)
+                continue
             if sg["kind"] == "play":
                 vi = inp("-ss", f"{sg['a']:.3f}", "-t", f"{sg['dur']:.3f}", "-i", str(clip["src"]))
                 graph.append(f"[{vi}:v]{frame},setsar=1,fps={FPS}{grade},format=yuv420p,setpts=PTS-STARTPTS[v{i}]")
@@ -1647,7 +2006,22 @@ class Job:
 
         pairs = "".join(f"[v{i}][a{i}]" for i in range(len(self.segs)))
         graph.append(f"{pairs}concat=n={len(self.segs)}:v=1:a=1[vcat][amain]")
-        cur = "vcat"
+        cur, am = "vcat", "amain"
+        events = self.sfx_events() if still is None else []
+        if events:                                   # sound effects under the voice, on the finished timeline
+            labs = []
+            for k, (t, name, gain) in enumerate(events):
+                if name in fx.SYNTH:
+                    src_args, post = fx.synth_input(name)
+                    si = inp(*src_args)
+                else:
+                    p = Path(name)
+                    si, post = inp("-i", str(p if p.is_absolute() else self.spec_dir / p)), "anull"
+                graph.append(f"[{si}:a]aresample={fx.SR},aformat=sample_fmts=fltp:channel_layouts=stereo,{post},"
+                             f"volume={gain:.2f}dB,adelay=delays={round(t * 1000)}:all=1[sfx{k}]")
+                labs.append(f"[sfx{k}]")
+            graph.append(f"[amain]{''.join(labs)}amix=inputs={len(labs) + 1}:normalize=0:duration=first[amix]")
+            am = "amix"
 
         def add_layers(z):
             nonlocal cur
@@ -1667,8 +2041,14 @@ class Job:
             if end - start < 0.05:
                 continue
             dur = end - start
-            oi = inp("-loop", "1", "-framerate", str(FPS), "-t", f"{dur:.3f}", "-i", str(png))
             anim = ov.get("anim", "slide")
+            if anim == "slam":                       # pre-drawn frames: hard cut in, scale-in, shake
+                oi = inp("-f", "concat", "-safe", "0", "-i", str(png))
+                graph.append(f"[{oi}:v]fps={FPS},format=rgba,setpts=PTS-STARTPTS+{start:.3f}/TB[o{k}]")
+                graph.append(f"[{cur}][o{k}]overlay=x=0:y=0:eof_action=pass[t{k}]")
+                cur = f"t{k}"
+                continue
+            oi = inp("-loop", "1", "-framerate", str(FPS), "-t", f"{dur:.3f}", "-i", str(png))
             a = min(motion, dur / 3)
             chain = f"[{oi}:v]format=rgba"
             if anim != "cut":
@@ -1705,16 +2085,25 @@ class Job:
                 level(f"{ei}:a", info["duration"], 1, "aend")
             else:
                 silence(info["duration"], "aend")
-            graph.append(f"[{cur}][amain][vend][aend]concat=n=2:v=1:a=1[vout][araw]")
+            graph.append(f"[{cur}][{am}][vend][aend]concat=n=2:v=1:a=1[vout][araw]")
             total += info["duration"]
         else:
             graph.append(f"[{cur}]null[vout]")
-            graph.append("[amain]anull[araw]")
+            graph.append(f"[{am}]anull[araw]")
         if still is not None:
             graph.append("[araw]anullsink")
             return args + ["-filter_complex", ";".join(graph), "-map", "[vout]", "-ss", f"{still[0]:.3f}",
                            "-frames:v", "1", "-update", "1", str(still[1])], total
-        if self.spec.get("loudnorm", True):
+        if loud == "measure":                        # pass 1 of 2: measure the finished mix, render nothing
+            graph.append("[vout]nullsink")
+            graph.append("[araw]loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json[aout]")
+            return args + ["-filter_complex", ";".join(graph), "-map", "[aout]", "-f", "null", "-"], total
+        if loud:                                     # pass 2 of 2: exact, linear gain to -14 LUFS
+            graph.append(f"[araw]loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={loud['input_i']}:"
+                         f"measured_TP={loud['input_tp']}:measured_LRA={loud['input_lra']}:"
+                         f"measured_thresh={loud['input_thresh']}:offset={loud['target_offset']}:linear=true,"
+                         f"aresample=48000[aout]")
+        elif self.spec.get("loudnorm", True):
             graph.append("[araw]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
         else:
             graph.append("[araw]anull[aout]")
@@ -1735,6 +2124,7 @@ class Job:
             return self.cover_without_video(cv, cover_out, dry_run)
         self.build_timeline()
         self.log(f"  timeline: {len(self.segs)} segments, {self.main_dur:.2f} s before end card")
+        self.resolve_words()
         self.apply_corrections()
         self.apply_auto_frame()
         if cover_only:
@@ -1756,9 +2146,14 @@ class Job:
             for k, ov in enumerate(self.overlay_list()):
                 if ov.get("_cover"):
                     continue
-                style = self.brand.styles[ov.get("type", "headline")]
+                style = self.ov_style(ov)
+                if ov.get("anim") == "slam":
+                    ovs.append((ov, self.slam_frames(work, k, ov, style, oy[k] if oy[k] is not None else
+                                                     float(style.get("y", 0.5)), float(ov.get("scale", 1)))))
+                    continue
                 png = work / f"ov{k:03d}.png"
-                self.text.png(png, ov.get("text", ""), style, oy[k], float(ov.get("scale", 1)))
+                self.text.png(png, ov.get("text", ""), style, oy[k], float(ov.get("scale", 1)),
+                              None if ov.get("x") is None else float(ov["x"]) * self.W)
                 ovs.append((ov, png))
             for k, lb in enumerate(self.labels):      # split-pane labels, centred in their pane
                 x0, _, pw, _ = self.clips[lb["clip"]]["panes"][lb["pane"]]["box"]
@@ -1777,9 +2172,13 @@ class Job:
                     print(json.dumps({"cover": self.cover_plan(cv, t, path)}, indent=2, default=str))
                     return None
                 return self.make_cover(work, named, ovs, cv, t, path)
-            args, total = self.command(work, layers, ovs)
+            loud = None
+            if self.uses_effects() and self.spec.get("loudnorm", True) and not dry_run:
+                loud = self.measure_loudness(work, layers, ovs)
+            args, total = self.command(work, layers, ovs, loud=loud)
             if dry_run:
                 extra = {"cover": self.cover_plan(cv, self.cover_time(cv), self.cover_path(cv))} if cv else {}
+                extra.update(self.effects_report())
                 print(json.dumps({"segments": self.segs, "captions": getattr(self, "captions", []),
                                   "framing": [self.split_framing(c) if c.get("type") == "split" else
                                               {"clip": c["index"] + 1, **{k: c["view"].get(k) for k in

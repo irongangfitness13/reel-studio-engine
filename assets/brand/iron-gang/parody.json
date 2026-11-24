@@ -1,0 +1,14 @@
+{
+  "_about": "Parody-commercial presets for \"parody\": \"name\" on a clip. Each one's fields are added to the clip, and anything the clip sets itself wins. Add more (infomercial, trailer, ...) without code changes; every field is documented in the README.",
+  "monster_truck": {
+    "audio_fx": "loudspeaker",
+    "hype": {
+      "grade": "hype",
+      "punch_in": {"zoom": 1.12, "step": 0.07, "on": "fx_words"},
+      "flash": {"ms": 120, "color": "white", "on": "fx_words"},
+      "shake": {"px": 10, "hz": 11, "ms": 350, "on": "fx_words"}
+    },
+    "sfx": [{"on": "fx_words", "sound": "boom", "gain_db": -4}],
+    "captions": false
+  }
+}

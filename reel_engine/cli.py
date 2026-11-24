@@ -72,6 +72,16 @@ def cmd_doctor(a):
     line("libx264" in enc, "H.264 encoder (libx264)")
     for f in ("loudnorm", "silencedetect", "colorchannelmixer", "lutrgb", "tblend", "signalstats"):
         line(f" {f} " in flt, f"filter {f}")
+    fx_filters = ("atempo", "asetrate", "aecho", "acompressor", "alimiter", "asoftclip", "afftfilt", "aevalsrc",
+                  "amix", "adelay", "zoompan", "eq", "colorbalance", "vignette")
+    missing = [f for f in fx_filters if f" {f} " not in flt]
+    line(not missing, "filters for parody effects (speed, audio_fx, sfx, hype)",
+         f"missing: {', '.join(missing)}" if missing else "")
+    if " rubberband " in flt:
+        print("ok   rubberband (optional) - audio_fx pitch uses it")
+    else:
+        print("note rubberband (optional) not in this ffmpeg - audio_fx pitch falls back to asetrate + atempo "
+              "(same length and pitch, slightly grainier); everything else is unaffected")
     assets = Path(a.assets)
     for name, env in (("ggml-small.en.bin", "REEL_ENGINE_WHISPER_MODEL"), ("pose_landmarker_full.task", "REEL_ENGINE_POSE_MODEL")):
         p = Path(os.environ.get(env) or assets / "models" / name)
