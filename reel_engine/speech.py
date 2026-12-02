@@ -39,7 +39,7 @@ def _model(model_path):
 
 def transcribe(path, model_path):
     """-> [{"w": word, "s": start, "e": end}] in the file's own seconds."""
-    if not media.probe(path)["has_audio"]:
+    if not media.probe_audio(path)["has_audio"]:
         return []
     import _pywhispercpp as pw
     model = _model(str(model_path))

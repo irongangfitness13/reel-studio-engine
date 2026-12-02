@@ -48,6 +48,16 @@ def probe(path):
             "has_audio": bool(re.search(r"Stream #\S+.*?: Audio:", err))}
 
 
+def probe_audio(path):
+    """Duration and whether there is an audio stream, for audio-only files (voiceovers)."""
+    err = run(["-hide_banner", "-i", str(path)], capture_output=True, text=True).stderr
+    m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", err)
+    if not m:
+        raise ValueError(f"can't read {path}: {err.strip().splitlines()[-1] if err.strip() else 'unknown error'}")
+    return {"duration": int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)),
+            "has_audio": bool(re.search(r"Stream #\S+.*?: Audio:", err))}
+
+
 def audio_pcm(path, rate=16000):
     """Mono float32 samples, for whisper."""
     out = run(["-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"],

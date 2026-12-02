@@ -325,6 +325,30 @@ clip → the end card. [`examples/split.json`](examples/split.json) is Test A be
 Stacked panes from vertical footage are wide and short, so a filled pane shows the source's full width and the
 bodies come out smaller than side by side. Side by side is the better layout for front-view knee comparisons.
 
+### Voiceover
+
+Narration over B-roll, demos and drill clips. The clips' own sound drops under the narration while it
+plays (ducking) and comes back after it.
+
+```jsonc
+"voiceover": {
+  "file": "W03-Thu.vo.mp3",      // required; relative to the spec's folder; any audio ffmpeg reads
+  "start": 0.3,                  // seconds into the reel; default 0.3
+  "volume": 1.0,                 // narration level before loudnorm; default 1.0
+  "duck": 0.15,                  // clip sound level under the narration (0.15 is about -16 dB; 0 mutes)
+  "timing": "W03-Thu.vo.json",   // optional word timings: VoiceStudio or ElevenLabs "with-timestamps"
+  "fit": "warn"                  // narration longer than the reel: "warn" cuts it at the end card,
+                                 // "hold" freezes the last frame until it finishes (plus 0.4 s)
+}
+```
+
+A plain string works too: `"voiceover": "W03-Thu.vo.mp3"`.
+
+- **Captions** (`"captions": true`) follow the narration instead of the clips' speech. With a `timing`
+  file they use its word times; without one the narration is transcribed with the whisper model.
+- **Length:** at about 2.5 spoken words per second, a 15 s reel takes roughly 35 words.
+- `--dry-run` shows the `voiceover` plan; `fit: "hold"` adds a `freeze` segment at the end.
+
 ### Text placement
 
 `"y": "auto"` on an overlay, or in `captions`, uses the pose during that text's time on screen.

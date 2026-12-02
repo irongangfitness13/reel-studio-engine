@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import color, cover, deadtime, geometry, media, pose, reps, speech
+from . import color, cover, deadtime, geometry, media, pose, reps, speech, voiceover
 from .brand import Brand
 from .text import TextRenderer
 
@@ -422,7 +422,41 @@ class Job:
             clip["end"] = t
             clips.append(clip)
         self.clips, self.segs, self.main_dur = clips, segs, t
+        self.setup_voiceover()
         return segs
+
+    def setup_voiceover(self):
+        """Read the "voiceover" setting; with fit "hold", freeze the last frame until the narration ends."""
+        try:
+            self.vo = voiceover.parse(self.spec.get("voiceover"), self.spec_dir)
+        except voiceover.VoiceoverError as e:
+            raise SpecError(str(e))
+        if not self.vo:
+            return
+        info = media.probe_audio(self.vo["file"])
+        if not info.get("has_audio") or not info.get("duration"):
+            raise SpecError(f"voiceover: {self.vo['file'].name} has no audio")
+        self.vo["duration"] = float(info["duration"])
+        need = self.vo["start"] + self.vo["duration"]
+        if need <= self.main_dur:
+            self.log(f"  voiceover: {self.vo['duration']:.2f} s from {self.vo['start']:.2f} s")
+            return
+        over = need - self.main_dur
+        if self.vo["fit"] == "hold":
+            last = self.segs[-1]
+            clip = self.clips[last["clip"]]
+            if last["kind"] == "split":
+                raise SpecError('voiceover fit "hold" needs the last clip to be a normal clip, not a split')
+            extra = over + voiceover.TAIL
+            at = last["b"] if last["kind"] == "play" else last["a"]
+            self.segs.append({"clip": last["clip"], "kind": "freeze", "a": at, "b": at,
+                              "dur": extra, "start": self.main_dur})
+            self.main_dur += extra
+            clip["end"] = self.main_dur
+            self.log(f"  voiceover: {self.vo['duration']:.2f} s; last frame held {extra:.2f} s so it finishes")
+        else:
+            self.log(f"  WARNING voiceover runs {over:.2f} s past the reel and gets cut at the end card "
+                     f'(shorten the script or set "fit": "hold")')
 
     def grade(self, c, src, a, b, default_color, where):
         grade = c.get("color", default_color)
@@ -1258,6 +1292,19 @@ class Job:
             return
         opt = cap if isinstance(cap, dict) else {}
         style = self.brand.caption_style
+        if getattr(self, "vo", None):              # captions follow the narration, not the clips' speech
+            if self.vo.get("timing"):
+                words = voiceover.words_from_timing(self.vo["timing"])
+            else:
+                model = self.model(os.environ.get("REEL_ENGINE_WHISPER_NAME", "ggml-small.en.bin"),
+                                   "REEL_ENGINE_WHISPER_MODEL")
+                self.log("  transcribing voiceover…")
+                words = self.cached("words", self.vo["file"], model.name,
+                                    lambda: self.quiet(speech.transcribe, self.vo["file"], model))
+            timed = voiceover.place(words, self.vo["start"], self.main_dur, self.segs, self.clips)
+            self.captions = speech.chunks(timed, int(opt.get("max_words", style.get("maxWords", 3))),
+                                          int(opt.get("max_chars", style.get("maxChars", 18))))
+            return
         model = self.model(os.environ.get("REEL_ENGINE_WHISPER_NAME", "ggml-small.en.bin"), "REEL_ENGINE_WHISPER_MODEL")
         timed = []
         for clip in self.clips:
@@ -1647,7 +1694,11 @@ class Job:
 
         pairs = "".join(f"[v{i}][a{i}]" for i in range(len(self.segs)))
         graph.append(f"{pairs}concat=n={len(self.segs)}:v=1:a=1[vcat][amain]")
-        cur = "vcat"
+        cur, amain = "vcat", "amain"
+        if getattr(self, "vo", None) and still is None:
+            vi = inp("-i", str(self.vo["file"]))
+            graph.extend(voiceover.audio_filters(self.vo, amain, vi, self.main_dur, "amainvo"))
+            amain = "amainvo"
 
         def add_layers(z):
             nonlocal cur
@@ -1705,11 +1756,11 @@ class Job:
                 level(f"{ei}:a", info["duration"], 1, "aend")
             else:
                 silence(info["duration"], "aend")
-            graph.append(f"[{cur}][amain][vend][aend]concat=n=2:v=1:a=1[vout][araw]")
+            graph.append(f"[{cur}][{amain}][vend][aend]concat=n=2:v=1:a=1[vout][araw]")
             total += info["duration"]
         else:
             graph.append(f"[{cur}]null[vout]")
-            graph.append("[amain]anull[araw]")
+            graph.append(f"[{amain}]anull[araw]")
         if still is not None:
             graph.append("[araw]anullsink")
             return args + ["-filter_complex", ";".join(graph), "-map", "[vout]", "-ss", f"{still[0]:.3f}",
@@ -1786,6 +1837,8 @@ class Job:
                                                ("fit", "zoom", "focus_x", "focus_y")}, **self.correction_info(c)}
                                               for c in self.clips],
                                   "placements": self.placements,
+                                  "voiceover": ({k: (str(v) if isinstance(v, Path) else v) for k, v in self.vo.items()}
+                                                if getattr(self, "vo", None) else None),
                                   "duration": round(total, 3), "ffmpeg": [media.ffmpeg(), *args], **extra},
                                  indent=2, default=str))
                 return None

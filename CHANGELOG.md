@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0
+
+- **Voiceover:** `"voiceover"` lays a narration track over the reel and ducks the clips' own sound under it.
+  Captions follow the narration, using VoiceStudio / ElevenLabs word timings when given, else whisper.
+  `"fit": "hold"` freezes the last frame until a long narration finishes.
+- **Audio only files** can be probed (`media.probe_audio`), so whisper transcription also accepts them.
+- **Compatibility:** specs without `"voiceover"` render as in 1.5.0.
+
 ## 1.5.0
 
 - **Cover images** for reels / shorts, only when asked for: `"cover"` in a render spec writes `<name>.cover.jpg` next to
