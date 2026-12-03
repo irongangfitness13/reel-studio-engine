@@ -2,6 +2,7 @@
 
   reel-engine render INPUT.mp4 SPEC.json -o OUT.mp4 [--assets DIR]
   reel-engine cover [INPUT.mp4] SPEC.json -o COVER.jpg   # only the cover image (see "cover" in the spec)
+  reel-engine voice list | add NAME --voice-id ID | say NAME "line" -o out.wav   # voiceover voices
   reel-engine transcribe INPUT.mp4                # word timings as JSON (for writing overlays)
   reel-engine reps INPUT.mov [--in S --out S]     # bottom of each squat rep as JSON (for freezes)
   reel-engine doctor                              # check ffmpeg, encoders, models, fonts
@@ -35,6 +36,44 @@ def cmd_cover(a):
     job = Job(spec, a.input, a.output, a.assets, spec_dir=spec_path.parent, cache=a.cache,
               log=(lambda *x: None) if a.quiet else (lambda *x: print(*x, file=sys.stderr, flush=True)))
     job.run(keep_work=a.keep_work, dry_run=a.dry_run, cover_only=True, cover_out=a.output)
+
+
+def cmd_voice(a):
+    from . import voice
+    from .brand import Brand
+    brand = Brand(Path(a.assets) / "brand" / a.brand)
+    if a.action == "list":
+        local = voice.load_voices(brand.dir)
+        print(f"voices.json ({voice.voices_file(brand.dir)}):")
+        for name, cfg in local.items():
+            if not name.startswith("_"):
+                mark = " (default)" if local.get("_default") == name else ""
+                print(f"  {name}{mark}: {cfg.get('provider', 'elevenlabs')} {cfg.get('voice_id') or cfg.get('name') or ''}")
+        if os.environ.get(voice.KEY_ENV):
+            print("ElevenLabs account:")
+            for v in voice.list_remote_voices():
+                print(f"  {v['name']} ({v['category']}): {v['voice_id']}")
+        else:
+            print(f"(set {voice.KEY_ENV} to list the voices in your ElevenLabs account)")
+    elif a.action == "add":
+        if a.system:
+            cfg = {"provider": "system", **({"name": a.system_voice} if a.system_voice else {})}
+        else:
+            if not a.voice_id:
+                raise ValueError("give --voice-id (from `reel-engine voice list` or ElevenLabs), or --system")
+            cfg = {"provider": "elevenlabs", "voice_id": a.voice_id, "model": a.model or voice.DEFAULT_MODEL}
+            if a.settings:
+                cfg["settings"] = json.loads(a.settings)
+        f = voice.save_voice(brand.dir, a.name, cfg, a.default)
+        print(f"saved voice {a.name!r} in {f}")
+    else:                                              # say: preview one line
+        name, cfg = voice.resolve(voice.load_voices(brand.dir), a.name)
+        cache = Path(a.cache or os.environ.get("REEL_ENGINE_CACHE") or Path.home() / ".cache" / "reel-engine")
+        out = voice.speak(a.text, cfg, cache)
+        import shutil
+        shutil.copyfile(out["wav"], a.output)
+        print(f"{a.output}: {out['duration']:.2f} s, {len(out['words'])} words"
+              f"{' (from the cache)' if out['cached'] else ''}")
 
 
 def cmd_transcribe(a):
@@ -77,6 +116,17 @@ def cmd_doctor(a):
     missing = [f for f in fx_filters if f" {f} " not in flt]
     line(not missing, "filters for parody effects (speed, audio_fx, sfx, hype)",
          f"missing: {', '.join(missing)}" if missing else "")
+    from . import voice as _voice
+    try:
+        from .brand import Brand as _Brand
+        vs = _voice.load_voices(_Brand(Path(a.assets) / "brand" / "iron-gang").dir)
+    except FileNotFoundError:
+        vs = {}
+    names = [k for k in vs if not k.startswith("_")]
+    if any(vs[k].get("provider", "elevenlabs") == "elevenlabs" for k in names):
+        line(bool(os.environ.get(_voice.KEY_ENV)), "ElevenLabs API key for voiceover",
+             f"{_voice.KEY_ENV} is set" if os.environ.get(_voice.KEY_ENV) else f"set {_voice.KEY_ENV}")
+    print(f"{'ok  ' if names else 'note'} voiceover voices: {', '.join(names) if names else 'none yet (reel-engine voice add)'}")
     if " rubberband " in flt:
         print("ok   rubberband (optional) - audio_fx pitch uses it")
     else:
@@ -131,6 +181,21 @@ def main(argv=None):
     c.add_argument("--dry-run", action="store_true", help="print the cover plan, don't make it")
     c.add_argument("-q", "--quiet", action="store_true")
     c.set_defaults(fn=cmd_cover)
+    vo = sub.add_parser("voice", help="voiceover voices: list, add a voice, or say a line")
+    vo.add_argument("action", choices=("list", "add", "say"))
+    vo.add_argument("name", nargs="?", help="voice name (add, say)")
+    vo.add_argument("text", nargs="?", help="line to say (say)")
+    vo.add_argument("--voice-id", help="ElevenLabs voice ID (add)")
+    vo.add_argument("--model", help=f"ElevenLabs model (add; default eleven_multilingual_v2)")
+    vo.add_argument("--settings", help='voice settings JSON (add), e.g. \'{"stability": 0.5, "similarity_boost": 0.8}\'')
+    vo.add_argument("--system", action="store_true", help="add a system voice (say / espeak) for drafts")
+    vo.add_argument("--system-voice", help="system voice name, e.g. Fred (add --system)")
+    vo.add_argument("--default", action="store_true", help="make it the brand's default voice (add)")
+    vo.add_argument("-o", "--output", default="voice.wav", help="output WAV (say)")
+    vo.add_argument("--brand", default="iron-gang")
+    vo.add_argument("--assets", default=default_assets())
+    vo.add_argument("--cache")
+    vo.set_defaults(fn=cmd_voice)
     t = sub.add_parser("transcribe", help="print word timings as JSON")
     t.add_argument("input")
     t.add_argument("--assets", default=default_assets())
@@ -150,7 +215,7 @@ def main(argv=None):
         a.input, a.spec = a.spec, a.input
     try:
         a.fn(a)
-    except (ValueError, FileNotFoundError, RuntimeError) as e:
+    except (ValueError, FileNotFoundError, RuntimeError, KeyError) as e:
         print(f"error: {e}", file=sys.stderr)
         sys.exit(2)
 

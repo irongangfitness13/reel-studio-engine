@@ -54,6 +54,7 @@ model for `pose` lines.
 |---|---|
 | `reel-engine render [INPUT] SPEC.json -o OUT.mp4` | Renders the reel. `INPUT` is used by every clip that has no `source`. |
 | `reel-engine cover [INPUT] SPEC.json -o COVER.jpg` | Makes only the cover image, from the spec's `"cover"` settings (a frame of the reel by default). See [Cover image](#cover-image). |
+| `reel-engine voice list` / `add NAME --voice-id ID` / `say NAME "line" -o out.wav` | Voiceover voices: list yours (and your ElevenLabs account's), add one to the brand, or preview a line. See [Voiceover](#voiceover). |
 | `reel-engine transcribe INPUT` | Prints word timings as JSON (`[{"w","s","e"}]`, in seconds), useful for timing overlays. |
 | `reel-engine reps INPUT [--in S --out S]` | Finds the bottom of each squat rep and prints JSON, used to place freeze frames. See [Finding reps](#finding-reps). |
 | `reel-engine doctor` | Checks the setup. Exits with 1 if anything is missing. |
@@ -100,6 +101,14 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
     {"on": "fx_words", "sound": "boom"}              // one at the start of every fx_words phrase
   ],
   "sfx_on": "fx_words",          // shorthand: a boom at the start of every fx_words phrase
+  "voice": "josh",               // default voiceover voice (from brand/<brand>/voices.json; see Voiceover)
+  "voiceover": [                 // narration on the finished timeline, your cloned voice
+    {"text": "Knees track over the big toe.", "at": 6.0,      // or "clip": 2, "offset": 0.3
+     "voice": "josh", "gain_db": 0, "duck_db": -15, "captions": true}
+  ],
+  "cutaways": [                  // b-roll over the finished timeline; the reel's own sound carries on
+    {"source": "broll/plates.mov", "at": 3.0, "in": 1.5, "duration": 2.0}
+  ],
 
   "clips": [                     // played back to back; omit to use the whole INPUT once
     {
@@ -141,7 +150,18 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
       },
       "sfx": [{"on": "fx_words", "sound": "boom", "gain_db": -4}, {"at": 1.2, "sound": "whoosh"}],
                                  // this clip's sound effects: "at" in SOURCE seconds, or "on": "fx_words"
-      "captions": false          // no captions for this clip only (the spec's captions setting still applies)
+      "captions": false,         // no captions for this clip only (the spec's captions setting still applies)
+
+      // ---- voiceover and b-roll (see Voiceover, Cutaways) ----
+      "voiceover": {"text": "Watch the left knee.", "offset": 0.2, "fit": "hold"},
+                                 // narration from this clip's start; "fit": "hold" freezes its last frame
+                                 //   until the line ends (or a list of lines)
+      "cutaways": [              // b-roll while this clip's sound carries on; "at" in this clip's SOURCE seconds
+        {"source": "demo.mov", "at": 4.0, "in": 0, "duration": 2.5},
+        {"source": "demo.mov", "at": 8.0, "duration": 2.0, "mode": "pip",
+         "pip": {"corner": "top-left", "width": 0.42, "border": 6, "border_color": "accent"}},
+        {"source": "anatomy/squat_front.mov", "at": 11.0, "duration": 3.0, "alpha": true}
+      ]
     },
     {                            // a split-screen clip: panes play at once (see Split screen)
       "type": "split",
@@ -316,6 +336,85 @@ Tests: `python -m unittest discover tests` runs the fast unit tests. `REEL_ENGIN
 tests.test_parody_e2e` renders this kind of two-clip spec from generated sample speech (macOS `say` or `espeak-ng`;
 set `REEL_ENGINE_SAMPLE_VIDEO` to put it over real footage) and checks the total duration, picture/sound sync within a
 frame at each clip boundary and after the speed ramp, -14 LUFS, and that the intro has no captions.
+
+### Voiceover
+
+Narration in your own cloned voice over demo and b-roll footage, or over a talking head.
+
+**Setting up your voice (once):**
+1. Clone your voice in ElevenLabs. Professional Voice Cloning (Creator plan and up) gives the closest match and
+   verifies that the voice is yours. Record clean, consistent speech in the room and mic you usually use.
+2. Put the API key in the environment where the engine runs, never in a spec or the repo:
+   `export ELEVENLABS_API_KEY=...` on your Mac, and the same variable in the cloud automation's environment.
+3. `reel-engine voice list` shows your account's voices and IDs. Add yours to the brand:
+   `reel-engine voice add josh --voice-id <ID>` (optional `--model`, `--settings '{"stability": 0.5,
+   "similarity_boost": 0.8}'`). This writes `assets/brand/iron-gang/voices.json`; the first voice you add becomes
+   the default. Commit that file so the cloud has it: a voice ID is useless without your API key.
+4. `reel-engine voice say josh "Knees track over the big toe." -o test.wav` to hear it.
+
+The brand also has a `"draft"` voice (the computer's own text-to-speech: macOS `say`, or `espeak-ng` on Linux) for
+trying out timing for free. A spec can also list voices inline with `"voices": {...}`, in the same shape as voices.json.
+
+**In a spec:** `"voiceover"` at the top level (`"at"`: finished-timeline seconds, or `"clip": n` and `"offset"`), or on
+a clip (from that clip's start, plus `"offset"`).
+- `text` is what's said, and exactly what the captions show.
+- `voice` (default: the spec's `"voice"`, else the brand default), `gain_db`.
+- `duck_db` (default -15): the reel's own sound is lowered this much while the line plays, with 150 ms ramps.
+  `null` leaves it alone. The talking head's own speech isn't captioned while a voiceover line plays.
+- `captions` (default true): the line is captioned when the spec has captions on, timed word by word: from
+  ElevenLabs' own timing, or for draft voices from a transcription of the line, keeping your script's spelling.
+- `"fit": "hold"` (on a clip, or with `"clip": n`): if the line runs past the clip's end, the clip's last frame
+  holds until the line has finished (plus 0.3 s), and everything after moves later. Without it, a line that runs
+  past the end of the reel is cut off with a warning.
+
+**Cost and caching:** every line is generated once and cached by voice and text (`~/.cache/reel-engine/tts`), so
+re-renders, retries and the cloud's repeated runs don't pay again; only new or changed lines cost credits.
+`--dry-run` never calls ElevenLabs: a line that isn't cached yet gets an estimated length (marked as such).
+
+`--dry-run` lists each line under `voiceover`: start, length, voice, text, duck, captions, whether its audio is
+cached / generated / estimated, and `held_clip_seconds` when it extended a clip.
+
+### Cutaways (b-roll)
+
+`"cutaways"` show other footage over the reel while the reel's own sound carries on: the usual "talking head → cut to
+the demo → back to you", or a picture-in-picture beside you.
+- On a clip, `"at"` is in that clip's source seconds (so it stays put if the clip's trim or speed changes); at the top
+  level, in finished-timeline seconds. `in` is where the b-roll starts; `duration` defaults to the rest of the b-roll
+  (never past the clip or reel).
+- `mode`: `"full"` (default; fills the frame, with `zoom` / `focus_x` / `focus_y` like a clip) or `"pip"`
+  (`pip`: `corner` top-left (default) / top-right / bottom-left / bottom-right / center, `width` 0..1 of the frame,
+  `margin`, `border` px at 1080 wide (default 6), `border_color`). Picture-in-picture stays inside the app safe zones.
+- `alpha: true` for transparent renders (3D anatomy, motion graphics): ProRes 4444 `.mov` or VP9 `.webm` with
+  alpha. The whole render fits the frame (or the pip box) and the reel shows through the transparent parts.
+- `fade` (default 0.12 s), and `volume` (default 0: picture only) to mix the b-roll's own sound in.
+- Cutaways sit above pose lines and below text and captions. Auto-placed text still keeps clear of the person in
+  the reel underneath, not of the b-roll.
+
+`--dry-run` lists them under `cutaways` with their time, source, mode, box and transparency.
+
+**AI b-roll:** clips made with ElevenLabs Image & Video (Veo, Sora, Kling...) or anything else are just video files:
+use them as cutaways. They're good for atmosphere (chalk, plates, the gym at dawn); film technique yourself, since
+AI video gets joint positions wrong.
+
+#### Worked example: a demo clip with your voice, b-roll and an anatomy render
+
+[`examples/voiceover_broll.json`](examples/voiceover_broll.json):
+```json
+{
+  "captions": true,
+  "voice": "josh",
+  "clips": [
+    {"source": "talking-head.mov", "in": 0.8, "out": 22,
+     "cutaways": [
+       {"source": "squat-demo.mov", "at": 6.0, "in": 3.0, "duration": 3.5},
+       {"source": "squat-side.mov", "at": 12.5, "in": 1.0, "duration": 3.0, "mode": "pip"},
+       {"source": "anatomy/squat_front.mov", "at": 17.0, "duration": 3.0, "alpha": true}
+     ]},
+    {"source": "broll/plates.mov", "in": 0, "out": 3, "muted": true,
+     "voiceover": {"text": "Load it up. Same knee path, every rep.", "offset": 0.2, "fit": "hold"}}
+  ]
+}
+```
 
 ### Cover image
 
@@ -561,7 +660,7 @@ Pose tracking of a 48-second 4K/60 clip took about 25 s. A 7.5-second 2160×3840
 
 ```bash
 python -m unittest discover tests      # unit tests; no video or models needed
-REEL_ENGINE_E2E=1 python -m unittest tests.test_parody_e2e   # one real render, measured (about a minute)
+REEL_ENGINE_E2E=1 python -m unittest tests.test_parody_e2e tests.test_voiceover_e2e   # real renders, measured
 ```
 
 ## How it works
@@ -575,6 +674,8 @@ REEL_ENGINE_E2E=1 python -m unittest tests.test_parody_e2e   # one real render, 
 | Dead time | ffmpeg `silencedetect` plus frame-difference motion (`tblend` + `signalstats`) |
 | Auto color | gray-world white balance, mid-gray exposure, 2–98 % contrast stretch |
 | Auto correct (level) | OpenCV line segment detector (OpenCV comes with mediapipe), vanishing point by RANSAC, ffmpeg `rotate` |
+| Voiceover | ElevenLabs text-to-speech with character timing (your cloned voice; standard-library HTTP, cached), or the system voice; ffmpeg `volume` ducking + `amix` |
+| Cutaways | ffmpeg `overlay` of fill-cropped, picture-in-picture or transparent (ProRes 4444 / VP9 alpha) clips |
 | Parody effects | ffmpeg `rubberband` or `asetrate`+`atempo` (pitch), `aecho`, `acompressor`, `asoftclip`, `afftfilt`, `setpts`/`atempo` (speed), `zoompan`/`eq`/`vignette` (hype), `aevalsrc` (sound effects), two-pass `loudnorm` |
 
 Same math as the web app: the frame/crop, color matrix, caption chunking (3 words / 18
@@ -602,5 +703,5 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.6.0** adds parody-commercial effects: voice effects, word-range
-effects, speed, the hype look, sound effects, per-clip captions, slam text and `"parody"` presets.
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.7.0** adds voiceover in your cloned voice (ElevenLabs) and b-roll cutaways
+(full frame, picture-in-picture, transparent renders).

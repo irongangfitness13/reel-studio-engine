@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import color, cover, deadtime, fx, geometry, media, pose, reps, speech
+from . import color, cover, deadtime, fx, geometry, media, pose, reps, speech, voice
 from .brand import Brand
 from .text import TextRenderer
 
@@ -1437,6 +1437,16 @@ class Job:
                         timed.append({"text": w["w"].strip(), "group": clip["index"], "group_end": clip["end"],
                                       "t0": sg["start"] + self.seg_out(sg, max(0.0, w["s"] - sg["a"])),
                                       "t1": min(sg["start"] + sg["dur"], sg["start"] + self.seg_out(sg, w["e"] - sg["a"]))})
+        vo = getattr(self, "vo_lines", [])
+        if vo:                                       # while a voiceover line plays, it is what's captioned
+            busy = [(ln["t0"] - 0.1, ln["t0"] + ln["dur"] + 0.1) for ln in vo if ln["captions"]]
+            timed = [w for w in timed if not any(a0 <= w["t0"] < b0 for a0, b0 in busy)]
+        for k, ln in enumerate(vo):                   # voiceover: timed from its own script
+            if not ln["captions"]:
+                continue
+            for w in ln["words"]:
+                timed.append({"text": w["w"].strip(), "group": f"vo{k}", "group_end": ln["t0"] + ln["dur"],
+                              "t0": ln["t0"] + w["s"], "t1": ln["t0"] + w["e"]})
         timed.sort(key=lambda w: w["t0"])
         ch = speech.chunks(timed, int(opt.get("max_words", style.get("maxWords", 3))),
                            int(opt.get("max_chars", style.get("maxChars", 18))))
@@ -1715,6 +1725,8 @@ class Job:
 
     def uses_effects(self):
         """Whether any parody effect (speed, voice effect, hype, sound effects) is in the spec."""
+        if getattr(self, "vo_lines", None) or any(cw["volume"] > 0 for cw in getattr(self, "cutaway_list", [])):
+            return True
         return bool(self.spec.get("sfx") or self.spec.get("sfx_on") or any(
             c.get("speed") or c.get("fx") or c["spec"].get("hype") or c["spec"].get("sfx")
             for clip in self.clips for c in (clip["panes"] if clip.get("type") == "split" else [clip])))
@@ -1733,6 +1745,227 @@ class Job:
         if any(vals.get(k) in (None, "-inf", "inf") for k in ("input_i", "input_tp", "input_lra", "input_thresh")):
             return None
         return vals
+
+    # ---- voiceover --------------------------------------------------------------------------------
+    VO_KEYS = {"text", "at", "clip", "offset", "voice", "gain_db", "duck_db", "captions", "fit"}
+
+    def prepare_voiceover(self, dry_run=False):
+        """Place every voiceover line on the timeline and get its speech (cached; a dry run never pays for
+        speech, it estimates lines that haven't been generated). "fit": "hold" on a clip's voiceover holds
+        the clip's last frame until the line has finished."""
+        self.vo_lines = []
+        raw = []
+        for e in self.spec.get("voiceover") or []:
+            raw.append((e, None))
+        for clip in self.clips:
+            v = clip["spec"].get("voiceover")
+            for e in ([v] if isinstance(v, dict) else v or []):
+                raw.append((e, clip))
+        if not raw:
+            return
+        voices = {**voice.load_voices(self.brand.dir), **(self.spec.get("voices") or {})}
+        model = None
+
+        def transcribe(wav):
+            nonlocal model
+            model = model or self.model(os.environ.get("REEL_ENGINE_WHISPER_NAME", "ggml-small.en.bin"),
+                                        "REEL_ENGINE_WHISPER_MODEL")
+            return self.quiet(speech.transcribe, wav, model)
+
+        for k, (e, clip) in enumerate(raw):
+            where = f"voiceover {k + 1}"
+            if not isinstance(e, dict) or set(e) - self.VO_KEYS or not str(e.get("text", "")).strip():
+                raise SpecError(f'{where}: an object with "text" (and optional {", ".join(sorted(self.VO_KEYS - {"text"}))})')
+            try:
+                name, cfg = voice.resolve(voices, e.get("voice") or self.spec.get("voice"))
+                out = voice.speak(e["text"], cfg, self.cache, transcribe, allow_generate=not dry_run)
+            except voice.VoiceError as err:
+                raise SpecError(f"{where}: {err}")
+            if clip is None and e.get("clip") is not None:
+                if not isinstance(e["clip"], int) or not 1 <= e["clip"] <= len(self.clips):
+                    raise SpecError(f"{where}: clip is a clip number from 1 to {len(self.clips)}")
+                clip = self.clips[e["clip"] - 1]
+            if clip is not None:
+                t0 = clip["start"] + float(e.get("offset", 0.0))
+            elif isinstance(e.get("at"), (int, float)):
+                t0 = float(e["at"])
+            else:
+                raise SpecError(f'{where}: give "at" (seconds on the finished timeline) or "clip" (number)')
+            line = {"t0": t0, "dur": out["duration"], "wav": out["wav"], "words": out["words"], "voice": name,
+                    "text": " ".join(str(e["text"]).split()), "gain": float(e.get("gain_db", 0)),
+                    "duck": None if e.get("duck_db", -15) is None else float(e.get("duck_db", -15)),
+                    "captions": e.get("captions", True) is not False, "cached": out["cached"],
+                    "estimated": out["estimated"], "clip": clip}
+            if e.get("fit", "none") not in ("none", "hold"):
+                raise SpecError(f'{where}: fit is "none" or "hold"')
+            if e.get("fit") == "hold":
+                if clip is None or clip.get("type") == "split":
+                    raise SpecError(f'{where}: "fit": "hold" needs a normal clip (give it on the clip, or "clip": n)')
+                line["hold"] = self.hold_clip(clip, t0 + line["dur"] + 0.3)
+            self.vo_lines.append(line)
+            note = " (estimated: not generated yet)" if out["estimated"] else " (cached)" if out["cached"] else ""
+            if line.get("hold"):
+                note += f"; clip {clip['index'] + 1} held {line['hold']:.2f} s longer to fit it"
+            self.log(f"  voiceover {k + 1}: {name}, {line['dur']:.2f} s at {t0:.2f} s{note}")
+        for ln in self.vo_lines:
+            if ln["t0"] + ln["dur"] > self.main_dur + 0.05:
+                self.log(f"  WARNING: voiceover {ln['text'][:30]!r} runs past the end of the reel; it is cut off "
+                         f'(use "fit": "hold" on its clip, or move it)')
+
+    def hold_clip(self, clip, until):
+        """Extend a clip with a freeze of its last frame so it lasts until `until` (timeline seconds);
+        everything after it moves later. -> seconds added."""
+        need = until - clip["end"]
+        if need <= 0.05:
+            return 0.0
+        idx = max(i for i, g in enumerate(self.segs) if g["clip"] == clip["index"])
+        last = self.segs[idx]
+        at = (last["b"] - 0.05) if last["kind"] == "play" else last["a"]
+        self.segs.insert(idx + 1, {"clip": clip["index"], "kind": "freeze", "a": at, "b": at, "dur": need,
+                                   "start": clip["end"]})
+        t = 0.0
+        for g in self.segs:
+            g["start"] = t
+            t += g["dur"]
+        for c in self.clips:
+            segs = [g for g in self.segs if g["clip"] == c["index"]]
+            c["start"], c["end"] = segs[0]["start"], segs[-1]["start"] + segs[-1]["dur"]
+        for ln in getattr(self, "vo_lines", []):     # lines already placed after this clip move with it
+            if ln["clip"] is not None and ln["clip"]["index"] > clip["index"]:
+                ln["t0"] += need
+        self.main_dur = t
+        return round(need, 3)
+
+    def cutaway_audio(self, am, inp, graph):
+        """Cutaways with "volume" mix their own sound in under the reel's (default: picture only)."""
+        cws = [cw for cw in getattr(self, "cutaway_list", []) if cw["volume"] > 0 and cw["info"]["has_audio"]]
+        if not cws:
+            return am
+        labs = []
+        for k, cw in enumerate(cws):
+            ai = inp("-ss", f"{cw['in']:.3f}", "-t", f"{cw['dur']:.3f}", "-i", str(cw["src"]))
+            graph.append(f"[{ai}:a]aresample={fx.SR},aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                         f"volume={cw['volume']:.3f},apad,atrim=0:{cw['dur']:.3f},"
+                         f"adelay=delays={round(cw['t0'] * 1000)}:all=1[cwa{k}]")
+            labs.append(f"[cwa{k}]")
+        graph.append(f"[{am}]{''.join(labs)}amix=inputs={len(labs) + 1}:normalize=0:duration=first[cwmix]")
+        return "cwmix"
+
+    def voiceover_graph(self, am, inp, graph):
+        """Mix the voiceover over the reel's sound, lowering the reel's sound (duck_db) while each line plays."""
+        lines = [ln for ln in getattr(self, "vo_lines", []) if ln["wav"]]
+        if not lines:
+            return am
+        ducks = [(ln, 1 - 10 ** (ln["duck"] / 20)) for ln in lines if ln["duck"] is not None and ln["duck"] < 0]
+        if ducks:
+            terms = [f"{depth:.4f}*{fx.gate([(ln['t0'], ln['t0'] + ln['dur'])], xfade=0.15)}" for ln, depth in ducks]
+            expr = terms[0]
+            for t in terms[1:]:
+                expr = f"max({expr},{t})"
+            graph.append(f"[{am}]volume='1-({expr})':eval=frame[duck]")
+            am = "duck"
+        labs = []
+        for k, ln in enumerate(lines):
+            vi = inp("-i", str(ln["wav"]))
+            graph.append(f"[{vi}:a]aresample={fx.SR},aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                         f"volume={ln['gain']:.2f}dB,adelay=delays={round(ln['t0'] * 1000)}:all=1[vo{k}]")
+            labs.append(f"[vo{k}]")
+        graph.append(f"[{am}]{''.join(labs)}amix=inputs={len(labs) + 1}:normalize=0:duration=first[vomix]")
+        return "vomix"
+
+    # ---- cutaways -----------------------------------------------------------------------------------
+    CUT_KEYS = {"source", "at", "in", "duration", "mode", "pip", "zoom", "focus_x", "focus_y", "alpha", "fade",
+                "volume", "fit"}
+
+    def prepare_cutaways(self):
+        """B-roll over the reel: full frame or picture-in-picture, while the reel's own sound carries on.
+        Top-level "at" is finished-timeline seconds; on a clip, that clip's source seconds."""
+        self.cutaway_list = []
+        raw = [(e, None) for e in self.spec.get("cutaways") or []]
+        for clip in self.clips:
+            raw += [(e, clip) for e in clip["spec"].get("cutaways") or []]
+        for k, (e, clip) in enumerate(raw):
+            where = f"cutaway {k + 1}"
+            if not isinstance(e, dict) or set(e) - self.CUT_KEYS or not e.get("source"):
+                raise SpecError(f'{where}: an object with "source" and "at" (and optional '
+                                f'{", ".join(sorted(self.CUT_KEYS - {"source", "at"}))})')
+            if not isinstance(e.get("at"), (int, float)):
+                raise SpecError(f'{where}: "at" is seconds ({"the clip's source" if clip else "finished timeline"})')
+            src = self.source(e)
+            info = media.probe(src)
+            if clip is not None:
+                t0 = self.tl_time(clip, float(e["at"]))
+                if t0 is None:
+                    raise SpecError(f"{where}: at {e['at']} s isn't in clip {clip['index'] + 1}'s kept footage")
+                limit = clip["end"]
+            else:
+                t0, limit = float(e["at"]), self.main_dur
+            a = max(0.0, float(e.get("in", 0)))
+            dur = float(e["duration"]) if e.get("duration") is not None else info["duration"] - a
+            dur = min(dur, info["duration"] - a, limit - t0)
+            if dur < 0.1:
+                raise SpecError(f"{where}: less than 0.1 s to show (check at / in / duration)")
+            mode = e.get("mode", "full")
+            if mode not in ("full", "pip"):
+                raise SpecError(f'{where}: mode is "full" or "pip"')
+            alpha = bool(e.get("alpha", False))
+            cw = {"src": src, "info": info, "t0": t0, "dur": dur, "in": a, "mode": mode, "alpha": alpha,
+                  "fade": float(e.get("fade", 0.12)), "volume": float(e.get("volume", 0)),
+                  "view": {k: e[k] for k in ("zoom", "focus_x", "focus_y") if e.get(k) is not None},
+                  "fit": e.get("fit", "fit" if alpha else "fill")}
+            cw["box"] = self.cutaway_box(cw, e.get("pip") or {}, where)
+            self.cutaway_list.append(cw)
+            self.log(f"  {where}: {src.name} {mode} at {t0:.2f}-{t0 + dur:.2f} s"
+                     f"{' (transparent)' if alpha else ''}")
+
+    def cutaway_box(self, cw, pip, where):
+        """Where a cutaway sits: [x, y, w, h] in output pixels (even)."""
+        W, H = self.W, self.H
+        if cw["mode"] == "full":
+            return [0, 0, W, H]
+        if set(pip) - {"corner", "width", "margin", "border", "border_color"}:
+            raise SpecError(f'{where}: pip is {{"corner", "width", "margin", "border", "border_color"}}')
+        sw, sh = cw["info"]["width"], cw["info"]["height"]
+        w = float(pip.get("width", 0.42)) * W
+        h = w * sh / sw
+        if h > 0.42 * H:                               # a tall clip in a tall frame: limit the height
+            h = 0.42 * H; w = h * sw / sh
+        w, h = round(w / 2) * 2, round(h / 2) * 2
+        m = round(float(pip.get("margin", 0.04)) * W)
+        lo, hi = self.safe_band()
+        corner = pip.get("corner", "top-left")
+        if corner not in ("top-left", "top-right", "bottom-left", "bottom-right", "center"):
+            raise SpecError(f"{where}: pip corner is top-left, top-right, bottom-left, bottom-right or center")
+        x = m if "left" in corner else W - w - m if "right" in corner else (W - w) // 2
+        y = round(lo) + m // 2 if "top" in corner else round(hi - h) - m // 2 if "bottom" in corner else (H - h) // 2
+        cw["border"] = 0 if cw["alpha"] else round(float(pip.get("border", 6)) * self.text.s)
+        cw["border_color"] = self.text.color(pip.get("border_color", "accent"))
+        return [int(x) - int(x) % 2, int(y) - int(y) % 2, int(w), int(h)]
+
+    def cutaway_graph(self, k, cw, cur, inp, graph):
+        """Overlay one cutaway on the picture (its own sound is mixed separately, if any)."""
+        x, y, w, h = cw["box"]
+        dec = ["-c:v", "libvpx-vp9"] if cw["alpha"] and cw["src"].suffix.lower() == ".webm" else []
+        vi = inp("-ss", f"{cw['in']:.3f}", "-t", f"{cw['dur']:.3f}", *dec, "-i", str(cw["src"]))
+        cw["input"] = vi
+        sw, sh = cw["info"]["width"], cw["info"]["height"]
+        b = cw.get("border", 0)
+        if cw["fit"] == "fit":                         # whole picture inside the box (transparent renders)
+            chain = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,format=rgba")
+            xo, yo = f"{x}+({w}-overlay_w)/2", f"{y}+({h}-overlay_h)/2"
+        else:
+            _, frame = frame_rect({"fit": "fill", **cw["view"]}, sw, sh, w - 2 * b, h - 2 * b)
+            chain = f"{frame},setsar=1"
+            if b:
+                chain += f",pad={w}:{h}:{b}:{b}:color={cw['border_color']}"
+            chain += ",format=rgba"
+            xo, yo = str(x), str(y)
+        f = min(cw["fade"], cw["dur"] / 3)
+        if f > 0:
+            chain += f",fade=t=in:st=0:d={f:.3f}:alpha=1,fade=t=out:st={cw['dur'] - f:.3f}:d={f:.3f}:alpha=1"
+        graph.append(f"[{vi}:v]fps={FPS},{chain},setpts=PTS-STARTPTS+{cw['t0']:.3f}/TB[cw{k}]")
+        graph.append(f"[{cur}][cw{k}]overlay=x={xo}:y={yo}:eof_action=pass[cwo{k}]")
+        return f"cwo{k}"
 
     def effects_report(self):
         """Dry-run detail for the parody effects: per-clip speed and output length, the audio filter
@@ -1767,6 +2000,17 @@ class Job:
         ev = self.sfx_events()
         if ev:
             out["sfx"] = [{"at": t, "sound": n, "gain_db": g} for t, n, g in ev]
+        if getattr(self, "vo_lines", None):
+            out["voiceover"] = [{"at": round(ln["t0"], 3), "duration": round(ln["dur"], 3), "voice": ln["voice"],
+                                 "text": ln["text"], "duck_db": ln["duck"], "captions": ln["captions"],
+                                 "audio": "cached" if ln["cached"] else ("estimated (not generated yet)"
+                                                                         if ln["estimated"] else "generated"),
+                                 **({"held_clip_seconds": ln["hold"]} if ln.get("hold") else {})}
+                                for ln in self.vo_lines]
+        if getattr(self, "cutaway_list", None):
+            out["cutaways"] = [{"at": round(cw["t0"], 3), "duration": round(cw["dur"], 3), "source": cw["src"].name,
+                                "in": cw["in"], "mode": cw["mode"], "box": cw["box"], "alpha": cw["alpha"],
+                                "volume": cw["volume"]} for cw in self.cutaway_list]
         return out
 
     def seg_view(self, sg):
@@ -2022,6 +2266,9 @@ class Job:
                 labs.append(f"[sfx{k}]")
             graph.append(f"[amain]{''.join(labs)}amix=inputs={len(labs) + 1}:normalize=0:duration=first[amix]")
             am = "amix"
+        if still is None:
+            am = self.cutaway_audio(am, inp, graph)
+            am = self.voiceover_graph(am, inp, graph)
 
         def add_layers(z):
             nonlocal cur
@@ -2034,6 +2281,8 @@ class Job:
                 cur = f"lo{k}"
 
         add_layers("under")
+        for k, cw in enumerate(getattr(self, "cutaway_list", [])):
+            cur = self.cutaway_graph(k, cw, cur, inp, graph)
         motion = self.brand.motion
         rise = 48 * self.text.s
         for k, (ov, png) in enumerate(overlay_pngs):
@@ -2125,6 +2374,8 @@ class Job:
         self.build_timeline()
         self.log(f"  timeline: {len(self.segs)} segments, {self.main_dur:.2f} s before end card")
         self.resolve_words()
+        self.prepare_voiceover(dry_run)
+        self.prepare_cutaways()
         self.apply_corrections()
         self.apply_auto_frame()
         if cover_only:

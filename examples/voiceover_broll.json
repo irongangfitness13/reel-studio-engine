@@ -1,0 +1,43 @@
+{
+  "captions": true,
+  "voice": "josh",
+  "clips": [
+    {
+      "source": "talking-head.mov",
+      "in": 0.8,
+      "out": 22,
+      "cutaways": [
+        {
+          "source": "squat-demo.mov",
+          "at": 6.0,
+          "in": 3.0,
+          "duration": 3.5
+        },
+        {
+          "source": "squat-side.mov",
+          "at": 12.5,
+          "in": 1.0,
+          "duration": 3.0,
+          "mode": "pip"
+        },
+        {
+          "source": "anatomy/squat_front.mov",
+          "at": 17.0,
+          "duration": 3.0,
+          "alpha": true
+        }
+      ]
+    },
+    {
+      "source": "broll/plates.mov",
+      "in": 0,
+      "out": 3,
+      "muted": true,
+      "voiceover": {
+        "text": "Load it up. Same knee path, every rep.",
+        "offset": 0.2,
+        "fit": "hold"
+      }
+    }
+  ]
+}

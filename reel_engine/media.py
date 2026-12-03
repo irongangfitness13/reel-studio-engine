@@ -48,6 +48,15 @@ def probe(path):
             "has_audio": bool(re.search(r"Stream #\S+.*?: Audio:", err))}
 
 
+def audio_duration(path):
+    """Length in seconds of an audio file (probe() wants a video stream)."""
+    err = run(["-hide_banner", "-i", str(path)], capture_output=True, text=True).stderr
+    m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", err)
+    if not m:
+        raise ValueError(f"can't read {path}")
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+
+
 @lru_cache(maxsize=64)
 def has_filter(name):
     """Whether this ffmpeg build has a filter (rubberband, for example, is optional)."""

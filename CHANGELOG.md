@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.0
+
+- **Voiceover** in your cloned ElevenLabs voice (or a free system "draft" voice): `"voiceover"` lines at the top level
+  (timeline seconds or a clip) or on clips. The reel's sound ducks under each line (`duck_db`, default -15), captions
+  come from the script with real word timing, and `"fit": "hold"` freezes a clip's last frame until its line ends.
+  Lines are cached by voice and text, so only new lines cost credits; `--dry-run` never calls the API.
+- Voices live in `brand/<brand>/voices.json` (or inline `"voices"` in a spec); the API key only in
+  `ELEVENLABS_API_KEY`. `reel-engine voice list | add | say`; `doctor` checks the key when a voice needs it.
+- **Cutaways (b-roll)**: `"cutaways"` on clips (source seconds) or at the top level (timeline seconds), full frame or
+  picture-in-picture (corner, width, border), with the reel's sound carrying on; transparent renders (ProRes 4444 /
+  VP9 alpha) for 3D anatomy and motion graphics; optional fade and b-roll sound.
+- `--dry-run` lists `voiceover` and `cutaways`.
+- Tests: unit tests (ElevenLabs mocked) and an end-to-end render test (`REEL_ENGINE_E2E=1`) measuring the hold, the
+  duck depth, b-roll over continuing sound, a transparent render, script captions and loudness.
+- **Compatibility:** specs without the new fields render exactly as in 1.6.0 (identical dry runs for 10 test specs,
+  byte-identical MP4s for two, including a parody spec).
+
 ## 1.6.0
 
 Parody-commercial effects, so an over-the-top fake-commercial intro and the talking head after it are one spec
