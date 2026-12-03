@@ -1747,7 +1747,7 @@ class Job:
         return vals
 
     # ---- voiceover --------------------------------------------------------------------------------
-    VO_KEYS = {"text", "at", "clip", "offset", "voice", "gain_db", "duck_db", "captions", "fit"}
+    VO_KEYS = {"text", "file", "at", "clip", "offset", "voice", "gain_db", "duck_db", "captions", "fit"}
 
     def prepare_voiceover(self, dry_run=False):
         """Place every voiceover line on the timeline and get its speech (cached; a dry run never pays for
@@ -1774,13 +1774,18 @@ class Job:
 
         for k, (e, clip) in enumerate(raw):
             where = f"voiceover {k + 1}"
-            if not isinstance(e, dict) or set(e) - self.VO_KEYS or not str(e.get("text", "")).strip():
-                raise SpecError(f'{where}: an object with "text" (and optional {", ".join(sorted(self.VO_KEYS - {"text"}))})')
-            try:
-                name, cfg = voice.resolve(voices, e.get("voice") or self.spec.get("voice"))
-                out = voice.speak(e["text"], cfg, self.cache, transcribe, allow_generate=not dry_run)
-            except voice.VoiceError as err:
-                raise SpecError(f"{where}: {err}")
+            if not isinstance(e, dict) or set(e) - self.VO_KEYS or not (
+                    str(e.get("text", "")).strip() or e.get("file")):
+                raise SpecError(f'{where}: an object with "text" and/or "file" (and optional '
+                                f'{", ".join(sorted(self.VO_KEYS - {"text", "file"}))})')
+            if e.get("file"):                         # a ready-made recording: Artlist, ElevenLabs, your phone
+                name, out = "file", self.voiceover_file(e, where, transcribe)
+            else:
+                try:
+                    name, cfg = voice.resolve(voices, e.get("voice") or self.spec.get("voice"))
+                    out = voice.speak(e["text"], cfg, self.cache, transcribe, allow_generate=not dry_run)
+                except voice.VoiceError as err:
+                    raise SpecError(f"{where}: {err}")
             if clip is None and e.get("clip") is not None:
                 if not isinstance(e["clip"], int) or not 1 <= e["clip"] <= len(self.clips):
                     raise SpecError(f"{where}: clip is a clip number from 1 to {len(self.clips)}")
@@ -1792,7 +1797,8 @@ class Job:
             else:
                 raise SpecError(f'{where}: give "at" (seconds on the finished timeline) or "clip" (number)')
             line = {"t0": t0, "dur": out["duration"], "wav": out["wav"], "words": out["words"], "voice": name,
-                    "text": " ".join(str(e["text"]).split()), "gain": float(e.get("gain_db", 0)),
+                    "text": " ".join(str(e.get("text") or " ".join(w["w"] for w in out["words"])).split()),
+                    "gain": float(e.get("gain_db", 0)), "file": out.get("file"),
                     "duck": None if e.get("duck_db", -15) is None else float(e.get("duck_db", -15)),
                     "captions": e.get("captions", True) is not False, "cached": out["cached"],
                     "estimated": out["estimated"], "clip": clip}
@@ -1803,7 +1809,8 @@ class Job:
                     raise SpecError(f'{where}: "fit": "hold" needs a normal clip (give it on the clip, or "clip": n)')
                 line["hold"] = self.hold_clip(clip, t0 + line["dur"] + 0.3)
             self.vo_lines.append(line)
-            note = " (estimated: not generated yet)" if out["estimated"] else " (cached)" if out["cached"] else ""
+            note = (f" from {out['file']}" if out.get("file") else " (estimated: not generated yet)"
+                    if out["estimated"] else " (cached)" if out["cached"] else "")
             if line.get("hold"):
                 note += f"; clip {clip['index'] + 1} held {line['hold']:.2f} s longer to fit it"
             self.log(f"  voiceover {k + 1}: {name}, {line['dur']:.2f} s at {t0:.2f} s{note}")
@@ -1811,6 +1818,25 @@ class Job:
             if ln["t0"] + ln["dur"] > self.main_dur + 0.05:
                 self.log(f"  WARNING: voiceover {ln['text'][:30]!r} runs past the end of the reel; it is cut off "
                          f'(use "fit": "hold" on its clip, or move it)')
+
+    def voiceover_file(self, e, where, transcribe):
+        """A voiceover line from an audio file. Captions: the line's "text" with timings from a transcription
+        of the recording (cached), or, without "text", the words the transcription hears."""
+        p = Path(e["file"])
+        p = p if p.is_absolute() else self.spec_dir / p
+        if not p.exists():
+            raise FileNotFoundError(f"{where}: voiceover file not found: {p}")
+        try:
+            dur = media.audio_duration(p)
+        except ValueError:
+            raise SpecError(f"{where}: can't read {p.name} as audio")
+        words = []
+        if e.get("captions", True) is not False and (self.spec.get("captions") or e.get("text")):
+            model = self.model(os.environ.get("REEL_ENGINE_WHISPER_NAME", "ggml-small.en.bin"), "REEL_ENGINE_WHISPER_MODEL")
+            heard = self.cached("words", p, model.name, lambda: transcribe(p))
+            words = voice.align_script(" ".join(str(e["text"]).split()), heard) if e.get("text") else \
+                [{"w": w["w"].strip(), "s": w["s"], "e": w["e"]} for w in heard if w["w"].strip()]
+        return {"wav": p, "words": words, "duration": dur, "cached": True, "estimated": False, "file": p.name}
 
     def hold_clip(self, clip, until):
         """Extend a clip with a freeze of its last frame so it lasts until `until` (timeline seconds);
@@ -2003,8 +2029,8 @@ class Job:
         if getattr(self, "vo_lines", None):
             out["voiceover"] = [{"at": round(ln["t0"], 3), "duration": round(ln["dur"], 3), "voice": ln["voice"],
                                  "text": ln["text"], "duck_db": ln["duck"], "captions": ln["captions"],
-                                 "audio": "cached" if ln["cached"] else ("estimated (not generated yet)"
-                                                                         if ln["estimated"] else "generated"),
+                                 "audio": f"file {ln['file']}" if ln.get("file") else "cached" if ln["cached"] else
+                                 ("estimated (not generated yet)" if ln["estimated"] else "generated"),
                                  **({"held_clip_seconds": ln["hold"]} if ln.get("hold") else {})}
                                 for ln in self.vo_lines]
         if getattr(self, "cutaway_list", None):

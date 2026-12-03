@@ -171,5 +171,40 @@ class TimelineFields(unittest.TestCase):
             j.prepare_voiceover(dry_run=True)
 
 
+
+class FileLines(unittest.TestCase):
+    """Voiceover lines from ready-made audio (Artlist, an ElevenLabs export, your own recording)."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        subprocess.run([media.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=200:d=2.5",
+                        "-c:a", "libmp3lame", str(self.dir / "line.mp3")], check=True)
+        heard = [{"w": " Load", "s": 0.1, "e": 0.4}, {"w": " it", "s": 0.4, "e": 0.5}, {"w": " up.", "s": 0.5, "e": 0.8}]
+        self.job = TimelineFields().job({})
+        self.job.spec_dir, self.job.cache = self.job.spec_dir.__class__(self.dir), Path(tempfile.mkdtemp())
+        self.job._brand = mock.Mock(dir=Path(tempfile.mkdtemp()))
+        self.job.model = lambda *a: Path("ggml-small.en.bin")
+        self.job.cached = lambda kind, path, extra, fn: heard
+
+    def test_file_with_script(self):
+        self.job.spec = {"captions": True, "voiceover": [{"file": "line.mp3", "text": "Load it up.", "at": 1.0,
+                                                          "voice": "nobody"}]}
+        self.job.prepare_voiceover(dry_run=True)
+        ln = self.job.vo_lines[0]
+        self.assertEqual((ln["voice"], ln["file"], ln["text"]), ("file", "line.mp3", "Load it up."))
+        self.assertAlmostEqual(ln["dur"], 2.5, delta=0.1)                      # the recording's own length
+        self.assertEqual([w["w"] for w in ln["words"]], ["Load", "it", "up."])
+
+    def test_file_without_script_uses_what_is_heard(self):
+        self.job.spec = {"captions": True, "voiceover": [{"file": "line.mp3", "at": 0.0}]}
+        self.job.prepare_voiceover(dry_run=True)
+        self.assertEqual(self.job.vo_lines[0]["text"], "Load it up.")
+
+    def test_missing_file(self):
+        self.job.spec = {"voiceover": [{"file": "nope.mp3", "at": 0.0}]}
+        with self.assertRaises(FileNotFoundError):
+            self.job.prepare_voiceover(dry_run=True)
+
+
 if __name__ == "__main__":
     unittest.main()

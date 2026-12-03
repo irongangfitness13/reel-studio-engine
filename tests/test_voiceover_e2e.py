@@ -31,6 +31,7 @@ except ImportError:          # run by `unittest discover tests`
 RUN = os.environ.get("REEL_ENGINE_E2E") == "1"
 BEIGE = np.array([212, 184, 150])
 LINE_OVER_TALK, LINE_ON_BROLL = "Here is the drill.", "Knees track over the big toe. Watch the left one."
+LINE_FROM_FILE = "Load it up. Same knee path, every rep."            # a ready-made recording (MP3)
 
 
 def transparent_render(path):
@@ -61,6 +62,8 @@ def spec():
                           {"source": "render.mov", "at": 5.0, "duration": 0.9, "alpha": True}]},
             {"source": "intro.mov", "in": 0, "out": 2.0, "muted": True, "captions": False,
              "voiceover": {"text": LINE_ON_BROLL, "offset": 0.2, "fit": "hold"}},
+            {"source": "intro.mov", "in": 2.0, "out": 3.0, "muted": True,
+             "voiceover": {"file": "recorded_line.mp3", "text": LINE_FROM_FILE, "offset": 0.1, "fit": "hold"}},
         ],
     }
 
@@ -75,6 +78,10 @@ class VoiceoverCutawaysEndToEnd(unittest.TestCase):
             raise unittest.SkipTest("no text-to-speech voice (say / espeak-ng)")
         if not (cls.dir / "render.mov").exists():
             transparent_render(cls.dir / "render.mov")
+        if not (cls.dir / "recorded_line.mp3").exists():
+            wav = sample_media.tts(LINE_FROM_FILE, cls.dir / "recorded_line.wav")
+            subprocess.run([media.ffmpeg(), "-v", "error", "-y", "-i", str(wav), "-c:a", "libmp3lame",
+                            str(cls.dir / "recorded_line.mp3")], check=True)
         cls.out = Path(tempfile.mkdtemp()) / "vo.mp4"
         job = lambda: Job(spec(), None, cls.out, ASSETS, spec_dir=cls.dir, log=lambda *a: None)
         job().run()                                   # generates (and caches) the speech
@@ -91,9 +98,10 @@ class VoiceoverCutawaysEndToEnd(unittest.TestCase):
         return 10 * np.log10(e[(t > a) & (t < b)].mean() + 1e-12)
 
     def test_duration_includes_the_hold(self):
-        vo = self.dry["voiceover"][1]
+        vo, rec = self.dry["voiceover"][1], self.dry["voiceover"][2]
         self.assertGreater(vo["held_clip_seconds"], 0.5)
-        self.assertAlmostEqual(self.dry["duration"], 8.0 + 2.0 + vo["held_clip_seconds"], delta=0.01)
+        self.assertAlmostEqual(self.dry["duration"], 8.0 + 2.0 + vo["held_clip_seconds"] + 1.0
+                               + rec.get("held_clip_seconds", 0), delta=0.01)
         self.assertAlmostEqual(len(self.frames) / FPS, self.dry["duration"], delta=1.5 / FPS)
         self.assertLessEqual(vo["at"] + vo["duration"], self.dry["duration"])
 
@@ -130,6 +138,18 @@ class VoiceoverCutawaysEndToEnd(unittest.TestCase):
         line = self.dry["voiceover"][0]
         inside = [c for c in self.dry["captions"] if line["at"] - 0.05 <= c["start"] < line["at"] + line["duration"]]
         self.assertTrue(inside and all(w in LINE_OVER_TALK for c in inside for w in c["text"].split()), inside)
+
+    def test_recorded_file_line(self):
+        rec = self.dry["voiceover"][2]
+        self.assertEqual((rec["voice"], rec["audio"]), ("file", "file recorded_line.mp3"))
+        self.assertAlmostEqual(rec["duration"], media.audio_duration(self.dir / "recorded_line.mp3"), delta=0.01)
+        caps = [c for c in self.dry["captions"] if c["start"] >= rec["at"] - 0.05]
+        self.assertEqual(" ".join(c["text"] for c in caps), LINE_FROM_FILE)    # the script, word for word
+        # and it is heard: speech-band energy inside the line, near silence just before it (the clip is muted)
+        t, e = band_energy(self.pcm, 48000, 300, 3000)
+        inside = e[(t > rec["at"] + 0.3) & (t < rec["at"] + rec["duration"] - 0.3)].mean()
+        before = e[(t > rec["at"] - 0.25) & (t < rec["at"] - 0.05)].mean()
+        self.assertGreater(10 * np.log10(inside / (before + 1e-12)), 15)
 
     def test_loudness(self):
         err = subprocess.run([media.ffmpeg(), "-hide_banner", "-nostats", "-i", str(self.out), "-af",

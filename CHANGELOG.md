@@ -6,6 +6,8 @@
   (timeline seconds or a clip) or on clips. The reel's sound ducks under each line (`duck_db`, default -15), captions
   come from the script with real word timing, and `"fit": "hold"` freezes a clip's last frame until its line ends.
   Lines are cached by voice and text, so only new lines cost credits; `--dry-run` never calls the API.
+- Voiceover lines can also be **ready-made recordings**: `{"file": "vo/line.mp3", "text": "..."}` (from Artlist's toolkit,
+  an ElevenLabs export or your own recording), with captions from the script timed to the recording.
 - Voices live in `brand/<brand>/voices.json` (or inline `"voices"` in a spec); the API key only in
   `ELEVENLABS_API_KEY`. `reel-engine voice list | add | say`; `doctor` checks the key when a voice needs it.
 - **Cutaways (b-roll)**: `"cutaways"` on clips (source seconds) or at the top level (timeline seconds), full frame or

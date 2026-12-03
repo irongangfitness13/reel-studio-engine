@@ -104,7 +104,9 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
   "voice": "josh",               // default voiceover voice (from brand/<brand>/voices.json; see Voiceover)
   "voiceover": [                 // narration on the finished timeline, your cloned voice
     {"text": "Knees track over the big toe.", "at": 6.0,      // or "clip": 2, "offset": 0.3
-     "voice": "josh", "gain_db": 0, "duck_db": -15, "captions": true}
+     "voice": "josh", "gain_db": 0, "duck_db": -15, "captions": true},
+    {"file": "vo/knees.mp3", "text": "Knees track over the big toe.", "at": 12.0}
+                                 // a ready-made recording (Artlist, an ElevenLabs export, your phone)
   ],
   "cutaways": [                  // b-roll over the finished timeline; the reel's own sound carries on
     {"source": "broll/plates.mov", "at": 3.0, "in": 1.5, "duration": 2.0}
@@ -354,6 +356,17 @@ Narration in your own cloned voice over demo and b-roll footage, or over a talki
 
 The brand also has a `"draft"` voice (the computer's own text-to-speech: macOS `say`, or `espeak-ng` on Linux) for
 trying out timing for free. A spec can also list voices inline with `"voices": {...}`, in the same shape as voices.json.
+
+**Ready-made recordings:** a line can be an audio file instead of generated speech:
+`{"file": "vo/knees.mp3", "text": "Knees track over the big toe.", "at": 12.0}`. Use it for a voiceover made in
+Artlist's toolkit (its ElevenLabs, MiniMax or Cartesia voices, or a voice cloned there), an export from the
+ElevenLabs website, or a line you recorded yourself.
+- `file` is relative to the spec file; any audio ffmpeg reads (MP3, WAV, M4A, AIFF...). Its own length is used.
+- `text` is optional but recommended: captions then show your script word for word, timed from a transcription
+  of the recording. Without `text`, captions show what the transcription hears.
+- Everything else works the same: `at` / `clip` / `offset`, `gain_db`, `duck_db`, `captions`, `"fit": "hold"`.
+  No voice or API key is needed.
+- `--dry-run` shows it as `"audio": "file vo/knees.mp3"`.
 
 **In a spec:** `"voiceover"` at the top level (`"at"`: finished-timeline seconds, or `"clip": n` and `"offset"`), or on
 a clip (from that clip's start, plus `"offset"`).
