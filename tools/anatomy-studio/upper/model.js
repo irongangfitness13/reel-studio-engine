@@ -25,7 +25,8 @@
     (k = 1 - uBlade) drives the chain down the body: + 12k deg anterior pelvic tilt, + LEAN_K * k deg trunk lean
     (60 % of it standing, the rest over the first 40 % of the rep: the hips go back early), and the foot pressure
     moves toward the toes (heel - .18k, big toe + .10k, little toe + .08k), so the centre of mass sits forward of the
-    mid-foot, the hips go back and the knees and ankles do less, at every phase of the rep. With k = 0 the lower body is exactly Phase 1's Ideal squat.
+    mid-foot, the hips go back and the knees and ankles do less, at every phase of the rep. With k = 0 the lower body
+    is exactly Phase 1's Ideal squat.
     hipFlex in the readout is hip flexion (0 standing straight, grows with depth), i.e. 180 - Phase 1's hipFlex, which
     is the included trunk-thigh angle.
     The rib cage sits on the trunk line: its base (T12) is LUMBAR up the trunk from the lumbar base on the pelvis.
@@ -89,8 +90,12 @@
     line toward the feet (seen from above Ideal's 45 reads 45 at the bottom; with the hands under the shoulders the
     visible flare tops out near 60), the gleno-humeral angles read back by armToTarget. The hand is planted (palm down,
     fingers forward); wristExt is the forearm-hand bend (~90 at the top, not clamped at 80) and pronation the forearm
-    turn it implies. erNeed is the arm's ER as posed; the push-up doesn't change the pose for an ER deficit, it only
-    adds a little load.
+    turn it implies. arm.er is the arm's rotation as posed, for drawing only: the plane-referenced reading swings
+    from ~+56 to ~-51 through the rep as the plane of elevation sweeps, which says nothing about what the push-up
+    asks. The readout's erNeed is a fixed honest PUSH_ER_NEED (15: the humerus stays near neutral), erDeficit =
+    max(0, 15 - uER), and only that deficit touches the loads. angles.flare is the flare seen from above (the upper
+    arm's angle out from the trunk's line toward the feet; small and meaningless with the arms straight). elbowFlex
+    reads 0 when the arm is within LOCKED (0.5 mm) of full reach (ik2 itself stops 0.1 mm short).
     Blade: protracts +15 at the top, retracts -15 at the bottom, posterior (+5) -> anterior (-15) tilt, upward rotation
     from the arm (2:1). Pinning (k = 1 - uBlade) caps protraction at 15 - 30k all the way (k = 1: -15; so the top is
     the big fault), scales the tilt range by (1 - k), depresses (-6k) and keeps the upward rotation low (x (1 - .8k)).
@@ -98,7 +103,7 @@
     normal at the medial border) is how far a drawing lifts the inner border (medialTop, medialBottom, inferiorAngle);
     the blade's own points and contacts stay on the ribs. The humeral head drifts forward (rib-cage +z) on the glenoid
     by headDrift = DRIFT_MAX * k * phase (the blade can't tip forward with the arm at the bottom).
-    Loads: frontShoulder grows with depth, flare (past 30, x phase), the drift and a little with an ER deficit;
+    Loads: frontShoulder grows with depth, flare (past 30, x phase), the drift and a little with the ER deficit;
     subacromial with flare (x phase); innerElbow with depth; wrist with the wrist bend; lowBack (holding the plank)
     a little with depth.
 */
@@ -124,9 +129,9 @@ export const U_PRESETS = {
 };
 export const U_PRESET_POSITIONS = {
   'Ideal': U_POSITIONS,
-  'Limited shoulder ER': U_POSITIONS,
+  'Limited shoulder ER': ['Bar hold', 'Overhead'],              // the push-up asks little ER: not its story
   'Pinned shoulder blades': U_POSITIONS,
-  'Limited ER + pinned blades': U_POSITIONS,
+  'Limited ER + pinned blades': ['Bar hold', 'Overhead'],
   'Tight lats': ['Overhead'],
   'Elbows flared': ['Push-up'],
 };
@@ -446,6 +451,8 @@ const HAND_BACK = 0.08;                                         // top: the wris
 const CHEST_LOW = 0.05;                                         // bottom: the rib cage this far off the floor
 const WING_LIFT = 0.02;                                         // m: the inner border's lift at winging 1
 const DRIFT_MAX = 0.008;                                        // m: humeral head forward drift, fully pinned, at the bottom
+const PUSH_ER_NEED = 15;                                        // deg ER a push-up asks (the humerus stays near neutral)
+const LOCKED = 5e-4;                                            // m: an arm this close to full reach reads as straight
 
 // Blade: protracts at the top (+15) and retracts at the bottom (-15); pinning caps protraction at 15 - 30k all the
 // way (-15 fully pinned, no cap when free) and scales the posterior (top) -> anterior (bottom) tilt range by (1 - k);
@@ -515,6 +522,16 @@ function pushArm(T, side, blade, wrist, flare, drift) {
   const grip = elbow.clone().add(wrist.clone().sub(elbow).setLength(UA.forearm + UA.grip));
   const need = armToTarget(glen, sc.q, side, grip, pole);
   const a = { elevation: need.elevation, plane: need.plane, er: need.er, elbowFlex: need.elbowFlex, wristExt: 0, pronation: 0 };
+  if (UA.upperArm + UA.forearm - shoulder.distanceTo(wrist) < LOCKED) {
+    // Locked out: straighten the elbow and re-aim (as the overhead does) so the straight arm points at the wrist.
+    const aim = wrist.clone().sub(shoulder).normalize(), toward = aim.clone(), reach = UA.upperArm + UA.forearm + UA.grip;
+    a.elbowFlex = 0;
+    for (let i = 0; i < 4; i++) {
+      const r = armToTarget(glen, sc.q, side, shoulder.clone().addScaledVector(toward, reach), pole);
+      Object.assign(a, { elevation: r.elevation, plane: r.plane, er: r.er });
+      toward.add(aim.clone().sub(humerusAxis(arm(glen, sc.q, side, a).humerusQ))).normalize();
+    }
+  }
   const bones = arm(glen, sc.q, side, a);
   const handQ = plantedQ(side), down = q => V(0, -1, 0).applyQuaternion(q);
   const wristExt = Math.acos(clamp(down(bones.forearmQ).dot(down(handQ)), -1, 1)) / DEG;
@@ -536,6 +553,8 @@ function solvePushUp(p) {
   // The top (phase 0): arms straight, each wrist HAND_BACK behind its shoulder, so the plank's angle is the one that
   // puts the shoulders that high. The wrists then stay where they are for the whole rep.
   const shoulderY = WRIST_H + Math.sqrt(straight * straight - HAND_BACK * HAND_BACK);
+  // Fixed-point passes (blade <- arm angle). Four are plenty: over phases 0-1, uBlade 0-1 and uFlare 15-90 the last
+  // pass moves the arm angle < 0.01 deg here and < 0.003 deg in the loop below (measured).
   let thElev = 70, top;
   for (let i = 0; i < 4; i++) {
     const body = plankBody(pushBlade(k, 0, thElev));
@@ -569,12 +588,14 @@ function solvePushUp(p) {
     s.wingDir = ribNormal(T, s.scap.medialTop.clone().lerp(s.scap.medialBottom, 0.5));
   }
 
-  const erNeed = L.arm.er, D = Math.max(0, erNeed - uER);
+  const erNeed = PUSH_ER_NEED, D = Math.max(0, erNeed - uER);
+  const h = L.arm.elbow.clone().sub(L.arm.shoulder), flareSeen = Math.atan2(Math.abs(h.x), -h.z) / DEG;
   const zero = { thoracicExt: 0, lumbarExt: 0, ribFlare: 0, pelvicTilt: 0, comFwd: 0, hipFlex: 0, kneeFlex: 0, dorsi: 0,
     shortOfEars: 0 };
   const angles = {
     elevation: L.arm.thElevation, ghElevation: L.arm.elevation, upRot: blade.upRot, protraction: blade.protraction,
     erNeed, erAvail: uER, erDeficit: D, elbowFlex: L.arm.elbowFlex, wristExt: L.arm.wristExt, ...zero,
+    flare: flareSeen,
   };
   const flareLoad = Math.max(0, flare - 30) * phase;           // a flared elbow matters as the elbow bends
   const loads = {

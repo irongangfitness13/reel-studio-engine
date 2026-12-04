@@ -258,8 +258,7 @@ const PUSH_PRESETS = presetsFor('Push-up');
 const push = (preset, extra = {}) => solveUpper({ ...applyPreset(U_DEFAULTS, preset), uPosition: 'Push-up', ...extra });
 
 test('push-up output: finite, both sides mirror, a straight plank on the floor, hands fixed through the rep', () => {
-  assert.deepEqual(PUSH_PRESETS, ['Ideal', 'Limited shoulder ER', 'Pinned shoulder blades', 'Limited ER + pinned blades',
-    'Elbows flared']);
+  assert.deepEqual(PUSH_PRESETS, ['Ideal', 'Pinned shoulder blades', 'Elbows flared']);
   for (const name of PUSH_PRESETS) {
     const top = push(name, { uPhase: 0 });
     for (const uPhase of [0, 0.5, 1]) {
@@ -297,7 +296,8 @@ test('push-up geometry: inclined body at the top, arms straight and under the sh
   const top = push('Ideal', { uPhase: 0 }), bot = push('Ideal', { uPhase: 1 });
   const P = top.plank, L = top.sides[0].arm;
   assert.ok(P.shoulders.y > P.ankles.y + 0.3 && P.angle > 12 && P.angle < 35, `body angle ${P.angle}`);
-  assert.ok(L.elbowFlex < 3, `straight arms at the top (${L.elbowFlex})`);
+  assert.equal(L.elbowFlex, 0, 'straight arms at the top');
+  assert.equal(top.angles.elbowFlex, 0);
   assert.ok(Math.hypot(L.hand.x - L.shoulder.x, L.hand.z - L.shoulder.z) < 0.05, 'palm under the shoulder');
   assert.ok(Math.abs(bot.chestClearance - 0.05) < 1e-4, `chest ${bot.chestClearance}`);
   assert.ok(bot.plank.angle < P.angle - 5, 'the body lowers');
@@ -305,8 +305,10 @@ test('push-up geometry: inclined body at the top, arms straight and under the sh
   // Seen from above, the upper arm's angle out from the trunk's line (toward the feet) at the bottom: Ideal's 45 reads
   // 45, and it grows with the flare asked; past ~60 the hands under the shoulders cap it (the elbow would go below them).
   const seen = uFlare => {
-    const A = push('Ideal', { uPhase: 1, uFlare }).sides[0].arm, h = A.elbow.clone().sub(A.shoulder);
-    return Math.atan2(Math.abs(h.x), -h.z) * 180 / Math.PI;
+    const US = push('Ideal', { uPhase: 1, uFlare }), A = US.sides[0].arm, h = A.elbow.clone().sub(A.shoulder);
+    const fromAbove = Math.atan2(Math.abs(h.x), -h.z) * 180 / Math.PI;
+    assert.ok(Math.abs(US.angles.flare - fromAbove) < 1e-9, 'angles.flare is the flare the figure shows');
+    return fromAbove;
   };
   const s = [15, 45, 80].map(seen);
   assert.ok(Math.abs(s[1] - 45) < 5 && s[0] < s[1] - 15 && s[2] > s[1] + 10, `seen ${s.map(v => v.toFixed(1))}`);
@@ -360,4 +362,15 @@ test('extremesStayFiniteAndAnatomical', () => {
       }
       assert.ok(US.winging >= 0 && US.winging <= 1);
     }
+});
+
+test('push-up ER need is a small honest number, the same all rep; only a real shortfall touches the loads', () => {
+  for (const uPhase of [0, 0.5, 1]) {
+    const I = push('Ideal', { uPhase }), E = push('Ideal', { uPhase, uER: 35 }), Z = push('Ideal', { uPhase, uER: 0 });
+    assert.equal(I.angles.erNeed, 15);
+    assert.equal(I.angles.erDeficit, 0);
+    assert.deepEqual(E.loads, I.loads, `phase ${uPhase}: 35 deg of ER is plenty for a push-up`);
+    assert.equal(Z.angles.erDeficit, 15);
+    assert.ok(Z.loads.frontShoulder > I.loads.frontShoulder && Z.loads.frontShoulder - I.loads.frontShoulder < 0.05);
+  }
 });
