@@ -1,0 +1,238 @@
+// Anatomy Studio lower body (phase 1): parameters, pose model and muscles. Moved unchanged from the inline script.
+// Pure: imports only 'three' and core/math.js, so Node can load it for tests.
+/*
+  A teaching model, not measured data: proportions follow standard anthropometry (segment lengths as a
+  fraction of height), the knee is placed by two-bone IK between a hip and an ankle that sits on a foot
+  tripod, the pelvis balances the centre of mass over the centre of foot pressure, and loads are read from
+  where the ground-reaction-force line passes each joint (quasi-static: GRF from the centre of pressure
+  toward the centre of mass). Muscles are lines of pull between attachment points on the bones.
+  World axes: +x = the subject's LEFT, +y = up, +z = forward (anterior). Metres.
+*/
+import * as THREE from 'three';
+import { V, clamp, DEG, rotY, orth, HEIGHT } from '../core/math.js';
+
+export const L1 = 0.245 * HEIGHT, L2 = 0.246 * HEIGHT, ANKLE_H = 0.039 * HEIGHT, HIP_HALF = 0.085;
+
+// ---------- parameters -------------------------------------------------------------------------------
+export const PRESETS = {
+  'Ideal (tripod foot)':   { pronation: 0,   gluteMed: 0,   knee: 0.15, heel: 0.40, big: 0.35, little: 0.25, lean: 0 },
+  'Foot collapse':         { pronation: 0.9, gluteMed: 0.2, knee: 0,    heel: 0.35, big: 0.50, little: 0.15, lean: 0 },
+  'Weak glute medius':     { pronation: 0.2, gluteMed: 0.9, knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0 },
+  'Knees out (overdone)':  { pronation: 0,   gluteMed: 0,   knee: 1.0,  heel: 0.35, big: 0.15, little: 0.50, lean: 0 },
+  'Weight on the toes':    { pronation: 0.2, gluteMed: 0,   knee: 0.1,  heel: 0.08, big: 0.55, little: 0.37, lean: -6 },
+};
+export const DEFAULTS = { exercise: 'Squat', depth: 0.65, stance: 0.12, toeOut: 15, preset: 'Ideal (tripod foot)',
+  ...PRESETS['Ideal (tripod foot)'], playing: false, repSeconds: 3, colorBy: 'Activity', compare: false,
+  compareTo: 'Ideal (tripod foot)',
+  bones: true, muscles: true, ghost: false, pressure: true, force: true, loads: true, toeLine: true,
+  cutaway: false, ground: true,
+  exportSize: '1080x1920 (full reel)', exportMode: 'One rep', exportFit: true };
+
+// ---------- the pose model ---------------------------------------------------------------------------
+export function ik(hip, ankle, pole) {
+  const span = ankle.clone().sub(hip);
+  const d = clamp(span.length(), Math.abs(L1 - L2) + 1e-3, L1 + L2 - 1e-4);
+  const axis = span.normalize();
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const p = orth(pole, axis);
+  return { knee: hip.clone().add(axis.clone().multiplyScalar(a)).add(p.multiplyScalar(h)),
+           ankle: hip.clone().add(axis.clone().multiplyScalar(d)) };
+}
+
+// Foot-frame points: [lat, y, z] where lat > 0 = lateral (multiplied by the side sign).
+export const FOOT_PTS = { heel: [0, 0, -0.045], big: [-0.033, 0, 0.152], little: [0.036, 0, 0.13], arch: [-0.024, 0, 0.055],
+                   bigToeTip: [-0.033, 0, 0.205] };
+
+export function pressureWeights(p) {
+  let wH = p.heel, wB = p.big, wL = p.little, wA = 0;
+  wB += 0.35 * p.pronation; wL = Math.max(0.02, wL - 0.25 * p.pronation); wA += 0.40 * p.pronation;
+  const over = Math.max(0, p.knee - 0.4);                 // pushing the knees out too far rolls onto the outside
+  wL += 0.5 * over; wB = Math.max(0.02, wB - 0.5 * over);
+  const s = wH + wB + wL + wA;
+  return { heel: wH / s, big: wB / s, little: wL / s, arch: wA / s };
+}
+
+export function solve(p) {
+  const single = p.exercise === 'Single-leg squat';
+  const d = p.depth, pr = p.pronation, g = p.gluteMed, k = p.knee;
+  const w = pressureWeights(p);
+  const S = { single, w, sides: [] };
+  for (const ls of [1, -1]) {
+    const stance = ls === 1 || !single;
+    const footPos = V(ls * p.stance, 0, 0);
+    const footQ = rotY(ls * p.toeOut * DEG);
+    const toWorld = (pt, pr2 = 0) => V(pt[0] * ls, pt[1], pt[2]).applyQuaternion(footQ).add(footPos);
+    let cop = V();
+    for (const key of ['heel', 'big', 'little', 'arch']) cop.add(toWorld(FOOT_PTS[key]).multiplyScalar(w[key]));
+    const ankle = toWorld([-0.012 * pr, ANKLE_H - 0.008 * pr, 0]);
+    S.sides.push({ ls, stance, footPos, footQ, toWorld, cop, ankle,
+                   fwd: V(0, 0, 1).applyQuaternion(footQ), lat: V(ls, 0, 0).applyQuaternion(footQ) });
+  }
+  const stanceSides = S.sides.filter(s => s.stance);
+  const copT = stanceSides.reduce((a, s) => a.add(s.cop.clone()), V()).multiplyScalar(1 / stanceSides.length);
+
+  // pelvis: height from depth, tilt with depth, drop on the swing side when the hip abductors can't hold it
+  const hipY = ANKLE_H + L1 + L2 - 0.012 - d * 0.47 - (single ? 0.02 : 0);
+  const tilt = 10 * d * DEG, drop = single ? 9 * g * DEG : 0;
+  const pelvisQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, drop, 'ZXY'));
+  const lean = (8 + 38 * d + p.lean) * DEG;
+  const trunkDir = V(0, Math.cos(lean), Math.sin(lean));
+  const pelvis = V(single ? copT.x : 0, hipY, copT.z - 0.12 * d);
+
+  let legs;
+  for (let it = 0; it < 6; it++) {
+    legs = S.sides.map(s => {
+      const hip = V(s.ls * HIP_HALF, 0, 0).applyQuaternion(pelvisQ).add(pelvis);
+      let ankleT = s.ankle, pole;
+      if (s.stance) {
+        // where the knee sits relative to the 2nd-toe line: the knee slider (- cave .. + out), pulled inside
+        // by a collapsing arch (bottom up) and by hip abductors that can't hold the thigh (top down)
+        const target = 0.015 + (k >= 0 ? 0.06 : 0.045) * k - 0.05 * pr - 0.05 * g;
+        const poleAt = sig => s.fwd.clone().multiplyScalar(Math.cos(sig)).add(s.lat.clone().multiplyScalar(Math.sin(sig)));
+        let lo = -70 * DEG, hi = 70 * DEG;
+        for (let i = 0; i < 30; i++) {                                         // bisection on the swing angle
+          const mid = (lo + hi) / 2;
+          const kn = ik(hip, s.ankle, poleAt(mid)).knee;
+          if (kn.clone().sub(s.ankle).dot(s.lat) < target) lo = mid; else hi = mid;
+        }
+        pole = poleAt((lo + hi) / 2);
+      } else {                                                                  // the free leg, held forward
+        ankleT = hip.clone().add(V(-0.02 * s.ls, -0.60, 0.30));
+        pole = V(0, 0.2, 1);
+      }
+      const r = ik(hip, ankleT, pole);
+      return { ...s, hip, knee: r.knee, ankle: s.stance ? s.ankle : r.ankle, pole };
+    });
+    // centre of mass: trunk + head + arms (~62 %) above the pelvis, legs (~38 %) at the thighs and shanks
+    const trunkCom = pelvis.clone().add(trunkDir.clone().multiplyScalar(0.30)).add(V(0, 0, 0.05 * d));
+    const legCom = legs.reduce((a, l) => a.add(l.hip.clone().add(l.knee).multiplyScalar(0.25))
+                                    .add(l.knee.clone().add(l.ankle).multiplyScalar(0.15)), V())
+                       .multiplyScalar(1 / legs.length / 0.8);
+    const com = trunkCom.multiplyScalar(0.62).add(legCom.multiplyScalar(0.38));
+    S.com = com;
+    pelvis.z += (copT.z - com.z) * 0.9;
+    if (single) pelvis.x += (copT.x - com.x) * 0.9;
+  }
+  S.pelvis = pelvis; S.pelvisQ = pelvisQ; S.trunkDir = trunkDir; S.legs = legs;
+
+  // segment frames (x = subject's left, y = along the bone, z = forward)
+  for (const l of legs) {
+    const yF = l.hip.clone().sub(l.knee).normalize();
+    const zF = orth(l.pole, yF);
+    l.femurQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(yF.clone().cross(zF), yF, zF));
+    const yT = l.knee.clone().sub(l.ankle).normalize();
+    const tibIR = l.stance ? (10 * pr + 7 * g) * DEG : 0;                        // tibia turns in with collapse
+    const fwdT = l.fwd.clone().applyAxisAngle(yT, -l.ls * tibIR);
+    const zT = orth(l.stance ? fwdT : l.pole, yT);
+    l.tibiaQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(yT.clone().cross(zT), yT, zT));
+    l.patella = l.knee.clone().add(zF.clone().add(zT).normalize().multiplyScalar(0.048)).add(yF.clone().multiplyScalar(0.012));
+    l.zF = zF; l.zT = zT;
+  }
+
+  // ---- forces: the ground reaction force runs from each foot's centre of pressure toward the centre of mass
+  const share = single ? 1 : 0.5;
+  for (const l of legs) {
+    l.loads = { quad: 0, hipExt: 0, hipAbd: 0, valgus: 0, varus: 0, ankle: 0 };
+    if (!l.stance) continue;
+    // Quasi-static: the total force passes through the centre of mass. Each foot's own force keeps the
+    // front-to-back lean toward it, but on two feet only a little of the inward tilt (the feet share it).
+    const toCom = S.com.clone().sub(l.cop);
+    if (!single) toCom.x *= 0.25;
+    const dir = toCom.normalize();
+    l.grfDir = dir; l.grf = share;
+    const lineAt = y => l.cop.clone().add(dir.clone().multiplyScalar((y - l.cop.y) / dir.y));
+    const fwd = l.fwd;
+    const lk = lineAt(l.knee.y), lh = lineAt(l.hip.y), la = lineAt(l.ankle.y);
+    // sagittal: knee ahead of the line -> the quads hold it; hip behind the line -> the hip extensors hold it
+    // each scaled so a single-leg rep at full depth is about 100 % (two feet share the load)
+    l.loads.quad = clamp((l.knee.clone().sub(lk).dot(fwd)) * share / 0.20, 0, 1.2);
+    l.loads.hipExt = clamp((lh.clone().sub(l.hip).dot(fwd)) * share / 0.26, 0, 1.2);
+    l.loads.ankle = clamp((l.cop.clone().sub(l.ankle).dot(fwd)) * share / 0.13, 0, 1.2);
+    // frontal: knee inside the line -> valgus (inner-knee) load; line inside the hip -> abductors (glute med) hold it
+    const latK = (l.knee.x - lk.x) * l.ls, latH = (l.hip.x - lh.x) * l.ls;
+    // Relative to an ideal rep (knee tracking the 2nd toe sits ~8 cm outside the force line on two feet,
+    // ~7 cm on one): drifting toward the inside of the line loads the inner knee (valgus stress);
+    // pushed well past it, the outer knee (varus stress).
+    const ref = single ? 0.07 : 0.08;
+    l.loads.valgus = clamp((ref - latK) / 0.05 * share * 2, 0, 1.2);
+    l.loads.varus = clamp((latK - ref - 0.025) / 0.03 * share * 2, 0, 1.2);
+    l.loads.hipAbd = clamp(latH * share / 0.10, 0, 1.2);
+    l.kneeOffset = latK;                                     // + lateral of the line, - medial
+  }
+
+  // angles
+  for (const l of legs) {
+    const th = l.knee.clone().sub(l.hip), sh = l.ankle.clone().sub(l.knee);
+    l.kneeFlex = th.angleTo(sh) / DEG;
+    l.hipFlex = Math.acos(clamp(-th.clone().normalize().dot(S.trunkDir), -1, 1)) / DEG;
+    l.hipFlex = 180 - l.hipFlex;
+    // front view across the foot (its own frontal plane): hip-knee-ankle angle, + = valgus (knee caving in)
+    const lat = l.lat, up = V(0, 1, 0);
+    const pr2 = v => [v.dot(lat), v.y];
+    const [ax, ay] = pr2(l.hip), [bx, by] = pr2(l.knee), [cx, cy] = pr2(l.ankle);
+    const lineX = ax + (cx - ax) * (by - ay) / (cy - ay);
+    const ang = 180 - Math.acos(clamp(((ax - bx) * (cx - bx) + (ay - by) * (cy - by)) /
+        (Math.hypot(ax - bx, ay - by) * Math.hypot(cx - bx, cy - by)), -1, 1)) / DEG;
+    l.fppa = ((bx - lineX) < 0 ? 1 : -1) * ang;
+    l.overToe = l.knee.clone().sub(l.ankle).dot(lat);        // + outside the 2nd-toe line, - inside
+    l.dorsi = 90 - (l.knee.clone().sub(l.ankle).angleTo(l.fwd)) / DEG;
+  }
+  return S;
+}
+
+// ---------- muscles: attachment points in bone frames -------------------------------------------------
+// frame: 'P' pelvis (origin between the hip centres), 'F' femur (origin knee centre), 'T' tibia (origin ankle
+// centre), 'Ft' foot (origin on the ground under the ankle), 'Pa' patella. [lat, y, z], lat > 0 lateral.
+export const MUSCLES = [
+  { id: 'gmax', name: 'Glute max', r: .022, pts: [['P', .05, .10, -.10], ['P', .12, -.01, -.09], ['F', .045, L1 - .12, -.02]] },
+  { id: 'gmed', name: 'Glute medius', r: .016, pts: [['P', .14, .12, -.01], ['F', .058, L1 - .035, -.008]] },
+  { id: 'tfl', name: 'TFL / IT band', r: .009, pts: [['P', .125, .085, .065], ['F', .055, L1 * .5, .005], ['T', .032, L2 - .03, .02]] },
+  { id: 'add', name: 'Adductors', r: .016, pts: [['P', .03, -.05, .02], ['F', -.022, L1 * .38, -.005]] },
+  { id: 'rf', name: 'Rectus femoris', r: .012, pts: [['P', .10, .05, .06], ['Pa', 0, 0, 0], ['T', 0, L2 - .07, .032]] },
+  { id: 'vl', name: 'Vastus lateralis', r: .014, pts: [['F', .042, L1 - .10, .012], ['Pa', .012, 0, 0], ['T', 0, L2 - .07, .032]] },
+  { id: 'vm', name: 'Vastus medialis', r: .014, pts: [['F', -.03, L1 * .42, .01], ['Pa', -.012, 0, 0], ['T', 0, L2 - .07, .032]] },
+  { id: 'bf', name: 'Biceps femoris', r: .011, pts: [['P', .065, -.065, -.055], ['F', .03, .04, -.04], ['T', .035, L2 - .055, -.03]] },
+  { id: 'st', name: 'Semitendinosus', r: .010, pts: [['P', .055, -.068, -.05], ['F', -.03, .04, -.04], ['T', -.03, L2 - .07, -.02]] },
+  { id: 'gas', name: 'Gastrocnemius', r: .014, pts: [['F', .0, .02, -.035], ['T', 0, L2 * .62, -.045], ['Ft', 0, .03, -.065]] },
+  { id: 'sol', name: 'Soleus', r: .012, pts: [['T', 0, L2 * .72, -.022], ['T', 0, L2 * .3, -.04], ['Ft', 0, .03, -.062]] },
+  { id: 'tp', name: 'Tibialis posterior', r: .007, pts: [['T', -.005, L2 * .62, -.015], ['T', -.022, .015, -.01], ['Ft', -.026, .035, .055]] },
+  { id: 'pl', name: 'Peroneus longus', r: .006, pts: [['T', .038, L2 * .78, 0], ['T', .032, .015, -.022], ['Ft', .03, .012, .02], ['Ft', -.02, .006, .10]] },
+];
+
+export function musclePoints(m, S, l) {
+  return m.pts.map(([fr, lat, y, z]) => {
+    const local = V(lat * l.ls, y, z);
+    if (fr === 'P') return local.applyQuaternion(S.pelvisQ).add(S.pelvis);
+    if (fr === 'F') return local.applyQuaternion(l.femurQ).add(l.knee);
+    if (fr === 'T') return local.applyQuaternion(l.tibiaQ).add(l.ankle);
+    if (fr === 'Pa') return local.applyQuaternion(l.femurQ).add(l.patella);
+    // foot frame: the ankle sits ANKLE_H above it
+    return local.applyQuaternion(l.footQ).add(l.stance ? l.footPos : l.ankle.clone().sub(V(0, ANKLE_H, 0)));
+  });
+}
+const polyLen = pts => pts.slice(1).reduce((s, p, i) => s + p.distanceTo(pts[i]), 0);
+
+export function muscleState(p, S) {
+  const g = p.gluteMed, pr = p.pronation;
+  const out = [];
+  for (const l of S.legs) {
+    const L = l.loads, w = S.w;
+    const act = {
+      gmax: .2 + .8 * L.hipExt, bf: .1 + .6 * L.hipExt, st: .1 + .6 * L.hipExt,
+      rf: .1 + .5 * L.quad, vl: .1 + .9 * L.quad, vm: .1 + .9 * L.quad * (1 - .3 * L.valgus),
+      gmed: (.25 + L.hipAbd) * (1 - .75 * g), tfl: (.1 + L.hipAbd) * (.3 + .9 * g), add: .15 + .8 * L.valgus,
+      gas: .1 + .8 * L.ankle, sol: .1 + .8 * L.ankle,
+      tp: (.3 + .7 * (w.big + w.arch)) * (1 - .8 * pr), pl: .1 + 1.4 * w.little,
+    };
+    const weak = { gmed: g > .35 && l.stance, tp: pr > .35 && l.stance };
+    for (const m of MUSCLES) {
+      const pts = musclePoints(m, S, l);
+      out.push({ m, l, pts, len: polyLen(pts), act: l.stance ? clamp(act[m.id], 0, 1) : .08, weak: !!weak[m.id] });
+    }
+  }
+  return out;
+}
+
+export const NEUTRAL = solve({ ...DEFAULTS, ...PRESETS['Ideal (tripod foot)'], depth: 0, knee: 0, exercise: 'Squat' });
+export const REST = new Map(muscleState({ ...DEFAULTS, depth: 0 }, NEUTRAL).map(s => [s.m.id + s.l.ls, s.len]));

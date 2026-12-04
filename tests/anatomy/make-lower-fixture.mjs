@@ -1,11 +1,10 @@
 // Generates fixtures/lower-solve.json: the Phase 1 lower-body model's solve() output over a parameter grid.
 //
-// IMPORTANT: this must be run against tools/anatomy-studio/index.html as of commit 55d0772, i.e. BEFORE the
-// page is split into modules (the model is extracted from the page's inline <script type="module">).
-// To regenerate later: `git show 55d0772:tools/anatomy-studio/index.html` into a temp file and pass its
-// path as the first argument, e.g.
-//   git show 55d0772:tools/anatomy-studio/index.html > /tmp/phase1.html
-//   node --import ./tests/anatomy/register.mjs tests/anatomy/make-lower-fixture.mjs /tmp/phase1.html
+// IMPORTANT: this extracts the model from the inline <script type="module"> of the Phase 1 page, which no longer
+// exists in the working tree (the model now lives in tools/anatomy-studio/lower/model.js). It is documented as running
+// against commit 55d0772's index.html. To regenerate:
+//   git show 55d0772:tools/anatomy-studio/index.html > /tmp/x.html
+//   node --import ./tests/anatomy/register.mjs tests/anatomy/make-lower-fixture.mjs /tmp/x.html
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -13,7 +12,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { roundAll } from './serialize.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const DEFAULT_HTML = join(HERE, '..', '..', 'tools', 'anatomy-studio', 'index.html');
 export const FIXTURE_PATH = join(HERE, 'fixtures', 'lower-solve.json');
 
 const NAMES = ['PRESETS', 'DEFAULTS', 'solve', 'REST'];
@@ -34,7 +32,7 @@ async function loadModel(htmlPath) {
   try { return await import(pathToFileURL(file).href); } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-export async function buildFixture(htmlPath = DEFAULT_HTML) {
+export async function buildFixture(htmlPath) {
   const { PRESETS, DEFAULTS, solve, REST } = await loadModel(htmlPath);
   const grid = [];
   for (const k of Object.keys(PRESETS))
@@ -52,7 +50,8 @@ export async function buildFixture(htmlPath = DEFAULT_HTML) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const fixture = await buildFixture(process.argv[2] || DEFAULT_HTML);
+  if (!process.argv[2]) throw new Error('usage: make-lower-fixture.mjs <path to the 55d0772 index.html>');
+  const fixture = await buildFixture(process.argv[2]);
   writeFileSync(FIXTURE_PATH, JSON.stringify(fixture, null, 1) + '\n');
   console.log(`wrote ${FIXTURE_PATH}: ${fixture.cases.length} cases, ${fixture.rest.length} rest lengths`);
 }
