@@ -10,8 +10,11 @@
   - The bench is a plain box: top at BENCH_H, front edge on z 0, running BENCH_DEPTH back (under the shoulders and
     head) and BENCH_HALF to each side. The upper back pivots on its front edge (the model keeps the rib cage's back
     on it).
-  - The arms rest on the bench: the hands lie on its top beside the head, palms down (placed there and the arm solved
-    to them, as Upper's bar hold); the elbows bend out to the side at the arm's own height, so nothing dips into it.
+  - The bench lies across the body (long axis along x, 2 BENCH_HALF ~1.2 m; BENCH_DEPTH along z): only the upper back
+    rests on its near edge; pelvis and legs are off it on the feet side.
+  - The arms rest on the bench top out to the sides: upper arms along x from the shoulders, elbows bent ~90 deg on the
+    bench, forearms on it pointing toward the head end, palms down (targets placed, the arm solved to them as Upper's
+    bar hold), so nothing dips into it.
   - The head sits on the rib cage's frame above C7; the neck bends forward (chin toward the chest) only as far as the
     back of the head needs to clear the bench top, so the head rests above the bench, never in it.
   - Rib flare is drawn on its own (the model gives it no geometry of its own when the low back arches more): the
@@ -28,7 +31,7 @@ import * as THREE from 'three';
 import { V, clamp, DEG, orth } from '../core/math.js';
 import { MAT, capsule } from '../core/scene.js';
 import { UpperRig, trunkGroup, ribHoop, frontZ, MATS as U_MATS, fmt, row, bar, colourLegend } from '../upper/rig.js';
-import { scapula, clavicle, arm, armToTarget, spineAt } from '../upper/skeleton.js';
+import { UA, scapula, clavicle, arm, armToTarget, spineAt } from '../upper/skeleton.js';
 import { L1 } from '../lower/model.js';
 import { solveFull, BENCH_H, F_DEFAULTS } from './model.js';
 import { fullMuscleState, F_MUSCLES } from './muscles.js';
@@ -47,10 +50,18 @@ const qx = deg => new THREE.Quaternion().setFromAxisAngle(X, deg * DEG);
 export const BALL_MAT = new THREE.MeshStandardMaterial({ color: 0x5b8fb9, roughness: .7 });
 const BENCH_MAT = new THREE.MeshStandardMaterial({ color: 0x3a3b40, roughness: .9 });
 
-// Where each hand rests on the bench (the grip centre, palm down), and which way its elbow bends: level and square to
-// the shoulder -> hand line, out and toward the feet, so the elbow stays at the arm's height and never dips into the bench.
-const handOn = side => V(side * 0.55, BENCH_H + 0.045, -0.26);
-const elbowPole = (side, shoulder) => handOn(side).sub(shoulder).cross(UP).multiplyScalar(side).setY(0).normalize();
+// The arms rest on the bench top out to the sides: the upper arm runs out along x from the shoulder to an elbow resting
+// on the bench (ARM_REST above its top, ELBOW_Z behind its near edge), the elbow bends ~90 deg and the forearm lies on
+// the bench pointing toward the head end (FOREARM_DIR, turned a little in), the hand palm down.
+export const ARM_REST = 0.05;              // bone centre line above the bench top (the arm's own thickness)
+const ELBOW_Z = -0.04;
+const FOREARM_DIR = side => V(-side * 0.3, 0, -1).normalize();
+function restingTargets(side, shoulder) {
+  const la = UA.upperArm, lb = UA.forearm + UA.grip, y = BENCH_H + ARM_REST;
+  const dy = shoulder.y - y, dz = shoulder.z - ELBOW_Z;
+  const elbow = V(shoulder.x + side * Math.sqrt(Math.max(0, la * la - dy * dy - dz * dz)), y, ELBOW_Z);
+  return { elbow, hand: elbow.clone().addScaledVector(FOREARM_DIR(side), lb) };
+}
 
 // Rib flare at the front of the rib cage, in the rib cage's local coordinates: about a pivot at the back of the lower
 // ribs, the front lifts (turns toward the head) and opens (forward and wider), in full at 25 deg of flare (stack.js's
@@ -202,7 +213,10 @@ export class FullRig extends UpperRig {
     const L = this.scapL[side], scap = { q: T.q.clone().multiply(L.q) };
     for (const [k, v] of Object.entries(L)) if (v && v.isVector3) scap[k] = ribToWorld(T, v);
     scap.contacts = L.contacts.map(v => ribToWorld(T, v));
-    const need = armToTarget(scap.glenoid, scap.q, side, handOn(side), elbowPole(side, scap.glenoid));
+    // The shoulder (humeral head centre) is where arm() puts it for any angles; aim the elbow with the pole.
+    const shoulder = arm(scap.glenoid, scap.q, side).shoulder, { elbow, hand } = restingTargets(side, shoulder);
+    const line = hand.clone().sub(shoulder).normalize(), toElbow = elbow.clone().sub(shoulder);
+    const need = armToTarget(scap.glenoid, scap.q, side, hand, toElbow.addScaledVector(line, -toElbow.dot(line)).normalize());
     let best = -Infinity, pronation = 0;
     for (let pr = -90; pr <= 90; pr += 15) {
       const up = V(side, 0, 0).applyQuaternion(arm(scap.glenoid, scap.q, side, { ...need, pronation: pr }).handQ).y;

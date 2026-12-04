@@ -59,8 +59,8 @@ test('region interface: contract members and keys', () => {
     'makeRig', 'paramsFor', 'buildGui', 'renderReadout', 'exportName', 'sanitize']) assert.ok(k in full, k);
   assert.equal(full.id, 'Full');
   assert.deepEqual([full.presetKey, full.compareKey, full.phaseKey], ['fPreset', 'fCompareTo', 'fPhase']);
-  assert.equal(full.defaultCam, 'Side');
-  assert.deepEqual(Object.keys(full.cams(F_DEFAULTS)), ['Front', 'Side', '45°', 'Back', 'Lower back close-up']);
+  assert.equal(full.defaultCam, 'Side, above');
+  assert.deepEqual(Object.keys(full.cams(F_DEFAULTS)), ['Front', 'Side', 'Side, above', '45°', 'Back', 'Lower back close-up']);
   assert.ok(full.defaultCam in full.cams(F_DEFAULTS));
   assert.equal(full.paramsFor(F_DEFAULTS, 'A').fRib, 0.9);
   assert.equal(full.paramsFor(F_DEFAULTS, 'B'), F_DEFAULTS);

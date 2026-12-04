@@ -8,7 +8,7 @@ register('./scene-stub-resolver.mjs', import.meta.url);
 const R = '../../tools/anatomy-studio/';
 const THREE = await import('three');
 const { full } = await import(R + 'full/region.js');
-const { FullRig, renderFullReadout, fullReadoutRows, glowSpots, GLOW_ON, BENCH_HALF, BENCH_DEPTH, BALL_MAT, flareMatrix }
+const { FullRig, renderFullReadout, fullReadoutRows, glowSpots, GLOW_ON, BENCH_HALF, BENCH_DEPTH, BALL_MAT, flareMatrix, ARM_REST }
   = await import(R + 'full/rig.js');
 const { F_DEFAULTS, F_PRESETS, presetsFor, applyPreset, solveFull, BENCH_H } = await import(R + 'full/model.js');
 const { F_MUSCLES } = await import(R + 'full/muscles.js');
@@ -66,7 +66,7 @@ test('compare gap clears the bench: the benches do not overlap and the figures s
   const half = Math.max(-box.min.x, box.max.x);
   assert.ok(half >= BENCH_HALF - 1e-6, 'the bench is part of the figure');
   assert.ok(2 * (gap - half) >= 0.05, `figures: half-width ${half.toFixed(3)}, gap ${gap}`);
-  assert.ok(2 * (gap - half) < 0.3, 'but not so far apart the pair is lost in the frame');
+  assert.ok(2 * (gap - half) < 0.6, 'but not so far apart the pair is lost in the frame');
 });
 
 test('exportName: anatomy_<position>_<pattern>_<W>x<H>.zip', () => {
@@ -168,4 +168,62 @@ test('muscle colours: Full muscles colour by their own rest length (1 = standing
   assert.equal(muscleColour('Length', st(1)).c.getHex(), 0x777777);
   assert.equal(muscleColour('Length', st(1.2)).c.getHex(), 0x4aa3ff);
   assert.equal(muscleColour('Length', st(0.8)).c.getHex(), 0xff8a3d);
+});
+
+test('the bench lies across the body: long axis along x (~1.2 m), near edge on bench.edge, top at bench.height', () => {
+  const FS = rig.update(base());
+  rig.root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(rig.bench), size = box.getSize(new THREE.Vector3());
+  assert.ok(size.x >= 1.15 && size.x <= 1.3, `length along x ${size.x}`);
+  assert.ok(size.x > 2.5 * size.z, 'long axis along x, not along the body (z)');
+  assert.ok(Math.abs(box.min.x + box.max.x) < 1e-6, 'centred on the midline');
+  assert.ok(Math.abs(box.max.y - FS.bench.height) < 1e-6 && Math.abs(box.max.z - FS.bench.edge.z) < 1e-6, "float32 geometry");
+  // Only the upper back is over it: pelvis, knees and feet are all in front of its near edge.
+  assert.ok(FS.pelvis.pos.z > 0.3 && FS.hips.every(h => h.knee.z > 0.3 && h.footPos.z > 0.3));
+});
+
+test('arms rest on the bench top out to the sides: elbows and hands at or above the top, inside its footprint, elbow ~90 deg', () => {
+  for (const [pre, ph] of GRID) {
+    rig.update(withPattern(pre, { fPhase: ph }));
+    for (const { side, arm: a } of rig.sides) {
+      const tag = `${pre} ${ph} side ${side}`;
+      for (const [n, q] of [['elbow', a.elbow], ['wrist', a.wrist], ['hand', a.hand]]) {
+        assert.ok(q.y >= BENCH_H, `${tag}: ${n} y ${q.y.toFixed(3)}`);
+        assert.ok(q.y <= BENCH_H + ARM_REST + 0.01, `${tag}: ${n} rests on the top`);
+        assert.ok(q.z < 0 && q.z > -BENCH_DEPTH && Math.abs(q.x) < BENCH_HALF, `${tag}: ${n} over the bench ${q.toArray()}`);
+      }
+      const upper = a.elbow.clone().sub(a.shoulder).normalize(), fore = a.wrist.clone().sub(a.elbow).normalize();
+      assert.ok(upper.x * side > 0.9, `${tag}: upper arm out along x`);
+      assert.ok(fore.z < -0.9, `${tag}: forearm toward the head end`);
+      assert.ok(Math.abs(Math.acos(upper.dot(fore)) * 180 / Math.PI - 90) < 20, `${tag}: elbow about 90 deg`);
+    }
+  }
+});
+
+test("cameras: aimed at the lying figure; 'Side, above' (default) shows both side-by-side figures, the far one wholly above the near one", () => {
+  const cams = full.cams(base());
+  for (const [n, [pos, tgt]] of Object.entries(cams)) {
+    assert.ok(finite(pos) && finite(tgt), n);
+    if (n !== 'Lower back close-up') assert.ok(Math.abs(tgt.y - 0.4) < 0.05 && tgt.z > 0.3 && tgt.z < 0.6, `${n} target`);
+  }
+  assert.equal(full.defaultCam, 'Side, above');
+  const [pos, tgt] = cams['Side, above'], d = pos.clone().sub(tgt);
+  assert.ok(d.x > 0 && Math.abs(Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180 / Math.PI - 35) < 3, 'from the +x side, ~35 deg down');
+  // As main.js frames it side by side: pulled back in proportion to the gap; the pair at x = +-gap.
+  const gap = full.compareGap(base()), k = 1.35 * gap / 0.55;
+  const cam = new THREE.PerspectiveCamera(32, 1500 / 950, 0.05, 50);
+  cam.position.copy(tgt.clone().addScaledVector(d, k)); cam.lookAt(tgt); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  for (const ph of [0, 0.5, 1]) {
+    const body = (pre, x) => {
+      const FS = solveFull(withPattern(pre, { fPhase: ph })), pts = [FS.pelvis.pos, FS.trunk.lumbarBase, FS.trunk.t12, FS.rib.origin];
+      for (const h of FS.hips) pts.push(h.hip, h.knee, h.ankle, h.footPos);
+      rig.update(withPattern(pre, { fPhase: ph }));
+      pts.push(rig.head); for (const s of rig.sides) pts.push(s.arm.shoulder, s.arm.elbow, s.arm.hand);
+      return pts.map(q => q.clone().setX(q.x + x).project(cam));
+    };
+    const near = body('Ideal', gap), far = body('Low back arching', -gap);
+    for (const s of [...near, ...far]) assert.ok(Math.abs(s.x) < 0.98 && Math.abs(s.y) < 0.98, `${ph}: in view`);
+    const nearTop = Math.max(...near.map(s => s.y)), farBottom = Math.min(...far.map(s => s.y));
+    assert.ok(farBottom > nearTop, `${ph}: far figure clear above the near one (${farBottom.toFixed(3)} vs ${nearTop.toFixed(3)})`);
+  }
 });

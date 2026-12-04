@@ -20,11 +20,17 @@ export function sanitize(P) {
   return P;
 }
 
-// Cameras: the standing figure is ~1.75 m tall; the low back close-up looks at the waist from behind and above.
+// Cameras for the lying figure: aimed at the middle of the body between the feet (z ~0.9) and the bench edge (z 0),
+// at about bench height. 'Side, above' looks down ~35 deg from the subject's left: side by side (main.js places the
+// pair along x) the far figure stands clear above the near one and both backs read in profile. The low back close-up
+// looks at the lumbar segment from the side.
+const TARGET = V(0, 0.40, 0.42);
+const aim = (dx, dy, dz) => [TARGET.clone().add(V(dx, dy, dz)), TARGET.clone()];
+const DOWN = 35 * Math.PI / 180, ABOVE_D = 2.6;
 const CAMS = {
-  'Front': [V(0, .95, 3.1), V(0, .9, 0)], 'Side': [V(3.1, .95, .1), V(0, .9, 0)],
-  '45°': [V(2.2, 1.1, 2.2), V(0, .9, 0)], 'Back': [V(0, 1.0, -3.1), V(0, .9, 0)],
-  'Lower back close-up': [V(.5, 1.15, -1.1), V(0, 1.0, 0)],
+  'Front': aim(0, 0.5, 2.3), 'Side': aim(2.3, 0.15, 0), 'Side, above': aim(ABOVE_D * Math.cos(DOWN), ABOVE_D * Math.sin(DOWN), 0),
+  '45°': aim(1.65, 0.75, 1.65), 'Back': aim(0, 0.6, -2.3),
+  'Lower back close-up': [V(1.0, 0.55, 0.3), V(0, 0.5, 0.3)],
 };
 
 // Folders in order: Position, Trunk stack, Position options, View.
@@ -54,15 +60,15 @@ function buildGui(gui, P, touch, hooks = {}) {
 }
 
 // Side by side, each figure (its bench included, BENCH_HALF to each side) stands this far from the middle: the two
-// benches don't overlap and the figures' nearest points (the bench ends) stay ~6 cm apart (tested).
-export const COMPARE_GAP = 0.65;
+// benches don't overlap, and from 'Side, above' the far figure's body sits wholly above the near one's (tested).
+export const COMPARE_GAP = 0.85;
 
 const slug = s => s.replace(/\W+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 
 export const full = {
   id: 'Full', DEFAULTS: F_DEFAULTS, PRESETS: F_PRESETS,
   presetKey: 'fPreset', compareKey: 'fCompareTo', phaseKey: 'fPhase',
-  cams: P => CAMS, defaultCam: 'Side', labelY: P => 1.1,
+  cams: P => CAMS, defaultCam: 'Side, above', labelY: P => 1.1,
   makeRig: scene => new FullRig(scene),
   paramsFor: (P, which) => which === 'A' ? applyPreset(P, P.fCompareTo) : P,
   compareOptions: P => presetsFor(P.fPosition),
