@@ -1,11 +1,12 @@
-// Upper-body model: patterns, the back squat bar hold with the whole body, and the overhead reach.
+// Upper-body model: patterns, the back squat bar hold with the whole body, the overhead reach and the push-up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { roundAll } from './serialize.mjs';
 import { V } from '../../tools/anatomy-studio/core/math.js';
 import { solve, DEFAULTS, PRESETS } from '../../tools/anatomy-studio/lower/model.js';
-import { U_DEFAULTS, U_PRESETS, U_PRESET_POSITIONS, U_POSITIONS, presetsFor, applyPreset, solveUpper }
+import { U_DEFAULTS, U_PRESETS, U_PRESET_POSITIONS, U_POSITIONS, presetsFor, applyPreset, solveUpper, shareElevation }
   from '../../tools/anatomy-studio/upper/model.js';
+import { ribDistance, humerusAxis } from '../../tools/anatomy-studio/upper/skeleton.js';
 
 const viaJson = v => JSON.parse(JSON.stringify(roundAll(v)));
 const lowerIdeal = { ...DEFAULTS, ...PRESETS['Ideal (tripod foot)'] };
@@ -154,8 +155,8 @@ test('Forearm clears the bar', () => {
     }
 });
 
-test('positions not built yet say so', () => {
-  assert.throws(() => solveUpper({ uPosition: 'Push-up' }), /not built yet/);
+test('unknown positions say so', () => {
+  assert.throws(() => solveUpper({ uPosition: 'Throw' }), /not built yet/);
 });
 
 // ---------- overhead reach ----------
@@ -199,9 +200,30 @@ test('Ideal overhead: all the way up, no arch, low loads', () => {
   assert.ok(Math.abs(L.hand.x - L.shoulder.x) < 0.12, 'by the ears, not out to the side');
 });
 
-test('Ideal overhead at half way shares 2:1', () => {
-  const A = reach('Ideal', { uPhase: 0.5 }).angles;
-  assert.ok(Math.abs(A.upRot - A.ghElevation / 2) <= 5, `upRot ${A.upRot} vs gh ${A.ghElevation}`);
+test('Ideal overhead at half way shares 2:1 (budget vs budget)', () => {
+  // Both sides of the comparison are the model's budget angles: upRot (the blade's share) and the gleno-humeral
+  // share from the same shareElevation call (Ideal: B = 60, G = 120, R = 175 * .5); angles.upRot is that budget value.
+  const { upRot, gh } = shareElevation(175 * 0.5, 60, 120);
+  assert.ok(Math.abs(upRot - gh / 2) < 1e-9, `budget upRot ${upRot} vs gh ${gh}`);
+  assert.ok(Math.abs(reach('Ideal', { uPhase: 0.5 }).angles.upRot - upRot) < 1e-9, 'the model uses that budget');
+});
+
+// The humerus' angle from straight down, in world terms (not against the trunk).
+const worldElev = US => Math.acos(-humerusAxis(US.sides[0].arm.humerusQ).y) * 180 / Math.PI;
+
+test('Overhead stands upright: Ideal ends by the ears in world terms', () => {
+  const US = reach('Ideal');
+  assert.ok(worldElev(US) >= 170, `world ${worldElev(US)}`);
+  assert.ok(Math.abs(US.trunk.dir.z) < 1e-9 && US.trunk.dir.y > 0.999, `trunk upright ${US.trunk.dir.toArray()}`);
+});
+
+test('Tight lats overhead ends visibly short of Ideal in world terms, and shortOfEars says so honestly', () => {
+  const I = reach('Ideal'), Lt = reach('Tight lats');
+  assert.ok(worldElev(I) - worldElev(Lt) >= 8, `world ${worldElev(Lt)} vs ${worldElev(I)}`);
+  for (const name of OVER_PRESETS) {
+    const US = reach(name), left = 175 - worldElev(US);
+    assert.ok(Math.abs(left - US.angles.shortOfEars) <= 3, `${name}: ${left.toFixed(1)} short in world terms, shortOfEars ${US.angles.shortOfEars}`);
+  }
 });
 
 test('Pinned blades overhead: the shoulder joint does more, the arms stop short, the back arches, the acromion squeezes', () => {
@@ -229,4 +251,113 @@ test('Limited ER overhead squeezes under the acromion', () => {
   assert.ok(E.angles.erDeficit > 0);
   assert.ok(E.loads.subacromial > I.loads.subacromial + 0.1, `subacromial ${E.loads.subacromial} vs ${I.loads.subacromial}`);
   assert.ok(reach('Limited ER + pinned blades').loads.subacromial > reach('Pinned shoulder blades').loads.subacromial);
+});
+
+// ---------- push-up ----------
+const PUSH_PRESETS = presetsFor('Push-up');
+const push = (preset, extra = {}) => solveUpper({ ...applyPreset(U_DEFAULTS, preset), uPosition: 'Push-up', ...extra });
+
+test('push-up output: finite, both sides mirror, a straight plank on the floor, hands fixed through the rep', () => {
+  assert.deepEqual(PUSH_PRESETS, ['Ideal', 'Limited shoulder ER', 'Pinned shoulder blades', 'Limited ER + pinned blades',
+    'Elbows flared']);
+  for (const name of PUSH_PRESETS) {
+    const top = push(name, { uPhase: 0 });
+    for (const uPhase of [0, 0.5, 1]) {
+      const US = push(name, { uPhase }), P = US.plank;
+      assert.equal(US.position, 'Push-up');
+      for (const [k, v] of Object.entries(US.angles)) assert.ok(Number.isFinite(v), `${name} angle ${k}`);
+      for (const [k, v] of Object.entries(US.loads)) assert.ok(v >= 0 && v <= 1.2, `${name} load ${k} ${v}`);
+      const [L, R] = US.sides.map(s => s.arm);
+      for (const k of ['shoulder', 'elbow', 'wrist', 'hand'])
+        assert.ok(L[k].distanceTo(V(-R[k].x, R[k].y, R[k].z)) < 1e-6, `${name} ${k} mirrors`);
+      // straight plank: feet (ankle line), hips and shoulders on one line
+      const u = P.shoulders.clone().sub(P.ankles).normalize();
+      const off = P.pelvis.clone().sub(P.ankles), perp = off.addScaledVector(u, -off.dot(u)).length();
+      assert.ok(perp < 1e-6, `${name} ${uPhase}: pelvis ${perp} off the line`);
+      assert.ok(P.dir.distanceTo(u) < 1e-9, 'dir is the plank line');
+      // the trunk is rigid on that line: its long axis keeps one small angle to it (the shoulders sit off the spine)
+      const lean = Math.acos(Math.min(1, US.trunk.dir.dot(u))) * 180 / Math.PI;
+      assert.ok(lean < 12 && Math.abs(US.trunk.dir.x) < 1e-9, `${name} ${uPhase}: trunk ${lean.toFixed(2)} deg off the line`);
+      assert.ok(US.trunk.t12.distanceTo(US.T.base) < 1e-9 && P.pelvis.y > 0.05 && P.shoulders.y > P.pelvis.y, 'pelvis up, shoulders higher');
+      for (const f of P.feet) assert.ok(Math.abs(f.y - P.floorY) < 1e-9, 'feet on the floor');
+      assert.equal(P.floorY, 0);
+      for (const [i, s] of US.sides.entries()) {
+        assert.ok(s.arm.wrist.distanceTo(top.sides[i].arm.wrist) < 1e-3, `${name} ${uPhase}: the hand stays put (${s.arm.wrist.distanceTo(top.sides[i].arm.wrist)})`);
+        assert.ok(Math.abs(P.hands[i].y) < 1e-9 && Math.hypot(P.hands[i].x - s.arm.hand.x, P.hands[i].z - s.arm.hand.z) < 1e-9);
+        assert.ok(s.arm.hand.y > 0 && s.arm.hand.y < 0.05, `${name} ${uPhase}: palm on the floor (${s.arm.hand.y})`);
+        assert.ok(s.arm.elbowFlex >= 0 && s.arm.elbowFlex <= 150);
+      }
+      // nothing of the rib cage below the floor
+      assert.ok(US.chestClearance >= 0.05 - 1e-6, `chest ${US.chestClearance}`);
+    }
+  }
+});
+
+test('push-up geometry: inclined body at the top, arms straight and under the shoulders; chest 5 cm off the floor at the bottom', () => {
+  const top = push('Ideal', { uPhase: 0 }), bot = push('Ideal', { uPhase: 1 });
+  const P = top.plank, L = top.sides[0].arm;
+  assert.ok(P.shoulders.y > P.ankles.y + 0.3 && P.angle > 12 && P.angle < 35, `body angle ${P.angle}`);
+  assert.ok(L.elbowFlex < 3, `straight arms at the top (${L.elbowFlex})`);
+  assert.ok(Math.hypot(L.hand.x - L.shoulder.x, L.hand.z - L.shoulder.z) < 0.05, 'palm under the shoulder');
+  assert.ok(Math.abs(bot.chestClearance - 0.05) < 1e-4, `chest ${bot.chestClearance}`);
+  assert.ok(bot.plank.angle < P.angle - 5, 'the body lowers');
+  assert.ok(bot.sides[0].arm.elbowFlex > 70, `elbows bent at the bottom (${bot.sides[0].arm.elbowFlex})`);
+  // Seen from above, the upper arm's angle out from the trunk's line (toward the feet) at the bottom: Ideal's 45 reads
+  // 45, and it grows with the flare asked; past ~60 the hands under the shoulders cap it (the elbow would go below them).
+  const seen = uFlare => {
+    const A = push('Ideal', { uPhase: 1, uFlare }).sides[0].arm, h = A.elbow.clone().sub(A.shoulder);
+    return Math.atan2(Math.abs(h.x), -h.z) * 180 / Math.PI;
+  };
+  const s = [15, 45, 80].map(seen);
+  assert.ok(Math.abs(s[1] - 45) < 5 && s[0] < s[1] - 15 && s[2] > s[1] + 10, `seen ${s.map(v => v.toFixed(1))}`);
+});
+
+test('Ideal push-up: low loads, protracted at the top', () => {
+  for (const uPhase of [0, 0.5, 1]) {
+    const US = push('Ideal', { uPhase });
+    for (const [k, v] of Object.entries(US.loads)) assert.ok(v <= 0.35, `phase ${uPhase} ${k} ${v}`);
+    assert.equal(US.winging, 0);
+  }
+  assert.ok(push('Ideal', { uPhase: 0 }).angles.protraction >= 10);
+  assert.ok(push('Ideal', { uPhase: 1 }).angles.protraction <= -10, 'retracted at the bottom');
+});
+
+test('Pinned push-up: no protraction and winging at the top; a smaller front-of-shoulder rise at the bottom', () => {
+  const PnTop = push('Pinned shoulder blades', { uPhase: 0 });
+  assert.ok(PnTop.angles.protraction <= 0, `protraction ${PnTop.angles.protraction}`);
+  assert.ok(PnTop.winging > 0.5, `winging ${PnTop.winging}`);
+  const s = PnTop.sides[0];
+  assert.ok(s.wingLift > 0.01, `the inner border lifts (${s.wingLift} m)`);
+  assert.ok(Math.abs(s.wingDir.length() - 1) < 1e-9);
+  for (const k of ['medialTop', 'medialBottom', 'inferiorAngle'])
+    assert.ok(ribDistance(PnTop.T, s.scap[k].clone().addScaledVector(s.wingDir, s.wingLift)) > 0.005, `${k} lifted off the ribs`);
+  const I = push('Ideal', { uPhase: 1 }), Pn = push('Pinned shoulder blades', { uPhase: 1 }), F = push('Elbows flared', { uPhase: 1 });
+  const dPn = Pn.loads.frontShoulder - I.loads.frontShoulder, dF = F.loads.frontShoulder - I.loads.frontShoulder;
+  assert.ok(dPn >= 0.05 && dPn < dF, `pinned +${dPn.toFixed(3)} vs flared +${dF.toFixed(3)}`);
+  assert.ok(Pn.sides[0].headDrift > 0 && I.sides[0].headDrift === 0, 'the humeral head drifts forward');
+  assert.ok(Pn.winging < PnTop.winging, 'winging is a top fault');
+});
+
+test('Elbows flared push-up loads the front of the shoulder and squeezes under the acromion', () => {
+  const I = push('Ideal', { uPhase: 1 }), F = push('Elbows flared', { uPhase: 1 });
+  assert.ok(F.loads.frontShoulder >= I.loads.frontShoulder + 0.15, `front ${F.loads.frontShoulder} vs ${I.loads.frontShoulder}`);
+  assert.ok(F.loads.subacromial >= I.loads.subacromial + 0.15, `subacromial ${F.loads.subacromial} vs ${I.loads.subacromial}`);
+});
+
+test('extremesStayFiniteAndAnatomical', () => {
+  for (const uPosition of U_POSITIONS) for (const uPhase of [0, 1]) for (const uER of [0, 110]) for (const uBlade of [0, 1])
+    for (const uLat of [0, 1]) for (const uFlare of [15, 90]) for (const uGrip of [0.25, 0.6]) {
+      const tag = `${uPosition} phase ${uPhase} ER ${uER} blade ${uBlade} lat ${uLat} flare ${uFlare} grip ${uGrip}`;
+      const US = solveUpper({ ...U_DEFAULTS, uPosition, uPhase, uER, uBlade, uLat, uFlare, uGrip });
+      for (const [k, v] of Object.entries(US.angles)) assert.ok(Number.isFinite(v), `${tag}: angle ${k} ${v}`);
+      for (const [k, v] of Object.entries(US.loads)) assert.ok(Number.isFinite(v), `${tag}: load ${k} ${v}`);
+      assert.ok(US.angles.elbowFlex >= 0 && US.angles.elbowFlex <= 150, `${tag}: elbow ${US.angles.elbowFlex}`);
+      for (const s of US.sides) {
+        // the contacts as given stay on the ribs; the winging offset is separate (wingLift along wingDir)
+        for (const c of s.scap.contacts) assert.ok(Math.abs(ribDistance(US.T, c)) <= 0.006, `${tag}: contact ${ribDistance(US.T, c)}`);
+        assert.ok((s.wingLift ?? 0) >= 0 && (s.wingLift ?? 0) <= 0.03, `${tag}: wing ${s.wingLift}`);
+        for (const k of ['shoulder', 'elbow', 'wrist', 'hand']) assert.ok(s.arm[k].toArray().every(Number.isFinite), `${tag}: ${k}`);
+      }
+      assert.ok(US.winging >= 0 && US.winging <= 1);
+    }
 });

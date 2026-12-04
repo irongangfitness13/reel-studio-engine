@@ -10,14 +10,15 @@
   stiffness, 0..1), uFlare (push-up elbow flare, 15..90). Position-specific: uGrip (hand distance from the midline,
   .25-.60 m) and uBar ('High bar' | 'Low bar') for the bar hold.
 
-  solveUpper(p) -> US = { position, phase, T, sides: [{ side, scap, clav, blade, arm, hold? }], bar?, lower?, angles,
-  loads, winging }. sides[0] is the left (+x) side, the one the readout reports; sides[1] is its mirror image.
+  solveUpper(p) -> US = { position, phase, T, sides: [{ side, scap, clav, blade, arm, hold?, headDrift?, wingLift?,
+  wingDir? }], bar?, lower?, plank?, chestClearance?, trunk, angles, loads, winging }. sides[0] is the left (+x) side, the one the readout reports; sides[1] is its mirror image.
   `blade` is the commanded blade angles; `arm` is skeleton.arm()'s bones plus the angles used (elevation, plane, er,
   elbowFlex, wristExt, pronation) and thElevation (thoraco-humeral). Angle fields a position has no use for are 0.
   Bar hold: `hold` is where that hand grips the bar; bar = { centre, axis (unit, toward the left), grip (asked),
   gripReached (left side), radius, kind }; lower = the Phase 1 solve output (S).
   Every position also gives trunk = { lumbarBase, t12, dir }: the lumbar segment from its base on the pelvis to the
   rib cage's base (T.base), dir its unit direction, so a drawing can join the pelvis to the rib cage.
+  winging (0..1) is the inner border of the blade lifting off the ribs (push-up only; 0 elsewhere).
 
   Back squat bar hold (the whole body):
     Legs and pelvis are Phase 1's squat (lower/model.js solve) at depth .85 * phase. Pinning the blades
@@ -50,16 +51,18 @@
 
   Overhead reach (a reach, straight arms, palms facing each other; no bar):
     Standing still: lower = Phase 1's Ideal squat solve at depth 0 (the pelvis and legs, unchanged through the rep);
-    the leg readout fields (pelvicTilt, comFwd, hipFlex, kneeFlex, dorsi) are 0.
+    the leg readout fields (pelvicTilt, comFwd, hipFlex, kneeFlex, dorsi) are 0. The trunk line stands vertical (Phase
+    1's built-in standing lean is not used), so the arms' elevation against the trunk is also their world angle.
     The arms go up in flexion (in the trunk's sagittal plane, in front, toward the ears); required total elevation
     R = 175 * phase. What each part has (model angles, the budget):
       blade upward rotation  B = 60 * (.2 + .8 * uBlade)
       gleno-humeral          G = 120 - 30 * uLat - .8 * max(0, erNeed - uER),  erNeed = 55 * phase
     Shared 2:1 (gleno-humeral : blade) while both have room, then whichever still has room takes the rest.
-    Shortfall S = R - (upRot + gh): the first SHORT_MAX (10) deg show as the arms stopping in front of the ears
-    (angles.shortOfEars), the rest comes from the spine, 40 % thoracic and 60 % lumbar extension. Tight lats also pull
-    the lumbar spine into extension (LAT_ARCH * uLat * phase). Caps: thoracic 20, lumbar 30 (past them the arms just
-    stay lower). Lumbar extension tips the trunk line back about its base on the pelvis, thoracic extension tips the
+    Shortfall S = R - (upRot + gh). Tight lats pull the lumbar spine into extension first (LAT_ARCH * uLat * phase, at
+    most S), and that arch counts toward S. Of what is left, the first SHORT_MAX (10) deg show as the arms stopping in
+    front of the ears, the rest comes from the spine, 40 % thoracic and 60 % lumbar extension. Caps: thoracic 20,
+    lumbar 30 (past them the arms just stay lower). angles.shortOfEars is what the spine doesn't cover (S - thoracic -
+    lumbar): SHORT_MAX at most unless a cap is hit, and then honestly more. Lumbar extension tips the trunk line back about its base on the pelvis, thoracic extension tips the
     rib cage further (thorax extDeg), so ribFlare = thoracicExt + lumbarExt is the cage tipping back on the pelvis.
     Blade: protracts and elevates a little and tips back (posterior tilt) with its upward rotation; pinning
     (k = 1 - uBlade) retracts and depresses it and caps the tilt; uLat tips it forward (less posterior tilt) as the
@@ -69,13 +72,41 @@
     elevation and plane for that from the blade as placed (angles.ghElevation is that geometric value, within a few
     degrees of the budget's gh). er = min(erNeed, uER), elbow and wrist straight, palms turned toward each other.
     Loads from the budget's model angles: subacromial grows with gh reached x (rhythm shortfall max(0, gh/2 - upRot)
-    + ER deficit) and with uLat; lowBack with lumbar extension; frontShoulder a little with the ER deficit and
-    uLat * phase; the straight, unloaded elbow and wrist stay low.
+    + ER deficit) and with uLat; lowBack with lumbar extension and the lats' pull (uLat * phase, on the lumbar fascia);
+    frontShoulder a little with the ER deficit and uLat * phase; the straight, unloaded elbow and wrist stay low.
+
+  Push-up (top = phase 0, arms straight; bottom = phase 1, the rib cage CHEST_LOW = 5 cm off the floor; floor y = 0):
+    The body is a straight plank: the ankle line (on the toes, heels up, PLANK_ANKLE) -> the hip-joint midpoint -> the
+    shoulders' (gleno-humeral centres') midpoint on one line, the pelvis and rib cage rigid and upright on each other
+    (the trunk axis keeps a small fixed angle to the line, because the shoulders sit off the spine). Legs are not the
+    Phase 1 rig: straight, hip -> ankle L1 + L2, the ball of each foot on the floor (plank.feet). Face down, head
+    toward +z, left still +x. The plank turns about the ankle line: at the top its angle puts the shoulders straight-
+    arm high over wrists that sit HAND_BACK behind them (the palm centre under the shoulder); the wrists then stay put
+    and the rib cage comes down linearly with phase to CHEST_LOW. plank = { floorY, angle (deg above the floor), dir
+    (unit, ankles -> shoulders), ankles, feet: [L, R] (on the floor), pelvis, pelvisQ, hips: [L, R], shoulders, hands:
+    [L, R] (palm centres projected to the floor) }; chestClearance = the rib cage's lowest point above the floor.
+    Arm: ik2 shoulder -> wrist with the elbow pushed toward a floor-plane direction uFlare deg out from the trunk's
+    line toward the feet (seen from above Ideal's 45 reads 45 at the bottom; with the hands under the shoulders the
+    visible flare tops out near 60), the gleno-humeral angles read back by armToTarget. The hand is planted (palm down,
+    fingers forward); wristExt is the forearm-hand bend (~90 at the top, not clamped at 80) and pronation the forearm
+    turn it implies. erNeed is the arm's ER as posed; the push-up doesn't change the pose for an ER deficit, it only
+    adds a little load.
+    Blade: protracts +15 at the top, retracts -15 at the bottom, posterior (+5) -> anterior (-15) tilt, upward rotation
+    from the arm (2:1). Pinning (k = 1 - uBlade) caps protraction at 15 - 30k all the way (k = 1: -15; so the top is
+    the big fault), scales the tilt range by (1 - k), depresses (-6k) and keeps the upward rotation low (x (1 - .8k)).
+    winging = k * (1 - phase): sides[i].wingLift = WING_LIFT * winging metres along sides[i].wingDir (the outward rib
+    normal at the medial border) is how far a drawing lifts the inner border (medialTop, medialBottom, inferiorAngle);
+    the blade's own points and contacts stay on the ribs. The humeral head drifts forward (rib-cage +z) on the glenoid
+    by headDrift = DRIFT_MAX * k * phase (the blade can't tip forward with the arm at the bottom).
+    Loads: frontShoulder grows with depth, flare (past 30, x phase), the drift and a little with an ER deficit;
+    subacromial with flare (x phase); innerElbow with depth; wrist with the wrist bend; lowBack (holding the plank)
+    a little with depth.
 */
 import * as THREE from 'three';
-import { V, clamp, DEG } from '../core/math.js';
+import { V, clamp, DEG, ik2 } from '../core/math.js';
 import { UA, thorax, scapula, clavicle, arm, armToTarget, humerusAxis } from './skeleton.js';
-import { solve as solveLower, DEFAULTS as LOWER_DEFAULTS, PRESETS as LOWER_PRESETS } from '../lower/model.js';
+import { solve as solveLower, DEFAULTS as LOWER_DEFAULTS, PRESETS as LOWER_PRESETS, L1, L2, HIP_HALF }
+  from '../lower/model.js';
 
 // ---------- parameters ----------------------------------------------------------------------------------------
 export const U_POSITIONS = ['Bar hold', 'Overhead', 'Push-up'];
@@ -322,7 +353,7 @@ const OVERHEAD_POLE = V(0, 0, -1);                             // rib-cage local
 
 // Share the required elevation R between the blade (upward rotation, up to B) and the shoulder joint (up to G):
 // 2:1 (gleno-humeral : blade) while both have room, then whichever still has room takes the rest.
-function shareElevation(R, B, G) {
+export function shareElevation(R, B, G) {
   let upRot = R / 3, gh = 2 * R / 3;
   if (upRot > B) [upRot, gh] = [B, Math.min(G, R - B)];
   else if (gh > G) [upRot, gh] = [Math.min(B, R - G), G];
@@ -367,14 +398,19 @@ function solveOverhead(p) {
   const B = 60 * (0.2 + 0.8 * (1 - k)), G = 120 - 30 * uLat - 0.8 * D;
   const { upRot, gh } = shareElevation(R, B, G);
   const shortfall = Math.max(0, R - upRot - gh);
-  const shortOfEars = Math.min(SHORT_MAX, shortfall), rest = shortfall - shortOfEars;
+  // The lats' pull arches the lumbar spine first, and that arch is part of what covers the shortfall (not extra).
+  const latArch = Math.min(LAT_ARCH * uLat * phase, shortfall), left = shortfall - latArch;
+  const short = Math.min(SHORT_MAX, left), rest = left - short;
   const thoracicExt = Math.min(THORACIC_MAX, 0.4 * rest);
-  const lumbarExt = Math.min(LUMBAR_MAX, 0.6 * rest + LAT_ARCH * uLat * phase);
+  const lumbarExt = Math.min(LUMBAR_MAX, latArch + 0.6 * rest);
+  // What the spine doesn't cover: SHORT_MAX at most, plus whatever a capped spine can't make up.
+  const shortOfEars = short + (0.4 * rest - thoracicExt) + (latArch + 0.6 * rest - lumbarExt);
 
-  // Standing still on Phase 1's pelvis; lumbar extension tips the trunk line back about its base on the pelvis.
+  // Standing still, upright, on Phase 1's pelvis (its built-in standing trunk lean is not used: the trunk line starts
+  // vertical); lumbar extension tips the trunk line back about its base on the pelvis.
   const lower = solveLower({ ...LOWER_DEFAULTS, ...LOWER_PRESETS['Ideal (tripod foot)'], exercise: 'Squat', depth: 0 });
   const lumbarBase = LUMBAR_BASE.clone().applyQuaternion(lower.pelvisQ).add(lower.pelvis);
-  const dir = lower.trunkDir.clone().normalize().applyAxisAngle(X, -lumbarExt * DEG);
+  const dir = Y.clone().applyAxisAngle(X, -lumbarExt * DEG);
   const t12 = lumbarBase.clone().add(dir.clone().multiplyScalar(LUMBAR));
   const T = thorax(t12, dir, thoracicExt);
 
@@ -395,15 +431,175 @@ function solveOverhead(p) {
     wrist: loadLevel(0.04),
     frontShoulder: loadLevel(0.06 + 0.004 * D + 0.10 * uLat * phase),
     subacromial: loadLevel(0.05 + 0.008 * ghShare * (rhythmShort + D) + 0.12 * uLat * ghShare),
-    lowBack: loadLevel(0.06 + 0.015 * lumbarExt),
+    lowBack: loadLevel(0.06 + 0.015 * lumbarExt + 0.08 * uLat * phase),
   };
   return { position: 'Overhead', phase, T,
     sides: sides.map(({ side, scap, clav, blade: b, arm: a }) => ({ side, scap, clav, blade: b, arm: a })),
     lower, trunk: { lumbarBase, t12, dir }, angles, loads, winging: 0 };
 }
 
+// ---------- push-up -----------------------------------------------------------------------------------------------
+const PLANK_ANKLE = V(0, 0.13, -0.05);                          // ankle-line midpoint: on the toes, heels up
+const ANKLE_TO_TOE = V(0, -0.13, 0.05);                         // ankle -> the ball of the foot on the floor
+const WRIST_H = 0.04;                                           // wrist joint centre above the floor, palm flat
+const HAND_BACK = 0.08;                                         // top: the wrist this far behind the shoulder (palm under it)
+const CHEST_LOW = 0.05;                                         // bottom: the rib cage this far off the floor
+const WING_LIFT = 0.02;                                         // m: the inner border's lift at winging 1
+const DRIFT_MAX = 0.008;                                        // m: humeral head forward drift, fully pinned, at the bottom
+
+// Blade: protracts at the top (+15) and retracts at the bottom (-15); pinning caps protraction at 15 - 30k all the
+// way (-15 fully pinned, no cap when free) and scales the posterior (top) -> anterior (bottom) tilt range by (1 - k);
+// upward rotation follows the arm (2:1).
+const pushBlade = (k, phase, thElev) => ({
+  protraction: Math.min(15 - 30 * phase, 15 - 30 * k),
+  elevation: -6 * k,
+  upRot: (Math.max(0, thElev) / 3) * (1 - 0.8 * k),
+  postTilt: (1 - k) * (5 - 20 * phase),
+});
+
+// The body for a blade pose, before it is laid down: worked out standing (hip-joint midpoint at the origin, pelvis
+// and trunk upright), then the plank is the line ankle -> hip -> shoulders (the gleno-humeral centres' midpoint).
+function plankBody(blade) {
+  const lumbarBase = LUMBAR_BASE.clone(), t12 = lumbarBase.clone().add(V(0, LUMBAR, 0));
+  const T = thorax(t12, Y, 0), sc = scapula(T, 1, blade);
+  const sh = arm(sc.glenoid, sc.q, 1).shoulder, mid = V(0, sh.y, sh.z);
+  const u = mid.clone().normalize(), legs = L1 + L2;
+  return { lumbarBase, t12, T, mid, u, ankle: u.clone().multiplyScalar(-legs), length: legs + mid.length(),
+    beta: Math.atan2(u.z, u.y) / DEG };
+}
+// Lay the body down at `theta` deg (the plank's angle above the floor), the ankle line on PLANK_ANKLE, face down,
+// head toward +z: a turn about the x axis, so the subject's left stays +x.
+function layDown(body, theta) {
+  const q = new THREE.Quaternion().setFromAxisAngle(X, (90 - theta - body.beta) * DEG);
+  const toW = p => p.clone().sub(body.ankle).applyQuaternion(q).add(PLANK_ANKLE);
+  const t12 = toW(body.t12), dir = Y.clone().applyQuaternion(q);
+  const T = thorax(t12, dir, 0);
+  const e = [X, Y, V(0, 0, 1)].map(a => a.clone().applyQuaternion(T.q));
+  const chestLow = T.origin.y - Math.sqrt(UA.rib.reduce((s2, r, i) => s2 + (r * e[i].y) ** 2, 0));
+  return { q, toW, T, t12, dir, lumbarBase: toW(body.lumbarBase), pelvis: toW(V()), shoulders: toW(body.mid), chestLow };
+}
+// Plank angle that puts the rib cage `clear` off the floor (the cage drops as the angle falls).
+function thetaForChest(body, clear) {
+  let lo = -10, hi = 80;
+  for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (layDown(body, mid).chestLow < clear) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+// Outward rib-cage normal (world) at a point near the surface.
+function ribNormal(T, p) {
+  const [a, b, c] = UA.rib, l = p.clone().sub(T.origin).applyQuaternion(T.q.clone().invert());
+  return V(l.x / (a * a), l.y / (b * b), l.z / (c * c)).normalize().applyQuaternion(T.q);
+}
+
+// The planted hand (left side; the right is its mirror): palm down, fingers forward, pitched PALM_PITCH down so the
+// fingertips reach the floor. Local axes as skeleton.arm's hand: -y toward the fingers, palm on -x, thumb +z (medial).
+const PALM_PITCH = 9;
+const PLANTED = (() => {
+  const c = Math.cos(PALM_PITCH * DEG), s = Math.sin(PALM_PITCH * DEG);
+  const y = V(0, s, -c), x = V(0, c, s), z = x.clone().cross(y);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+})();
+const plantedQ = side => (side < 0 ? new THREE.Quaternion(PLANTED.x, -PLANTED.y, -PLANTED.z, PLANTED.w) : PLANTED.clone());
+
+// One arm of the push-up: the wrist on `wrist` (fixed on the floor), the elbow pushed out `flare` deg from the
+// trunk's line toward the feet (a floor-plane direction; ik2's pole), the humeral head `drift` m forward on the
+// glenoid. ik2 places the elbow and armToTarget reads the gleno-humeral angles from that (forearm line extended to a
+// straight-wrist grip). The hand is planted (palm flat, fingers forward) whatever the forearm does: wristExt is the
+// bend between the forearm and the hand (it can pass skeleton.arm's 80: a push-up wrist bends ~90), pronation the
+// forearm turn that the planted hand implies (not clamped: past 90 the humerus would have to turn in to help).
+function pushArm(T, side, blade, wrist, flare, drift) {
+  const sc = scapula(T, side, blade);
+  const glen = sc.glenoid.clone().addScaledVector(dirThorax(T, V(0, 0, 1)), drift);
+  const pole = V(side * Math.sin(flare * DEG), 0, -Math.cos(flare * DEG));
+  const shoulder = arm(glen, sc.q, side).shoulder;
+  const { mid: elbow } = ik2(shoulder, wrist, pole, UA.upperArm, UA.forearm);
+  const grip = elbow.clone().add(wrist.clone().sub(elbow).setLength(UA.forearm + UA.grip));
+  const need = armToTarget(glen, sc.q, side, grip, pole);
+  const a = { elevation: need.elevation, plane: need.plane, er: need.er, elbowFlex: need.elbowFlex, wristExt: 0, pronation: 0 };
+  const bones = arm(glen, sc.q, side, a);
+  const handQ = plantedQ(side), down = q => V(0, -1, 0).applyQuaternion(q);
+  const wristExt = Math.acos(clamp(down(bones.forearmQ).dot(down(handQ)), -1, 1)) / DEG;
+  // Forearm turn: the planted thumb axis against the unturned forearm's, about the forearm's long axis.
+  const up = V(0, 1, 0).applyQuaternion(bones.forearmQ), flat = v => v.addScaledVector(up, -v.dot(up));
+  const t0 = flat(V(0, 0, 1).applyQuaternion(bones.forearmQ)), t1 = flat(V(0, 0, 1).applyQuaternion(handQ));
+  a.wristExt = wristExt;
+  a.pronation = -side * Math.atan2(t0.clone().cross(t1).dot(up), t0.dot(t1)) / DEG;
+  const hand = bones.wrist.clone().addScaledVector(down(handQ), UA.grip);
+  return { side, scap: sc, clav: clavicle(T, side, sc), blade, headDrift: drift,
+    arm: { ...bones, hand, handQ, ...a, thElevation: trunkElevation(T, bones.humerusQ) } };
+}
+
+function solvePushUp(p) {
+  const phase = clamp(p.uPhase, 0, 1), k = 1 - clamp(p.uBlade, 0, 1), uER = clamp(p.uER, 0, 110);
+  const flare = clamp(p.uFlare, 15, 90);
+  const straight = UA.upperArm + UA.forearm - 1e-4;           // locked, as far as ik2 goes (it stops 0.1 mm short)
+
+  // The top (phase 0): arms straight, each wrist HAND_BACK behind its shoulder, so the plank's angle is the one that
+  // puts the shoulders that high. The wrists then stay where they are for the whole rep.
+  const shoulderY = WRIST_H + Math.sqrt(straight * straight - HAND_BACK * HAND_BACK);
+  let thElev = 70, top;
+  for (let i = 0; i < 4; i++) {
+    const body = plankBody(pushBlade(k, 0, thElev));
+    const theta = Math.asin(clamp((shoulderY - PLANK_ANKLE.y) / body.length, -1, 1)) / DEG;
+    const lay = layDown(body, theta);
+    const wrists = [1, -1].map(side => {
+      const sc = scapula(lay.T, side, pushBlade(k, 0, thElev)), sh = arm(sc.glenoid, sc.q, side).shoulder;
+      return V(sh.x, WRIST_H, sh.z - HAND_BACK);
+    });
+    top = { body, theta, lay, wrists };
+    thElev = pushArm(lay.T, 1, pushBlade(k, 0, thElev), wrists[0], flare, 0).arm.thElevation;
+  }
+
+  // This phase: the rib cage comes down linearly from where it is at the top to CHEST_LOW off the floor; the blade
+  // follows the arm (a few fixed-point passes, from the top's arm angle).
+  const clear = top.lay.chestLow + (CHEST_LOW - top.lay.chestLow) * phase;
+  const drift = DRIFT_MAX * k * phase;
+  let lay, theta, sides, blade;
+  for (let i = 0; i < 4; i++) {
+    blade = pushBlade(k, phase, thElev);
+    const body = plankBody(blade);
+    theta = phase === 0 ? top.theta : thetaForChest(body, clear);
+    lay = layDown(body, theta);
+    sides = [1, -1].map((side, j) => pushArm(lay.T, side, blade, top.wrists[j], flare, drift));
+    thElev = sides[0].arm.thElevation;
+  }
+  const L = sides[0], T = lay.T;
+  const winging = k * (1 - phase);
+  for (const s of sides) {
+    s.wingLift = WING_LIFT * winging;
+    s.wingDir = ribNormal(T, s.scap.medialTop.clone().lerp(s.scap.medialBottom, 0.5));
+  }
+
+  const erNeed = L.arm.er, D = Math.max(0, erNeed - uER);
+  const zero = { thoracicExt: 0, lumbarExt: 0, ribFlare: 0, pelvicTilt: 0, comFwd: 0, hipFlex: 0, kneeFlex: 0, dorsi: 0,
+    shortOfEars: 0 };
+  const angles = {
+    elevation: L.arm.thElevation, ghElevation: L.arm.elevation, upRot: blade.upRot, protraction: blade.protraction,
+    erNeed, erAvail: uER, erDeficit: D, elbowFlex: L.arm.elbowFlex, wristExt: L.arm.wristExt, ...zero,
+  };
+  const flareLoad = Math.max(0, flare - 30) * phase;           // a flared elbow matters as the elbow bends
+  const loads = {
+    innerElbow: loadLevel(0.06 + 0.10 * phase + 0.002 * D),
+    wrist: loadLevel(0.08 + 0.0013 * L.arm.wristExt + 0.002 * D),
+    frontShoulder: loadLevel(0.06 + 0.12 * phase + 0.005 * flareLoad + 12 * drift + 0.002 * D),
+    subacromial: loadLevel(0.05 + 0.006 * flareLoad + 0.002 * D),
+    lowBack: loadLevel(0.10 + 0.04 * phase),
+  };
+  const footAt = side => PLANK_ANKLE.clone().add(V(side * HIP_HALF, 0, 0)).add(ANKLE_TO_TOE);
+  const plank = {
+    floorY: 0, angle: theta, dir: lay.shoulders.clone().sub(PLANK_ANKLE).normalize(), ankles: PLANK_ANKLE.clone(),
+    feet: [footAt(1), footAt(-1)],
+    pelvis: lay.pelvis, pelvisQ: lay.q.clone(), hips: [1, -1].map(side => lay.toW(V(side * HIP_HALF, 0, 0))),
+    shoulders: lay.shoulders, hands: sides.map(s => V(s.arm.hand.x, 0, s.arm.hand.z)),
+  };
+  return { position: 'Push-up', phase, T,
+    sides: sides.map(({ side, scap, clav, blade: b, arm: a, headDrift, wingLift, wingDir }) =>
+      ({ side, scap, clav, blade: b, arm: a, headDrift, wingLift, wingDir })),
+    plank, chestClearance: lay.chestLow, trunk: { lumbarBase: lay.lumbarBase, t12: lay.t12, dir: lay.dir.clone() },
+    angles, loads, winging };
+}
+
 // ---------- entry point ------------------------------------------------------------------------------------------
-const SOLVERS = { 'Bar hold': solveBarHold, 'Overhead': solveOverhead };
+const SOLVERS = { 'Bar hold': solveBarHold, 'Overhead': solveOverhead, 'Push-up': solvePushUp };
 
 export function solveUpper(p) {
   const q = { ...U_DEFAULTS, ...p };
