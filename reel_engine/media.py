@@ -10,6 +10,7 @@ import shutil
 import subprocess
 from contextlib import contextmanager
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
@@ -115,3 +116,52 @@ def quiet_native_logs():
     finally:
         os.dup2(saved, 2)
         os.close(null); os.close(saved)
+
+
+def alpha_clip(src, out, fps=30, loops=1):
+    """PNG frames with transparency (a .zip, like the Anatomy Studio export, or a folder) -> a clip that keeps
+    the transparency: ProRes 4444 for .mov, VP9 with alpha for .webm. Used as a cutaway with "alpha": true.
+    -> {"frames", "seconds", "width", "height"}"""
+    import tempfile
+    import zipfile
+    from PIL import Image
+    src, out = Path(src), Path(out)
+    if out.suffix.lower() not in (".mov", ".webm"):
+        raise ValueError("alpha clip output must be .mov (ProRes 4444) or .webm (VP9 with alpha)")
+    if loops < 1:
+        raise ValueError("--loop must be 1 or more")
+    tmp = Path(tempfile.mkdtemp(prefix="alpha-clip-"))
+    try:
+        if src.is_dir():
+            pngs = sorted(src.glob("*.png"))
+        elif zipfile.is_zipfile(src):
+            with zipfile.ZipFile(src) as z:
+                names = sorted(n for n in z.namelist() if n.lower().endswith(".png") and not n.startswith("__MACOSX"))
+                pngs = []
+                for i, n in enumerate(names):           # extract under our own names: never trust paths in a zip
+                    p = tmp / f"in_{i:05d}.png"
+                    p.write_bytes(z.read(n))
+                    pngs.append(p)
+        else:
+            raise ValueError(f"{src}: expected a .zip of PNG frames or a folder of PNGs")
+        if not pngs:
+            raise ValueError(f"{src}: no PNG frames found")
+        with Image.open(pngs[0]) as im:
+            w, h = im.size
+        seq = tmp / "seq"
+        seq.mkdir()
+        k = 0
+        for _ in range(loops):
+            for p in pngs:
+                (seq / f"f_{k:06d}.png").symlink_to(p.resolve())
+                k += 1
+        codec = (["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-vendor", "apl0"]
+                 if out.suffix.lower() == ".mov" else
+                 ["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "30", "-auto-alt-ref", "0"])
+        vf = ["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2:0:0:color=0x00000000"] if (w % 2 or h % 2) else []
+        out.parent.mkdir(parents=True, exist_ok=True)
+        run(["-v", "error", "-y", "-framerate", str(fps), "-i", str(seq / "f_%06d.png"), *vf, *codec, "-an", str(out)],
+            check=True)
+        return {"frames": k, "seconds": round(k / fps, 3), "width": w + w % 2, "height": h + h % 2}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

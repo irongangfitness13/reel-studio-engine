@@ -5,6 +5,7 @@
   reel-engine voice list | add NAME --voice-id ID | say NAME "line" -o out.wav   # voiceover voices
   reel-engine transcribe INPUT.mp4                # word timings as JSON (for writing overlays)
   reel-engine reps INPUT.mov [--in S --out S]     # bottom of each squat rep as JSON (for freezes)
+  reel-engine alpha-clip FRAMES.zip -o OUT.mov    # transparent PNG frames (Anatomy Studio) -> alpha cutaway clip
   reel-engine doctor                              # check ffmpeg, encoders, models, fonts
 """
 import argparse
@@ -96,6 +97,12 @@ def cmd_reps(a):
     found = reps.find_reps(data, a.start, a.end)
     print(json.dumps({"source": str(src), "range": [a.start, a.end], "fps": data["fps"],
                       "reps": found}, indent=1))
+
+
+def cmd_alpha_clip(a):
+    info = media.alpha_clip(a.frames, a.output, fps=a.fps, loops=a.loop)
+    print(f"{a.output}: {info['frames']} frames, {info['seconds']} s, {info['width']}x{info['height']}, transparent"
+          f' (use it as a cutaway with "alpha": true)', file=sys.stderr)
 
 
 def cmd_doctor(a):
@@ -207,6 +214,12 @@ def main(argv=None):
     rp.add_argument("--assets", default=default_assets())
     rp.add_argument("--cache", help="cache folder (shared with render)")
     rp.set_defaults(fn=cmd_reps)
+    ac = sub.add_parser("alpha-clip", help="PNG frames with transparency (.zip or folder) -> ProRes 4444 .mov / VP9 .webm")
+    ac.add_argument("frames", help="the Anatomy Studio export (.zip) or a folder of PNGs")
+    ac.add_argument("-o", "--output", required=True, help="clip to write: .mov (ProRes 4444) or .webm (VP9 with alpha)")
+    ac.add_argument("--fps", type=float, default=30)
+    ac.add_argument("--loop", type=int, default=1, help="play the frames N times (e.g. 3 reps from a one-rep export)")
+    ac.set_defaults(fn=cmd_alpha_clip)
     d = sub.add_parser("doctor", help="check that everything the engine needs is in place")
     d.add_argument("--assets", default=default_assets())
     d.set_defaults(fn=cmd_doctor)

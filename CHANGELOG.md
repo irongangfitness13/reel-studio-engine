@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.0
+
+- **Anatomy Studio** (`tools/anatomy-studio/`, a single browser page, Three.js): a lower-body teaching model for
+  squats and single-leg squats. Foot tripod pressure and arch collapse, knee cave / knees out, glute-medius weakness
+  (pelvic drop) and trunk lean drive the skeleton by inverse kinematics; it shows the ground-force line, where the knee
+  sits against it and against the 2nd-toe line, pressure maps, inner / outer knee load, hip, quad and calf demand, and
+  13 muscles coloured by effort or length. Five patterns (ideal tripod foot, foot collapse, weak glute medius, knees
+  out overdone, weight on the toes), side-by-side comparison, seven camera angles, settings kept in the link.
+- Exports transparent PNG frames (full reel, split pane, square, landscape; one rep or a held pose), framed so the
+  whole movement fits.
+- **`reel-engine alpha-clip FRAMES.zip -o OUT.mov|.webm [--loop N] [--fps F]`** turns those frames (or any folder of
+  PNGs) into ProRes 4444 or VP9-alpha clips for `"alpha": true` cutaways.
+- **Compatibility:** rendering is unchanged; no spec fields were added.
+
 ## 1.7.0
 
 - **Voiceover** in your cloned ElevenLabs voice (or a free system "draft" voice): `"voiceover"` lines at the top level

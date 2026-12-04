@@ -57,6 +57,7 @@ model for `pose` lines.
 | `reel-engine voice list` / `add NAME --voice-id ID` / `say NAME "line" -o out.wav` | Voiceover voices: list yours (and your ElevenLabs account's), add one to the brand, or preview a line. See [Voiceover](#voiceover). |
 | `reel-engine transcribe INPUT` | Prints word timings as JSON (`[{"w","s","e"}]`, in seconds), useful for timing overlays. |
 | `reel-engine reps INPUT [--in S --out S]` | Finds the bottom of each squat rep and prints JSON, used to place freeze frames. See [Finding reps](#finding-reps). |
+| `reel-engine alpha-clip FRAMES.zip -o OUT.mov [--loop N] [--fps 30]` | Turns transparent PNG frames (the [Anatomy Studio](tools/anatomy-studio/README.md) export, or any folder of PNGs) into a ProRes 4444 `.mov` or VP9 `.webm` that keeps the transparency, for a cutaway with `"alpha": true`. |
 | `reel-engine doctor` | Checks the setup. Exits with 1 if anything is missing. |
 
 `render` options:
@@ -405,6 +406,11 @@ the demo → back to you", or a picture-in-picture beside you.
 
 `--dry-run` lists them under `cutaways` with their time, source, mode, box and transparency.
 
+**3D anatomy:** [Anatomy Studio](tools/anatomy-studio/README.md) (in this repo) is a browser tool that shows how foot
+pressure and hip control change the knee, the force line and the muscles in a squat or single-leg squat, side by side
+with the ideal if you like. It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
+the clip.
+
 **AI b-roll:** clips made with ElevenLabs Image & Video (Veo, Sora, Kling...) or anything else are just video files:
 use them as cutaways. They're good for atmosphere (chalk, plates, the gym at dawn); film technique yourself, since
 AI video gets joint positions wrong.
@@ -716,5 +722,5 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.7.0** adds voiceover in your cloned voice (ElevenLabs) and b-roll cutaways
-(full frame, picture-in-picture, transparent renders).
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.8.0** adds Anatomy Studio (a 3D lower-body teaching model that exports
+transparent cutaways) and `reel-engine alpha-clip`.
