@@ -14,7 +14,7 @@ const { F_DEFAULTS, F_PRESETS, presetsFor, applyPreset, solveFull, BENCH_H } = a
 const { F_MUSCLES } = await import(R + 'full/muscles.js');
 const { muscleColour } = await import(R + 'upper/rig.js');
 const { SHARED_DEFAULTS } = await import(R + 'core/state.js');
-const { scene } = await import(R + 'core/scene.js');
+const { scene, MAT } = await import(R + 'core/scene.js');
 const { labelPlace } = await import(R + 'core/labels.js');
 const { upper } = await import(R + 'upper/region.js');
 const { lower } = await import(R + 'lower/region.js');
@@ -300,4 +300,104 @@ test('the xiphoid keeps the front of the rib cage joined when the ribs flare', (
     assert.ok(drawn, `${pre}: the xiphoid is drawn between them`);
     if (pre === 'Low back arching') assert.ok(tip.distanceTo(arch) > 0.03, 'it bridges a real gap at full flare');
   }
+});
+
+// ---------- Week 5 (Task 4): the feet and the lumbar curve of the Full figure --------------------------------------
+// A drawn part as a line segment with a radius: capsules (a .. b, radius) and spheres (a = b, radius x the largest scale).
+function partOf(o) {
+  const g = o.geometry, p = g.parameters || {};
+  const c = o.getWorldPosition(new THREE.Vector3());
+  if (g.type === 'CapsuleGeometry') {
+    const half = new THREE.Vector3(0, p.length / 2, 0).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion()));
+    return { a: c.clone().sub(half), b: c.clone().add(half), r: p.radius, ghost: o.material === MAT.ghost };
+  }
+  if (g.type === 'SphereGeometry') return { a: c.clone(), b: c.clone(), r: p.radius * Math.max(o.scale.x, o.scale.y, o.scale.z), ghost: false };
+  return null;
+}
+// Shortest distance between two segments (sampled finely enough for 1 mm).
+function segDist(P, Q) {
+  let best = Infinity;
+  for (let i = 0; i <= 40; i++) for (let j = 0; j <= 40; j++)
+    best = Math.min(best, P.a.clone().lerp(P.b, i / 40).distanceTo(Q.a.clone().lerp(Q.b, j / 40)));
+  return best;
+}
+// The drawn foot parts of one leg: bone (and outline) meshes centred low (< 6 cm up) on that side, near the ankle.
+function footParts(r, leg) {
+  r.root.updateMatrixWorld(true);
+  const out = [];
+  r.root.traverse(o => {
+    if (!o.isMesh || !o.parent) return;
+    const c = o.getWorldPosition(new THREE.Vector3());
+    if (c.y > 0.06 || Math.sign(c.x) !== leg.side || c.distanceTo(leg.footPos) > 0.3) return;
+    const part = partOf(o); if (part) out.push(part);
+  });
+  return out;
+}
+
+test('Full feet: flat on the floor, heel under the ankle, toes away from the bench, one continuous foot', () => {
+  const r = new FullRig(scene);
+  for (const pre of PRESETS) for (const ph of [0, 0.5, 1]) for (const ghost of [false, true]) {
+    const FS = r.update(withPattern(pre, { fPhase: ph, ghost, muscles: false, loads: false }));
+    for (const leg of FS.hips) {
+      const tag = `${pre} ${ph} ghost ${ghost} side ${leg.side}`;
+      const parts = footParts(r, leg), bones = parts.filter(q => !q.ghost);
+      assert.ok(bones.length >= 12, `${tag}: ${bones.length} foot bones`);
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(leg.footQ);
+      const along = v => v.clone().sub(leg.ankle).dot(fwd);
+      const heel = Math.min(...parts.map(q => Math.min(along(q.a), along(q.b)) - q.r));
+      const toe = Math.max(...bones.map(q => Math.max(along(q.a), along(q.b)) + q.r));
+      assert.ok(fwd.z > 0.95, `${tag}: the foot points away from the bench (+z)`);
+      assert.ok(toe > 0.15 && toe > -heel + 0.1, `${tag}: toes ${toe.toFixed(3)} ahead of the ankle, heel ${heel.toFixed(3)}`);
+      assert.ok(heel >= -0.041, `${tag}: heel ${(-heel * 100).toFixed(1)} cm behind the ankle (<= 4)`);
+      for (const q of parts) assert.ok(Math.min(q.a.y, q.b.y) - q.r >= -0.005, `${tag}: part below the floor (${(Math.min(q.a.y, q.b.y) - q.r).toFixed(3)})`);
+      // Continuous: every bone joins the rest (surface gap < 1 cm) - one piece from heel to toes.
+      const seen = new Set([0]), todo = [0];
+      while (todo.length) {
+        const i = todo.pop();
+        bones.forEach((q, j) => { if (!seen.has(j) && segDist(bones[i], q) - bones[i].r - q.r < 0.01) { seen.add(j); todo.push(j); } });
+      }
+      assert.equal(seen.size, bones.length, `${tag}: ${bones.length - seen.size} foot bones apart from the rest`);
+    }
+  }
+  r.root.removeFromParent();
+});
+
+test('Lower and Upper feet (and Upper\'s lumbar vertebrae) are drawn exactly as before Task 4', async () => {
+  const { capture } = await import('./feet-capture.mjs');
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/lower-upper-feet.json', import.meta.url), 'utf8'));
+  assert.deepEqual(JSON.parse(JSON.stringify(await capture())), fixture);
+});
+
+test('lumbar curve: the drawn low back bends by the solved lumbar extension (arched in Low back arching, flat in Ideal)', async () => {
+  const { lumbarCurve } = await import(R + 'full/rig.js');
+  const r = new FullRig(scene);
+  const sag = v => Math.atan2(v.z, v.y) * 180 / Math.PI;
+  for (const pre of PRESETS) for (const ph of [0, 0.5, 1]) {
+    const tag = `${pre} ${ph}`;
+    const FS = r.update(withPattern(pre, { fPhase: ph, muscles: false, loads: false }));
+    const C = lumbarCurve(FS), { lumbarBase, t12, dir } = FS.trunk;
+    assert.ok(C.point(0).distanceTo(lumbarBase) < 1e-9 && C.point(1).distanceTo(t12) < 1e-9, `${tag}: ends on the base and T12`);
+    const bend = sag(C.tangent(0)) - sag(C.tangent(1));
+    assert.ok(Math.abs(bend - FS.angles.lumbarExt) <= 5, `${tag}: bend ${bend.toFixed(1)} vs lumbarExt ${FS.angles.lumbarExt.toFixed(1)}`);
+    // the drawn lumbar vertebrae ride on the curve
+    r.root.updateMatrixWorld(true);
+    const verts = [];
+    r.root.traverse(o => { if (o.isMesh && o.parent && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters.radiusTop === 0.019) verts.push(o.getWorldPosition(new THREE.Vector3())); });
+    assert.equal(verts.length, 5, tag);
+    verts.sort((a, b) => a.distanceTo(lumbarBase) - b.distanceTo(lumbarBase));
+    verts.forEach((v, i) => assert.ok(v.distanceTo(C.point((i + 0.5) / 5)) < 1e-6, `${tag}: vertebra ${i} on the curve`));
+    // the middle one's distance from the base-T12 chord, + toward the front (the low back concave behind: lordosis)
+    const front = new THREE.Vector3(0, -dir.z, dir.y);
+    const dev = verts[2].clone().sub(lumbarBase).dot(front);
+    if (pre === 'Low back arching' && ph === 1) {
+      assert.ok(FS.angles.lumbarExt >= 30 && FS.angles.lumbarExt <= 35, `lumbarExt ${FS.angles.lumbarExt}`);
+      assert.ok(dev >= 0.015, `${tag}: middle lumbar vertebra ${(dev * 100).toFixed(2)} cm in front of the chord`);
+    }
+    if (pre === 'Ideal') assert.ok(Math.abs(dev) < 0.005, `${tag}: Ideal's low back stays flat (${(dev * 100).toFixed(2)} cm)`);
+    // the low-back glow sits behind the curve's middle
+    const g = glowSpots(FS).find(s => s.key === 'lowBack');
+    assert.ok(Math.abs(g.at.distanceTo(C.point(0.5)) - 0.035) < 1e-6, `${tag}: low-back glow 3.5 cm behind the curve`);
+  }
+  r.root.removeFromParent();
 });

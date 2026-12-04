@@ -24,6 +24,13 @@
   - The muscles are lines of action between bony landmarks (pelvis, femur, tibia, lumbar spine, rib cage), drawn as
     tubes coloured by effort or by length (full/muscles.js lengths are already ratios to standing: rest 1). Lines near
     the hip are pushed out of the femoral head, as Upper pushes them out of the humeral head.
+  - The lumbar spine is drawn on a curve (lumbarCurve), not the straight base-T12 segment: a cubic from the lumbar base
+    to T12 whose end directions differ by the solved lumbar extension, split evenly about the segment (base tipped
+    forward with the pelvis, top back toward the rib cage), so an arched low back reads as a lordosis (concave behind)
+    and Ideal's stays a flat line. The vertebrae, the low-back muscle anchors and the low-back glow ride on it.
+  - The feet are drawn flat on the floor pointing away from the bench (the foot frame's +z): talus on the ankle, the
+    heel (calcaneus) under and just behind it (~4 cm), the midfoot joining it to the five metatarsals, then the toes,
+    in one piece. Full's own feet: Lower's and Upper's are drawn by their own rigs, unchanged.
   - A small ball sits between the knees when the adductor squeeze is on (fSqueeze > 0.5).
   - Glows: lower back, front of each hip, high glute (the coach's "pinch", a sign, not a diagnosis), above GLOW_ON.
 */
@@ -84,16 +91,31 @@ const STERNUM_TIP = V(0, -0.07, frontZ(0, -0.07));   // as upper/rig.js trunkGro
 const R = { 'Glute max': 0.024, 'Hamstrings': 0.016, 'Adductors': 0.018, 'Erector spinae': 0.015,
   'Rectus abdominis': 0.012, 'Obliques': 0.012, 'Psoas': 0.016, 'Rectus femoris': 0.013 };
 
+// The lumbar spine as drawn: a cubic from the lumbar base (h 0) to T12 (h 1), evenly spaced by arc length (h). Its end
+// directions are the base-T12 segment turned forward (base) and back (top) by half the lumbar extension each, so they
+// differ by exactly angles.lumbarExt; LUMBAR_HANDLE (x the segment length) sets how full the middle is (a circle's
+// would be ~.34; a little fuller reads as the arch at the side camera's distance). back(h) is the unit normal behind
+// the curve in the body's mid plane. Everything here turns about the left-right axis, as the model does.
+const LUMBAR_HANDLE = 0.44;
+export function lumbarCurve(FS) {
+  const { lumbarBase, t12, dir } = FS.trunk, half = FS.angles.lumbarExt / 2;
+  const k = LUMBAR_HANDLE * lumbarBase.distanceTo(t12);
+  const curve = new THREE.CubicBezierCurve3(lumbarBase.clone(),
+    lumbarBase.clone().addScaledVector(dir.clone().applyQuaternion(qx(half)), k),
+    t12.clone().addScaledVector(dir.clone().applyQuaternion(qx(-half)), -k), t12.clone());
+  const tangent = h => curve.getTangentAt(clamp(h, 0, 1));
+  return { point: h => curve.getPointAt(clamp(h, 0, 1)), tangent, back: h => { const t = tangent(h); return V(0, t.z, -t.y); } };
+}
+
 // The rib cage's local -> world, and the frames the landmarks hang on.
 const ribToWorld = (T, l) => l.clone().applyQuaternion(T.q).add(T.origin);
 function frames(FS) {
   const pq = FS.pelvis.q, pp = FS.pelvis.pos;
   const P_ = (x, y, z) => V(x, y, z).applyQuaternion(pq).add(pp);
   const pFwd = V(0, 0, 1).applyQuaternion(pq);
-  const { lumbarBase, t12, dir } = FS.trunk;
-  const back = orth(pFwd.clone().negate(), dir);
-  // Along the lumbar segment (h 0 base .. 1 T12), lat to the side `side`, out behind it by b (- in front).
-  const Lm = (side, h, lat, b) => lumbarBase.clone().lerp(t12, h).add(V(side * lat, 0, 0)).addScaledVector(back, b);
+  const C = lumbarCurve(FS);
+  // Along the drawn lumbar curve (h 0 base .. 1 T12), lat to the side `side`, out behind it by b (- in front).
+  const Lm = (side, h, lat, b) => C.point(h).add(V(side * lat, 0, 0)).addScaledVector(C.back(h), b);
   const legs = FS.hips.map(h => {
     const a = h.knee.clone().sub(h.hip).normalize(), front = orth(h.knee.clone().sub(h.ankle), a);
     const lat = front.clone().cross(a).multiplyScalar(h.side);
@@ -104,7 +126,7 @@ function frames(FS) {
     const Tb = (l, along, fr) => h.knee.clone().addScaledVector(b, along).addScaledVector(sLat, l).addScaledVector(sFront, fr);
     return { ...h, a, front, lat, b, sFront, sLat, F, Tb };
   });
-  return { P_, pFwd, back, Lm, legs };
+  return { P_, pFwd, C, Lm, legs };
 }
 
 // Each muscle's line of action for one leg's side (first point the origin, last the insertion).
@@ -166,8 +188,7 @@ export class FullRig extends UpperRig {
     if (p.bones) {
       this.trunk.position.copy(T.origin); this.trunk.quaternion.copy(T.q);
       if (this.trunk.parent !== this.dyn) this.dyn.add(this.trunk);
-      const { lumbarBase, t12, dir } = FS.trunk;
-      for (let i = 0; i < 5; i++) this.vertebra(lumbarBase.clone().lerp(t12, (i + 0.5) / 5), dir, 0.019);
+      for (let i = 0; i < 5; i++) { const h = (i + 0.5) / 5; this.vertebra(fr.C.point(h), fr.C.tangent(h), 0.019); }
       this.pelvisBones(FS.pelvis.pos, FS.pelvis.q);
     } else this.trunk.removeFromParent();
     // The xiphoid joins the rigid sternum's tip to the top of the costal arch, wherever the flare has moved it.
@@ -244,9 +265,13 @@ export class FullRig extends UpperRig {
       this.cap(0.008, Tb(.03, .04, -.01), Tb(.033, l.knee.distanceTo(l.ankle) - .01, -.012), bm);   // fibula
       this.sph(0.012, l.ankle.clone().addScaledVector(l.sLat, -.022), bm);              // medial malleolus
       this.sph(0.012, l.ankle.clone().addScaledVector(l.sLat, .031).addScaledVector(l.sFront, -.012), bm);   // lateral
-      // foot, flat on the floor: talus, calcaneus, five metatarsals and toes (as Phase 1's, arch up)
-      this.sph(0.022, Ft(0, .052, 0), bm);
-      this.cap(0.021, Ft(0, .028, -.06), Ft(0, .04, .01), bm);
+      // foot, flat on the floor, toes away from the bench: talus on the ankle, the heel (calcaneus) under and just
+      // behind it, the midfoot (navicular-cuneiform line inside, cuboid outside) on to the metatarsal bases, then the
+      // five metatarsals and toes (as Phase 1's, arch up)
+      this.sph(0.022, Ft(0, .052, 0), bm);                                              // talus
+      this.cap(0.02, Ft(0, .026, -.018), Ft(0, .034, .03), bm);                          // calcaneus
+      this.cap(0.013, Ft(-.008, .045, .03), Ft(-.016, .034, .07), bm);                   // medial midfoot
+      this.cap(0.012, Ft(.012, .03, .035), Ft(.018, .026, .072), bm);                    // lateral midfoot (cuboid)
       [-.032, -.016, 0, .016, .032].forEach((x, i) => {
         const head = Ft(x, .012, .13 + (2 - Math.abs(i - 1)) * .006);
         this.cap(i === 0 ? .009 : .006, Ft(x * .7, .012 + (i < 3 ? .02 : .012), .07 + (i === 0 ? 0 : .005)), head, bm);
@@ -255,7 +280,7 @@ export class FullRig extends UpperRig {
     }
     if (p.ghost) {
       this.cap(0.075, l.hip, l.knee, MAT.ghost); this.cap(0.05, l.knee, l.ankle, MAT.ghost);
-      this.cap(0.045, Ft(0, .03, -.04), Ft(0, .03, .16), MAT.ghost);
+      this.cap(0.04, Ft(0, .04, 0), Ft(0, .04, .15), MAT.ghost);                         // the foot, on the floor
     }
   }
 }
