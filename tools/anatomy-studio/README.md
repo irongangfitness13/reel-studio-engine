@@ -1,8 +1,8 @@
 # Anatomy Studio
 
-A 3D teaching model for reels with two regions, Lower and Upper. Change how the foot loads the ground, how the hip
-controls the knee, or how the shoulder blades and shoulder joint share a movement, and watch what
-the bones, joints and muscles do, then export the shot as transparent frames for a cutaway.
+A 3D teaching model for reels with three regions: Lower, Upper and Full. Change how the foot loads the ground, how the hip
+controls the knee, how the shoulder blades and shoulder joint share a movement, or how the rib cage and pelvis stack
+in a hip extension, and watch what the bones, joints and muscles do, then export the shot as transparent frames for a cutaway.
 
 It is a single HTML page (Three.js). Nothing to install; it needs an internet connection the first time to load
 Three.js, lil-gui and JSZip from jsDelivr.
@@ -20,32 +20,45 @@ modules on `file://`.)
 
 ## Region
 
-The **Region** dropdown is the first control: **Lower** (squat, foot, hip and knee) or **Upper** (shoulder blades,
-shoulder joint, elbow and wrist). Each region keeps its own settings when you switch; the camera goes to the
-region's default view. The region is kept in the link. A link made before the Upper region existed has no region in
-it and opens Lower exactly as before.
+The **Region** dropdown is the first control: **Lower** (squat, foot, hip and knee), **Upper** (shoulder blades,
+shoulder joint, elbow and wrist) or **Full** (the whole body together: legs, pelvis, spine, rib cage and arms). Each
+region keeps its own settings when you switch; the camera goes to the region's default view. The region is kept in
+the link. A link made before the Upper region existed has no region in it and opens Lower.
 
 ## Lower body
 
 - **Movement:** squat or single-leg squat, any depth; *Play the rep* animates it.
-- **Foot:** pressure under the heel, big-toe ball and little-toe ball (the tripod), arch collapse, stance width and
-  toe-out. The pressure shows as a heat map under each foot and as a flat map in the panel (toes up, inner edge left).
-- **Hip and knee:** knee caving in or pushed out, glute-medius weakness (the pelvis drops on a single leg), extra
-  trunk lean.
+- **The foot model:** the weight sits under the **big-toe ball and inside heel**, with just enough little-toe side to
+  stop the foot collapsing. At the bottom the foot pronates a little (controlled) and the thigh turns in, and the
+  knee tracks over the big-toe line. That is the ideal. The knee going inside the big-toe line is *Knees caving*;
+  the knee driven past it the other way is *Knees shoved out*.
+- **Foot:** pressure under the inside heel, big-toe ball and little-toe side, arch lowering (pronation), stance width
+  and toe-out. The pressure shows as a heat map under each foot and as a flat map in the panel (toes up, inner edge
+  left).
+- **Hip and knee:** the **Knee vs big-toe line (in ↔ out)** slider (inside, over it, outside), glute-medius weakness
+  (the pelvis drops on a single leg), extra trunk lean. The panel reads the knee against the big-toe line and the
+  **Femur rotation** (thigh turned in or out, measured against the foot; it shows a dash when the knee is nearly
+  straight).
 - **Ground force:** the arrow from the centre of pressure, its line through the knee, and whether the knee sits inside
-  or outside it. The 2nd-toe line shows where the knee "should" track.
-- **Joint load glow:** red halo on the inner knee (valgus stress) or outer knee (varus stress).
+  or outside it. The big-toe line and a knee marker show where the knee should track.
+- **Joint load glow:** red halo on the inner knee (knee caving inside) or outer knee (knees shoved out).
 - **Muscles** colour by how hard they work (idle / working / grey when weak and under-working) or by length against
   standing (blue lengthened, orange shortened). The panel lists the biggest length changes and the relative load on the
   knee, hip extensors, hip abductors and ankle.
-- **Patterns:** *Ideal (tripod foot)*, *Foot collapse*, *Weak glute medius*, *Knees out (overdone)*, *Weight on the
-  toes*. Pick one, then fine-tune the sliders.
+- **Patterns:** *Ideal*, *Knees caving*, *Knees shoved out*, *Weight on the toes*, *Weak glute medius*. Pick one,
+  then fine-tune the sliders. *Knees shoved out* also blocks the ankle and leans the trunk forward, which is how it
+  shows up in the knee-to-wall difference.
+- **Old links:** a link made with an old name (the old *Ideal* name, *Foot collapse*, *Knees out (overdone)*) still
+  opens. If its sliders were the old pattern's own, you get the new pattern's values; if they were tweaked, they are
+  kept and only the name changes. A kept Knee value now means the big-toe line, not the 2nd-toe line, so the knee can
+  sit about 1 cm differently. Slider values in a link that are out of range are pulled back into range.
 - **Side by side:** a comparison figure on the left (any pattern) and your settings on the right, same depth, same
   rep timing. Labels follow the figures.
 - **Cameras:** front, side, 45°, back, feet (front, low), knee close-up, foot pressure (above), plus mouse orbit / zoom.
 - **Cutaway (left leg only)** hides the right leg to see the inner thigh; **Body outline** adds a faint skin.
 
-The lower-body results are the same as before the Upper region was added.
+The Upper bar hold squats on the same legs, so it uses the same foot model. Push-up and overhead reach are unchanged
+apart from their standing legs.
 
 ## Upper body
 
@@ -75,11 +88,34 @@ Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the s
 - **Cameras for Upper:** front, side, 45°, back, shoulder blades (behind) and elbow close-up, plus mouse orbit / zoom.
   The whole-figure views back off until the whole movement fits.
 
+## Full body
+
+Pick **Region: Full**. It is for movements that need the legs, pelvis, spine, rib cage and arms together. The first
+position is **Hip extension**: shoulder-elevated hip extension on a bench, with your feet on the floor, your upper
+back on the bench edge and an object squeezed between your thighs.
+
+- **Controls:** *Hip extension: start → finish* (and *Play the rep*), **Rib flare**, **Pelvic tilt: posterior ↔
+  anterior**, **Hip finish** and **Adductor squeeze**. The lower-back arch follows the rib flare and the pelvic tilt,
+  and is drawn as a curve, so an arched low back reads as a curve at a glance.
+- **Patterns:** *Ideal* (ribs down, hips finish the extension, thighs squeezing the object), *Low back arching* (ribs
+  flare, pelvis tips forward, the low back arches, the hips stop short) and *No adductor squeeze*.
+- **What it shows:** load on the lower back, the front of the hip and the high glute (a sign to look at, not a
+  diagnosis), and the muscles glute max, hamstrings, adductors, hip flexors (psoas and rectus femoris), erector
+  spinae, rectus abdominis and obliques, coloured by effort or length. The panel lists the numbers.
+- **Cameras for Full:** front, side, *Side, above* (the default), 45°, back and lower back close-up.
+- **Side by side:** a label sits at each figure's feet and a caption says which is which for the camera in use:
+  *nearer* and *behind* from the side views, *left* and *right* from the front or back. The caption follows the
+  Camera dropdown, not a camera you have orbited by hand.
+
+**Week 5 shot** (Full Hip Extension vs Low Back Arching): two side views stacked, *Ideal* on top and *Low back
+arching* below, each exported on its own and put together afterwards. Turn the muscles off; the arch reads best with
+just the bones and the load glow.
+
 The settings live in the page address (the part after `#`), so a bookmark or *Copy link to this setup* brings a set-up back.
 
 **Accuracy:** proportions come from standard anthropometry (1.78 m adult), joint positions from inverse kinematics,
 the force line from a static balance (centre of mass over centre of pressure), and loads from where that line passes
-each joint. In the upper body the shoulder is shared between the shoulder blade, the shoulder joint, the elbow and the
+each joint. In the full body the lower-back arch follows from the rib flare and the pelvic tilt by a simple rule. In the upper body the shoulder is shared between the shoulder blade, the shoulder joint, the elbow and the
 wrist by simple rules, and the loads follow from how far each one is pushed. It shows cause and effect for teaching; it is not a measurement of any person.
 
 ## Export a cutaway
@@ -107,10 +143,30 @@ one-rep export.
                "mode": "pip", "pip": {"corner": "top-right", "width": 0.45}}]}
 ```
 
+## Weekly builds
+
+`weekly/` holds a small picker (`ledger.mjs`) and the prompt (`TASK.md`) for a scheduled task on the coach's Mac that
+runs Mondays at 06:00. Each run:
+
+1. Reads the Publishing Calendar in the Video Idea Tracker (read only) and picks the lowest week not yet handled
+   whose Film By date is within 24 days.
+2. Reads that week's Video Ideas row and works out the shot: the movement, the ideal and the fault patterns, the
+   camera, what glows and which muscles change. The row wins over the studio when they disagree.
+3. Builds it on a new branch (in a separate worktree, so your checkout is never touched), adds tests, updates the
+   README and CHANGELOG, bumps the minor version and opens **one pull request** for you to review. If a row needs no
+   anatomy, it records that and stops.
+4. Records the week in the ledger, then sends a macOS notification with the result: the pull request link, "no
+   anatomy needed", "nothing due", "waiting for the foundation", or what went wrong.
+
+The ledger is `~/.local/share/reel-engine/anatomy-weekly.json` (week, status, branch, pull request, date, note). A
+week in it counts as handled, even if you closed the pull request. It is kept outside the repo, so a "no anatomy
+needed" week records itself without a commit. The task never writes to the tracker and never merges or pushes to
+`main`; every change is a pull request. It builds the shot in the studio only: clips are made on request.
+
 ## Scripting
 
 The page exposes `window.__studio` for automation: `P` (the settings), `solve(P)` (the lower-body numbers behind the
-readout), `solveUpper(P)` (the upper-body numbers), `setRegion('Lower' | 'Upper')`, `update()` and
+readout), `solveUpper(P)` (the upper-body numbers), `solveFull(P)` (the full-body numbers), `setRegion('Lower' | 'Upper' | 'Full')`, `update()` and
 `exportFrames({frames, size, mode, fit, noZip})`.
 
 ## Model tests

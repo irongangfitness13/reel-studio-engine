@@ -1,5 +1,72 @@
 # Changelog
 
+## 1.10.0 (2026-12-04)
+
+- **Anatomy Studio: Full region.** A third **Region** (Lower, Upper, Full) for movements that need the legs, pelvis,
+  spine, rib cage and arms together. It starts with shoulder-elevated hip extension on a bench: feet on the floor,
+  upper back on the bench edge, an object squeezed between the thighs. Controls: **Rib flare**, **Pelvic tilt**
+  (posterior to anterior), **Hip finish** and **Adductor squeeze**. Patterns: *Ideal*, *Low back arching*, *No
+  adductor squeeze*. The lower-back arch (lumbar extension) follows the rib flare and the pelvic tilt and is drawn as
+  a curve. It shows load on the lower back, the front of the hip and the high glute, and the muscles glute max,
+  hamstrings, adductors, hip flexors (psoas, rectus femoris), erector spinae, rectus abdominis and obliques.
+  Cameras: Front, Side, Side above (the default), 45°, Back and Lower back close-up. Side by side puts a label at
+  each figure and a caption naming which is near and which is behind (or left and right) for the camera in use.
+  Built for Week 5 of the tracker (Full Hip Extension vs Low Back Arching). `window.__studio` gains `solveFull(P)`.
+- **Foot model (Lower and the Upper bar hold).** The coach's model: pressure under the big-toe ball and inside heel,
+  controlled pronation with the thigh turning in at the bottom, and the knee tracking over the big-toe line.
+  - Patterns renamed: *Ideal (tripod foot)* is now *Ideal*, *Foot collapse* is *Knees caving*, *Knees out (overdone)*
+    is *Knees shoved out*. *Weight on the toes* and *Weak glute medius* keep their names (*Weak glute medius* is
+    re-tuned: on two feet its knee drifts in less than *Knees caving*, on one leg the pelvis drops).
+  - The **Knee** slider now means the knee against the big-toe line (inside, over, outside), not the 2nd-toe line.
+    A new **Femur rotation** reading is measured against the foot. The word "tripod" is gone from the page.
+  - Push-up and overhead are unchanged. Every other Lower reading that moved is listed below, with the reason.
+  - **Lower, two-foot squat at depth .65, 1.9 to 1.10** (knee vs force line in cm, + outside; pressure is inside
+    heel / big-toe ball / little-toe side / arch, in %; loads in %):
+    - *Ideal*: knee over the big-toe line (0.0 cm). Knee vs force line 9.3 to 5.0. Pressure 40/35/25/0 to
+      37/46/7/10. Quads 47 to 46, calf 26 to 26. Inner and outer knee stay 0 at every depth. Why: the knee now sits
+      over the big toe (about 5 cm further in than 1.9's knee, which was outside the 2nd-toe line), and the heel
+      point is the inside heel.
+    - *Knees caving* (was *Foot collapse*): knee 5.0 cm inside the line. Knee vs force line 3.6 to 0.5. Pressure
+      23/53/1/23 to 18/57/1/23. Inner knee 89 to 80, quads 45 to 43, calf 32 to 36. Why: the cave is now measured from
+      the big-toe line, and the inside heel is lighter.
+    - *Weak glute medius*: knee 2.3 cm inside the line. Knee vs force line 3.5 to 2.4. Inner knee 90 to 41, quads 46
+      to 45. Pressure unchanged. Why: re-tuned so it reads as a drift in, milder than *Knees caving*.
+    - *Knees shoved out* (was *Knees out (overdone)*): knee 5.6 cm outside the line. Knee bend 98.3 to 95.1, hip
+      bend 87.9 to 68.0 (the trunk leans more), dorsiflexion 34.4 to 28.0. Knee vs force line 11.8 to 7.6. Pressure
+      30/2/68/0 to 45/10/45/0. Outer knee 42 to 55, quads 44 to 40, hip extensors 38 to 46, calf 30 to 21. Why: the
+      shin stays upright because ankle range is blocked, so the hips go back and the trunk leans forward, and
+      the thigh turns out.
+    - *Weight on the toes*: knee 0.7 cm outside the line. Knee vs force line 8.4 to 5.1. Dorsiflexion 44.0 to 43.8,
+      pressure unchanged. Inner knee 0 to 0, quads 46 to 46. Why: same knee reference as the others.
+  - **Lower, single-leg squat at depth .65:**
+    - *Ideal*: dorsiflexion 36.9 to 35.0, knee vs force line 7.6 to 3.3, quads 98 to 91, hip abductors 88 to 93.
+    - *Knees caving*: knee 5.5 cm inside the line, vs force line 1.7 to -2.1, inner knee 120 to 120, quads 86 to 77,
+      calf 65 to 72.
+    - *Weak glute medius*: knee 4.5 cm inside the line, vs force line 1.4 to -2.2, quads 86 to 78, hip abductors 94
+      to 98.
+    - *Knees shoved out*: hip bend 85.0 to 64.7, dorsiflexion 38.6 to 29.9, outer knee 31 to 86, quads 97 to 82,
+      hip extensors 70 to 84, calf 60 to 41.
+    - *Weight on the toes*: knee vs force line 6.7 to 3.2, quads 95 to 90, inner knee 12 to 0.
+  - **Standing:** the knee-load reference now follows depth, so *Ideal* shows no inner or outer knee stress at any
+    depth (1.9 showed 76 % and 120 % standing, in the squat and the single-leg squat).
+  - **Upper, bar hold:** the squatting legs use the new *Ideal*. The upper-body readings (shoulder blades, shoulder,
+    spine, rib cage, arms, loads, muscles) did not move. The legs' angles in the readout did: with *Ideal* and
+    *Limited shoulder ER*, hip flexion -0.5 / +0.4 / +0.9, knee bend -2.0 / -0.4 / -0.2 and dorsiflexion +1.3 / +0.1 /
+    0.0 degrees (start / middle / bottom); with *Pinned shoulder blades* and *Limited ER + pinned*, hip flexion +1.6 /
+    +1.2 / +2.1, knee bend -1.9 / -0.6 / -0.5 and dorsiflexion +0.8 / -0.5 / -0.7. The drawn feet (and up to 2.3 mm
+    of lower-back vertebra position) change with the new foot. Overhead only moves its standing legs (knee bend -2.0,
+    dorsiflexion +1.3 degrees). Why: the legs squat on the new foot model.
+- **Links:** old links still open. A link with an old pattern name whose sliders equal the old pattern's values, or
+  that leaves the sliders out, gets the new pattern's values. A link whose sliders were tweaked keeps them and only
+  the label changes. A kept **Knee** value now means the big-toe line instead of the 2nd-toe line, so the knee can sit
+  about 1 cm differently. Lower now clamps out-of-range slider values in a link to the slider ranges.
+- **Weekly builds.** `tools/anatomy-studio/weekly/`: `ledger.mjs` (the picker, and the ledger at
+  `~/.local/share/reel-engine/anatomy-weekly.json`) and `TASK.md`, the prompt for a local scheduled task, Mondays
+  06:00. It reads the Video Idea Tracker read-only, builds the next due week's shot, and opens one pull request per
+  week. It never merges and never writes to the tracker.
+- Tests: 166 Node model tests (`node --import ./tests/anatomy/register.mjs --test tests/anatomy/*.test.mjs`); the
+  Python suite runs the same ones (80 tests, 14 skipped when `node` or Three.js is missing).
+
 ## 1.9.0 (2026-12-04)
 
 - **Anatomy Studio: Upper region.** A new **Region** dropdown (first control) switches between Lower and Upper. Upper
