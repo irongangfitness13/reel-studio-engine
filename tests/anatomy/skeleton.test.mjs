@@ -93,6 +93,29 @@ test('scapula stays a blade: no part sinks into the ribs, shape barely distorts'
   }
 });
 
+test('the blade frame q agrees with the returned blade (within 1.5 cm over the brief grid)', () => {
+  for (const T of [upright(), tipped()]) for (const side of [1, -1]) {
+    const r = scapula(T, side, {}), qri = r.q.clone().invert();
+    for (const S of GRID) {
+      const sc = scapula(T, side, S), rot = sc.q.clone().multiply(qri);
+      for (const k of ['superiorAngle', 'medialTop', 'medialBottom', 'inferiorAngle', 'acromion', 'coracoid']) {
+        const implied = sc.glenoid.clone().add(r[k].clone().sub(r.glenoid).applyQuaternion(rot));
+        assert.ok(implied.distanceTo(sc[k]) <= 0.015, `${k} ${implied.distanceTo(sc[k])} ${JSON.stringify(S)}`);
+      }
+    }
+  }
+});
+
+test('the settled blade reaches the asked upward rotation (twist about its normal)', () => {
+  for (const T of [upright(), tipped()]) {
+    const r = scapula(T, 1, {}), qri = r.q.clone().invert();
+    for (const S of GRID) {
+      const sc = scapula(T, 1, S), R = sc.q.clone().multiply(qri), w = V(0, 0, 1).applyQuaternion(sc.q);
+      close(2 * Math.atan2(V(R.x, R.y, R.z).dot(w), R.w) / DEG, S.upRot, 0.25, JSON.stringify(S));
+    }
+  }
+});
+
 test('scapula motions go the stated way', () => {
   const T = upright(), r = scapula(T, 1, {});
   const up = scapula(T, 1, { upRot: 40 });
@@ -153,6 +176,18 @@ test('arm angles mean what they say (rest blade, upright trunk, left side)', () 
   assert.ok(fa({ elbowFlex: 90, er: -45 }).x < -0.6, 'IR turns it in');
   vclose(fa({ elevation: 90, plane: -90, elbowFlex: 90 }), V(0, 0, 1), 1e-9, '90 abduction, ER 0 -> forward');
   vclose(fa({ elevation: 90, plane: -90, elbowFlex: 90, er: 90 }), V(0, 1, 0), 1e-9, '90/90 -> up');
+  // Clinical, plane-referenced ER: forearm vertical at 90 deg elevation is ER 90 in every plane.
+  for (const plane of [0, 90, -120, 45, -60]) {
+    vclose(fa({ elevation: 90, plane, elbowFlex: 90, er: 90 }), V(0, 1, 0), 1e-9, `90/90 in plane ${plane}`);
+    assert.ok(Math.abs(fa({ elevation: 90, plane, elbowFlex: 90, er: 0 }).y) < 1e-9, `ER 0 level in plane ${plane}`);
+  }
+  for (const plane of [0, -120]) {   // and armToTarget reads it back as 90
+    const a = arm(sc.glenoid, sc.q, 1, { elevation: 90, plane, elbowFlex: 90, er: 90 });
+    close(armToTarget(sc.glenoid, sc.q, 1, a.hand, a.elbow.clone().sub(a.shoulder)).er, 90, 1e-6, `read back ${plane}`);
+  }
+  // At the side the plane of elevation does not matter.
+  for (const plane of [0, 90, -120]) vclose(fa({ elevation: 0, plane, elbowFlex: 90, er: 30 }),
+    fa({ elevation: 0, plane: -90, elbowFlex: 90, er: 30 }), 1e-9, 'at the side');
   // Hand: on the forearm line at neutral wrist; wrist extension bends it back toward the dorsum.
   const a0 = arm(sc.glenoid, sc.q, 1, {});
   vclose(a0.hand.clone().sub(a0.wrist).normalize(), V(0, -1, 0), 1e-9);

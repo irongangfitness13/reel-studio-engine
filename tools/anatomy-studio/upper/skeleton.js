@@ -11,9 +11,9 @@
 
   Scapula. Worked out for the left side in rib-cage coordinates, then mirrored (x -> -x) for the right, so side -1 is
   exactly side 1 with x negated whenever the trunk lies in the sagittal plane. At rest (all angles 0) the blade lies on
-  the back of the ribs: medial border ~6.5 cm from the spine, superior angle ~T2, inferior angle ~T7-T8, and the
+  the back of the ribs: medial border ~6.5 cm from the spine, superior angle ~T2-T3, inferior angle ~T8, and the
   medial border -> glenoid line SP = 33 deg forward of the frontal plane (the scapular plane).
-  The blade is a rigid body riding on an anchor point on the rib surface (about T5, 9 cm off the midline); it takes
+  The asked-for pose: the blade rides an anchor point on the rib surface (about T5, 9 cm off the midline) and takes
   the surface's orientation there, so it turns as it slides:
     protraction (+)  the anchor slides around the ribs, laterally and forward (0.7 deg of azimuth around the trunk's
                      long axis per degree), so the blade also faces more forward.  (-) = retraction. At -20 the
@@ -21,12 +21,16 @@
     elevation (+)    the anchor slides up the ribs by UA.clavicle * sin(elevation).  (-) = depression.
     upRot (+)        upward rotation: about the blade's normal, glenoid turning up, inferior angle swinging out.
     postTilt (+)     posterior tilt: about the blade's own medial-lateral axis, top back, inferior angle forward.
-  Upward rotation and tilt pivot halfway between the root of the spine of the scapula and the AC joint. The clavicle
-  is a strut: the whole blade then slides along it so the AC joint stays UA.clavicle from the sternoclavicular joint
-  (so upward rotation lifts and slightly retracts the AC joint, as the clavicle does in arm elevation).
-  The medial border and the angles (`contacts`) are projected onto the rib surface so the blade never floats off or
-  sinks in (at large upward rotation this wraps the inferior angle around the side of the ribs); the glenoid,
-  acromion (AC joint) and coracoid come from the rigid blade and move with it.
+  Upward rotation and tilt turn about a pivot halfway between the root of the spine of the scapula and the AC joint.
+  Then the blade is settled, still rigid (a small damped Gauss-Newton solve over its 6 degrees of freedom):
+    must   the medial border and both angles on the rib surface; the AC joint UA.clavicle from the SC joint (the
+           clavicle is a strut, so upward rotation lifts and slightly retracts the AC joint, as in arm elevation);
+           the asked upward rotation (the twist about the blade's normal), reached to within ~0.1 deg;
+    keeps  as far as those allow, the asked orientation and the asked place on the ribs (sliding along the surface
+           only). A rigid blade lying on the ribs can tilt only a little, so posterior/anterior tilt is reached in
+           part (25 asked -> ~7 reached, -15 -> ~-4.5): the top still goes back, the blade slides a little down.
+  So `q`, the glenoid, acromion and coracoid all belong to one rigid blade that lies on the ribs; the contacts are
+  finally snapped onto the surface (they are within ~1.2 cm of where the rigid blade puts them).
   `q` is the blade frame: local +x along the blade toward the glenoid, +y up the medial border, +z into the ribs
   (left side; mirrored for the right, see below).
 
@@ -41,9 +45,13 @@
                 plane to the sagittal one, 0..-90 the 33 deg to the frontal one); beyond +-90 it continues in true
                 degrees: +120 = 30 deg across the body, -120 = 30 deg behind the frontal plane, -180 = straight back
                 (extension).
-    er          external rotation (+), internal (-). Zero = the rotation the arm has when it swings by the shortest
-                path from hanging with the forearm pointing forward. So at the side with the elbow at 90 the
-                forearm points forward at er 0 and out at er +90; at 90 deg abduction er +90 points it up (90/90).
+    er          external rotation (+), internal (-), measured clinically against the plane of elevation: with the
+                elbow at 90, er 0 puts the forearm level (pointing forward at the side, perpendicular to the plane
+                when the arm is raised) and er +90 stands it vertical at 90 deg elevation in every plane (90/90 in
+                abduction, in scaption, in flexion, behind the frontal plane). Built as the shortest swing from hanging
+                (forearm forward) plus an axial turn, minus a correction (degrees the plane lies forward of the frontal
+                plane) that eases in from 0 at hanging to full by 40 deg of elevation, so the arm at the side is
+                unaffected and the angle stays continuous.
     elbowFlex   0 = straight, clamped to [0, 150]; the elbow only bends forward (toward the humerus' local +z).
     pronation   0 = neutral (thumb forward, palm toward the thigh), +90 = pronated (palm back), -90 = supinated
                 (palm forward); clamped to [-90, 90]. Shown on the hand; the forearm frame is the ulna's (hinge only).
@@ -111,20 +119,21 @@ export function projectToRibs(T, pt) { return toWorld(T, projLocal(toLocal(T, pt
 export function spineAt(T, h) { return toWorld(T, V(0, h - RIB_UP, -SPINE_Z)); }
 
 // ---------- scapula -------------------------------------------------------------------------------------------
-// All of this is in rib-cage coordinates for the LEFT side (y from the rib-cage centre, ~T8; T2 ~ +0.14, T7 ~ +0.02).
+// All of this is in rib-cage coordinates for the LEFT side (y from the rib-cage centre, ~T8; T2 ~ +0.14, T7 ~ +0.02; DROP lowers the whole girdle).
 const back = (x, y) => V(x, y, -RC * Math.sqrt(1 - (x / RA) ** 2 - (y / RB) ** 2));
-const SC_JOINT = V(0.025, 0.12, 0.075);   // sternoclavicular joint (just inside the manubrium's surface)
+const DROP = 0.015;   // the whole shoulder girdle sits this much below the first layout (AC joint about T2)
+const SC_JOINT = V(0.025, 0.12 - DROP, 0.075);   // sternoclavicular joint (just inside the manubrium's surface)
 // Rest clavicle: 27 deg back from the frontal plane and 11 deg up, so the AC joint sits UA.clavicle out from the SC.
 const AC0 = SC_JOINT.clone().add(V(Math.cos(11 * DEG) * Math.cos(27 * DEG), Math.sin(11 * DEG),
   -Math.cos(11 * DEG) * Math.sin(27 * DEG)).multiplyScalar(UA.clavicle));
 const REST = {
-  superiorAngle: back(0.068, 0.14),
-  medialTop: back(0.064, 0.112),        // root of the spine of the scapula
-  medialBottom: back(0.070, 0.025),
-  inferiorAngle: back(0.082, 0.0),
-  glenoid: V(0.17, 0.10, -0.009),       // centre of the glenoid face
+  superiorAngle: back(0.068, 0.14 - DROP),
+  medialTop: back(0.064, 0.112 - DROP),        // root of the spine of the scapula
+  medialBottom: back(0.070, 0.025 - DROP),
+  inferiorAngle: back(0.082, -DROP),
+  glenoid: V(0.17, 0.10 - DROP, -0.009),       // centre of the glenoid face
   acromion: AC0,                         // acromioclavicular joint
-  coracoid: V(0.14, 0.115, 0.045),      // coracoid tip
+  coracoid: V(0.15, 0.115 - DROP, 0.05),        // coracoid tip
 };
 const CONTACT_KEYS = ['superiorAngle', 'medialTop', 'medialBottom', 'inferiorAngle'];
 // Rest blade frame: +y up the medial border, +x toward the glenoid, +z into the ribs.
@@ -153,24 +162,96 @@ function surfaceFrame(p) {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, w));
 }
 const PRO_GAIN = 0.7;   // degrees of anchor azimuth per degree of protraction
-const Y0 = 0.08, AZ0 = Math.asin(0.09 / (RA * Math.sqrt(1 - (Y0 / RB) ** 2))) / DEG;
+const Y0 = 0.08 - DROP, AZ0 = Math.asin(0.09 / (RA * Math.sqrt(1 - (Y0 / RB) ** 2))) / DEG;
 const P0 = anchor(AZ0, Y0), F0i = surfaceFrame(P0).invert();
-const PIV = V(0.125, 0.125, -0.03).lerp(AC0, 0.5).sub(P0).applyQuaternion(F0i);   // halfway root of spine -> AC
+const PIV = V(0.125, 0.125 - DROP, -0.03).lerp(AC0, 0.5).sub(P0).applyQuaternion(F0i);   // halfway root of spine -> AC
 const OFFA = Object.fromEntries(Object.entries(REST).map(([k, p]) => [k, p.clone().sub(P0).applyQuaternion(F0i)]));
+// Solve A x = b for a small dense system (Gaussian elimination with partial pivoting).
+function solveDense(A, b) {
+  const n = b.length, M = A.map((row, i) => [...row, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = c + 1; r < n; r++) {
+      const f = M[r][c] / M[c][c];
+      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  const x = new Array(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) {
+    let v = M[r][n];
+    for (let k = r + 1; k < n; k++) v -= M[r][k] * x[k];
+    x[r] = v / M[r][r];
+  }
+  return x;
+}
+const KEYS = Object.keys(REST);
+const strut = ac => SC_JOINT.clone().add(ac.clone().sub(SC_JOINT).setLength(UA.clavicle));
+const C0 = CONTACT_KEYS.reduce((c, k) => c.add(REST[k]), V()).divideScalar(CONTACT_KEYS.length);   // border centre
+const LEVER = 0.1;                       // metres: turns rotations into distances for the weights below
+const W_AC = 10, W_UP = 3, W_ROT = 0.4, W_POS = 0.3;
+const nrm = p => V(p.x / (RA * RA), p.y / (RB * RB), p.z / (RC * RC)).normalize();
+// Upward rotation reached: the twist of the blade's rotation (from rest) about its own normal.
+function upTwist(R) {
+  const w = Z.clone().applyQuaternion(Q0).applyQuaternion(R);
+  return 2 * Math.atan2(V(R.x, R.y, R.z).dot(w), R.w) / DEG;
+}
+
+// The scapula for the asked angles, in rib-cage coordinates (left side): a rigid blade placed by a small damped
+// Gauss-Newton solve over its 6 degrees of freedom. What it must do: the medial border and both angles on the rib
+// surface, the AC joint UA.clavicle from the SC joint (the clavicle is a strut), and the asked upward rotation.
+// What it keeps as far as those allow: the asked orientation (so posterior tilt and the turn from protraction) and
+// the asked place on the ribs (it may slide along the surface, not off it).
 function bladeLocal({ upRot = 0, protraction = 0, postTilt = 0, elevation = 0 }) {
+  // The asked-for pose: the blade rides an anchor on the ribs, takes the surface's orientation there, and turns
+  // about a pivot halfway between the root of the spine of the scapula and the AC joint.
   const P = anchor(AZ0 + PRO_GAIN * protraction, Y0 + UA.clavicle * Math.sin(elevation * DEG));
   const F = surfaceFrame(P), turn = aa(Z, upRot).multiply(aa(X, -postTilt));
-  const pts = {};
-  for (const k of Object.keys(REST))
-    pts[k] = P.clone().add(PIV.clone().add(OFFA[k].clone().sub(PIV).applyQuaternion(turn)).applyQuaternion(F));
-  // The clavicle is a strut: slide the blade along it so the AC joint stays UA.clavicle from the sternum.
-  const d = pts.acromion.clone().sub(SC_JOINT);
-  const shift = d.multiplyScalar(UA.clavicle / d.length() - 1);
-  for (const k of Object.keys(REST)) pts[k].add(shift);
-  for (const k of CONTACT_KEYS) pts[k] = projLocal(pts[k]);
-  // The blade frame: rest blade axes carried by the surface frame and the turn.
-  const q = F.clone().multiply(turn).multiply(F0i).multiply(Q0);
-  return { q, pts };
+  const Rint = F.clone().multiply(turn).multiply(F0i), RintI = Rint.clone().invert();
+  const ac = P.clone().add(PIV.clone().add(OFFA.acromion.clone().sub(PIV).applyQuaternion(turn)).applyQuaternion(F));
+  const tInt = strut(ac).sub(REST.acromion.clone().applyQuaternion(Rint));
+  const cInt = C0.clone().applyQuaternion(Rint).add(tInt);
+  const place = (R, t) => k => REST[k].clone().applyQuaternion(R).add(t);
+  const residual = (R, t) => {
+    const at = place(R, t), r = CONTACT_KEYS.map(k => ribDistLocal(at(k)));
+    r.push(W_AC * (at('acromion').distanceTo(SC_JOINT) - UA.clavicle));
+    r.push(W_UP * LEVER * (upTwist(R) - upRot) * DEG);
+    const d = new THREE.Quaternion().multiplyQuaternions(R, RintI);   // orientation left over from the asked one
+    const s = d.w < 0 ? -2 : 2;
+    r.push(W_ROT * LEVER * s * d.x, W_ROT * LEVER * s * d.y, W_ROT * LEVER * s * d.z);
+    const c = C0.clone().applyQuaternion(R).add(t), slide = c.clone().sub(cInt), n = nrm(c);
+    slide.addScaledVector(n, -slide.dot(n));                           // only the sliding part counts
+    r.push(W_POS * slide.x, W_POS * slide.y, W_POS * slide.z);
+    return r;
+  };
+  const step = (R, t, x) => {
+    const om = V(x[0], x[1], x[2]), a = om.length();
+    const Rn = a > 1e-15 ? new THREE.Quaternion().setFromAxisAngle(om.divideScalar(a), a).multiply(R) : R.clone();
+    return [Rn.normalize(), t.clone().add(V(x[3], x[4], x[5]))];
+  };
+  let R = Rint.clone(), t = tInt.clone(), r = residual(R, t), cost = r.reduce((s, v) => s + v * v, 0), mu = 1e-6;
+  for (let it = 0; it < 30; it++) {
+    const h = 1e-7, J = [];
+    for (let j = 0; j < 6; j++) {
+      const x = [0, 0, 0, 0, 0, 0]; x[j] = h;
+      const rj = residual(...step(R, t, x));
+      J.push(rj.map((v, i) => (v - r[i]) / h));
+    }
+    const A = J.map((Ji, a) => J.map((Jj, b) => Ji.reduce((s, v, i) => s + v * Jj[i], 0) + (a === b ? mu : 0)));
+    const g = J.map(Ji => -Ji.reduce((s, v, i) => s + v * r[i], 0));
+    const x = solveDense(A, g);
+    const [Rn, tn] = step(R, t, x), rn = residual(Rn, tn), cn = rn.reduce((s, v) => s + v * v, 0);
+    if (cn < cost) {
+      [R, t, r] = [Rn, tn, rn]; mu = Math.max(mu / 10, 1e-9);
+      const done = cost - cn < 1e-16; cost = cn;
+      if (done) break;
+    } else if ((mu *= 10) > 1e3) break;
+  }
+  t.add(strut(place(R, t)('acromion')).sub(place(R, t)('acromion')));   // the clavicle length exactly
+  const at = place(R, t), pts = {};
+  for (const k of KEYS) pts[k] = CONTACT_KEYS.includes(k) ? projLocal(at(k)) : at(k);
+  return { q: R.clone().multiply(Q0), pts };
 }
 
 export function scapula(T, side, S = {}) {
@@ -202,12 +283,22 @@ function geoToPlane(g) {
 // Shortest swing from hanging (-y of G) into the plane `geo` (deg from G's +x toward +z) by `elev` deg.
 const swing = (geo, elev) => aa(V(-Math.sin(geo * DEG), 0, Math.cos(geo * DEG)), elev);
 
+// Clinical (plane-referenced) ER = swing ER + w * (degrees the plane of elevation lies forward of the frontal plane),
+// with w easing from 0 at hanging to 1 by 40 deg of elevation: so a vertical forearm at 90 deg elevation reads 90 in
+// every plane, and at the side ER is the plain swing value.
+const erShift = (geo, elev) => {
+  const s = clamp(Math.abs(elev) / 40, 0, 1);
+  return s * s * (3 - 2 * s) * (geo + SP);
+};
+const wrap180 = a => ((a + 540) % 360) - 180;
+
 const shoulderOf = (glenoid, scapQ, side) => glenoid.clone().add(mv(HEAD_OFF, side).applyQuaternion(scapQ));
 
 export function arm(glenoid, scapQ, side, { elevation = 0, plane = 0, er = 0, elbowFlex = 0, pronation = 0,
   wristExt = 0 } = {}) {
   const flex = clamp(elbowFlex, 0, 150);
-  const qGH = QG.clone().multiply(swing(planeToGeo(plane), elevation)).multiply(aa(Y, SP + er));
+  const geo = planeToGeo(plane);
+  const qGH = QG.clone().multiply(swing(geo, elevation)).multiply(aa(Y, SP + er - erShift(geo, elevation)));
   const humerusQ = scapQ.clone().multiply(mq(qGH, side));
   const forearmQ = humerusQ.clone().multiply(aa(X, -flex));
   const handQ = forearmQ.clone().multiply(mq(aa(Y, -clamp(pronation, -90, 90))
@@ -244,7 +335,6 @@ export function armToTarget(glenoid, scapQ, side, handTarget, elbowPole) {
   const elevation = Math.acos(clamp(-aG.y, -1, 1)) / DEG;
   const geo = Math.hypot(aG.x, aG.z) > 1e-9 ? Math.atan2(aG.z, aG.x) / DEG : 0;
   const u = zG.applyQuaternion(swing(geo, elevation).invert());
-  let er = Math.atan2(u.x, u.z) / DEG - SP;
-  er = ((er + 540) % 360) - 180;
+  const er = wrap180(Math.atan2(u.x, u.z) / DEG - SP + erShift(geo, elevation));
   return { shoulder, elbow, wrist, hand, elbowFlex, er, elevation, plane: geoToPlane(geo) };
 }
