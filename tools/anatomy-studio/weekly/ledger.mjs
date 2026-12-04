@@ -1,6 +1,6 @@
 // Weekly task ledger and picker. Node only: the page never imports this file.
 // The ledger lives outside the repo so a "no anatomy needed" run can record itself without a commit.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -18,20 +18,32 @@ export const SEED = {
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
 
-// Missing or unreadable file -> the seed, so weeks 1-5 are never rebuilt. A valid file is merged over the seed.
+// Missing file (ENOENT) -> the seed, so weeks 1-5 are never rebuilt. A valid file is merged over the seed.
+// Any other read or parse error THROWS: silently using the seed would let the next write overwrite the history.
 export function readLedger(path = LEDGER_PATH) {
+  let text;
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8'));
-    if (!isObj(parsed)) return clone(SEED);
-    return { ...clone(SEED), ...parsed };
-  } catch {
-    return clone(SEED);
+    text = readFileSync(path, 'utf8');
+  } catch (e) {
+    if (e && e.code === 'ENOENT') return clone(SEED);
+    throw new Error(`Cannot read the ledger ${path}: ${e.message}`);
   }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`The ledger ${path} is not valid JSON (left untouched): ${e.message}`);
+  }
+  if (!isObj(parsed)) throw new Error(`The ledger ${path} is not a JSON object (left untouched)`);
+  return { ...clone(SEED), ...parsed };
 }
 
+// Atomic: write a temp file in the same directory, then rename over the ledger.
 export function writeLedger(path = LEDGER_PATH, ledger) {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(ledger, null, 2) + '\n');
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(ledger, null, 2) + '\n');
+  renameSync(tmp, path);
 }
 
 const DAY = 86400000;
@@ -51,7 +63,7 @@ const parseFilmBy = cell => {
 
 // calendarRows: Publishing Calendar values, header row first. Columns are found by header name.
 // Picks the lowest week not in the ledger whose Film By is at most 24 days after `today` (past dates count, so a
-// missed week is still picked); rows that are Posted or have no usable Film By are skipped. null when none.
+// missed week is still picked); rows that are Posted, Skipped or Cancelled, or have no usable Film By are skipped. null when none.
 export function pickWeek(calendarRows, today, ledger = {}) {
   const t0 = parseIso(today);
   if (!Array.isArray(calendarRows) || calendarRows.length < 2 || Number.isNaN(t0)) return null;
@@ -62,10 +74,11 @@ export function pickWeek(calendarRows, today, ledger = {}) {
   let best = null;
   for (const cells of calendarRows.slice(1)) {
     if (!Array.isArray(cells)) continue;
-    const week = Number.parseInt(String(cells[cWeek] ?? '').trim(), 10);
-    if (!Number.isInteger(week) || week < 1) continue;
+    const wk = String(cells[cWeek] ?? '').trim();
+    if (!/^\d+$/.test(wk) || Number(wk) < 1) continue;
+    const week = Number(wk);
     if (Object.prototype.hasOwnProperty.call(ledger ?? {}, String(week))) continue;
-    if (cStatus >= 0 && /^posted/i.test(String(cells[cStatus] ?? '').trim())) continue;
+    if (cStatus >= 0 && /^(posted|skipped|cancell?ed)/i.test(String(cells[cStatus] ?? '').trim())) continue;
     const film = parseFilmBy(cells[cFilm]);
     if (Number.isNaN(film) || (film - t0) / DAY > 24) continue;
     if (best && best.week <= week) continue;
