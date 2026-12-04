@@ -50,8 +50,9 @@ the link. A link made before the Upper region existed has no region in it and op
   shows up in the knee-to-wall difference.
 - **Old links:** a link made with an old name (the old *Ideal* name, *Foot collapse*, *Knees out (overdone)*) still
   opens. If its sliders were the old pattern's own, you get the new pattern's values; if they were tweaked, they are
-  kept and only the name changes. A kept Knee value now means the big-toe line, not the 2nd-toe line, so the knee can
-  sit about 1 cm differently. Slider values in a link that are out of range are pulled back into range.
+  kept and only the name changes. A kept Knee value now means the big-toe line, not the 2nd-toe line, so the knee sits
+  about 2-5 cm further in, because the line it is measured from moved from the 2nd toe to the big toe. Re-pick the
+  pattern or nudge Knee if a saved link looks off. Slider values in a link that are out of range are pulled back into range.
 - **Side by side:** a comparison figure on the left (any pattern) and your settings on the right, same depth, same
   rep timing. Labels follow the figures.
 - **Cameras:** front, side, 45°, back, feet (front, low), knee close-up, foot pressure (above), plus mouse orbit / zoom.

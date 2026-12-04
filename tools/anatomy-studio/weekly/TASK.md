@@ -48,7 +48,10 @@ rm -rf ~/.cache/reel-engine-dev/weekly/run && mkdir -p ~/.cache/reel-engine-dev/
 cd ~/Documents/reel-studio-engine && git show origin/<base>:tools/anatomy-studio/weekly/ledger.mjs > ~/.cache/reel-engine-dev/weekly/run/ledger.mjs
 ```
 
-If that fails (no ledger.mjs on the base), send the error notification and stop.
+If that fails because `tools/anatomy-studio/weekly/ledger.mjs` is not on the base (check with
+`git ls-tree origin/<base> tools/anatomy-studio/weekly/ledger.mjs`), the foundation has not landed: say "waiting for
+the foundation" as the run's result and in the notification, write no ledger entry, and stop. Any other failure is an
+error: send the error notification and stop.
 
 Read the Publishing Calendar with the Google Sheets connector (read only): spreadsheet
 `16zj2vmBzO0BVDvtid2Plc2kg1D1zgDTTFeoxS8Cii1g`, tab "Publishing Calendar", all rows, header row first. Write the
@@ -85,7 +88,7 @@ notification and record nothing. Never write to the sheet.
 ## 3. Rows that need no anatomy
 
 If the row needs no anatomy (for example a nutrition or breathing-only topic), record the ledger entry
-`{ status: "no-anatomy", date, note }` (note: why) as in step 5, notify "no anatomy needed", and stop. No branch,
+`{ status: "no-anatomy", date, note }` (note: why) as in step 5, notify "no anatomy needed", and continue with the next due week as step 5 says. No branch,
 no PR.
 
 ## 4. Build it and open the PR
@@ -93,7 +96,7 @@ no PR.
 1. **Already done?** Before building anything, look for a PR for this week left by an earlier run whose recording
    failed: `gh pr list --repo irongangfitness13/reel-studio-engine --state all --limit 100 --json headRefName,url,state` and any
    head starting `feature/anatomy-week-<N>-`. If one exists, do not build: adopt it, record it in the ledger
-   (`status: "pr"`, its branch and url, note "adopted from an earlier run") as in step 5, notify its link, and stop.
+   (`status: "pr"`, its branch and url, note "adopted from an earlier run") as in step 5, notify its link, and continue with the next due week as step 5 says.
    If instead a remote branch `feature/anatomy-week-<N>-*` exists (`git ls-remote --heads origin 'feature/anatomy-week-<N>-*'`)
    with no PR (a crash between push and `gh pr create`), delete it with `git push origin --delete <branch>` so the
    retry's push is not rejected; it is only ever our own never-reviewed branch.
@@ -118,7 +121,7 @@ no PR.
    (`python3 -m http.server 8791 --bind 127.0.0.1 --directory tools/anatomy-studio`), open the shot and check each
    pattern looks anatomically right at a glance. If no browser tool is available, say in the PR that the shot was
    not checked visually.
-8. Bump the minor version, update the studio README and the CHANGELOG (list every earlier reading that moved, and why).
+8. Bump the minor version in both `pyproject.toml` and `reel_engine/__init__.py` (they must match), update the studio README and the CHANGELOG (list every earlier reading that moved, and why).
 9. Commit as `irongangfitness13 <350854632+irongangfitness13@users.noreply.github.com>` (set author and committer),
    with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Push with
    `git push -u origin HEAD:refs/heads/<branch>` and open a PR targeting the base branch
@@ -132,19 +135,44 @@ no PR.
 
 Record first, notify second. Pass free text through environment variables (never paste it into the shell or
 AppleScript source) and drop quotes, apostrophes, backslashes and backticks from it first. Read the ledger, add the
-entry, write it back (`status` is `pr` for a PR, `no-anatomy` for step 3):
+entry, write it back. `STATUS` is `pr` (a PR you opened, or an adopted one) or `no-anatomy` (step 3); set `BRANCH`
+and `PR` only for `pr`, and leave them out for `no-anatomy`:
 
 ```bash
-WEEK=6 BRANCH='feature/anatomy-week-6-x' PR='https://github.com/...' NOTE='short note' node -e '
+STATUS=pr WEEK=6 BRANCH='feature/anatomy-week-6-x' PR='https://github.com/...' NOTE='short note' node -e '
 const e = process.env, W = require("node:os").homedir() + "/.cache/reel-engine-dev/weekly/run";
 import(W + "/ledger.mjs").then(m => {
+  if (!["pr", "no-anatomy"].includes(e.STATUS)) throw new Error("bad STATUS");
   const led = m.readLedger(m.LEDGER_PATH);   // throws on a corrupt file: then notify the error and stop
-  led[e.WEEK] = { status: "pr", branch: e.BRANCH, pr: e.PR, date: new Date().toLocaleDateString("en-CA"), note: e.NOTE };
+  const entry = { status: e.STATUS, date: new Date().toLocaleDateString("en-CA"), note: e.NOTE };
+  if (e.BRANCH) entry.branch = e.BRANCH;
+  if (e.PR) entry.pr = e.PR;
+  led[e.WEEK] = entry;
   m.writeLedger(m.LEDGER_PATH, led);         // atomic
 });'
 ```
 
-(for `no-anatomy` leave out branch and pr). Then, as the last action, notify the outcome. If the notification itself
+(for `no-anatomy`: `STATUS=no-anatomy WEEK=6 NOTE='why' node -e ...`, no BRANCH or PR).
+
+**One week per run, at most two.** A new PR (step 4) ends the run's work. After a `no-anatomy` outcome or an adopted
+existing PR, do not stop: run the picker again (step 1's `pickWeek` command, which re-reads the updated ledger) and
+handle the next due week from step 2. Handle at most 2 weeks in one run, whatever their outcomes; if the picker
+prints `null` the run is finished. On any failure, notify and record nothing for that week (weeks already recorded
+stay). Last, list the weeks still due after the run (the picker's next picks, treating this run's picks as handled):
+
+```bash
+node -e '
+const fs = require("node:fs"), W = require("node:os").homedir() + "/.cache/reel-engine-dev/weekly/run";
+import(W + "/ledger.mjs").then(m => {
+  const rows = JSON.parse(fs.readFileSync(W + "/calendar.json", "utf8"));
+  const today = new Date().toLocaleDateString("en-CA"), led = { ...m.readLedger(m.LEDGER_PATH) }, due = [];
+  for (let p; (p = m.pickWeek(rows, today, led)); ) { due.push(p.week); led[p.week] = { status: "pr" }; }
+  console.log(JSON.stringify(due));
+});'
+```
+
+Then notify once, as the last action: the outcome for each week handled this run, and the weeks still due (the list
+above) so the coach knows what is waiting. If the notification itself
 fails, ignore it: the ledger entry stays.
 
 ```bash

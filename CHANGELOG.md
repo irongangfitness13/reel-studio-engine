@@ -19,7 +19,7 @@
     re-tuned: on two feet its knee drifts in less than *Knees caving*, on one leg the pelvis drops).
   - The **Knee** slider now means the knee against the big-toe line (inside, over, outside), not the 2nd-toe line.
     A new **Femur rotation** reading is measured against the foot. The word "tripod" is gone from the page.
-  - Push-up and overhead are unchanged. Every other Lower reading that moved is listed below, with the reason.
+  - Push-up is unchanged; overhead only moves its standing legs. The main Lower readings that moved at depth .65 are listed below, with the reason, followed by the largest change anywhere on the depth grid.
   - **Lower, two-foot squat at depth .65, 1.9 to 1.10** (knee vs force line in cm, + outside; pressure is inside
     heel / big-toe ball / little-toe side / arch, in %; loads in %):
     - *Ideal*: knee over the big-toe line (0.0 cm). Knee vs force line 9.3 to 5.0. Pressure 40/35/25/0 to
@@ -56,10 +56,24 @@
     +1.2 / +2.1, knee bend -1.9 / -0.6 / -0.5 and dorsiflexion +0.8 / -0.5 / -0.7. The drawn feet (and up to 2.3 mm
     of lower-back vertebra position) change with the new foot. Overhead only moves its standing legs (knee bend -2.0,
     dorsiflexion +1.3 degrees). Why: the legs squat on the new foot model.
+  - **Largest change anywhere on the depth grid** (depths 0, .3, .65, 1; two-foot and single-leg; 1.9 to 1.10):
+    - *Ideal*: knee bend -2.0, hip bend -1.2, dorsiflexion -4.9 degrees; knee vs the force line -5.0 cm; pressure
+      heel -3.5, big +10.7, little -17.6, arch +10.4 %; quads -17.7, hip extensors -1.6, hip abductors +5.0 %; inner
+      knee -120 % standing (1.9 lit it up standing).
+    - *Knees caving*: hip bend +2.2, dorsiflexion -2.2 degrees; knee vs the force line -3.9 cm; heel -4.4, big +4.2 %;
+      quads -11.6, calf +6.6, hip abductors +4.2 %; inner knee -110.5 % standing.
+    - *Weak glute medius*: dorsiflexion -2.9 degrees; knee vs the force line -3.7 cm; quads -10.1, hip abductors
+      +3.9 %; inner knee -120 % standing.
+    - *Knees shoved out*: hip bend -28.1, dorsiflexion -11.9, knee bend -5.0 degrees; knee vs the force line -4.9
+      cm; heel +15.1, big +8.3, little -23.4 %; quads -26.1, calf -18.9, hip extensors +14.4 %; inner knee -109.7,
+      outer knee +120 %.
+    - *Weight on the toes*: hip bend -3.5, dorsiflexion -4.3 degrees; knee vs the force line -4.1 cm; quads -5.5,
+      hip abductors +4.5 %; inner knee -112.8 % standing.
 - **Links:** old links still open. A link with an old pattern name whose sliders equal the old pattern's values, or
   that leaves the sliders out, gets the new pattern's values. A link whose sliders were tweaked keeps them and only
-  the label changes. A kept **Knee** value now means the big-toe line instead of the 2nd-toe line, so the knee can sit
-  about 1 cm differently. Lower now clamps out-of-range slider values in a link to the slider ranges.
+  the label changes. A kept **Knee** value now means the big-toe line instead of the 2nd-toe line, so the knee sits about
+  2-5 cm further in, because the line it is measured from moved from the 2nd toe to the big toe. Re-pick the
+  pattern or nudge Knee if a saved link looks off. Lower now clamps out-of-range slider values in a link to the slider ranges.
 - **Weekly builds.** `tools/anatomy-studio/weekly/`: `ledger.mjs` (the picker, and the ledger at
   `~/.local/share/reel-engine/anatomy-weekly.json`) and `TASK.md`, the prompt for a local scheduled task, Mondays
   06:00. It reads the Video Idea Tracker read-only, builds the next due week's shot, and opens one pull request per
