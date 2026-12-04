@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reel-studio-engine"
-version = "1.8.0"
+version = "1.9.0"
 description = "Headless Reel Studio renderer: video + JSON spec -> branded, captioned MP4"
 requires-python = ">=3.10"
 dependencies = [

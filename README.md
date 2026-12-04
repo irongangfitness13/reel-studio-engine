@@ -407,8 +407,9 @@ the demo → back to you", or a picture-in-picture beside you.
 `--dry-run` lists them under `cutaways` with their time, source, mode, box and transparency.
 
 **3D anatomy:** [Anatomy Studio](tools/anatomy-studio/README.md) (in this repo) is a browser tool that shows how foot
-pressure and hip control change the knee, the force line and the muscles in a squat or single-leg squat, side by side
-with the ideal if you like. It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
+pressure and hip control change the knee, the force line and the muscles in a squat or single-leg squat, and (Upper
+region) how shoulder blades, shoulder rotation and the elbow share a bar hold, an overhead reach or a push-up, side by
+side with the ideal if you like. It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
 the clip.
 
 **AI b-roll:** clips made with ElevenLabs Image & Video (Veo, Sora, Kling...) or anything else are just video files:
@@ -722,5 +723,5 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.8.0** adds Anatomy Studio (a 3D lower-body teaching model that exports
-transparent cutaways) and `reel-engine alpha-clip`.
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.9.0** adds the upper body to Anatomy Studio (shoulder blades, shoulder rotation and
+the elbow in a bar hold, overhead reach and push-up). 1.8.0 added Anatomy Studio itself and `reel-engine alpha-clip`.

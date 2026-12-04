@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.9.0 (2026-12-04)
+
+- **Anatomy Studio: Upper region.** A new **Region** dropdown (first control) switches between Lower and Upper. Upper
+  models the shoulder blades, shoulder joint (external rotation), lats / pec minor, elbow and wrist in three positions:
+  bar hold (back squat, grip .36 to .60 m, high or low bar), overhead reach and push-up (elbow flare 15 to 80°).
+  Patterns: ideal, limited shoulder ER, pinned shoulder blades, limited ER + pinned blades, tight lats (overhead) and
+  elbows flared (push-up). It shows the bar-hold chain with pinned blades (rib flare, pelvis tips forward, centre of
+  mass forward of mid-foot, hips / knees / ankles sharing the squat differently, more lower-back load) and, with limited
+  ER, the extra load on the inner elbow and wrist. Six cameras (front, side, 45°, back, shoulder blades, elbow
+  close-up), side by side in every position, the same transparent-frame export.
+- `window.__studio` gains `solveUpper(P)` and `setRegion`. Model tests for both regions run with Node
+  (`node --import ./tests/anatomy/register.mjs --test tests/anatomy/*.test.mjs`) and from `python -m unittest discover tests`.
+- **Compatibility:** the Lower region gives the same results as 1.8.0 and links without a region open Lower exactly as
+  before. Rendering is unchanged; no spec fields were added.
+
 ## 1.8.0
 
 - **Anatomy Studio** (`tools/anatomy-studio/`, a single browser page, Three.js): a lower-body teaching model for
