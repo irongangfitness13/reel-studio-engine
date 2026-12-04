@@ -73,7 +73,7 @@ export function solve(p) {
 
   // pelvis: height from depth, tilt with depth, drop on the swing side when the hip abductors can't hold it
   const hipY = ANKLE_H + L1 + L2 - 0.012 - d * 0.47 - (single ? 0.02 : 0);
-  const tilt = 10 * d * DEG, drop = single ? 9 * g * DEG : 0;
+  const tilt = 10 * d * DEG + (p.antTilt || 0) * DEG, drop = single ? 9 * g * DEG : 0;
   const pelvisQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, drop, 'ZXY'));
   const lean = (8 + 38 * d + p.lean) * DEG;
   const trunkDir = V(0, Math.cos(lean), Math.sin(lean));

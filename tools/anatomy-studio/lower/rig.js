@@ -30,17 +30,19 @@ export class LowerRig {
         add(sphere(.01, P_(ls * .125, .088, .064), MAT.bone));                                   // ASIS
       }
       add(sphere(1, P_(0, .06, -.085), MAT.bone, V(.045, .07, .03)));                             // sacrum
-      // spine, ribcage, head and arms: context only
-      const base = P_(0, .11, -.075);
-      for (let i = 0; i < 16; i++) {
-        const c = base.clone().add(S.trunkDir.clone().multiplyScalar(.03 * i + .02));
-        const v = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .02, 12), MAT.upper);
-        v.position.copy(c); v.quaternion.setFromUnitVectors(V(0, 1, 0), S.trunkDir); add(v);
+      if (!p.noContext) {
+        // spine, ribcage, head and arms: context only
+        const base = P_(0, .11, -.075);
+        for (let i = 0; i < 16; i++) {
+          const c = base.clone().add(S.trunkDir.clone().multiplyScalar(.03 * i + .02));
+          const v = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .02, 12), MAT.upper);
+          v.position.copy(c); v.quaternion.setFromUnitVectors(V(0, 1, 0), S.trunkDir); add(v);
+        }
+        const chest = base.clone().add(S.trunkDir.clone().multiplyScalar(.33)).add(V(0, 0, .02));
+        const rib = sphere(1, chest, new THREE.MeshStandardMaterial({ color: 0xe9e1d2, transparent: true, opacity: .07, wireframe: true, depthWrite: false }), V(.15, .16, .11));
+        rib.quaternion.setFromUnitVectors(V(0, 1, 0), S.trunkDir); add(rib);
+        add(sphere(.08, base.clone().add(S.trunkDir.clone().multiplyScalar(.62)), MAT.upper));
       }
-      const chest = base.clone().add(S.trunkDir.clone().multiplyScalar(.33)).add(V(0, 0, .02));
-      const rib = sphere(1, chest, new THREE.MeshStandardMaterial({ color: 0xe9e1d2, transparent: true, opacity: .07, wireframe: true, depthWrite: false }), V(.15, .16, .11));
-      rib.quaternion.setFromUnitVectors(V(0, 1, 0), S.trunkDir); add(rib);
-      add(sphere(.08, base.clone().add(S.trunkDir.clone().multiplyScalar(.62)), MAT.upper));
     }
     // ---- legs
     for (const l of S.legs) {

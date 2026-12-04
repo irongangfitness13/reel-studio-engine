@@ -15,3 +15,16 @@ test('lower solve matches the Phase 1 fixture', () => {
 });
 
 test('REST lengths unchanged', () => assert.deepEqual(viaJson([...REST]), fixture.rest));
+
+test('antTilt 0 and absent both match the fixture exactly', () => {
+  for (const { params, S } of fixture.cases) {
+    assert.deepEqual(viaJson(solve({ ...params, antTilt: 0 })), S);
+  }
+});
+
+test('antTilt tips the pelvis forward and stays finite', () => {
+  const base = fixture.cases.find(c => c.params.depth === 0.65).params;
+  const plain = solve(base), tipped = solve({ ...base, antTilt: 12 });
+  assert.ok(tipped.pelvisQ.x > plain.pelvisQ.x, 'pelvis x-rotation should grow with antTilt');
+  for (const v of [...tipped.pelvisQ.toArray(), ...tipped.pelvis.toArray()]) assert.ok(Number.isFinite(v));
+});

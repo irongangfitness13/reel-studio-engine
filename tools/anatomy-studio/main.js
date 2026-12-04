@@ -125,5 +125,5 @@ layout();
 frame();
 
 // solve is the Lower solve (documented in the README); solveUpper arrives with the Upper region.
-window.__studio = { P, solve, exportFrames, update: () => { dirty = true; },
+window.__studio = { P, solve, exportFrames, setRegion, update: () => { dirty = true; },
   get rig() { return rigB; }, get region() { return region.id; } };
