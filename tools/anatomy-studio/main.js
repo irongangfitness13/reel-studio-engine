@@ -1,6 +1,7 @@
 // Anatomy Studio: the page. Owns the settings object P, the frame loop, layout, cameras, labels, the shared GUI
 // folders (Compare, Export) and window.__studio. The figure, its GUI folders, readout and export name come from the
-// active region (lower/region.js; the Region contract is documented in core/state.js). setRegion switches between them.
+// active region (lower/region.js, upper/region.js; the Region contract is documented in core/state.js). setRegion
+// switches between them.
 import GUI from 'lil-gui';
 import { V } from './core/math.js';
 import { renderer, scene, camera, controls, ground } from './core/scene.js';
@@ -8,8 +9,10 @@ import { exportFrames as runExport } from './core/export.js';
 import { solve } from './lower/model.js';
 import { loadState, saveState, regionById } from './core/state.js';
 import { lower } from './lower/region.js';
+import { upper } from './upper/region.js';
+import { solveUpper } from './upper/model.js';
 
-const REGIONS = [lower];                       // Task 10 registers the Upper region here
+const REGIONS = [lower, upper];
 const P = loadState(location.hash, REGIONS);
 let region = regionById(REGIONS, P.region);
 
@@ -72,23 +75,29 @@ async function exportFrames(opts) {
 // ---------- controls ---------------------------------------------------------------------------------
 const gui = new GUI({ title: 'Anatomy Studio' });
 const touch = () => { dirty = true; };
-const camState = { camera: region.defaultCam };
 
 gui.add(P, 'region', REGIONS.map(r => r.id)).name('Region').onChange(id => setRegion(id));
 
 // Every region builds its folders once; setRegion shows the active region's and hides the rest. The shared Camera
-// control lives in the region's `view` folder (a View folder is created for a region that has none).
+// control lives in the region's `view` folder (a View folder is created for a region that has none). Each region keeps
+// its own camera choice, so a hidden region's Camera control never shows a name that is not in its list. The optional
+// members (compareOptions, afterShow, hooks.onPosition) are documented with the contract in core/state.js.
 const regionGui = new Map();
+const camState = () => regionGui.get(region).cam;
+const compareList = () => region.compareOptions ? region.compareOptions(P) : Object.keys(region.PRESETS);
 for (const r of REGIONS) {
-  const { folders, view } = r.buildGui(gui, P, touch, { onPlay: v => { t0 = performance.now(); if (!v) dirty = true; } });
+  const cam = { camera: r.defaultCam };
+  const { folders, view, afterShow } = r.buildGui(gui, P, touch, {
+    onPlay: v => { t0 = performance.now(); if (!v) dirty = true; },
+    onPosition: () => { leftCtl.options(compareList()); setCam(camState().camera); } });
   const vw = view || gui.addFolder('View');
-  const camCtl = vw.add(camState, 'camera', Object.keys(r.cams(P))).name('Camera').onChange(v => setCam(v));
-  regionGui.set(r, { folders: view ? folders : [...folders, vw], camCtl });
+  const camCtl = vw.add(cam, 'camera', Object.keys(r.cams(P))).name('Camera').onChange(v => setCam(v));
+  regionGui.set(r, { folders: view ? folders : [...folders, vw], camCtl, cam, afterShow });
 }
 const cp = gui.addFolder('Compare');
-cp.add(P, 'compare').name('Side by side').onChange(() => { layout(); setCam(camState.camera); touch(); });
+cp.add(P, 'compare').name('Side by side').onChange(() => { layout(); setCam(camState().camera); touch(); });
 let leftCtl;
-const addLeftFigure = () => { leftCtl = cp.add(P, region.compareKey, Object.keys(region.PRESETS)).name('Left figure').onChange(touch); };
+const addLeftFigure = () => { leftCtl = cp.add(P, region.compareKey, compareList()).name('Left figure').onChange(touch); };
 addLeftFigure();
 const ex = gui.addFolder('Export (transparent frames)');
 ex.add(P, 'exportSize', ['1080x1920 (full reel)', '536x1920 (split pane)', '1080x1080 (square)', '1920x1080 (landscape)']).name('Size');
@@ -99,6 +108,7 @@ ex.add({ copy: () => navigator.clipboard?.writeText(location.href) }, 'copy').na
 
 function showRegionFolders() {
   for (const [r, g] of regionGui) for (const f of g.folders) f.show(r === region);
+  regionGui.get(region).afterShow?.();
 }
 // Switch the active region: stop playback, swap the rigs, show its folders, rebuild the camera and left-figure lists,
 // go to its default camera and redraw. Called by the Region dropdown; also callable as window.__studio.setRegion.
@@ -112,8 +122,8 @@ function setRegion(id) {
   rigB.root.visible = true;
   showRegionFolders();
   const g = regionGui.get(region);
-  camState.camera = region.defaultCam;
-  g.camCtl = g.camCtl.options(Object.keys(region.cams(P)));   // options() returns the replacement controller (onChange kept)
+  g.cam.camera = region.defaultCam;
+  g.camCtl.options(Object.keys(region.cams(P)));              // an option controller's options() updates it in place
   leftCtl.destroy(); addLeftFigure();
   gui.controllersRecursive().forEach(c => c.updateDisplay());
   layout();
@@ -124,6 +134,6 @@ showRegionFolders();
 layout();
 frame();
 
-// solve is the Lower solve (documented in the README); solveUpper arrives with the Upper region.
-window.__studio = { P, solve, exportFrames, setRegion, update: () => { dirty = true; },
+// solve is the Lower solve (documented in the README), solveUpper the Upper one (the numbers behind its readout).
+window.__studio = { P, solve, solveUpper, exportFrames, setRegion, update: () => { dirty = true; },
   get rig() { return rigB; }, get region() { return region.id; } };

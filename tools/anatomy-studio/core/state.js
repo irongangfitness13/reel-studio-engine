@@ -7,6 +7,9 @@
 //   buildGui(gui, P, touch, hooks = { onPlay }) -> { folders, view }, renderReadout(el, P, rigA, rigB).
 //   `folders` are every GUI folder the region owns (shown/hidden with the region); `view` is the one that receives
 //   the shared Camera control, or null if the region has none (main.js then creates a View folder).
+//   Optional (upper/region.js uses them): compareOptions(P) -> the Left figure's pattern list (default: every preset);
+//   buildGui's result may carry afterShow() (re-hides folders the region hides itself) and buildGui may call
+//   hooks.onPosition() when its figure changes position (main.js rebuilds the Left figure list, re-frames the camera).
 export const SHARED_DEFAULTS = {
   region: 'Lower', playing: false, repSeconds: 3, colorBy: 'Activity', compare: false,
   bones: true, muscles: true, ghost: false, loads: true, ground: true,
