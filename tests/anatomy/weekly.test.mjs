@@ -2,7 +2,7 @@
 // touch the real ledger path.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pickWeek, readLedger, writeLedger, SEED, LEDGER_PATH } from '../../tools/anatomy-studio/weekly/ledger.mjs';
@@ -74,15 +74,37 @@ test('columns are found by header name, not position', () => {
 });
 
 test('missing ledger falls back to seed', () => {
-  const dir = tmp();
-  assert.deepEqual(readLedger(join(dir, 'nope.json')), SEED);
-  const bad = join(dir, 'bad.json');
+  const led = readLedger(join(tmp(), 'nope.json'));
+  assert.deepEqual(led, SEED);
+  for (const w of [1, 2, 3, 4, 5]) assert.ok(led[w]);
+  assert.equal(pickWeek(calendar, '2026-12-07', led).week, 6);
+});
+
+test('an unparsable or non-object ledger throws and is left untouched', () => {
+  const bad = join(tmp(), 'bad.json');
   writeFileSync(bad, '{oops');
-  assert.deepEqual(readLedger(bad), SEED);
+  assert.throws(() => readLedger(bad), /not valid JSON/);
+  assert.equal(readFileSync(bad, 'utf8'), '{oops');
   writeFileSync(bad, '[1,2]');
-  assert.deepEqual(readLedger(bad), SEED);
-  for (const w of [1, 2, 3, 4, 5]) assert.ok(readLedger(bad)[w]);
-  assert.equal(pickWeek(calendar, '2026-12-07', readLedger(bad)).week, 6);
+  assert.throws(() => readLedger(bad), /not a JSON object/);
+  assert.throws(() => readLedger(tmp()), /Cannot read the ledger/); // a directory: read error other than ENOENT
+});
+
+test('atomic write leaves a valid file and no temp files', () => {
+  const dir = tmp();
+  const path = join(dir, 'l.json');
+  writeLedger(path, { 6: { status: 'pr', date: 'd', note: 'n' } });
+  writeLedger(path, { 6: { status: 'pr', date: 'd', note: 'n2' } });
+  assert.equal(JSON.parse(readFileSync(path, 'utf8'))[6].note, 'n2');
+  assert.deepEqual(readdirSync(dir), ['l.json']);
+});
+
+test('week cells must be whole integers; Skipped and Cancelled rows are skipped', () => {
+  const rows = [HEAD, rowOf('6a', '12/10/2026'), rowOf('6.5', '12/10/2026'), rowOf('', '12/10/2026'), rowOf('-7', '12/10/2026'),
+    rowOf(7, '12/10/2026', 'Skipped'), rowOf(8, '12/10/2026', 'cancelled (illness)'), rowOf(9, '12/10/2026', 'Canceled'),
+    rowOf(' 10 ', '12/10/2026')];
+  assert.equal(pickWeek(rows, '2026-12-07', {}).week, 10);
+  assert.equal(pickWeek(rows.slice(0, 5), '2026-12-07', {}), null);
 });
 
 test('ledger round trip merges over the seed and creates the directory', () => {
