@@ -1,10 +1,9 @@
 // The Full region: the whole-body studio (the Region contract is documented at the top of core/state.js; lower/region.js
-// is the reference, upper/region.js the pattern for positions and presets). Positions: hip extension. Task 1 is the
-// shell: the settings, the GUI and the cameras. The figure (makeRig) and the readout are placeholders until the
-// drawing lands.
-import * as THREE from 'three';
+// is the reference, upper/region.js the pattern for positions and presets). Positions: hip extension. The figure and
+// the side panel are full/rig.js's.
 import { V } from '../core/math.js';
 import { F_DEFAULTS, F_PRESETS, F_POSITIONS, presetsFor, applyPreset } from './model.js';
+import { FullRig, renderFullReadout } from './rig.js';
 
 // A link's unknown position becomes the default; slider values out of range are clamped; a pattern the position
 // doesn't offer falls back to Ideal (your side) / the position's first other pattern (the Left figure).
@@ -54,23 +53,22 @@ function buildGui(gui, P, touch, hooks = {}) {
   return { folders: [fp, ft, fo, vw], view: vw };
 }
 
-// Placeholder figure until the drawing lands: an empty group, so the region can be shown and switched to.
-class PlaceholderRig {
-  constructor(scene) { this.root = new THREE.Group(); scene.add(this.root); }
-  update() {}
-}
+// Side by side, each figure (its bench included, BENCH_HALF to each side) stands this far from the middle: the two
+// benches don't overlap and the figures' nearest points (the bench ends) stay ~6 cm apart (tested).
+export const COMPARE_GAP = 0.65;
 
 const slug = s => s.replace(/\W+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 
 export const full = {
   id: 'Full', DEFAULTS: F_DEFAULTS, PRESETS: F_PRESETS,
   presetKey: 'fPreset', compareKey: 'fCompareTo', phaseKey: 'fPhase',
-  cams: P => CAMS, defaultCam: 'Side', labelY: P => 1.9,
-  makeRig: scene => new PlaceholderRig(scene),
+  cams: P => CAMS, defaultCam: 'Side', labelY: P => 1.1,
+  makeRig: scene => new FullRig(scene),
   paramsFor: (P, which) => which === 'A' ? applyPreset(P, P.fCompareTo) : P,
   compareOptions: P => presetsFor(P.fPosition),
+  compareGap: P => COMPARE_GAP,
   sanitize,
   buildGui,
-  renderReadout: (el, P) => { el.innerHTML = '<h1>Full body</h1><p>Drawing arrives in a later step.</p>'; },
+  renderReadout: renderFullReadout,
   exportName: (P, W, H) => `anatomy_${slug(P.fPosition)}_${slug(P.fPreset)}_${W}x${H}.zip`,
 };

@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import { V } from '../../tools/anatomy-studio/core/math.js';
 import { stackAngles } from '../../tools/anatomy-studio/full/stack.js';
 import { F_DEFAULTS, F_PRESETS, F_POSITIONS, presetsFor, applyPreset, solveFull } from '../../tools/anatomy-studio/full/model.js';
-import { full, sanitize } from '../../tools/anatomy-studio/full/region.js';
+import { register } from 'node:module';
+// full/region.js draws with core/scene.js (DOM + WebGL): swap in tests/anatomy/scene-stub.mjs before loading it.
+register('./scene-stub-resolver.mjs', import.meta.url);
+const { full, sanitize } = await import('../../tools/anatomy-studio/full/region.js');
 import { fullMuscleState, F_MUSCLES } from '../../tools/anatomy-studio/full/muscles.js';
 import { L1, L2, ANKLE_H } from '../../tools/anatomy-studio/lower/model.js';
 import { UA } from '../../tools/anatomy-studio/upper/skeleton.js';

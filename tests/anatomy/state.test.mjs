@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHARED_DEFAULTS, loadState, saveState, regionById } from '../../tools/anatomy-studio/core/state.js';
-import { full } from '../../tools/anatomy-studio/full/region.js';
+import { register } from 'node:module';
+// full/region.js draws with core/scene.js (DOM + WebGL): swap in tests/anatomy/scene-stub.mjs before loading it.
+register('./scene-stub-resolver.mjs', import.meta.url);
+const { full } = await import('../../tools/anatomy-studio/full/region.js');
 import { DEFAULTS as lowerDefaults, PRESETS as lowerPresets } from '../../tools/anatomy-studio/lower/model.js';
 
 // Literal copy of the Phase 1 DEFAULTS (index.html at commit 31f6c7c), with PRESETS['Ideal (tripod foot)'] spread in.

@@ -38,7 +38,7 @@ const RIB_DRAW = 0.985;                    // the drawn rib cage sits this fract
 const [RA, RB, RC] = UA.rib;
 const UP = V(0, 1, 0);
 
-const MATS = {
+export const MATS = {
   rib: new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: .8, transparent: true, opacity: .2, depthWrite: false }),
   hoop: new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: .7, transparent: true, opacity: .55 }),
   head: new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: .85, transparent: true, opacity: .45, depthWrite: false }),
@@ -176,18 +176,21 @@ export class UpperRig {
       this.cap(0.035, a.elbow, a.wrist, MAT.ghost);
     }
   }
+  // The pelvis bones (as Phase 1's): iliac wings, pubic rami, ischia and the sacrum, in the pelvis frame (origin the
+  // hip-joint midpoint, +x left, +y up toward the trunk, +z forward).
+  pelvisBones(pelvis, pelvisQ) {
+    const P_ = (x, y, z) => V(x, y, z).applyQuaternion(pelvisQ).add(pelvis);
+    for (const ls of [1, -1]) {
+      this.sph(1, P_(ls * .105, .075, -.01), MAT.bone, V(.032, .075, .062)).quaternion
+        .copy(pelvisQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ls * .45, ls * .25)));
+      this.cap(.013, P_(ls * .085, -.005, .03), P_(ls * .02, -.045, .05), MAT.bone);
+      this.cap(.012, P_(ls * .085, -.01, -.02), P_(ls * .06, -.07, -.05), MAT.bone);
+    }
+    this.sph(1, P_(0, .06, -.085), MAT.bone, V(.045, .07, .03));
+  }
   plankLegs(US, p) {
     const pl = US.plank;
-    if (p.bones) {
-      const P_ = (x, y, z) => V(x, y, z).applyQuaternion(pl.pelvisQ).add(pl.pelvis);
-      for (const ls of [1, -1]) {
-        this.sph(1, P_(ls * .105, .075, -.01), MAT.bone, V(.032, .075, .062)).quaternion
-          .copy(pl.pelvisQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ls * .45, ls * .25)));
-        this.cap(.013, P_(ls * .085, -.005, .03), P_(ls * .02, -.045, .05), MAT.bone);
-        this.cap(.012, P_(ls * .085, -.01, -.02), P_(ls * .06, -.07, -.05), MAT.bone);
-      }
-      this.sph(1, P_(0, .06, -.085), MAT.bone, V(.045, .07, .03));
-    }
+    if (p.bones) this.pelvisBones(pl.pelvis, pl.pelvisQ);
     pl.hips.forEach((hip, i) => {
       const side = i === 0 ? 1 : -1;
       const ankle = pl.ankles.clone().add(V(side * HIP_HALF, 0, 0)), ball = pl.feet[i];
@@ -277,28 +280,34 @@ export class UpperRig {
 }
 
 // ---------- drawing helpers ------------------------------------------------------------------------------------------
-const frontZ = (x, y) => RC * Math.sqrt(Math.max(0, 1 - (x / RA) ** 2 - (y / RB) ** 2));
+export const frontZ = (x, y) => RC * Math.sqrt(Math.max(0, 1 - (x / RA) ** 2 - (y / RB) ** 2));
+// Rib hoop i (0 the lowest .. 9) in the rib cage's local coordinates: sloping down toward the front, just inside the
+// surface.
+export function ribHoop(i) {
+  const y = -0.15 + i * 0.03, pts = [];
+  for (let k = 0; k <= 48; k++) {
+    const th = k / 48 * 2 * Math.PI, yy = y - 0.03 * (1 + Math.cos(th)) / 2;
+    const r = Math.sqrt(Math.max(0, 1 - (yy / RB) ** 2)) * RIB_DRAW * 0.995;
+    pts.push(V(RA * r * Math.sin(th), yy, RC * r * Math.cos(th)));
+  }
+  return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 48, 0.0035, 6, true), MATS.hoop);
+}
 // What rides rigidly on the rib cage's frame, built once in its local coordinates (T0: origin 0, no rotation):
-// the translucent cage, ten rib hoops (sloping down toward the front, just inside the surface), the sternum, the
-// thoracic vertebrae, the neck and the head.
-function trunkGroup() {
+// the translucent cage, ten rib hoops, the sternum, the thoracic vertebrae, the neck and the head. Options (the Full
+// region draws its own head and lower ribs): head false leaves out the neck and head; skipHoops leaves out that many of
+// the lowest hoops.
+export function trunkGroup({ head = true, skipHoops = 0 } = {}) {
   const T0 = { origin: V(0, 0, 0), q: new THREE.Quaternion() }, g = new THREE.Group();
   g.add(sphere(1, V(0, 0, 0), MATS.rib, V(RA, RB, RC).multiplyScalar(RIB_DRAW)));
-  for (let i = 0; i < 10; i++) {
-    const y = -0.15 + i * 0.03, pts = [];
-    for (let k = 0; k <= 48; k++) {
-      const th = k / 48 * 2 * Math.PI, yy = y - 0.03 * (1 + Math.cos(th)) / 2;
-      const r = Math.sqrt(Math.max(0, 1 - (yy / RB) ** 2)) * RIB_DRAW * 0.995;
-      pts.push(V(RA * r * Math.sin(th), yy, RC * r * Math.cos(th)));
-    }
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 48, 0.0035, 6, true), MATS.hoop));
-  }
+  for (let i = skipHoops; i < 10; i++) g.add(ribHoop(i));
   g.add(capsule(0.011, V(0, 0.135, frontZ(0, 0.135)), V(0, -0.07, frontZ(0, -0.07)), MAT.bone));   // sternum
   const vert = (at, r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.016, 12), MAT.bone); m.position.copy(at); g.add(m); };
   for (let i = 0; i < 12; i++) vert(spineAt(T0, 0.012 + i * 0.024), 0.016);
-  const neck = spineAt(T0, 0.30);
-  for (let i = 0; i < 5; i++) vert(neck.clone().add(V(0, 0.018 * i, 0)), 0.012);
-  g.add(sphere(1, headCentre(T0), MATS.head, V(0.075, 0.095, 0.09)));
+  if (head) {
+    const neck = spineAt(T0, 0.30);
+    for (let i = 0; i < 5; i++) vert(neck.clone().add(V(0, 0.018 * i, 0)), 0.012);
+    g.add(sphere(1, headCentre(T0), MATS.head, V(0.075, 0.095, 0.09)));
+  }
   return g;
 }
 // Push-up winging lifts the inner border off the ribs: full at the border, none 8 cm out along the blade (as muscles.js).
@@ -363,9 +372,11 @@ function sweepTube(g, pts, r) {
 }
 // Colours as Phase 1: effort (idle -> working, grey = under-working) or length against standing. The length colour
 // saturates at +-20 % (the rhomboids reach ~2x rest overhead and the serratus ~0.55x: past 20 % they read full colour).
+// Rest length: st.rest when the muscle carries its own (the Full region's, whose lengths are already ratios to standing),
+// else Upper's U_REST.
 export function muscleColour(colorBy, st) {
   if (colorBy === 'Length') {
-    const dl = st.len / U_REST.get(st.m.id + st.side) - 1, t = clamp(Math.abs(dl) / 0.2, 0, 1);
+    const dl = st.len / (st.rest ?? U_REST.get(st.m.id + st.side)) - 1, t = clamp(Math.abs(dl) / 0.2, 0, 1);
     return { c: new THREE.Color(0x777777).lerp(new THREE.Color(dl > 0 ? 0x4aa3ff : 0xff8a3d), t), op: 0.92 };
   }
   if (st.weak) return { c: new THREE.Color(0x8a8a8a), op: 0.55 };
@@ -389,9 +400,12 @@ export function glowSpots(US) {
 }
 
 // ---------- readout --------------------------------------------------------------------------------------------------
-const fmt = (v, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d);
-const row = (label, value) => `<div class="row"><span>${label}</span><b>${value}</b></div>`;
-function bar(label, v) {
+export const fmt = (v, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d);
+export const row = (label, value) => `<div class="row"><span>${label}</span><b>${value}</b></div>`;
+export const colourLegend = colorBy => `<div class="legend note">${colorBy === 'Activity'
+  ? 'Muscle colour = how hard it works:<span style="background:#6b5848"></span>idle<span style="background:#e0453a"></span>working<span style="background:#8a8a8a"></span>under-working'
+  : 'Muscle colour = length:<span style="background:#4aa3ff"></span>lengthened<span style="background:#ff8a3d"></span>shortened'}</div>`;
+export function bar(label, v) {
   return `<div class="row"><span>${label}</span><b>${Math.round(clamp(v, 0, 1.2) * 100)}%</b></div>
     <div class="bar"><i class="hot" style="width:${clamp(v, 0, 1) * 100}%"></i></div>`;
 }
@@ -447,8 +461,6 @@ export function renderUpperReadout(el, P, rigA, rigB) {
     ${bar('Lower back', L.lowBack)}
     <h2>Muscles: length vs standing · effort</h2>
     ${muscles.map(r => `<div class="row"><span>${r.name}${r.weak ? ' <span class="tag">under-working</span>' : ''}</span><b>${r.d > 0 ? '+' : ''}${fmt(r.d)}% · ${fmt(r.act * 100)}%</b></div>`).join('')}
-    <div class="legend note">${P.colorBy === 'Activity'
-      ? 'Muscle colour = how hard it works:<span style="background:#6b5848"></span>idle<span style="background:#e0453a"></span>working<span style="background:#8a8a8a"></span>under-working'
-      : 'Muscle colour = length:<span style="background:#4aa3ff"></span>lengthened<span style="background:#ff8a3d"></span>shortened'}</div>
+    ${colourLegend(P.colorBy)}
     <div class="note">A teaching model: standard proportions (1.78 m adult), joint positions from simple rules, loads static and relative. Use it to show cause and effect, not as a measurement.</div>`;
 }
