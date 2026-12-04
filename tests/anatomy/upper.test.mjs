@@ -13,6 +13,7 @@ const hold = (preset, extra = {}) => solveUpper({ ...applyPreset(U_DEFAULTS, pre
 const ideal = () => hold('Ideal'), LER = () => hold('Limited shoulder ER');
 const pinned = () => hold('Pinned shoulder blades'), both = () => hold('Limited ER + pinned blades');
 const BAR_PRESETS = presetsFor('Bar hold');
+const FOREARM_HALF = 0.03;
 
 // Distance from a point to the segment a-b, and from a line (point p0, unit direction u) to the segment a-b.
 function pointSeg(p, a, b) {
@@ -112,12 +113,22 @@ test('Pinned starts the chain down the body', () => {
     assert.ok(A[k] > I[k], `${k} ${A[k]} vs ${I[k]}`);
   assert.ok(A.comFwd - I.comFwd > 0.015, 'centre of mass clearly forward of the mid-foot');
   assert.ok(Pn.loads.lowBack > ideal().loads.lowBack);
-  assert.ok(A.hipFlex > I.hipFlex, `hips back: ${A.hipFlex} vs ${I.hipFlex}`);
-  assert.ok(A.dorsi < I.dorsi, `ankles do less: ${A.dorsi} vs ${I.dorsi}`);
+});
+
+test('the chain reads the right way through the whole rep (strict at every phase, standing included)', () => {
+  for (let i = 0; i <= 10; i++) {
+    const uPhase = i / 10, I = hold('Ideal', { uPhase }).angles, A = hold('Pinned shoulder blades', { uPhase }).angles;
+    assert.ok(A.hipFlex > I.hipFlex + 5, `phase ${uPhase}: hips back ${A.hipFlex} vs ${I.hipFlex}`);
+    assert.ok(A.dorsi < I.dorsi - 0.25, `phase ${uPhase}: ankles do less ${A.dorsi} vs ${I.dorsi}`);
+    assert.ok(A.pelvicTilt > I.pelvicTilt && A.comFwd > I.comFwd && A.ribFlare > I.ribFlare, `phase ${uPhase}`);
+  }
 });
 
 test('Narrow grip and low bar need more ER', () => {
-  assert.ok(hold('Ideal', { uGrip: 0.30 }).angles.erNeed > hold('Ideal', { uGrip: 0.50 }).angles.erNeed);
+  // .36 rather than .30: a .30 grip is out of reach and slides out to ~.34 (bar.gripReached), see the model header.
+  const narrow = hold('Ideal', { uGrip: 0.36 });
+  assert.equal(narrow.bar.gripReached, 0.36, 'a .36 grip is held where asked');
+  assert.ok(narrow.angles.erNeed > hold('Ideal', { uGrip: 0.50 }).angles.erNeed);
   assert.ok(hold('Ideal', { uBar: 'Low bar' }).angles.erNeed > hold('Ideal', { uBar: 'High bar' }).angles.erNeed);
 });
 
@@ -136,7 +147,8 @@ test('Forearm clears the bar', () => {
         const { elbow, wrist } = s.arm;
         const end = wrist.clone().addScaledVector(elbow.clone().sub(wrist).normalize(), 0.03);   // not the last 3 cm
         const d = lineSeg(US.bar.centre, US.bar.axis, elbow, end);
-        assert.ok(d >= US.bar.radius, `${name} ${uBar} grip ${uGrip}: forearm ${d.toFixed(4)} from the bar axis`);
+        // bar radius + ~3 cm forearm half-thickness: the forearm's surface stays off the bar's
+        assert.ok(d >= US.bar.radius + FOREARM_HALF, `${name} ${uBar} grip ${uGrip}: forearm ${d.toFixed(4)} from the bar axis`);
         assert.ok(pointSeg(s.hold, elbow, wrist) > US.bar.radius, 'the bar is not inside the forearm');
       }
     }

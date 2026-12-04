@@ -1,5 +1,5 @@
 // Anatomy Studio upper body: parameters, patterns and the pose/load model for each position.
-// Pure: imports only 'three', core/math.js and sibling pure modules, so Node can load it for tests. No drawing here.
+// Pure: imports only 'three', core/math.js and sibling pure modules (skeleton.js, lower/model.js), so Node can load it for tests. No drawing here.
 /*
   A teaching model, not measured data. World axes as everywhere: +x = the subject's LEFT, +y = up, +z = forward.
   Metres; angles in degrees. Loads are relative (0 .. 1.2, shown as 0-100 %+), calibrated so Ideal reads low (<= .35).
@@ -20,9 +20,9 @@
   Back squat bar hold (the whole body):
     Legs and pelvis are Phase 1's squat (lower/model.js solve) at depth .85 * phase. Pinning the blades
     (k = 1 - uBlade) drives the chain down the body: + 12k deg anterior pelvic tilt, + LEAN_K * k deg trunk lean
-    (eased in over the first 40 % of the rep: the hips go back early), and the foot pressure moves toward the toes
-    (heel - .18k, big toe + .10k, little toe + .08k), so the centre of mass sits forward of the mid-foot, the hips go
-    back and the knees and ankles do less. With k = 0 the lower body is exactly Phase 1's Ideal squat.
+    (60 % of it standing, the rest over the first 40 % of the rep: the hips go back early), and the foot pressure
+    moves toward the toes (heel - .18k, big toe + .10k, little toe + .08k), so the centre of mass sits forward of the
+    mid-foot, the hips go back and the knees and ankles do less, at every phase of the rep. With k = 0 the lower body is exactly Phase 1's Ideal squat.
     hipFlex in the readout is hip flexion (0 standing straight, grows with depth), i.e. 180 - Phase 1's hipFlex, which
     is the included trunk-thigh angle.
     The rib cage sits on the trunk line: its base (T12) is LUMBAR up the trunk from the lumbar base on the pelvis.
@@ -46,6 +46,7 @@
     Limited ER + pinned reads highest on the elbow; lowBack grows with depth, lumbar extension + anterior tilt and
     the extra lean.
 */
+import * as THREE from 'three';
 import { V, clamp, DEG } from '../core/math.js';
 import { UA, thorax, scapula, clavicle, arm, armToTarget, humerusAxis } from './skeleton.js';
 import { solve as solveLower, DEFAULTS as LOWER_DEFAULTS, PRESETS as LOWER_PRESETS } from '../lower/model.js';
@@ -105,7 +106,7 @@ function palmToward(glenoid, scapQ, side, a, facing) {
 function reachWith(glenoid, scapQ, side, a, target) {
   const keys = ['elevation', 'plane', 'elbowFlex'];
   let x = keys.map(k => a[k]);
-  const at = x => ({ ...a, elevation: x[0], plane: x[1], elbowFlex: clamp(x[2], 0, 150) });
+  const at = x => ({ ...a, elevation: x[0], plane: x[1], elbowFlex: clamp(x[2], 0, FLEX_LIMIT) });
   const res = x => arm(glenoid, scapQ, side, at(x)).hand.clone().sub(target).toArray();
   let r = res(x), cost = r.reduce((s, v) => s + v * v, 0), mu = 1e-4;
   for (let it = 0; it < 40 && cost > 1e-14; it++) {
@@ -113,7 +114,7 @@ function reachWith(glenoid, scapQ, side, a, target) {
     const A = [0, 1, 2].map(p => [0, 1, 2].map(q => J[p].reduce((s, v, i) => s + v * J[q][i], 0) + (p === q ? mu : 0)));
     const g = [0, 1, 2].map(p => -J[p].reduce((s, v, i) => s + v * r[i], 0));
     const dx = solve3(A, g), xn = x.map((v, i) => v + dx[i]);
-    xn[2] = clamp(xn[2], 0, 150);
+    xn[2] = clamp(xn[2], 0, FLEX_LIMIT);
     const rn = res(xn), cn = rn.reduce((s, v) => s + v * v, 0);
     if (cn < cost) { [x, r, cost] = [xn, rn, cn]; mu = Math.max(mu / 10, 1e-9); } else if ((mu *= 10) > 1e4) break;
   }
@@ -135,10 +136,11 @@ const LUMBAR = 0.17;                                           // lumbar base (o
 const LUMBAR_BASE = V(0, 0.11, -0.075);                        // in the pelvis frame (as the Phase 1 context spine)
 const MIDFOOT = [0, 0, 0.05];                                  // foot frame: between the heel and the ball
 const IDEAL_POLE = V(0.25, -1, -0.3);                          // rib-cage local (left side): down, slightly back and out
-const LEAN_K = 20;                                             // deg extra trunk lean at fully pinned blades (from 40 % depth)
+const LEAN_K = 25;                                             // deg extra trunk lean at fully pinned blades (60 % of it standing)
 const WRIST_PER_ER = 2.0;                                      // deg wrist extension per deg of ER the elbows can't absorb
 const POLE_MAX = 120;                                          // the elbow pole turns at most this far up and back
-const FLEX_MAX = 145;                                          // elbow flexion the hold uses at most (skeleton clamps 150)
+const FLEX_LIMIT = 150;                                        // elbow flexion cap (as skeleton.arm clamps)
+const FLEX_PLAN = 145;                                         // reach planning stays 5 deg short of it (slack for the re-solve)
 const MISS_TOL = 1e-4;                                         // metres: the hand counts as on the bar within this
 const REACH_WRIST = 55;                                        // deg wrist extension a too-narrow grip may use to reach
 
@@ -182,11 +184,11 @@ function barHoldSide(T, side, k, uER, bar) {
     }
     // The shoulder works at what it has; the wrist bends back for the rest (capped), and the arm re-solves so the
     // hand stays on the bar (whatever the wrist can't take tips the forearm off vertical). A grip too narrow to
-    // reach with the elbow bent FLEX_MAX also needs the wrist bent back (wristReach).
+    // reach with the elbow bent FLEX_PLAN also needs the wrist bent back (wristReach).
     const er = Math.min(pose.er, uER);
     const wristReach = reachWrist(target.distanceTo(need.shoulder));
     const wristExt = clamp(Math.max(wristReach, WRIST_PER_ER * (pose.er - er)), 0, 70);
-    let a = { elevation: pose.elevation, plane: pose.plane, er, elbowFlex: Math.min(pose.elbowFlex, FLEX_MAX),
+    let a = { elevation: pose.elevation, plane: pose.plane, er, elbowFlex: Math.min(pose.elbowFlex, FLEX_PLAN),
       wristExt, pronation: 0 };
     a.pronation = palmToward(sc.glenoid, sc.q, side, a, facing);
     if (wristExt > 0) {
@@ -201,7 +203,7 @@ function barHoldSide(T, side, k, uER, bar) {
   };
 
   // A grip closer to the shoulder than the arm can fold slides out along the bar to the narrowest hold it reaches:
-  // a start from distance alone (elbow FLEX_MAX, wrist bent back REACH_WRIST), 1 cm steps out while the hand still
+  // a start from distance alone (elbow FLEX_PLAN, wrist bent back REACH_WRIST), 1 cm steps out while the hand still
   // misses, then halving between the last miss and the first hold.
   let gripReached = bar.grip, h = holdAt(gripReached);
   if (h.miss > MISS_TOL) {
@@ -218,21 +220,21 @@ function barHoldSide(T, side, k, uER, bar) {
     arm: { ...h.bones, ...h.a, thElevation: trunkElevation(T, h.bones.humerusQ) },
     erNeed: h.erNeed, deficit: h.deficit, poleTurn: h.poleTurn, wristReach: h.wristReach, gripReached, target: h.target };
 }
-// The narrowest grip (>= the asked one) whose hand the arm can reach from `shoulder` with the elbow at FLEX_MAX and
+// The narrowest grip (>= the asked one) whose hand the arm can reach from `shoulder` with the elbow at FLEX_PLAN and
 // the wrist bent back REACH_WRIST (both short of their limits, so the final re-solve keeps some slack).
 function reachableGrip(shoulder, bar, side) {
   const lb = Math.sqrt(UA.forearm ** 2 + UA.grip ** 2 + 2 * UA.forearm * UA.grip * Math.cos(REACH_WRIST * DEG));
-  const dMin = Math.sqrt(UA.upperArm ** 2 + lb * lb - 2 * UA.upperArm * lb * Math.cos((180 - FLEX_MAX) * DEG)) + 1e-4;
+  const dMin = Math.sqrt(UA.upperArm ** 2 + lb * lb - 2 * UA.upperArm * lb * Math.cos((180 - FLEX_PLAN) * DEG)) + 1e-4;
   const dist = x => bar.centre.clone().addScaledVector(bar.axis, side * x).distanceTo(shoulder);
   if (dist(bar.grip) >= dMin) return bar.grip;
   let lo = bar.grip, hi = 1.0;
   for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (dist(mid) < dMin) lo = mid; else hi = mid; }
   return hi;
 }
-// Wrist extension needed for the grip to reach a bar `d` from the shoulder with the elbow bent FLEX_MAX: the wrist
+// Wrist extension needed for the grip to reach a bar `d` from the shoulder with the elbow bent FLEX_PLAN: the wrist
 // bend shortens the elbow -> grip distance (law of cosines), 0 when a straight wrist reaches.
 function reachWrist(d) {
-  const la = UA.upperArm, f = UA.forearm, g = UA.grip, c = Math.cos((180 - FLEX_MAX) * DEG);
+  const la = UA.upperArm, f = UA.forearm, g = UA.grip, c = Math.cos((180 - FLEX_PLAN) * DEG);
   const lb = la * c + Math.sqrt(Math.max(0, d * d - la * la * (1 - c * c)));   // longest elbow -> grip that reaches
   if (lb >= f + g) return 0;
   return Math.acos(clamp((lb * lb - f * f - g * g) / (2 * f * g), -1, 1)) / DEG;
@@ -245,7 +247,8 @@ function solveBarHold(p) {
 
   // Legs and pelvis: Phase 1's squat; pinning tips the pelvis, leans the trunk and puts the weight on the toes.
   const base = { ...LOWER_DEFAULTS, ...LOWER_PRESETS['Ideal (tripod foot)'] };
-  const antTilt = 12 * k, extraLean = LEAN_K * k * Math.min(1, phase / 0.4);   // the hips go back early
+  // The extra lean: 60 % from the start, the rest over the first 40 % of the rep (the hips go back early).
+  const antTilt = 12 * k, extraLean = LEAN_K * k * (0.6 + 0.4 * Math.min(1, phase / 0.4));
   const lower = solveLower({ ...base, exercise: 'Squat', depth: 0.85 * phase, antTilt, lean: base.lean + extraLean,
     heel: base.heel - 0.18 * k, big: base.big + 0.10 * k, little: base.little + 0.08 * k });
 
@@ -268,7 +271,7 @@ function solveBarHold(p) {
   const angles = {
     elevation: L.arm.thElevation, ghElevation: L.arm.elevation, upRot: L.blade.upRot, protraction: L.blade.protraction,
     erNeed: L.erNeed, erAvail: uER, erDeficit: D, elbowFlex: L.arm.elbowFlex, wristExt: L.arm.wristExt,
-    thoracicExt: flare, lumbarExt, ribFlare: flare, pelvicTilt: 10 * 0.85 * phase + antTilt,
+    thoracicExt: flare, lumbarExt, ribFlare: flare, pelvicTilt: new THREE.Euler().setFromQuaternion(lower.pelvisQ, 'ZXY').x / DEG,
     comFwd: lower.com.z - midFootZ, hipFlex: 180 - leg.hipFlex, kneeFlex: leg.kneeFlex, dorsi: leg.dorsi,
   };
   const loads = {
