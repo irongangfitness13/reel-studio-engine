@@ -194,8 +194,8 @@ export const BAR_RADIUS = 0.014;                               // a 28 mm power 
 // Bar centre in rib-cage local coordinates: high bar on the upper trapezius at the top of the shoulder blades,
 // low bar 5 cm lower and 2.5 cm further back (across the spine of the scapula and the rear deltoids).
 const BAR_AT = { 'High bar': V(0, 0.165, -0.115), 'Low bar': V(0, 0.115, -0.14) };
-const LUMBAR = 0.17;                                           // lumbar base (on the pelvis) -> T12, along the trunk
-const LUMBAR_BASE = V(0, 0.11, -0.075);                        // in the pelvis frame (as the Phase 1 context spine)
+export const LUMBAR = 0.17;                                    // lumbar base (on the pelvis) -> T12, along the trunk
+export const LUMBAR_BASE = V(0, 0.11, -0.075);                 // in the pelvis frame (as the Phase 1 context spine)
 const MIDFOOT = [0, 0, 0.05];                                  // foot frame: between the heel and the ball
 const IDEAL_POLE = V(0.25, -1, -0.3);                          // rib-cage local (left side): down, slightly back and out
 const LEAN_K = 25;                                             // deg extra trunk lean at fully pinned blades (60 % of it standing)
