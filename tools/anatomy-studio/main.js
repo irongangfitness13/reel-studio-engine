@@ -1,6 +1,6 @@
 // Anatomy Studio: the page. Owns the settings object P, the frame loop, layout, cameras, labels, the shared GUI
 // folders (Compare, Export) and window.__studio. The figure, its GUI folders, readout and export name come from the
-// active region (lower/region.js, upper/region.js; the Region contract is documented in core/state.js). setRegion
+// active region (lower/region.js, upper/region.js, full/region.js; the Region contract is documented in core/state.js). setRegion
 // switches between them.
 import GUI from 'lil-gui';
 import { V } from './core/math.js';
@@ -11,8 +11,10 @@ import { loadState, saveState, regionById } from './core/state.js';
 import { lower } from './lower/region.js';
 import { upper } from './upper/region.js';
 import { solveUpper } from './upper/model.js';
+import { full } from './full/region.js';
+import { solveFull } from './full/model.js';
 
-const REGIONS = [lower, upper];
+const REGIONS = [lower, upper, full];
 const P = loadState(location.hash, REGIONS);
 let region = regionById(REGIONS, P.region);
 
@@ -137,5 +139,5 @@ layout();
 frame();
 
 // solve is the Lower solve (documented in the README), solveUpper the Upper one (the numbers behind its readout).
-window.__studio = { P, solve, solveUpper, exportFrames, setRegion, update: () => { dirty = true; },
+window.__studio = { P, solve, solveUpper, solveFull, exportFrames, setRegion, update: () => { dirty = true; },
   get rig() { return rigB; }, get region() { return region.id; } };

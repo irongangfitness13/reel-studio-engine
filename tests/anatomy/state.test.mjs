@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHARED_DEFAULTS, loadState, saveState, regionById } from '../../tools/anatomy-studio/core/state.js';
+import { full } from '../../tools/anatomy-studio/full/region.js';
 import { DEFAULTS as lowerDefaults, PRESETS as lowerPresets } from '../../tools/anatomy-studio/lower/model.js';
 
 // Literal copy of the Phase 1 DEFAULTS (index.html at commit 31f6c7c), with PRESETS['Ideal (tripod foot)'] spread in.
@@ -100,4 +101,15 @@ test('optional sanitize(P): run for every region that has one, after the preset 
   assert.equal(P.uPosition, 'Bar hold'); assert.equal(P.region, 'Lower'); assert.equal(P.depth, 0.3);
   // Without sanitize (Lower, and the stub Upper) loadState is what it was.
   assert.deepEqual(loadState(enc({ depth: 0.3, uPosition: 'Throw' }), regions).uPosition, 'Throw');
+});
+
+test('a third (Full) region leaves the first region and Lower\'s defaults alone', () => {
+  const P = loadState('', [lowerStub, upperStub, full]);
+  assert.equal(P.region, 'Lower');
+  for (const k of Object.keys(lowerDefaults)) assert.equal(P[k], lowerDefaults[k], k);
+});
+
+test('sanitize repairs bad full links', () => {
+  const P = loadState(enc({ region: 'Full', fPosition: 'Nope', fRib: 7, fTilt: -9 }), [lowerStub, upperStub, full]);
+  assert.equal(P.region, 'Full'); assert.equal(P.fPosition, 'Hip extension'); assert.equal(P.fRib, 1); assert.equal(P.fTilt, -1);
 });

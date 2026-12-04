@@ -7,10 +7,10 @@
 //   buildGui(gui, P, touch, hooks = { onPlay }) -> { folders, view }, renderReadout(el, P, rigA, rigB).
 //   `folders` are every GUI folder the region owns (shown/hidden with the region); `view` is the one that receives
 //   the shared Camera control, or null if the region has none (main.js then creates a View folder).
-//   Optional (upper/region.js uses them): compareOptions(P) -> the Left figure's pattern list (default: every preset);
+//   Optional (upper/region.js and full/region.js use them): compareOptions(P) -> the Left figure's pattern list (default: every preset);
 //   compareGap(P) -> how far each figure stands from the middle side by side (default 0.55);
 //   sanitize(P) -> called by loadState for every region (after the preset checks): put any of the region's own
-//   settings a link got wrong back to something it can draw (Lower defines none);
+//   settings a link got wrong back to something it can draw (Lower defines none; Upper and Full do);
 //   buildGui's result may carry afterShow() (re-hides folders the region hides itself) and buildGui may call
 //   hooks.onPosition() when its figure changes position (main.js rebuilds the Left figure list, re-lays out
 //   the pair, re-frames the camera).
