@@ -1,0 +1,8 @@
+{
+  "how": "Captured at commit 55d0772 (before the split). For each setup: set location.hash to encodeURIComponent(JSON.stringify(params)), reload, wait 1.5 s, default camera (45°), then __studio.exportFrames({ noZip: true, frames: 1, size: '536x1920 (split pane)', mode: 'Hold this pose (2 s)' }) and SHA-256 the PNG. Repeat exports in one page gave identical hashes.",
+  "setups": [
+    {"name": "ideal", "params": {"preset":"Ideal (tripod foot)","pronation":0,"gluteMed":0,"knee":0.15,"heel":0.40,"big":0.35,"little":0.25,"lean":0,"compare":false,"exercise":"Squat","depth":0.65}, "sha256": "1b4bb17721319d7c11cb83581a2a7b81d3b1ef6b63dafd029eb7fa30eea758fc"},
+    {"name": "collapse-compare", "params": {"preset":"Foot collapse","pronation":0.9,"gluteMed":0.2,"knee":0,"heel":0.35,"big":0.50,"little":0.15,"lean":0,"compare":true,"compareTo":"Ideal (tripod foot)","exercise":"Squat","depth":0.65}, "sha256": "c0e5f2b26e58bf02ada3312b8af52ea79a9df98462d41fe96f1089d04f1a6605"},
+    {"name": "gmed-single", "params": {"preset":"Weak glute medius","pronation":0.2,"gluteMed":0.9,"knee":0,"heel":0.40,"big":0.40,"little":0.20,"lean":0,"compare":false,"exercise":"Single-leg squat","depth":0.5}, "sha256": "fb42903dcc25e40a5daf7a247fed92dd7fd936f5aa4a0c29a4213de2fa9e6abd"}
+  ]
+}
