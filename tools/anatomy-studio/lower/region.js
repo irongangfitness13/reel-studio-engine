@@ -1,4 +1,4 @@
-// The Lower region: everything main.js needs to run the Phase 1 lower-body studio (see the Region typedef in the plan).
+// The Lower region: everything main.js needs to run the Phase 1 lower-body studio (the Region contract is documented at the top of core/state.js).
 // The GUI folders, labels and ranges are exactly Phase 1's. `buildGui` takes a fourth argument, `hooks`, for the one
 // thing the shared page owns that a folder control needs: `hooks.onPlay(on)` (restarts the rep clock).
 import { V } from '../core/math.js';
@@ -11,7 +11,8 @@ const CAMS = {
   'Foot pressure (above)': [V(0, 1.25, .95), V(0, 0, .12)],
 };
 
-// Folders in order: Exercise, Foot, Hip & knee, View. The shared Camera control is appended to View by main.js.
+// Folders in order: Exercise, Foot, Hip & knee, View. Returns { folders, view }: `view` receives the shared Camera
+// control (appended by main.js).
 function buildGui(gui, P, touch, hooks) {
   const fx = gui.addFolder('Exercise');
   fx.add(P, 'exercise', ['Squat', 'Single-leg squat']).name('Movement').onChange(touch);
@@ -35,7 +36,7 @@ function buildGui(gui, P, touch, hooks) {
   for (const [k, n] of [['bones', 'Bones'], ['muscles', 'Muscles'], ['ghost', 'Body outline'], ['pressure', 'Foot pressure'],
     ['force', 'Ground force'], ['loads', 'Joint load glow'], ['toeLine', 'Toe line + knee marker'], ['cutaway', 'Cutaway (left leg only)'], ['ground', 'Floor']])
     vw.add(P, k).name(n).onChange(touch);
-  return [fx, ff, hk, vw];
+  return { folders: [fx, ff, hk, vw], view: vw };
 }
 
 export const lower = {

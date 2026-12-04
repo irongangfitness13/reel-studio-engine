@@ -1,0 +1,38 @@
+// Anatomy Studio settings state: the keys every region shares, and load/save through the URL hash.
+// Pure (no DOM, no three), so Node can test it. The hash is encodeURIComponent(JSON.stringify(P)), as in Phase 1.
+//
+// Region contract (what main.js needs from a region; lower/region.js is the reference):
+//   id, DEFAULTS, PRESETS, presetKey, compareKey, phaseKey, exportName(P, W, H),
+//   cams(P) -> { name: [pos, target] }, defaultCam, labelY(P), makeRig(scene), paramsFor(P, 'A' | 'B'),
+//   buildGui(gui, P, touch, hooks = { onPlay }) -> { folders, view }, renderReadout(el, P, rigA, rigB).
+//   `folders` are every GUI folder the region owns (shown/hidden with the region); `view` is the one that receives
+//   the shared Camera control, or null if the region has none (main.js then creates a View folder).
+export const SHARED_DEFAULTS = {
+  region: 'Lower', playing: false, repSeconds: 3, colorBy: 'Activity', compare: false,
+  bones: true, muscles: true, ghost: false, loads: true, ground: true,
+  exportSize: '1080x1920 (full reel)', exportMode: 'One rep', exportFit: true,
+};
+
+export const regionById = (regions, id) => regions.find(r => r.id === id) || regions[0];
+
+function parseHash(hash) {
+  try {
+    const v = JSON.parse(decodeURIComponent(String(hash || '').replace(/^#/, '')) || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch (e) { return {}; }
+}
+
+// Shared defaults, then every region's defaults, then the hash (unknown keys are kept). Never starts playing.
+// A preset/compare value that is not one of its region's presets, or an unknown region id, falls back to the first.
+export function loadState(hash, regions) {
+  const P = Object.assign({}, SHARED_DEFAULTS, ...regions.map(r => r.DEFAULTS), parseHash(hash));
+  P.playing = false;
+  for (const r of regions) {
+    const first = Object.keys(r.PRESETS)[0];
+    for (const key of [r.presetKey, r.compareKey]) if (!Object.hasOwn(r.PRESETS, P[key])) P[key] = first;
+  }
+  if (!regions.some(r => r.id === P.region)) P.region = regions[0].id;
+  return P;
+}
+
+export const saveState = P => encodeURIComponent(JSON.stringify(P));

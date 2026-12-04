@@ -1,0 +1,92 @@
+// Settings state: defaults split, URL-hash load/save, and the Region helpers' pure parts.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SHARED_DEFAULTS, loadState, saveState, regionById } from '../../tools/anatomy-studio/core/state.js';
+import { DEFAULTS as lowerDefaults, PRESETS as lowerPresets } from '../../tools/anatomy-studio/lower/model.js';
+
+// Literal copy of the Phase 1 DEFAULTS (index.html at commit 31f6c7c), with PRESETS['Ideal (tripod foot)'] spread in.
+const PHASE1_DEFAULTS = {
+  exercise: 'Squat', depth: 0.65, stance: 0.12, toeOut: 15, preset: 'Ideal (tripod foot)',
+  pronation: 0, gluteMed: 0, knee: 0.15, heel: 0.40, big: 0.35, little: 0.25, lean: 0,
+  playing: false, repSeconds: 3, colorBy: 'Activity', compare: false, compareTo: 'Ideal (tripod foot)',
+  bones: true, muscles: true, ghost: false, pressure: true, force: true, loads: true, toeLine: true,
+  cutaway: false, ground: true,
+  exportSize: '1080x1920 (full reel)', exportMode: 'One rep', exportFit: true,
+};
+
+const lowerStub = { id: 'Lower', DEFAULTS: lowerDefaults, PRESETS: lowerPresets, presetKey: 'preset', compareKey: 'compareTo' };
+const upperStub = { id: 'Upper', DEFAULTS: { uPreset: 'Ideal', uCompareTo: 'Ideal' }, PRESETS: { Ideal: {} }, presetKey: 'uPreset', compareKey: 'uCompareTo' };
+const regions = [lowerStub, upperStub];
+const enc = o => encodeURIComponent(JSON.stringify(o));
+
+test('shared + lower defaults equal the Phase 1 DEFAULTS', () =>
+  assert.deepEqual({ ...SHARED_DEFAULTS, region: undefined, ...lowerDefaults }, { ...PHASE1_DEFAULTS, region: undefined }));
+
+test('SHARED_DEFAULTS has region Lower and no region-specific keys', () => {
+  assert.equal(SHARED_DEFAULTS.region, 'Lower');
+  for (const k of Object.keys(lowerDefaults)) assert.ok(!(k in SHARED_DEFAULTS), k);
+});
+
+test('phase1HashOpensLower', () => {
+  // A real Phase 1 link: Foot collapse, compare on, Side cam, with stale keys from older builds.
+  const phase1Hash = enc({ ...PHASE1_DEFAULTS, ...lowerPresets['Foot collapse'], preset: 'Foot collapse', compare: true,
+    compareTo: 'Ideal (tripod foot)', exportMode: 'One rep (3 s)', exportWhich: 'Current view', cam: 'Side' });
+  const P = loadState(phase1Hash, regions);
+  assert.equal(P.region, 'Lower');
+  assert.equal(P.pronation, .9);
+  assert.equal(P.compare, true);
+  assert.equal(P.preset, 'Foot collapse');
+  assert.equal(P.exportMode, 'One rep (3 s)');       // unknown values are kept harmlessly
+  assert.equal(P.exportWhich, 'Current view');
+  assert.equal(P.uPreset, 'Ideal');                  // the other region's defaults are present
+});
+
+test('a leading # is tolerated', () => assert.equal(loadState('#' + enc({ depth: 0.2 }), regions).depth, 0.2));
+
+test('partial hash keeps defaults for the rest', () => {
+  const P = loadState('{"depth":0.3}', regions);
+  assert.equal(P.depth, 0.3);
+  assert.deepEqual({ ...P, depth: lowerDefaults.depth }, { ...SHARED_DEFAULTS, ...lowerDefaults, ...upperStub.DEFAULTS });
+});
+
+test('empty hash gives defaults', () =>
+  assert.deepEqual(loadState('', regions), { ...SHARED_DEFAULTS, ...lowerDefaults, ...upperStub.DEFAULTS }));
+
+test('playing is forced off', () => assert.equal(loadState(enc({ playing: true }), regions).playing, false));
+
+test('unknownPresetFallsBack', () => {
+  const P = loadState(enc({ compareTo: 'Nope', uCompareTo: 'Nope', uPreset: 'Nope', preset: 'Nope' }), regions);
+  assert.equal(P.compareTo, 'Ideal (tripod foot)');
+  assert.equal(P.uCompareTo, 'Ideal');
+  assert.equal(P.uPreset, 'Ideal');
+  assert.equal(P.preset, 'Ideal (tripod foot)');
+});
+
+test('known presets are kept', () =>
+  assert.equal(loadState(enc({ compareTo: 'Foot collapse' }), regions).compareTo, 'Foot collapse'));
+
+test('other region keys survive a save/load round trip', () => {
+  const P = loadState(enc({ region: 'Upper', uPreset: 'Ideal', depth: 0.4, compare: true, somethingNew: 7 }), regions);
+  const Q = loadState(saveState(P), regions);
+  assert.deepEqual(Q, P);
+  assert.equal(Q.region, 'Upper');
+  assert.equal(Q.somethingNew, 7);
+});
+
+test('saveState uses the same encoding as Phase 1', () => {
+  const P = { a: 1, b: 'x y' };
+  assert.equal(saveState(P), encodeURIComponent(JSON.stringify(P)));
+});
+
+test('bad JSON in the hash gives defaults', () => {
+  const D = { ...SHARED_DEFAULTS, ...lowerDefaults, ...upperStub.DEFAULTS };
+  for (const h of ['%7Bnot json', 'garbage', '%E0%A4%A', 'null', '42', '[1,2]', '"str"']) assert.deepEqual(loadState(h, regions), D, h);
+});
+
+test('regionById finds the region and falls back to the first', () => {
+  assert.equal(regionById(regions, 'Upper'), upperStub);
+  assert.equal(regionById(regions, 'Nope'), lowerStub);
+});
+
+test('an unknown region id in the hash resets to the first region', () =>
+  assert.equal(loadState(enc({ region: 'Arms' }), regions).region, 'Lower'));

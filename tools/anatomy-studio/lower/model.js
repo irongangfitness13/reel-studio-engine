@@ -21,12 +21,11 @@ export const PRESETS = {
   'Knees out (overdone)':  { pronation: 0,   gluteMed: 0,   knee: 1.0,  heel: 0.35, big: 0.15, little: 0.50, lean: 0 },
   'Weight on the toes':    { pronation: 0.2, gluteMed: 0,   knee: 0.1,  heel: 0.08, big: 0.55, little: 0.37, lean: -6 },
 };
+// Lower-only defaults; the keys every region shares (playing, repSeconds, colorBy, compare, bones, muscles, ghost,
+// loads, ground, export*) live in core/state.js SHARED_DEFAULTS.
 export const DEFAULTS = { exercise: 'Squat', depth: 0.65, stance: 0.12, toeOut: 15, preset: 'Ideal (tripod foot)',
-  ...PRESETS['Ideal (tripod foot)'], playing: false, repSeconds: 3, colorBy: 'Activity', compare: false,
-  compareTo: 'Ideal (tripod foot)',
-  bones: true, muscles: true, ghost: false, pressure: true, force: true, loads: true, toeLine: true,
-  cutaway: false, ground: true,
-  exportSize: '1080x1920 (full reel)', exportMode: 'One rep', exportFit: true };
+  ...PRESETS['Ideal (tripod foot)'], compareTo: 'Ideal (tripod foot)',
+  pressure: true, force: true, toeLine: true, cutaway: false };
 
 // ---------- the pose model ---------------------------------------------------------------------------
 export function ik(hip, ankle, pole) {
