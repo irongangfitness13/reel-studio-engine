@@ -252,22 +252,32 @@ test('muscle colours: length saturates at 20 %, grey for under-working, effort r
   assert.equal(hex(rest, 'Activity', { act: 0 }), 0x6b5848);
 });
 
-test('glows: one per load and arm (lower back once); Ideal barely glows, each pattern lights its own load', () => {
-  const lit = (pre, extra) => {
+test('glows: one per load and arm (lower back once); per-position thresholds: Ideal never lights, each pattern lights its headline loads', () => {
+  const spotsAt = (pre, extra) => {
     const US = solveUpper(withPattern(pre, extra)), spots = glowSpots(US);
     assert.equal(spots.length, 9);
     for (const g of spots) assert.ok(finite(g.at) && g.v === US.loads[g.key], g.key);
-    return new Set(spots.filter(g => g.v > GLOW_ON).map(g => g.key));
+    return spots.filter(g => g.v > GLOW_ON[US.position]).map(g => g.key);
   };
-  for (const pos of U_POSITIONS) for (const ph of [0, 0.5, 1])
-    assert.equal(lit('Ideal', { uPosition: pos, uPhase: ph }).size, 0, `Ideal ${pos} ${ph}`);
-  assert.ok(lit('Limited ER + pinned blades', { uPhase: 0.6 }).has('innerElbow'));
-  assert.ok(lit('Limited ER + pinned blades', { uPhase: 0.6 }).has('wrist'));
-  assert.ok(lit('Elbows flared', { uPosition: 'Push-up', uPhase: 1 }).has('frontShoulder'));
-  assert.ok(lit('Limited ER + pinned blades', { uPosition: 'Overhead', uPhase: 1 }).has('lowBack'));
-  // Tight lats stays under the glow threshold (GLOW_ON .32), but its biggest load is still the lower back.
-  const tl = solveUpper(withPattern('Tight lats', { uPosition: 'Overhead', uPhase: 1 })).loads;
-  assert.equal(Object.keys(tl).reduce((a, b) => (tl[a] >= tl[b] ? a : b)), 'lowBack');
+  // Lit at some phase of the rep (21 samples, 0..1).
+  const litOverRep = (pre, pos) => new Set([...Array(21).keys()].flatMap(i => spotsAt(pre, { uPosition: pos, uPhase: i / 20 })));
+  assert.deepEqual(Object.keys(GLOW_ON).sort(), [...U_POSITIONS].sort());
+  for (const pos of U_POSITIONS) assert.equal(litOverRep('Ideal', pos).size, 0, `Ideal ${pos} lights nothing`);
+  const HEADLINE = {
+    'Bar hold': { 'Limited shoulder ER': ['innerElbow', 'wrist'], 'Pinned shoulder blades': ['lowBack'],
+      'Limited ER + pinned blades': ['innerElbow', 'wrist', 'lowBack'] },
+    'Overhead': { 'Limited shoulder ER': ['subacromial'], 'Pinned shoulder blades': ['subacromial'],
+      'Limited ER + pinned blades': ['lowBack', 'subacromial'], 'Tight lats': ['lowBack'] },
+    'Push-up': { 'Pinned shoulder blades': ['frontShoulder'], 'Elbows flared': ['frontShoulder', 'subacromial'] },
+  };
+  for (const [pos, pats] of Object.entries(HEADLINE)) {
+    assert.deepEqual(Object.keys(pats).sort(), presetsFor(pos).filter(n => n !== 'Ideal').sort(), `${pos}: every pattern listed`);
+    for (const [pre, keys] of Object.entries(pats)) {
+      const lit = litOverRep(pre, pos);
+      for (const k of keys) assert.ok(lit.has(k), `${pos} ${pre} lights ${k}`);
+    }
+  }
+  assert.ok(new Set(spotsAt('Tight lats', { uPosition: 'Overhead', uPhase: 1 })).has('lowBack'), 'Tight lats lights the lower back');
 });
 
 test('readout rows: plain words, the rulings\' labels, reached grip and "well short"', () => {

@@ -46,7 +46,11 @@ const MATS = {
   bar: new THREE.MeshStandardMaterial({ color: 0x9a9ca3, roughness: .35, metalness: .8 }),
   contact: new THREE.MeshBasicMaterial({ color: 0xd4b896, transparent: true, opacity: .35, depthWrite: false }),
 };
-export const GLOW_ON = 0.32;               // a load above this glows (Ideal's highest, its lower back late in the bar hold, is .31)
+// A load above its position's threshold glows. Each sits above everything Ideal reaches in that position and below
+// each pattern's headline load (peaks over the rep): bar hold Ideal lower back .310 < .33 < Limited ER wrist .353;
+// overhead Ideal .060 < .15 < Limited ER under the acromion .189; push-up Ideal front of the shoulder .255 < .30 <
+// Pinned front of the shoulder .337. The halo's opacity ramps up from the same threshold.
+export const GLOW_ON = { 'Bar hold': 0.33, 'Overhead': 0.15, 'Push-up': 0.30 };
 
 // The rib cage's own axes in world.
 const tDir = (T, x, y, z) => V(x, y, z).applyQuaternion(T.q).normalize();
@@ -136,9 +140,10 @@ export class UpperRig {
     this.ms = upperMuscleState(p, US);
     if (p.muscles) for (const st of this.ms) this.muscleTube(st, US.sides.find(s => s.side === st.side).arm.shoulder, p);
     // ---- joint-stress glows (Phase 1 halo style)
-    if (p.loads) for (const g of glowSpots(US)) if (g.v > GLOW_ON) {
+    const on = GLOW_ON[US.position];
+    if (p.loads) for (const g of glowSpots(US)) if (g.v > on) {
       const m = this.glows.mesh(`s${g.r}`, () => new THREE.SphereGeometry(g.r, 20, 14));
-      m.position.copy(g.at); m.material.opacity = clamp(0.2 + 0.65 * (g.v - GLOW_ON) / 0.5, 0.2, 0.85);
+      m.position.copy(g.at); m.material.opacity = clamp(0.2 + 0.65 * (g.v - on) / 0.5, 0.2, 0.85);
     }
     for (const pool of [this.bones, this.tubes, this.glows]) pool.end();
     return US;
