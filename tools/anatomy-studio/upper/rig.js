@@ -46,7 +46,7 @@ const MATS = {
   bar: new THREE.MeshStandardMaterial({ color: 0x9a9ca3, roughness: .35, metalness: .8 }),
   contact: new THREE.MeshBasicMaterial({ color: 0xd4b896, transparent: true, opacity: .35, depthWrite: false }),
 };
-export const GLOW_ON = 0.25;               // a load above this glows (Ideal tops out at .35, so Ideal glows faintly at most)
+export const GLOW_ON = 0.32;               // a load above this glows (Ideal's highest, its lower back late in the bar hold, is .31)
 
 // The rib cage's own axes in world.
 const tDir = (T, x, y, z) => V(x, y, z).applyQuaternion(T.q).normalize();
@@ -74,10 +74,6 @@ class Pool {
     return m;
   }
   end() { for (let i = this.n; i < this.items.length; i++) this.items[i].mesh.removeFromParent(); }
-  dispose() {
-    for (const { mesh } of this.items) { mesh.removeFromParent(); mesh.geometry.dispose(); if (this.ownMat) mesh.material.dispose(); }
-    this.items = []; this.n = 0;
-  }
 }
 
 export class UpperRig {
@@ -91,10 +87,6 @@ export class UpperRig {
     this.legs = new LowerRig(this.root);       // Phase 1's legs and pelvis (bar hold, overhead), under our root
     this.legs.root.visible = false;
     this.legsKey = null;
-  }
-  clear() {
-    for (const pool of [this.bones, this.tubes, this.glows]) pool.dispose();
-    this.trunk.removeFromParent();
   }
   cap(r, a, b, mat) {
     const len = Math.max(1e-4, a.distanceTo(b)), L = Math.round(len * 1e4) / 1e4;   // 0.1 mm steps: rigid bones keep one shape

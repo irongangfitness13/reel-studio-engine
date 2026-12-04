@@ -21,8 +21,9 @@ modules on `file://`.)
 ## Region
 
 The **Region** dropdown is the first control: **Lower** (squat, foot, hip and knee) or **Upper** (shoulder blades,
-shoulder joint, elbow and wrist). Each region keeps its own settings and camera when you switch, and the region is
-kept in the link. A link made before the Upper region existed has no region in it and opens Lower exactly as before.
+shoulder joint, elbow and wrist). Each region keeps its own settings when you switch; the camera goes to the
+region's default view. The region is kept in the link. A link made before the Upper region existed has no region in
+it and opens Lower exactly as before.
 
 ## Lower body
 
@@ -57,14 +58,15 @@ Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the s
   - *Push-up* goes from the top to the bottom. Extra control: elbow flare (15 to 80°).
 - **Shoulder sliders:** *Shoulder joint ER available* (external rotation in the joint itself), *Shoulder blade
   freedom*, and *Lat / pec minor stiffness*.
-- **Patterns:** each position offers the ones that tell its story.
+- **Patterns:** each position offers the ones that tell its story. If you change position and your pattern isn't
+  offered there, it becomes *Ideal* (*Limited ER + pinned blades* becomes *Pinned shoulder blades*).
   - Bar hold: *Ideal*, *Limited shoulder ER*, *Pinned shoulder blades*, *Limited ER + pinned blades*.
   - Overhead: the same four plus *Tight lats*.
   - Push-up: *Ideal*, *Pinned shoulder blades*, *Elbows flared* (the push-up asks little ER, so there are no
     limited-ER patterns).
 - **What it shows:** where the shoulder blades, shoulder joint, elbow and wrist take the movement, the range each one
-  still has, joint load glow (inner elbow, wrist, shoulder), and the muscles coloured by effort or length. The panel
-  lists the numbers.
+  still has, joint load glow (inner elbow, wrist, front of the shoulder, under the acromion, lower back), and the
+  muscles coloured by effort or length. The panel lists the numbers.
 - **The bar-hold chain:** with the blades pinned back, the ribs flare and the pelvis tips forward. That moves the
   centre of mass forward of mid-foot, so the hips, knees and ankles share the squat differently, and the lower back
   takes more load. With limited shoulder ER the elbows and wrists take the range instead (inner elbow, wrist loads).

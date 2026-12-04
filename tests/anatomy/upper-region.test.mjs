@@ -7,7 +7,7 @@ register('./scene-stub-resolver.mjs', import.meta.url);
 
 const R = '../../tools/anatomy-studio/';
 const THREE = await import('three');
-const { upper, fallbackPattern, fitPatterns, COMPARE_GAP } = await import(R + 'upper/region.js');
+const { upper, fallbackPattern, presetFallback, fitPatterns, sanitize, COMPARE_GAP } = await import(R + 'upper/region.js');
 const { lower } = await import(R + 'lower/region.js');
 const { UpperRig, HEAD_R, HUMERUS_R, GLOW_ON, glowSpots, tubeCurve, muscleColour, upperReadoutRows } = await import(R + 'upper/rig.js');
 const { U_DEFAULTS, U_PRESETS, U_POSITIONS, presetsFor, applyPreset, solveUpper } = await import(R + 'upper/model.js');
@@ -84,7 +84,24 @@ test('side by side: each position\'s pair stands far enough apart that nothing c
     }
     assert.ok(Math.max(-box.min.x, box.max.x) < gap - 0.025, `${pos}: half-width ${box.max.x.toFixed(3)} vs gap ${gap}`);
   }
-  rig2.clear(); rig2.root.removeFromParent();
+  rig2.root.removeFromParent();
+});
+
+test('links: an unknown position or bar loads as the default (with defined patterns); Lower is untouched', () => {
+  const regions = [lower, upper], enc = o => saveState(o);
+  assert.equal(upper.sanitize, sanitize);
+  const P = loadState(enc({ region: 'Upper', uPosition: 'Throw', uBar: 'Mid bar' }), regions);
+  assert.equal(P.uPosition, 'Bar hold'); assert.equal(P.uBar, 'High bar');
+  assert.ok(presetsFor('Bar hold').includes(P.uPreset) && presetsFor('Bar hold').includes(P.uCompareTo));
+  for (const n of Object.keys(upper.cams(P))) assert.ok(upper.cams(P)[n][0].toArray().every(Number.isFinite), n);
+  // A Lower link carrying a bad Upper position still opens Lower exactly as a Lower link without it.
+  const L = loadState(enc({ region: 'Lower', uPosition: 'Overhead press', depth: 0.4 }), regions);
+  const L0 = loadState(enc({ region: 'Lower', depth: 0.4 }), regions);
+  assert.equal(L.region, 'Lower'); assert.deepEqual(L, L0);
+  for (const k of Object.keys(lower.DEFAULTS)) assert.equal(L[k], L0[k], k);
+  // A good position keeps its offered patterns and fine-tuning.
+  const G = loadState(enc({ region: 'Upper', uPosition: 'Push-up', uPreset: 'Elbows flared', uFlare: 70, uBar: 'Low bar' }), regions);
+  assert.deepEqual([G.uPosition, G.uPreset, G.uFlare, G.uBar], ['Push-up', 'Elbows flared', 70, 'Low bar']);
 });
 
 test('patterns per position: the lists, and fallbacks when a position does not offer one', () => {
@@ -97,8 +114,14 @@ test('patterns per position: the lists, and fallbacks when a position does not o
   assert.equal(fallbackPattern('Limited ER + pinned blades', 'Push-up'), 'Pinned shoulder blades');
   assert.equal(fallbackPattern('Tight lats', 'Bar hold'), 'Limited shoulder ER');
   assert.equal(fallbackPattern('Elbows flared', 'Overhead'), 'Tight lats');
+  // Your own (right-hand) pattern falls back to Ideal, except Limited ER + pinned blades, which keeps its pinning.
+  assert.equal(presetFallback('Limited ER + pinned blades', 'Push-up'), 'Pinned shoulder blades');
+  assert.equal(presetFallback('Limited shoulder ER', 'Push-up'), 'Ideal');
+  assert.equal(presetFallback('Tight lats', 'Bar hold'), 'Ideal');
+  assert.equal(presetFallback('Elbows flared', 'Overhead'), 'Ideal');
+  assert.equal(presetFallback('Pinned shoulder blades', 'Push-up'), 'Pinned shoulder blades');
   for (const pos of U_POSITIONS) for (const name of Object.keys(U_PRESETS))
-    assert.ok(presetsFor(pos).includes(fallbackPattern(name, pos)), `${name} in ${pos}`);
+    for (const fb of [fallbackPattern, presetFallback]) assert.ok(presetsFor(pos).includes(fb(name, pos)), `${name} in ${pos}`);
   // fitPatterns: the right figure takes its fallback's sliders; an offered pattern (and its fine-tuning) is untouched.
   const P = fitPatterns(withPattern('Limited ER + pinned blades', { uPosition: 'Push-up', uCompareTo: 'Tight lats' }));
   assert.equal(P.uPreset, 'Pinned shoulder blades');
@@ -106,6 +129,9 @@ test('patterns per position: the lists, and fallbacks when a position does not o
   assert.equal(P.uCompareTo, 'Pinned shoulder blades');
   const Q = fitPatterns(base({ uPosition: 'Overhead', uER: 70 }));
   assert.equal(Q.uPreset, 'Ideal'); assert.equal(Q.uER, 70);
+  const E = fitPatterns(withPattern('Tight lats', { uPosition: 'Bar hold', uCompareTo: 'Tight lats' }));
+  assert.equal(E.uPreset, 'Ideal'); assert.equal(E.uLat, U_PRESETS.Ideal.uLat);
+  assert.equal(E.uCompareTo, 'Limited shoulder ER', 'the Left figure keeps its own fallback');
 });
 
 test('paramsFor: A is the compared pattern on the same position, phase, grip and bar; B is P', () => {
@@ -233,12 +259,15 @@ test('glows: one per load and arm (lower back once); Ideal barely glows, each pa
     for (const g of spots) assert.ok(finite(g.at) && g.v === US.loads[g.key], g.key);
     return new Set(spots.filter(g => g.v > GLOW_ON).map(g => g.key));
   };
-  for (const pos of U_POSITIONS) for (const ph of [0, 0.5])
+  for (const pos of U_POSITIONS) for (const ph of [0, 0.5, 1])
     assert.equal(lit('Ideal', { uPosition: pos, uPhase: ph }).size, 0, `Ideal ${pos} ${ph}`);
   assert.ok(lit('Limited ER + pinned blades', { uPhase: 0.6 }).has('innerElbow'));
   assert.ok(lit('Limited ER + pinned blades', { uPhase: 0.6 }).has('wrist'));
   assert.ok(lit('Elbows flared', { uPosition: 'Push-up', uPhase: 1 }).has('frontShoulder'));
-  assert.ok(lit('Tight lats', { uPosition: 'Overhead', uPhase: 1 }).has('lowBack'));
+  assert.ok(lit('Limited ER + pinned blades', { uPosition: 'Overhead', uPhase: 1 }).has('lowBack'));
+  // Tight lats stays under the glow threshold (GLOW_ON .32), but its biggest load is still the lower back.
+  const tl = solveUpper(withPattern('Tight lats', { uPosition: 'Overhead', uPhase: 1 })).loads;
+  assert.equal(Object.keys(tl).reduce((a, b) => (tl[a] >= tl[b] ? a : b)), 'lowBack');
 });
 
 test('readout rows: plain words, the rulings\' labels, reached grip and "well short"', () => {

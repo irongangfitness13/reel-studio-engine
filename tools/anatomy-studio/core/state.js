@@ -9,6 +9,8 @@
 //   the shared Camera control, or null if the region has none (main.js then creates a View folder).
 //   Optional (upper/region.js uses them): compareOptions(P) -> the Left figure's pattern list (default: every preset);
 //   compareGap(P) -> how far each figure stands from the middle side by side (default 0.55);
+//   sanitize(P) -> called by loadState for every region (after the preset checks): put any of the region's own
+//   settings a link got wrong back to something it can draw (Lower defines none);
 //   buildGui's result may carry afterShow() (re-hides folders the region hides itself) and buildGui may call
 //   hooks.onPosition() when its figure changes position (main.js rebuilds the Left figure list, re-lays out
 //   the pair, re-frames the camera).
@@ -28,7 +30,8 @@ function parseHash(hash) {
 }
 
 // Shared defaults, then every region's defaults, then the hash (unknown keys are kept). Never starts playing.
-// A preset/compare value that is not one of its region's presets, or an unknown region id, falls back to the first.
+// A preset/compare value that is not one of its region's presets, or an unknown region id, falls back to the first;
+// then each region's optional sanitize(P) repairs its own settings (so a bad link can't stop the page loading).
 export function loadState(hash, regions) {
   const P = Object.assign({}, SHARED_DEFAULTS, ...regions.map(r => r.DEFAULTS), parseHash(hash));
   P.playing = false;
@@ -36,6 +39,7 @@ export function loadState(hash, regions) {
     const first = Object.keys(r.PRESETS)[0];
     for (const key of [r.presetKey, r.compareKey]) if (!Object.hasOwn(r.PRESETS, P[key])) P[key] = first;
   }
+  for (const r of regions) r.sanitize?.(P);
   if (!regions.some(r => r.id === P.region)) P.region = regions[0].id;
   return P;
 }

@@ -90,3 +90,14 @@ test('regionById finds the region and falls back to the first', () => {
 
 test('an unknown region id in the hash resets to the first region', () =>
   assert.equal(loadState(enc({ region: 'Arms' }), regions).region, 'Lower'));
+
+test('optional sanitize(P): run for every region that has one, after the preset checks; regions without it untouched', () => {
+  const seen = [];
+  const sane = { ...upperStub, DEFAULTS: { ...upperStub.DEFAULTS, uPosition: 'Bar hold' },
+    sanitize: P => { seen.push(P.uPreset); if (P.uPosition !== 'Bar hold') P.uPosition = 'Bar hold'; } };
+  const P = loadState(enc({ region: 'Lower', uPosition: 'Throw', uPreset: 'Nope', depth: 0.3 }), [lowerStub, sane]);
+  assert.deepEqual(seen, ['Ideal'], 'called once, with the preset already checked');
+  assert.equal(P.uPosition, 'Bar hold'); assert.equal(P.region, 'Lower'); assert.equal(P.depth, 0.3);
+  // Without sanitize (Lower, and the stub Upper) loadState is what it was.
+  assert.deepEqual(loadState(enc({ depth: 0.3, uPosition: 'Throw' }), regions).uPosition, 'Throw');
+});

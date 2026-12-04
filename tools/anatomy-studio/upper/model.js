@@ -116,6 +116,7 @@ import { solve as solveLower, DEFAULTS as LOWER_DEFAULTS, PRESETS as LOWER_PRESE
 
 // ---------- parameters ----------------------------------------------------------------------------------------
 export const U_POSITIONS = ['Bar hold', 'Overhead', 'Push-up'];
+export const U_BARS = ['High bar', 'Low bar'];
 
 // Each pattern sets all four story sliders (Ideal values for the ones it doesn't name). Ideal must stay first:
 // core/state.js falls back to a region's first preset.

@@ -7,24 +7,38 @@
 //   hooks.onPosition() (called by buildGui when the position changes): main.js rebuilds the Left figure list and
 //   re-lays out the pair and re-frames the camera, since all three depend on the position.
 import { V } from '../core/math.js';
-import { U_DEFAULTS, U_PRESETS, U_POSITIONS, presetsFor, applyPreset, solveUpper } from './model.js';
+import { U_DEFAULTS, U_PRESETS, U_POSITIONS, U_BARS, presetsFor, applyPreset, solveUpper } from './model.js';
 import { UpperRig, renderUpperReadout, headCentre, PUSH_SHIFT, BAR_HALF } from './rig.js';
 
-// When a position doesn't offer a pattern: a pinned pattern becomes plain Pinned shoulder blades (offered everywhere);
-// anything else becomes the position's own story (the push-up's is the pinned blades).
+// When a position doesn't offer the Left figure's pattern: a pinned pattern becomes plain Pinned shoulder blades
+// (offered everywhere); anything else becomes the position's own story (the push-up's is the pinned blades).
 const STORY = { 'Bar hold': 'Limited shoulder ER', 'Overhead': 'Tight lats', 'Push-up': 'Pinned shoulder blades' };
 export function fallbackPattern(name, position) {
   if (presetsFor(position).includes(name)) return name;
   return /pinned/i.test(name) ? 'Pinned shoulder blades' : STORY[position];
 }
+// When a position doesn't offer your (right-hand) pattern: Ideal, except Limited ER + pinned blades, which keeps its
+// pinning as Pinned shoulder blades (offered everywhere).
+export function presetFallback(name, position) {
+  if (presetsFor(position).includes(name)) return name;
+  return name === 'Limited ER + pinned blades' ? 'Pinned shoulder blades' : 'Ideal';
+}
 // Make P's patterns fit its position: an offered pattern is kept as it is; one that isn't is replaced by its fallback
-// (the right-hand figure's sliders take the fallback's values, so the label says what the figure shows).
+// (presetFallback for the right-hand figure, whose sliders take the fallback's values so the label says what the
+// figure shows; fallbackPattern for the Left figure).
 export function fitPatterns(P) {
   const pos = P.uPosition;
-  const pre = fallbackPattern(P.uPreset, pos);
+  const pre = presetFallback(P.uPreset, pos);
   if (pre !== P.uPreset) Object.assign(P, applyPreset(P, pre));
   P.uCompareTo = fallbackPattern(P.uCompareTo, pos);
   return P;
+}
+
+// A link's unknown position or bar becomes the default (solveUpper can't draw it), then the patterns fit the position.
+export function sanitize(P) {
+  if (!U_POSITIONS.includes(P.uPosition)) P.uPosition = U_DEFAULTS.uPosition;
+  if (!U_BARS.includes(P.uBar)) P.uBar = U_DEFAULTS.uBar;
+  return fitPatterns(P);
 }
 
 // Side by side, each figure stands this far from the middle (m): the bar is 1.6 m long and the flared push-up's elbows
@@ -109,7 +123,7 @@ function buildGui(gui, P, touch, hooks = {}) {
   fs.add(P, 'uLat', 0, 1, .01).name('Lat / pec minor stiffness').onChange(touch);
   const fo = gui.addFolder('Position options');
   const grip = fo.add(P, 'uGrip', .36, .60, .005).name('Grip (hand from the middle, m)').onChange(touch);
-  const barKind = fo.add(P, 'uBar', ['High bar', 'Low bar']).name('Bar').onChange(touch);
+  const barKind = fo.add(P, 'uBar', U_BARS).name('Bar').onChange(touch);
   const flare = fo.add(P, 'uFlare', 15, 80, 1).name('Elbow flare (°)').onChange(touch);
   function showOptions() {
     const pos = P.uPosition;
@@ -137,6 +151,7 @@ export const upper = {
   // The left figure: the compared pattern's sliders on the same position, phase, grip and bar.
   paramsFor: (P, which) => which === 'A' ? applyPreset(P, P.uCompareTo) : P,
   compareOptions: P => presetsFor(P.uPosition),
+  sanitize,
   compareGap: P => COMPARE_GAP[P.uPosition] ?? 0.55,
   buildGui,
   renderReadout: renderUpperReadout,
