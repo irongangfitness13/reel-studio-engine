@@ -40,19 +40,23 @@ Call it `<base>`.
 Run the picker from the base branch, not from the coach's checkout: copy the file out of git (it has no imports
 besides node built-ins):
 
+Shell variables do not persist between Bash tool calls, so every command here uses the fixed run directory
+`~/.cache/reel-engine-dev/weekly/run` (written out in full each time). Wipe and recreate it now, then copy the file:
+
 ```bash
-W=$(mktemp -d) && cd ~/Documents/reel-studio-engine && git show origin/<base>:tools/anatomy-studio/weekly/ledger.mjs > "$W/ledger.mjs"
+rm -rf ~/.cache/reel-engine-dev/weekly/run && mkdir -p ~/.cache/reel-engine-dev/weekly/run
+cd ~/Documents/reel-studio-engine && git show origin/<base>:tools/anatomy-studio/weekly/ledger.mjs > ~/.cache/reel-engine-dev/weekly/run/ledger.mjs
 ```
 
 If that fails (no ledger.mjs on the base), send the error notification and stop.
 
 Read the Publishing Calendar with the Google Sheets connector (read only): spreadsheet
 `16zj2vmBzO0BVDvtid2Plc2kg1D1zgDTTFeoxS8Cii1g`, tab "Publishing Calendar", all rows, header row first. Write the
-values as JSON (an array of rows) to `$W/calendar.json`, then run:
+values as JSON (an array of rows) to `~/.cache/reel-engine-dev/weekly/run/calendar.json`, then run:
 
 ```bash
-W="$W" node -e '
-const fs = require("node:fs"), W = process.env.W;
+node -e '
+const fs = require("node:fs"), W = require("node:os").homedir() + "/.cache/reel-engine-dev/weekly/run";
 import(W + "/ledger.mjs").then(m => {
   const rows = JSON.parse(fs.readFileSync(W + "/calendar.json", "utf8"));
   const today = new Date().toLocaleDateString("en-CA");   // YYYY-MM-DD, local time
@@ -87,9 +91,12 @@ no PR.
 ## 4. Build it and open the PR
 
 1. **Already done?** Before building anything, look for a PR for this week left by an earlier run whose recording
-   failed: `gh pr list --repo irongangfitness13/reel-studio-engine --state all --json headRefName,url,state` and any
+   failed: `gh pr list --repo irongangfitness13/reel-studio-engine --state all --limit 100 --json headRefName,url,state` and any
    head starting `feature/anatomy-week-<N>-`. If one exists, do not build: adopt it, record it in the ledger
    (`status: "pr"`, its branch and url, note "adopted from an earlier run") as in step 5, notify its link, and stop.
+   If instead a remote branch `feature/anatomy-week-<N>-*` exists (`git ls-remote --heads origin 'feature/anatomy-week-<N>-*'`)
+   with no PR (a crash between push and `gh pr create`), delete it with `git push origin --delete <branch>` so the
+   retry's push is not rejected; it is only ever our own never-reviewed branch.
 2. If `tools/anatomy-studio/full/` is not on the base (check with
    `git ls-tree origin/<base> tools/anatomy-studio/full/`), stop: say "waiting for the foundation" as the run's
    result and in the notification. Write no ledger entry (an entry would mark the week handled; next week must retry).
@@ -128,9 +135,9 @@ AppleScript source) and drop quotes, apostrophes, backslashes and backticks from
 entry, write it back (`status` is `pr` for a PR, `no-anatomy` for step 3):
 
 ```bash
-W="$W" WEEK=6 BRANCH='feature/anatomy-week-6-x' PR='https://github.com/...' NOTE='short note' node -e '
-const e = process.env;
-import(e.W + "/ledger.mjs").then(m => {
+WEEK=6 BRANCH='feature/anatomy-week-6-x' PR='https://github.com/...' NOTE='short note' node -e '
+const e = process.env, W = require("node:os").homedir() + "/.cache/reel-engine-dev/weekly/run";
+import(W + "/ledger.mjs").then(m => {
   const led = m.readLedger(m.LEDGER_PATH);   // throws on a corrupt file: then notify the error and stop
   led[e.WEEK] = { status: "pr", branch: e.BRANCH, pr: e.PR, date: new Date().toLocaleDateString("en-CA"), note: e.NOTE };
   m.writeLedger(m.LEDGER_PATH, led);         // atomic
