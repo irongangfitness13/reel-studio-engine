@@ -3,11 +3,12 @@
 //
 // Beyond the contract it offers two optional members main.js uses when present:
 //   compareOptions(P) -> the pattern names the Left figure may show (only the current position's patterns);
+//   compareGap(P) -> how far each figure stands from the middle side by side (default 0.55, Phase 1's);
 //   hooks.onPosition() (called by buildGui when the position changes): main.js rebuilds the Left figure list and
-//   re-frames the camera, since both depend on the position.
+//   re-lays out the pair and re-frames the camera, since all three depend on the position.
 import { V } from '../core/math.js';
 import { U_DEFAULTS, U_PRESETS, U_POSITIONS, presetsFor, applyPreset, solveUpper } from './model.js';
-import { UpperRig, renderUpperReadout, headCentre, PUSH_SHIFT } from './rig.js';
+import { UpperRig, renderUpperReadout, headCentre, PUSH_SHIFT, BAR_HALF } from './rig.js';
 
 // When a position doesn't offer a pattern: a pinned pattern becomes plain Pinned shoulder blades (offered everywhere);
 // anything else becomes the position's own story (the push-up's is the pinned blades).
@@ -26,28 +27,59 @@ export function fitPatterns(P) {
   return P;
 }
 
+// Side by side, each figure stands this far from the middle (m): the bar is 1.6 m long and the flared push-up's elbows
+// reach ~0.52 m out, so those pairs stand further apart than Phase 1's 0.55 (tested: nothing crosses the middle).
+export const COMPARE_GAP = { 'Bar hold': 0.9, 'Overhead': 0.55, 'Push-up': 0.6 };
+
 const PHASE_NAME = { 'Bar hold': 'Squat depth', 'Overhead': 'Arms: down → overhead', 'Push-up': 'Push-up: top → bottom' };
 
 // Cameras: the same names in every position, aimed at that position's figure for the current settings (the push-up
-// lies along z, shifted PUSH_SHIFT by the rig, so its targets sit low).
+// lies along z, shifted PUSH_SHIFT by the rig, so its targets sit low). The four whole-figure views frame everything
+// the rep can reach (phase 0 and phase 1: head, fingertips, elbows, the bar's ends, the feet on the floor): each backs off
+// until those points fit the 32° view with a margin, at an aspect of 1 (so a wide window has room to spare), and never
+// comes closer than the 3.1 m it used to stand.
+const FOV = 32, FIT_MARGIN = 0.12, MIN_DIST = 3.1;
+function reach(P) {
+  const pts = [];
+  for (const uPhase of [0, 1]) {
+    const US = solveUpper({ ...P, uPhase });
+    pts.push(headCentre(US.T), ...US.sides.flatMap(({ arm: a }) =>    // fingertips: ~10 cm on from the palm's centre
+      [a.hand.clone().addScaledVector(a.hand.clone().sub(a.wrist).normalize(), 0.1), a.elbow, a.shoulder]));
+    if (US.bar) for (const e of [-BAR_HALF, BAR_HALF]) pts.push(US.bar.centre.clone().addScaledVector(US.bar.axis, e));
+    const feet = US.plank ? US.plank.feet : US.lower.sides.map(f => f.toWorld([0, 0, 0.05]));
+    pts.push(...feet.map(f => V(f.x, 0, f.z)));
+  }
+  if (P.uPosition === 'Push-up') pts.forEach(q => { q.z += PUSH_SHIFT; });
+  return pts;
+}
+// How far back along `dir` (unit, target -> camera) the camera must stand to see every point.
+export function fitDistance(pts, target, dir) {
+  const right = V(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(right), t = Math.tan(FOV / 2 * Math.PI / 180);
+  let need = MIN_DIST;
+  for (const q of pts) {
+    const d = q.clone().sub(target), depth = d.dot(dir);
+    const half = Math.max(Math.abs(d.dot(right)), Math.abs(d.dot(up))) + FIT_MARGIN;
+    need = Math.max(need, half / t + depth);
+  }
+  return need;
+}
 function cams(P) {
   const US = solveUpper(P), T = US.T, a = US.sides[0].arm;
-  const shift = V(0, 0, US.position === 'Push-up' ? PUSH_SHIFT : 0);
-  const head = headCentre(T), pts = [head, ...US.sides.map(s => s.arm.hand), ...US.sides.map(s => s.arm.elbow)];
-  const feet = US.plank ? US.plank.feet : US.lower.sides.map(f => f.toWorld([0, 0, 0.05]));
-  pts.push(...feet.map(f => V(f.x, 0, f.z)));
+  const push = US.position === 'Push-up';
+  const shift = V(0, 0, push ? PUSH_SHIFT : 0);
+  const pts = reach(P);
   const lo = pts.reduce((m, q) => m.min(q), pts[0].clone()), hi = pts.reduce((m, q) => m.max(q), pts[0].clone());
-  const mid = lo.clone().add(hi).multiplyScalar(0.5).setX(0).add(shift);
+  const mid = lo.clone().add(hi).multiplyScalar(0.5).setX(0);
   const back = V(0, 0, -1).applyQuaternion(T.q), up = V(0, 1, 0).applyQuaternion(T.q);
   const blades = T.origin.clone().addScaledVector(up, 0.06).add(shift);
   const elbow = a.elbow.clone().add(shift);
   const at = (tgt, off) => [tgt.clone().add(off), tgt.clone()];
-  const low = US.position === 'Push-up';
+  const whole = off => { const dir = off.clone().normalize(); return at(mid, dir.multiplyScalar(fitDistance(pts, mid, dir))); };
   return {
-    'Front': at(mid, V(0, low ? 0.6 : 0.15, 3.1)), 'Side': at(mid, V(3.1, low ? 0.6 : 0.15, 0.1)),
-    '45°': at(mid, V(2.2, low ? 0.9 : 0.35, 2.2)), 'Back': at(mid, V(0, low ? 0.6 : 0.25, -3.1)),
+    'Front': whole(V(0, push ? 0.6 : 0.15, 3.1)), 'Side': whole(V(3.1, push ? 0.6 : 0.15, 0.1)),
+    '45°': whole(V(2.2, push ? 0.9 : 0.35, 2.2)), 'Back': whole(V(0, push ? 0.6 : 0.25, -3.1)),
     'Shoulder blades (behind)': at(blades, back.multiplyScalar(1.05).addScaledVector(up, 0.25)),
-    'Elbow close-up': at(elbow, low ? V(0.6, 0.35, 0.55) : V(0.55, 0.05, 0.7)),
+    'Elbow close-up': at(elbow, push ? V(0.6, 0.35, 0.55) : V(0.55, 0.05, 0.7)),
   };
 }
 
@@ -105,6 +137,7 @@ export const upper = {
   // The left figure: the compared pattern's sliders on the same position, phase, grip and bar.
   paramsFor: (P, which) => which === 'A' ? applyPreset(P, P.uCompareTo) : P,
   compareOptions: P => presetsFor(P.uPosition),
+  compareGap: P => COMPARE_GAP[P.uPosition] ?? 0.55,
   buildGui,
   renderReadout: renderUpperReadout,
   exportName: (P, W, H) => `anatomy_${slug(P.uPosition)}_${slug(P.uPreset)}_${W}x${H}.zip`,

@@ -7,7 +7,7 @@
   Settings (U_DEFAULTS): uPosition, uPhase (0..1 through the rep), uPreset / uCompareTo (pattern names), and the
   sliders the patterns set: uER (gleno-humeral external rotation available, clinical and plane-referenced like
   skeleton.js, 0..110), uBlade (shoulder blade freedom, 0 pinned back and down .. 1 free), uLat (lat / pec minor
-  stiffness, 0..1), uFlare (push-up elbow flare, 15..90). Position-specific: uGrip (hand distance from the midline,
+  stiffness, 0..1), uFlare (push-up elbow flare, 15..90; the GUI slider is 15..80). Position-specific: uGrip (hand distance from the midline,
   .25-.60 m) and uBar ('High bar' | 'Low bar') for the bar hold.
 
   solveUpper(p) -> US = { position, phase, T, sides: [{ side, scap, clav, blade, arm, hold?, headDrift?, wingLift?,
@@ -84,10 +84,10 @@
     Phase 1 rig: straight, hip -> ankle L1 + L2, the ball of each foot on the floor (plank.feet). Face down, head
     toward +z, left still +x. The plank turns about the ankle line: at the top its angle puts the shoulders straight-
     arm high over wrists that sit HAND_BACK behind them (the palm centre under the shoulder); the wrists then stay put
-    and the rib cage comes down linearly with phase to CHEST_LOW. plank = { floorY, angle (deg above the floor), dir
+    and the rib cage comes down with phase (eased in and out) to CHEST_LOW. plank = { floorY, angle (deg above the floor), dir
     (unit, ankles -> shoulders), ankles, feet: [L, R] (on the floor), pelvis, pelvisQ, hips: [L, R], shoulders, hands:
     [L, R] (palm centres projected to the floor) }; chestClearance = the rib cage's lowest point above the floor.
-    Arm: ik2 shoulder -> wrist with the elbow pushed toward a floor-plane direction uFlare deg out from the trunk's
+    Arm: shoulder -> wrist by the law of cosines (no slack), the elbow pushed toward a floor-plane direction uFlare deg out from the trunk's
     line toward the feet (seen from above Ideal's 45 reads 45 at the bottom; with the hands under the shoulders the
     visible flare tops out near 60), the gleno-humeral angles read back by armToTarget. The hand is planted (palm down,
     fingers forward); wristExt is the forearm-hand bend (~90 at the top, not clamped at 80) and pronation the forearm
@@ -96,7 +96,7 @@
     asks. The readout's erNeed is a fixed honest PUSH_ER_NEED (15: the humerus stays near neutral), erDeficit =
     max(0, 15 - uER), and only that deficit touches the loads. angles.flare is the flare seen from above (the upper
     arm's angle out from the trunk's line toward the feet; small and meaningless with the arms straight). elbowFlex
-    reads 0 when the arm is within LOCKED (0.5 mm) of full reach (ik2 itself stops 0.1 mm short).
+    reads 0 at the top: the elbow comes from the law of cosines with no slack, so the bend grows from 0 continuously.
     Blade: protracts +15 at the top, retracts -15 at the bottom, posterior (+5) -> anterior (-15) tilt, upward rotation
     from the arm (2:1). Pinning (k = 1 - uBlade) caps protraction at 15 - 30k all the way (k = 1: -15; so the top is
     the big fault), scales the tilt range by (1 - k), depresses (-6k) and keeps the upward rotation low (x (1 - .8k)).
@@ -109,8 +109,8 @@
     a little with depth.
 */
 import * as THREE from 'three';
-import { V, clamp, DEG, ik2 } from '../core/math.js';
-import { UA, thorax, scapula, clavicle, arm, armToTarget, humerusAxis } from './skeleton.js';
+import { V, clamp, DEG, orth } from '../core/math.js';
+import { UA, thorax, scapula, clavicle, arm, armToTarget, armAngles, humerusAxis } from './skeleton.js';
 import { solve as solveLower, DEFAULTS as LOWER_DEFAULTS, PRESETS as LOWER_PRESETS, L1, L2, HIP_HALF }
   from '../lower/model.js';
 
@@ -151,8 +151,9 @@ const X = V(1, 0, 0), Y = V(0, 1, 0);
 const toThorax = (T, l) => l.clone().applyQuaternion(T.q).add(T.origin);       // rib-cage local point -> world
 const dirThorax = (T, l) => l.clone().applyQuaternion(T.q).normalize();          // rib-cage local direction -> world
 // Thoraco-humeral elevation: the humerus' angle from the trunk's down direction.
-const trunkElevation = (T, humerusQ) =>
-  Math.acos(clamp(humerusAxis(humerusQ).dot(Y.clone().applyQuaternion(T.q).negate()), -1, 1)) / DEG;
+const trunkElevation = (T, humerusQ) => elevationOf(T, humerusAxis(humerusQ));
+// The angle of a direction from the trunk's down direction.
+const elevationOf = (T, dir) => Math.acos(clamp(dir.clone().normalize().dot(Y.clone().applyQuaternion(T.q).negate()), -1, 1)) / DEG;
 
 // Pronation that turns the palm toward `facing` (world direction) for a given arm pose: 5-deg scan, then refine.
 function palmToward(glenoid, scapQ, side, a, facing) {
@@ -353,10 +354,14 @@ function solveBarHold(p) {
 }
 
 // ---------- overhead reach -----------------------------------------------------------------------------------------
-const SHORT_MAX = 10;                                          // deg of shortfall shown as the arms stopping short
+export const SHORT_MAX = 10;                                        // deg of shortfall shown as the arms stopping short
 const THORACIC_MAX = 20, LUMBAR_MAX = 30;                      // deg: the spine makes up the rest, to these caps
 const LAT_ARCH = 10;                                           // deg lumbar extension at uLat 1, arms fully up
-const OVERHEAD_POLE = V(0, 0, -1);                             // rib-cage local: a straight arm's elbow points back
+// A straight arm's elbow (olecranon) points back when the arm hangs and turns with the arm as it rises in the sagittal
+// plane (down at 90, forward overhead): always square to the arm. A fixed backward pole would be parallel to the arm
+// as it passes horizontal, and the near-straight elbow would flip between two solutions (the overhead rep jittered
+// around phase .5).
+const overheadPole = elev => V(0, -Math.sin(elev * DEG), -Math.cos(elev * DEG));   // rib-cage local
 
 // Share the required elevation R between the blade (upward rotation, up to B) and the shoulder joint (up to G):
 // 2:1 (gleno-humeral : blade) while both have room, then whichever still has room takes the rest.
@@ -384,7 +389,7 @@ function overheadSide(T, side, blade, elev, er) {
   // straightened humerus lands on `aim` (at phase 0 too: a retracted or tipped blade still lets the arm hang plumb).
   let a, toward = aim.clone();
   for (let i = 0; i < 4; i++) {
-    const r = armToTarget(sc.glenoid, sc.q, side, shoulder.clone().addScaledVector(toward, reachLen), dirThorax(T, OVERHEAD_POLE));
+    const r = armToTarget(sc.glenoid, sc.q, side, shoulder.clone().addScaledVector(toward, reachLen), dirThorax(T, overheadPole(elev)));
     a = { elevation: r.elevation, plane: r.plane };
     const got = humerusAxis(arm(sc.glenoid, sc.q, side, a).humerusQ);
     toward.add(aim.clone().sub(got)).normalize();
@@ -459,12 +464,13 @@ const CHEST_LOW = 0.05;                                         // bottom: the r
 const WING_LIFT = 0.02;                                         // m: the inner border's lift at winging 1
 const DRIFT_MAX = 0.008;                                        // m: humeral head forward drift, fully pinned, at the bottom
 const PUSH_ER_NEED = 15;                                        // deg ER a push-up asks (the humerus stays near neutral)
-const LOCKED = 5e-4;                                            // m: an arm this close to full reach reads as straight
+const PASS_TOL = 1e-7, MAX_PASSES = 40;                         // deg: fixed-point passes stop when the arm angle moves less
+const STRAIGHT_TOL = 1e-6;                                      // m: an arm this close to full reach reads exactly straight
 
 // Blade: protracts at the top (+15) and retracts at the bottom (-15); pinning caps protraction at 15 - 30k all the
 // way (-15 fully pinned, no cap when free) and scales the posterior (top) -> anterior (bottom) tilt range by (1 - k);
 // upward rotation follows the arm (2:1).
-const pushBlade = (k, phase, thElev) => ({
+const pushBlade = (k, phase, thElev) => ({   // thElev: the arm line's elevation from the trunk
   protraction: Math.min(15 - 30 * phase, 15 - 30 * k),
   elevation: -6 * k,
   upRot: (Math.max(0, thElev) / 3) * (1 - 0.8 * k),
@@ -515,30 +521,27 @@ const PLANTED = (() => {
 const plantedQ = side => (side < 0 ? new THREE.Quaternion(PLANTED.x, -PLANTED.y, -PLANTED.z, PLANTED.w) : PLANTED.clone());
 
 // One arm of the push-up: the wrist on `wrist` (fixed on the floor), the elbow pushed out `flare` deg from the
-// trunk's line toward the feet (a floor-plane direction; ik2's pole), the humeral head `drift` m forward on the
-// glenoid. ik2 places the elbow and armToTarget reads the gleno-humeral angles from that (forearm line extended to a
-// straight-wrist grip). The hand is planted (palm flat, fingers forward) whatever the forearm does: wristExt is the
-// bend between the forearm and the hand (it can pass skeleton.arm's 80: a push-up wrist bends ~90), pronation the
-// forearm turn that the planted hand implies (not clamped: past 90 the humerus would have to turn in to help).
+// trunk's line toward the feet (a floor-plane direction, the pole), the humeral head `drift` m forward on the glenoid.
+// The elbow comes from the law of cosines with no slack, so a wrist at full reach gives a straight elbow and the bend
+// grows from 0 continuously as the shoulder comes down (ik2 stops 0.1 mm short, which made the top read bent and pop
+// into a lock-out branch); armAngles reads the gleno-humeral angles from the bones. The hand is planted (palm flat,
+// fingers forward) whatever the forearm does: wristExt is the bend between the forearm and the hand (it can pass
+// skeleton.arm's 80: a push-up wrist bends ~90), pronation the forearm turn that the planted hand implies (not
+// clamped: past 90 the humerus would have to turn in to help).
 function pushArm(T, side, blade, wrist, flare, drift) {
   const sc = scapula(T, side, blade);
   const glen = sc.glenoid.clone().addScaledVector(dirThorax(T, V(0, 0, 1)), drift);
   const pole = V(side * Math.sin(flare * DEG), 0, -Math.cos(flare * DEG));
   const shoulder = arm(glen, sc.q, side).shoulder;
-  const { mid: elbow } = ik2(shoulder, wrist, pole, UA.upperArm, UA.forearm);
-  const grip = elbow.clone().add(wrist.clone().sub(elbow).setLength(UA.forearm + UA.grip));
-  const need = armToTarget(glen, sc.q, side, grip, pole);
-  const a = { elevation: need.elevation, plane: need.plane, er: need.er, elbowFlex: need.elbowFlex, wristExt: 0, pronation: 0 };
-  if (UA.upperArm + UA.forearm - shoulder.distanceTo(wrist) < LOCKED) {
-    // Locked out: straighten the elbow and re-aim (as the overhead does) so the straight arm points at the wrist.
-    const aim = wrist.clone().sub(shoulder).normalize(), toward = aim.clone(), reach = UA.upperArm + UA.forearm + UA.grip;
-    a.elbowFlex = 0;
-    for (let i = 0; i < 4; i++) {
-      const r = armToTarget(glen, sc.q, side, shoulder.clone().addScaledVector(toward, reach), pole);
-      Object.assign(a, { elevation: r.elevation, plane: r.plane, er: r.er });
-      toward.add(aim.clone().sub(humerusAxis(arm(glen, sc.q, side, a).humerusQ))).normalize();
-    }
-  }
+  const la = UA.upperArm, lb = UA.forearm, span = wrist.clone().sub(shoulder);
+  const axis = span.clone().normalize(), d = Math.min(span.length(), la + lb);
+  const x = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(0, la * la - x * x));
+  const out = orth(pole, axis);
+  const hum = axis.clone().multiplyScalar(x).addScaledVector(out, h).normalize();
+  const fore = axis.clone().multiplyScalar(d).sub(hum.clone().multiplyScalar(la)).normalize();
+  const flex = la + lb - span.length() < STRAIGHT_TOL ? 0 : Math.acos(clamp(hum.dot(fore), -1, 1)) / DEG;
+  const front = flex > 0 ? orth(fore, hum) : out.clone().negate();
+  const a = { ...armAngles(sc.q, side, hum, front), elbowFlex: flex, wristExt: 0, pronation: 0 };
   const bones = arm(glen, sc.q, side, a);
   const handQ = plantedQ(side), down = q => V(0, -1, 0).applyQuaternion(q);
   const wristExt = Math.acos(clamp(down(bones.forearmQ).dot(down(handQ)), -1, 1)) / DEG;
@@ -548,22 +551,25 @@ function pushArm(T, side, blade, wrist, flare, drift) {
   a.wristExt = wristExt;
   a.pronation = -side * Math.atan2(t0.clone().cross(t1).dot(up), t0.dot(t1)) / DEG;
   const hand = bones.wrist.clone().addScaledVector(down(handQ), UA.grip);
-  return { side, scap: sc, clav: clavicle(T, side, sc), blade, headDrift: drift,
+  return { side, scap: sc, clav: clavicle(T, side, sc), blade, headDrift: drift, lineElevation: elevationOf(T, span),
     arm: { ...bones, hand, handQ, ...a, thElevation: trunkElevation(T, bones.humerusQ) } };
 }
 
 function solvePushUp(p) {
   const phase = clamp(p.uPhase, 0, 1), k = 1 - clamp(p.uBlade, 0, 1), uER = clamp(p.uER, 0, 110);
   const flare = clamp(p.uFlare, 15, 90);
-  const straight = UA.upperArm + UA.forearm - 1e-4;           // locked, as far as ik2 goes (it stops 0.1 mm short)
+  const straight = UA.upperArm + UA.forearm;                  // locked out at the top
 
   // The top (phase 0): arms straight, each wrist HAND_BACK behind its shoulder, so the plank's angle is the one that
   // puts the shoulders that high. The wrists then stay where they are for the whole rep.
   const shoulderY = WRIST_H + Math.sqrt(straight * straight - HAND_BACK * HAND_BACK);
-  // Fixed-point passes (blade <- arm angle). Four are plenty: over phases 0-1, uBlade 0-1 and uFlare 15-90 the last
-  // pass moves the arm angle < 0.01 deg here and < 0.003 deg in the loop below (measured).
+  // Fixed-point passes (blade <- arm angle), run until the arm angle settles (PASS_TOL): the top and the first frames
+  // of the rep must agree to well under a micron at the shoulder, or the locked elbow reads a degree or two bent. The
+  // blade's rhythm follows the arm's line (shoulder -> wrist), not the humerus: near lock-out the humerus swings with
+  // the square root of the elbow's give, which made the passes settle on a slightly bent top as well as the straight one.
   let thElev = 70, top;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0, last = Infinity; i < MAX_PASSES && Math.abs(thElev - last) > PASS_TOL; i++) {
+    last = thElev;
     const body = plankBody(pushBlade(k, 0, thElev));
     const theta = Math.asin(clamp((shoulderY - PLANK_ANKLE.y) / body.length, -1, 1)) / DEG;
     const lay = layDown(body, theta);
@@ -572,21 +578,26 @@ function solvePushUp(p) {
       return V(sh.x, WRIST_H, sh.z - HAND_BACK);
     });
     top = { body, theta, lay, wrists };
-    thElev = pushArm(lay.T, 1, pushBlade(k, 0, thElev), wrists[0], flare, 0).arm.thElevation;
+    thElev = pushArm(lay.T, 1, pushBlade(k, 0, thElev), wrists[0], flare, 0).lineElevation;
   }
 
-  // This phase: the rib cage comes down linearly from where it is at the top to CHEST_LOW off the floor; the blade
-  // follows the arm (a few fixed-point passes, from the top's arm angle).
-  const clear = top.lay.chestLow + (CHEST_LOW - top.lay.chestLow) * phase;
-  const drift = DRIFT_MAX * k * phase;
+  // This phase: the rib cage comes down from where it is at the top to CHEST_LOW off the floor. The descent, the
+  // blade's travel and the head's drift all follow the eased phase e (smoothstep): near lock-out the elbow bend grows
+  // with the square root of the shortening, so anything linear in the phase at the top would pop the elbow a few
+  // degrees in the first frame (and a blade retracting faster than the chest drops would pull the arm past straight).
+  // The blade follows the arm (fixed-point passes, from the top's arm angle).
+  const e = phase * phase * (3 - 2 * phase);
+  const clear = top.lay.chestLow + (CHEST_LOW - top.lay.chestLow) * e;
+  const drift = DRIFT_MAX * k * e;
   let lay, theta, sides, blade;
-  for (let i = 0; i < 4; i++) {
-    blade = pushBlade(k, phase, thElev);
+  for (let i = 0, last = Infinity; i < MAX_PASSES && Math.abs(thElev - last) > PASS_TOL; i++) {
+    last = thElev;
+    blade = pushBlade(k, e, thElev);
     const body = plankBody(blade);
     theta = phase === 0 ? top.theta : thetaForChest(body, clear);
     lay = layDown(body, theta);
     sides = [1, -1].map((side, j) => pushArm(lay.T, side, blade, top.wrists[j], flare, drift));
-    thElev = sides[0].arm.thElevation;
+    thElev = sides[0].lineElevation;
   }
   const L = sides[0], T = lay.T;
   const winging = k * (1 - phase);

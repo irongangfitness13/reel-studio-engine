@@ -23,10 +23,12 @@ let [rigA, rigB] = rigsFor(region);
 
 // ---------- update / camera / animation ---------------------------------------------------------------
 let dirty = true;
+// Side by side, each figure stands compareGap from the middle (an optional Region member; Phase 1's 0.55 otherwise).
+const compareGap = () => region.compareGap ? region.compareGap(P) : .55;
 function layout() {
-  const cmp = P.compare;
-  rigB.root.position.x = cmp ? .55 : 0;
-  rigA.root.position.x = -.55; rigA.root.visible = cmp;
+  const cmp = P.compare, gap = compareGap();
+  rigB.root.position.x = cmp ? gap : 0;
+  rigA.root.position.x = -gap; rigA.root.visible = cmp;
   document.getElementById('compareLabels').style.display = cmp ? 'block' : 'none';
 }
 function update(phaseOverride) {
@@ -41,7 +43,7 @@ function update(phaseOverride) {
 function setCam(name) {
   const [pos, tgt] = region.cams(P)[name];
   const close = pos.distanceTo(tgt) < 2;
-  const k = P.compare ? (close ? 2.1 : 1.35) : 1;
+  const k = P.compare ? (close ? 2.1 : 1.35) * (compareGap() / .55) : 1;   // a wider pair: back off in proportion
   camera.position.copy(tgt.clone().add(pos.clone().sub(tgt).multiplyScalar(k))); controls.target.copy(tgt); controls.update();
 }
 setCam(region.defaultCam);
@@ -81,7 +83,7 @@ gui.add(P, 'region', REGIONS.map(r => r.id)).name('Region').onChange(id => setRe
 // Every region builds its folders once; setRegion shows the active region's and hides the rest. The shared Camera
 // control lives in the region's `view` folder (a View folder is created for a region that has none). Each region keeps
 // its own camera choice, so a hidden region's Camera control never shows a name that is not in its list. The optional
-// members (compareOptions, afterShow, hooks.onPosition) are documented with the contract in core/state.js.
+// members (compareOptions, compareGap, afterShow, hooks.onPosition) are documented with the contract in core/state.js.
 const regionGui = new Map();
 const camState = () => regionGui.get(region).cam;
 const compareList = () => region.compareOptions ? region.compareOptions(P) : Object.keys(region.PRESETS);
@@ -89,7 +91,7 @@ for (const r of REGIONS) {
   const cam = { camera: r.defaultCam };
   const { folders, view, afterShow } = r.buildGui(gui, P, touch, {
     onPlay: v => { t0 = performance.now(); if (!v) dirty = true; },
-    onPosition: () => { leftCtl.options(compareList()); setCam(camState().camera); } });
+    onPosition: () => { leftCtl.options(compareList()); layout(); setCam(camState().camera); } });
   const vw = view || gui.addFolder('View');
   const camCtl = vw.add(cam, 'camera', Object.keys(r.cams(P))).name('Camera').onChange(v => setCam(v));
   regionGui.set(r, { folders: view ? folders : [...folders, vw], camCtl, cam, afterShow });

@@ -328,13 +328,19 @@ export function armToTarget(glenoid, scapQ, side, handTarget, elbowPole) {
   const elbowFlex = Math.acos(clamp(a.dot(f), -1, 1)) / DEG;
   // The humerus' anterior axis: the way the forearm leaves it (away from the pole when straight).
   const zh = elbowFlex > 1e-6 ? orth(f, a) : orth(elbowPole, a).negate();
+  return { shoulder, elbow, wrist, hand, elbowFlex, ...armAngles(scapQ, side, a, zh) };
+}
+
+// The gleno-humeral angles arm() needs for a humerus along `axis` (unit, shoulder -> elbow, world) whose anterior axis
+// (the way a bent forearm leaves it) is `front` (unit, square to `axis`): { elevation, plane, er }.
+export function armAngles(scapQ, side, axis, front) {
   // Into the canonical (left) glenoid frame G.
   const sInv = scapQ.clone().invert();
   const toG = v => mv(v.clone().applyQuaternion(sInv), side).applyQuaternion(QGi);
-  const aG = toG(a), zG = toG(zh);
+  const aG = toG(axis), zG = toG(front);
   const elevation = Math.acos(clamp(-aG.y, -1, 1)) / DEG;
   const geo = Math.hypot(aG.x, aG.z) > 1e-9 ? Math.atan2(aG.z, aG.x) / DEG : 0;
   const u = zG.applyQuaternion(swing(geo, elevation).invert());
   const er = wrap180(Math.atan2(u.x, u.z) / DEG - SP + erShift(geo, elevation));
-  return { shoulder, elbow, wrist, hand, elbowFlex, er, elevation, plane: geoToPlane(geo) };
+  return { elevation, plane: geoToPlane(geo), er };
 }

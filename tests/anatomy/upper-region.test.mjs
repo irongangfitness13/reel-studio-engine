@@ -7,7 +7,7 @@ register('./scene-stub-resolver.mjs', import.meta.url);
 
 const R = '../../tools/anatomy-studio/';
 const THREE = await import('three');
-const { upper, fallbackPattern, fitPatterns } = await import(R + 'upper/region.js');
+const { upper, fallbackPattern, fitPatterns, COMPARE_GAP } = await import(R + 'upper/region.js');
 const { lower } = await import(R + 'lower/region.js');
 const { UpperRig, HEAD_R, HUMERUS_R, GLOW_ON, glowSpots, tubeCurve, muscleColour, upperReadoutRows } = await import(R + 'upper/rig.js');
 const { U_DEFAULTS, U_PRESETS, U_POSITIONS, presetsFor, applyPreset, solveUpper } = await import(R + 'upper/model.js');
@@ -48,6 +48,43 @@ test('cameras: the same six names in every position, finite, defaultCam among th
   const bladesFrom = pos => { const [p, t] = upper.cams(base({ uPosition: pos })) ['Shoulder blades (behind)']; return p.clone().sub(t).normalize(); };
   assert.ok(bladesFrom('Bar hold').z < -0.5 && bladesFrom('Overhead').z < -0.5);
   assert.ok(bladesFrom('Push-up').y > 0.5);
+});
+
+test('cameras frame the whole rep: hands overhead and feet on the floor inside the view (Front, Side, 45°, Back)', () => {
+  const cam = new THREE.PerspectiveCamera(32, 1500 / 950, 0.05, 50);
+  for (const pos of U_POSITIONS) for (const pre of presetsFor(pos)) for (const ph of [0, 1]) {
+    const P = withPattern(pre, { uPosition: pos, uPhase: ph }), c = upper.cams(P);
+    const shift = pos === 'Push-up' ? -0.7 : 0, pts = [];
+    for (const uPhase of [0, 1]) {
+      const US = solveUpper({ ...P, uPhase });
+      pts.push(...US.sides.flatMap(s => [s.arm.hand, s.arm.elbow]).map(q => q.clone().setZ(q.z + shift)));
+      pts.push(...(US.plank ? US.plank.feet : US.lower.sides.map(f => f.toWorld([0, 0, 0.05]))).map(f => new THREE.Vector3(f.x, 0, f.z + shift)));
+    }
+    for (const n of ['Front', 'Side', '45°', 'Back']) {
+      cam.position.copy(c[n][0]); cam.lookAt(c[n][1]); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+      for (const q of pts) {
+        const s = q.clone().project(cam);
+        assert.ok(Math.abs(s.x) < 0.98 && Math.abs(s.y) < 0.98, `${pos} ${pre} ${ph} ${n}: ${q.toArray()} at ${s.x.toFixed(2)},${s.y.toFixed(2)}`);
+      }
+    }
+  }
+});
+
+test('side by side: each position\'s pair stands far enough apart that nothing crosses the middle; Lower keeps 0.55', () => {
+  assert.equal(lower.compareGap, undefined, 'Lower uses main.js\'s default 0.55');
+  assert.equal(upper.compareGap(base({ uPosition: 'Overhead' })), 0.55);
+  const rig2 = new UpperRig(scene);
+  for (const pos of U_POSITIONS) {
+    const gap = upper.compareGap(base({ uPosition: pos }));
+    assert.equal(gap, COMPARE_GAP[pos]);
+    const box = new THREE.Box3();
+    for (const pre of presetsFor(pos)) for (const uGrip of [0.36, 0.6]) for (const uFlare of [15, 80]) for (const ph of [0, 0.5, 1]) {
+      rig2.update(withPattern(pre, { uPosition: pos, uPhase: ph, uGrip, uFlare, ghost: true }));
+      rig2.root.updateMatrixWorld(true); box.expandByObject(rig2.root);
+    }
+    assert.ok(Math.max(-box.min.x, box.max.x) < gap - 0.025, `${pos}: half-width ${box.max.x.toFixed(3)} vs gap ${gap}`);
+  }
+  rig2.clear(); rig2.root.removeFromParent();
 });
 
 test('patterns per position: the lists, and fallbacks when a position does not offer one', () => {
@@ -205,7 +242,7 @@ test('glows: one per load and arm (lower back once); Ideal barely glows, each pa
 });
 
 test('readout rows: plain words, the rulings\' labels, reached grip and "well short"', () => {
-  const rows = (P) => Object.fromEntries(upperReadoutRows(P, solveUpper(P)));
+  const rows = (P) => Object.fromEntries(upperReadoutRows(solveUpper(P)));
   const bar = rows(withPattern('Limited shoulder ER'));
   for (const k of ['Shoulder joint ER: needed · available', 'Shoulder joint ER short by', 'Hip flexion', 'Pelvic tilt (forward)',
     'Centre of mass ahead of mid-foot', 'Knee bend', 'Ankle dorsiflexion', 'Elbow bend', 'Wrist bent back']) assert.ok(k in bar, k);

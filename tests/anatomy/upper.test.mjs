@@ -374,3 +374,39 @@ test('push-up ER need is a small honest number, the same all rep; only a real sh
     assert.ok(Z.loads.frontShoulder > I.loads.frontShoulder && Z.loads.frontShoulder - I.loads.frontShoulder < 0.05);
   }
 });
+
+// Playback samples the phase finely: no branch flips, no first-frame pop (fix round 1: the overhead flickered near
+// phase .51, the push-up's elbow jumped ~9° on its first frame). 400 steps per rep, both arms, every pattern.
+function repSteps(pos, pre) {
+  const worst = { gh: 0, th: 0, flex: 0, hand: 0, elbow: 0 };
+  let prev = null;
+  for (let i = 0; i <= 400; i++) {
+    const US = solveUpper({ ...applyPreset(U_DEFAULTS, pre), uPosition: pos, uPhase: i / 400 });
+    const arms = US.sides.map(s => s.arm);
+    if (prev) arms.forEach((a, j) => {
+      const b = prev[j];
+      worst.gh = Math.max(worst.gh, Math.abs(a.elevation - b.elevation));
+      worst.th = Math.max(worst.th, Math.abs(a.thElevation - b.thElevation));
+      worst.flex = Math.max(worst.flex, Math.abs(a.elbowFlex - b.elbowFlex));
+      worst.hand = Math.max(worst.hand, a.hand.distanceTo(b.hand));
+      worst.elbow = Math.max(worst.elbow, a.elbow.distanceTo(b.elbow));
+    });
+    prev = arms;
+  }
+  return worst;
+}
+for (const pos of ['Overhead', 'Push-up']) test(`${pos}: smooth over the rep (every pattern, 400 steps)`, () => {
+  for (const pre of presetsFor(pos)) {
+    const w = repSteps(pos, pre), tag = `${pos} ${pre} ${JSON.stringify(w)}`;
+    assert.ok(w.gh < 1.2 && w.th < 1.2, `${tag}: elevation steps under 1.2°`);
+    assert.ok(w.flex < 1.2, `${tag}: elbow bend steps under 1.2°`);
+    assert.ok(w.hand < 0.015 && w.elbow < 0.015, `${tag}: hand and elbow move under 1.5 cm a step`);
+  }
+});
+test('push-up: the elbow is straight at the top and bends from there', () => {
+  for (const pre of presetsFor('Push-up')) {
+    const flex = ph => solveUpper({ ...applyPreset(U_DEFAULTS, pre), uPosition: 'Push-up', uPhase: ph }).sides[0].arm.elbowFlex;
+    assert.equal(flex(0), 0, pre);
+    for (const ph of [1e-6, 1e-3, 0.0025]) assert.ok(flex(ph) < 1, `${pre} phase ${ph}: ${flex(ph)}°`);
+  }
+});

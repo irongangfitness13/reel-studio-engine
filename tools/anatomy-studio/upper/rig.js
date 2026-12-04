@@ -2,9 +2,11 @@
 // floor contacts, muscles, joint-stress glows) and the side panel. Drawing only: every position comes from
 // upper/model.js (solveUpper) and every muscle line from upper/muscles.js; nothing here changes a number.
 /*
-  UpperRig(scene): `root` holds everything (main.js moves and hides it). Each update rebuilds `dyn` (as Phase 1's rig)
-  and, for the bar hold and the overhead reach, re-poses a Phase 1 LowerRig (legs and pelvis, `noContext: true` so its
-  context spine / rib cage / head are not drawn under ours) from US.lowerParams, the settings the model solved it with.
+  UpperRig(scene): `root` holds everything (main.js moves and hides it). Each update re-places the meshes kept in `dyn`
+  (pooled: geometry is rebuilt only when a shape changes; what rides rigidly on the rib cage is one group moved to T;
+  muscle tubes are swept into their own buffers), so a frame costs a few ms. For the bar hold and the overhead reach it
+  re-poses a Phase 1 LowerRig (legs and pelvis, `noContext: true` so its context spine / rib cage / head are not drawn
+  under ours) from US.lowerParams, the settings the model solved it with, only when those change.
   The push-up draws its own straight legs and pelvis from US.plank, and is shifted PUSH_SHIFT along z so the plank sits
   over the middle of the floor disc (cameras add the same shift).
 
@@ -25,12 +27,13 @@ import { MAT, capsule, sphere } from '../core/scene.js';
 import { LowerRig } from '../lower/rig.js';
 import { L1, HIP_HALF } from '../lower/model.js';
 import { UA, spineAt } from './skeleton.js';
-import { solveUpper } from './model.js';
+import { solveUpper, SHORT_MAX } from './model.js';
 import { upperMuscleState, U_REST } from './muscles.js';
 
 export const PUSH_SHIFT = -0.7;            // m along z: the push-up plank, centred over the floor disc
 export const HEAD_R = 0.023;               // drawn humeral head (the glenoid face is 2.5 cm from its centre)
 export const HUMERUS_R = 0.011;            // drawn humeral shaft
+export const BAR_HALF = 0.8;               // m: the bar's half-length (sleeves to the ends)
 const RIB_DRAW = 0.985;                    // the drawn rib cage sits this fraction of the model's surface
 const [RA, RB, RC] = UA.rib;
 const UP = V(0, 1, 0);
@@ -43,205 +46,269 @@ const MATS = {
   bar: new THREE.MeshStandardMaterial({ color: 0x9a9ca3, roughness: .35, metalness: .8 }),
   contact: new THREE.MeshBasicMaterial({ color: 0xd4b896, transparent: true, opacity: .35, depthWrite: false }),
 };
-const glowMat = v => new THREE.MeshBasicMaterial({ color: 0xA82323, transparent: true, depthWrite: false,
-  opacity: clamp(0.2 + 0.65 * (v - GLOW_ON) / 0.5, 0.2, 0.85) });
 export const GLOW_ON = 0.25;               // a load above this glows (Ideal tops out at .35, so Ideal glows faintly at most)
 
-// Rib-cage local -> world, and the cage's own axes in world.
-const tW = (T, x, y, z) => V(x, y, z).applyQuaternion(T.q).add(T.origin);
+// The rib cage's own axes in world.
 const tDir = (T, x, y, z) => V(x, y, z).applyQuaternion(T.q).normalize();
 // Head centre: on the rib cage's frame, above C7 and a little forward.
 export const headCentre = T => spineAt(T, 0.30).add(tDir(T, 0, 1, 0).multiplyScalar(0.13)).add(tDir(T, 0, 0, 1).multiplyScalar(0.035));
+
+// Meshes kept from frame to frame: each draw call takes the next slot and re-places its mesh, rebuilding the slot's
+// geometry only when its shape key changes (a bone's radius and length, a tube's sample count). Slots left over at the
+// end of a frame are taken out of the scene graph, not hidden: export framing (Box3.expandByObject) measures hidden
+// meshes too. With ownMat, every slot keeps its own material (muscle colours, glow opacities change per frame).
+class Pool {
+  constructor(group, ownMat) { this.group = group; this.ownMat = ownMat; this.items = []; this.n = 0; }
+  begin() { this.n = 0; }
+  mesh(key, makeGeometry, mat) {
+    let it = this.items[this.n++];
+    if (!it) {
+      it = { key: null, mesh: new THREE.Mesh(undefined, this.ownMat ? this.ownMat() : mat) };
+      this.items.push(it);
+    }
+    const m = it.mesh;
+    if (it.key !== key) { m.geometry.dispose(); m.geometry = makeGeometry(); it.key = key; }
+    if (!this.ownMat) m.material = mat;
+    m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1);
+    if (m.parent !== this.group) this.group.add(m);
+    return m;
+  }
+  end() { for (let i = this.n; i < this.items.length; i++) this.items[i].mesh.removeFromParent(); }
+  dispose() {
+    for (const { mesh } of this.items) { mesh.removeFromParent(); mesh.geometry.dispose(); if (this.ownMat) mesh.material.dispose(); }
+    this.items = []; this.n = 0;
+  }
+}
 
 export class UpperRig {
   constructor(scene) {
     this.root = new THREE.Group(); scene.add(this.root);
     this.dyn = new THREE.Group(); this.root.add(this.dyn);
+    this.trunk = trunkGroup();                 // rigid on the rib cage's frame: built once, moved to T each frame
+    this.bones = new Pool(this.dyn);
+    this.tubes = new Pool(this.dyn, () => new THREE.MeshStandardMaterial({ roughness: .55, transparent: true }));
+    this.glows = new Pool(this.dyn, () => new THREE.MeshBasicMaterial({ color: 0xA82323, transparent: true, depthWrite: false }));
     this.legs = new LowerRig(this.root);       // Phase 1's legs and pelvis (bar hold, overhead), under our root
     this.legs.root.visible = false;
+    this.legsKey = null;
   }
   clear() {
-    this.dyn.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-    this.root.remove(this.dyn); this.dyn = new THREE.Group(); this.root.add(this.dyn);
+    for (const pool of [this.bones, this.tubes, this.glows]) pool.dispose();
+    this.trunk.removeFromParent();
+  }
+  cap(r, a, b, mat) {
+    const len = Math.max(1e-4, a.distanceTo(b)), L = Math.round(len * 1e4) / 1e4;   // 0.1 mm steps: rigid bones keep one shape
+    const m = this.bones.mesh(`c${r}|${L}`, () => new THREE.CapsuleGeometry(r, L, 6, 12), mat);
+    m.position.copy(a).add(b).multiplyScalar(.5);
+    m.quaternion.setFromUnitVectors(UP, b.clone().sub(a).divideScalar(len));
+    return m;
+  }
+  sph(r, p, mat, sc) {
+    const m = this.bones.mesh(`s${r}`, () => new THREE.SphereGeometry(r, 20, 14), mat);
+    m.position.copy(p); if (sc) m.scale.copy(sc);
+    return m;
   }
   update(p) {
-    this.clear();
     const US = this.US = solveUpper(p);
-    const G = this.dyn, add = o => (G.add(o), o);
     const push = US.position === 'Push-up';
-    G.position.z = push ? PUSH_SHIFT : 0;
-    // ---- legs and pelvis
+    this.dyn.position.z = push ? PUSH_SHIFT : 0;
+    for (const pool of [this.bones, this.tubes, this.glows]) pool.begin();
+    // ---- legs and pelvis (re-posed only when what they are drawn from changes: the overhead's legs stand still)
     if (US.lowerParams) {
       this.legs.root.visible = true;
-      this.legs.update({ ...US.lowerParams, noContext: true, bones: p.bones, muscles: p.muscles, ghost: p.ghost,
-        colorBy: p.colorBy, pressure: false, force: false, loads: false, toeLine: false, cutaway: false });
+      const lp = { ...US.lowerParams, noContext: true, bones: p.bones, muscles: p.muscles, ghost: p.ghost,
+        colorBy: p.colorBy, pressure: false, force: false, loads: false, toeLine: false, cutaway: false };
+      const key = JSON.stringify(lp);
+      if (key !== this.legsKey) { this.legs.update(lp); this.legsKey = key; }
     } else {
-      this.legs.clear(); this.legs.root.visible = false;     // cleared too: export framing measures hidden meshes
-      this.plankLegs(add, US, p);
+      this.legs.clear(); this.legs.root.visible = false; this.legsKey = null;   // cleared too: export framing measures hidden meshes
+      this.plankLegs(US, p);
     }
     const { T } = US;
-    // ---- trunk: rib cage, sternum, spine, neck and head
+    // ---- trunk: rib cage, sternum, thoracic spine, neck and head ride on T; the lumbar spine is drawn per frame
     if (p.bones) {
-      const cage = sphere(1, T.origin, MATS.rib, V(RA, RB, RC).multiplyScalar(RIB_DRAW)); cage.quaternion.copy(T.q); add(cage);
-      for (let i = 0; i < 10; i++) add(ribHoop(T, -0.15 + i * 0.03));
-      add(capsule(0.011, tW(T, 0, 0.135, frontZ(0, 0.135)), tW(T, 0, -0.07, frontZ(0, -0.07)), MAT.bone));   // sternum
+      this.trunk.position.copy(T.origin); this.trunk.quaternion.copy(T.q);
+      if (this.trunk.parent !== this.dyn) this.dyn.add(this.trunk);
       const { lumbarBase, t12 } = US.trunk;
-      for (let i = 0; i < 5; i++) add(vertebra(lumbarBase.clone().lerp(t12, (i + 0.5) / 5), US.trunk.dir, 0.019));
-      for (let i = 0; i < 12; i++) add(vertebra(spineAt(T, 0.012 + i * 0.024), tDir(T, 0, 1, 0), 0.016));
-      const neck = spineAt(T, 0.30), up = tDir(T, 0, 1, 0);
-      for (let i = 0; i < 5; i++) add(vertebra(neck.clone().addScaledVector(up, 0.018 * i), up, 0.012));
-      const head = sphere(1, headCentre(T), MATS.head, V(0.075, 0.095, 0.09)); head.quaternion.copy(T.q); add(head);
-    }
+      for (let i = 0; i < 5; i++) this.vertebra(lumbarBase.clone().lerp(t12, (i + 0.5) / 5), US.trunk.dir, 0.019);
+    } else this.trunk.removeFromParent();
     // ---- shoulder girdles and arms
-    for (const s of US.sides) this.side(add, US, s, p);
+    for (const s of US.sides) this.side(US, s, p);
     // ---- the bar (bar hold) or the floor contacts (push-up)
-    if (US.bar) add(barMesh(US.bar));
+    if (US.bar) this.barMesh(US.bar);
     if (push) {
-      for (const h of US.plank.hands) add(contact(h, 0.055));
-      for (const f of US.plank.feet) add(contact(f, 0.035));
+      for (const h of US.plank.hands) this.contact(h, 0.055);
+      for (const f of US.plank.feet) this.contact(f, 0.035);
     }
     // ---- muscles
     this.ms = upperMuscleState(p, US);
-    if (p.muscles) for (const st of this.ms) add(muscleTube(st, US.sides.find(s => s.side === st.side).arm.shoulder, p));
+    if (p.muscles) for (const st of this.ms) this.muscleTube(st, US.sides.find(s => s.side === st.side).arm.shoulder, p);
     // ---- joint-stress glows (Phase 1 halo style)
-    if (p.loads) for (const g of glowSpots(US)) if (g.v > GLOW_ON) add(sphere(g.r, g.at, glowMat(g.v)));
+    if (p.loads) for (const g of glowSpots(US)) if (g.v > GLOW_ON) {
+      const m = this.glows.mesh(`s${g.r}`, () => new THREE.SphereGeometry(g.r, 20, 14));
+      m.position.copy(g.at); m.material.opacity = clamp(0.2 + 0.65 * (g.v - GLOW_ON) / 0.5, 0.2, 0.85);
+    }
+    for (const pool of [this.bones, this.tubes, this.glows]) pool.end();
     return US;
   }
-  side(add, US, s, p) {
-    const { T } = US, a = s.arm, sc = s.scap, side = s.side;
+  side(US, s, p) {
+    const a = s.arm, sc = s.scap, side = s.side;
     if (p.bones) {
-      add(capsule(0.008, s.clav.sc, s.clav.ac, MAT.bone));                                   // clavicle
-      add(bladeMesh(s));
+      this.cap(0.008, s.clav.sc, s.clav.ac, MAT.bone);                                       // clavicle
+      this.bladeMesh(s);
       const lift = bladeLift(s);
-      add(capsule(0.0065, lift(sc.medialTop), sc.acromion, MAT.bone));                       // spine of the scapula
-      add(capsule(0.0055, sc.glenoid.clone().lerp(sc.superiorAngle, 0.12), sc.coracoid, MAT.bone));   // coracoid
-      const glen = sphere(1, sc.glenoid, MAT.bone, V(0.006, 0.019, 0.014)); glen.quaternion.copy(sc.q); add(glen);
+      this.cap(0.0065, lift(sc.medialTop), sc.acromion, MAT.bone);                           // spine of the scapula
+      this.cap(0.0055, sc.glenoid.clone().lerp(sc.superiorAngle, 0.12), sc.coracoid, MAT.bone);   // coracoid
+      this.sph(1, sc.glenoid, MAT.bone, V(0.006, 0.019, 0.014)).quaternion.copy(sc.q);
       // humerus
       const H = (x, y, z) => V(x * side, y, z).applyQuaternion(a.humerusQ).add(a.shoulder);
-      add(sphere(HEAD_R, a.shoulder, MAT.bone));
-      add(capsule(HUMERUS_R, H(0, -0.03, 0), H(0, -(UA.upperArm - 0.03), 0), MAT.bone));
-      add(sphere(0.013, H(0.022, -(UA.upperArm - 0.008), 0), MAT.bone));                     // lateral epicondyle
-      add(sphere(0.013, H(-0.03, -(UA.upperArm - 0.008), 0.002), MAT.bone));                 // medial epicondyle
+      this.sph(HEAD_R, a.shoulder, MAT.bone);
+      this.cap(HUMERUS_R, H(0, -0.03, 0), H(0, -(UA.upperArm - 0.03), 0), MAT.bone);
+      this.sph(0.013, H(0.022, -(UA.upperArm - 0.008), 0), MAT.bone);                       // lateral epicondyle
+      this.sph(0.013, H(-0.03, -(UA.upperArm - 0.008), 0.002), MAT.bone);                   // medial epicondyle
       // forearm: the radius runs from the outer elbow to the thumb side of the wrist, so pronation crosses it over
       const F = (x, y, z) => V(x * side, y, z).applyQuaternion(a.forearmQ).add(a.elbow);
       const axis = a.wrist.clone().sub(a.elbow).normalize();
       const thumb = V(0, 0, 1).applyQuaternion(a.handQ); thumb.addScaledVector(axis, -thumb.dot(axis)).normalize();
-      add(capsule(0.0085, F(-0.01, 0.012, -0.012), a.wrist.clone().addScaledVector(thumb, -0.012), MAT.bone));   // ulna
-      add(capsule(0.009, F(0.016, -0.012, 0.004), a.wrist.clone().addScaledVector(thumb, 0.013), MAT.bone));     // radius
-      handMeshes(add, a, side, US.position === 'Bar hold');
+      this.cap(0.0085, F(-0.01, 0.012, -0.012), a.wrist.clone().addScaledVector(thumb, -0.012), MAT.bone);   // ulna
+      this.cap(0.009, F(0.016, -0.012, 0.004), a.wrist.clone().addScaledVector(thumb, 0.013), MAT.bone);     // radius
+      this.handMeshes(a, side, US.position === 'Bar hold');
     }
     if (p.ghost) {
-      add(capsule(0.045, a.shoulder, a.elbow, MAT.ghost));
-      add(capsule(0.035, a.elbow, a.wrist, MAT.ghost));
+      this.cap(0.045, a.shoulder, a.elbow, MAT.ghost);
+      this.cap(0.035, a.elbow, a.wrist, MAT.ghost);
     }
   }
-  plankLegs(add, US, p) {
+  plankLegs(US, p) {
     const pl = US.plank;
     if (p.bones) {
       const P_ = (x, y, z) => V(x, y, z).applyQuaternion(pl.pelvisQ).add(pl.pelvis);
       for (const ls of [1, -1]) {
-        const wing = sphere(1, P_(ls * .105, .075, -.01), MAT.bone, V(.032, .075, .062));
-        wing.quaternion.copy(pl.pelvisQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ls * .45, ls * .25)));
-        add(wing);
-        add(capsule(.013, P_(ls * .085, -.005, .03), P_(ls * .02, -.045, .05), MAT.bone));
-        add(capsule(.012, P_(ls * .085, -.01, -.02), P_(ls * .06, -.07, -.05), MAT.bone));
+        this.sph(1, P_(ls * .105, .075, -.01), MAT.bone, V(.032, .075, .062)).quaternion
+          .copy(pl.pelvisQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ls * .45, ls * .25)));
+        this.cap(.013, P_(ls * .085, -.005, .03), P_(ls * .02, -.045, .05), MAT.bone);
+        this.cap(.012, P_(ls * .085, -.01, -.02), P_(ls * .06, -.07, -.05), MAT.bone);
       }
-      add(sphere(1, P_(0, .06, -.085), MAT.bone, V(.045, .07, .03)));
+      this.sph(1, P_(0, .06, -.085), MAT.bone, V(.045, .07, .03));
     }
     pl.hips.forEach((hip, i) => {
       const side = i === 0 ? 1 : -1;
       const ankle = pl.ankles.clone().add(V(side * HIP_HALF, 0, 0)), ball = pl.feet[i];
       const knee = hip.clone().lerp(ankle, L1 / hip.distanceTo(ankle));
       if (p.bones) {
-        add(sphere(0.024, hip, MAT.bone));
-        add(capsule(0.014, hip, knee, MAT.bone));
-        add(sphere(0.022, knee, MAT.bone));
-        add(capsule(0.014, knee, ankle, MAT.bone));
-        add(sphere(0.02, ankle, MAT.bone));
-        add(capsule(0.012, ankle, ball, MAT.bone));                                           // foot, heel up
-        add(sphere(0.02, ankle.clone().add(pl.dir.clone().multiplyScalar(-0.05)), MAT.bone));  // heel
+        this.sph(0.024, hip, MAT.bone);
+        this.cap(0.014, hip, knee, MAT.bone);
+        this.sph(0.022, knee, MAT.bone);
+        this.cap(0.014, knee, ankle, MAT.bone);
+        this.sph(0.02, ankle, MAT.bone);
+        this.cap(0.012, ankle, ball, MAT.bone);                                              // foot, heel up
+        this.sph(0.02, ankle.clone().add(pl.dir.clone().multiplyScalar(-0.05)), MAT.bone);   // heel
       }
-      if (p.ghost) { add(capsule(0.075, hip, knee, MAT.ghost)); add(capsule(0.05, knee, ankle, MAT.ghost)); }
+      if (p.ghost) { this.cap(0.075, hip, knee, MAT.ghost); this.cap(0.05, knee, ankle, MAT.ghost); }
     });
+  }
+  vertebra(at, dir, r) {
+    const m = this.bones.mesh(`v${r}`, () => new THREE.CylinderGeometry(r, r, 0.016, 12), MAT.bone);
+    m.position.copy(at); m.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
+  }
+  // The blade: a flat plate through its border points (fan from the centre), lifted by any winging; one geometry,
+  // rewritten in place each frame.
+  bladeMesh(s) {
+    const sc = s.scap, lift = bladeLift(s);
+    const neck = sc.glenoid.clone().lerp(sc.medialTop, 0.12);
+    const ring = [sc.superiorAngle, sc.medialTop, sc.medialBottom, sc.inferiorAngle,
+      sc.inferiorAngle.clone().lerp(neck, 0.55), neck, sc.superiorAngle.clone().lerp(neck, 0.5)].map(lift);
+    const c = ring.reduce((m, q) => m.add(q), V()).divideScalar(ring.length);
+    const g = this.bones.mesh('blade', () => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ring.length * 9), 3));
+      return geo;
+    }, MATS.blade).geometry;
+    const pos = g.attributes.position;
+    for (let i = 0; i < ring.length; i++) {
+      c.toArray(pos.array, i * 9); ring[i].toArray(pos.array, i * 9 + 3); ring[(i + 1) % ring.length].toArray(pos.array, i * 9 + 6);
+    }
+    pos.needsUpdate = true; g.computeVertexNormals(); g.boundingBox = g.boundingSphere = null;
+  }
+  // A simple hand: four metacarpals to the knuckles, four fingers and a thumb. Gripping, the fingers curl round the
+  // grip centre (arm.hand, where the bar sits) and the palm sits behind it; open, they run on straight.
+  handMeshes(a, side, grip) {
+    const q = a.handQ, down = V(0, -1, 0).applyQuaternion(q), th = V(0, 0, 1).applyQuaternion(q);
+    const back = V(side, 0, 0).applyQuaternion(q);              // the palm faces -back
+    const w = a.wrist, c = a.hand, R = 0.024;
+    this.sph(1, w.clone().addScaledVector(down, 0.05).addScaledVector(back, grip ? 0.014 : 0), MAT.bone,
+      V(0.012, 0.045, 0.036)).quaternion.copy(q);               // hand local: x through the palm, y along, z across
+    for (const [j, z] of [-0.026, -0.009, 0.009, 0.026].entries()) {
+      const base = w.clone().addScaledVector(th, z * 0.6).addScaledVector(down, 0.012);
+      if (grip) {
+        const knuckle = c.clone().addScaledVector(th, z).addScaledVector(back, R).addScaledVector(down, 0.006);
+        this.cap(0.0065, base.addScaledVector(back, 0.004), knuckle, MAT.bone);
+        const at = deg => c.clone().addScaledVector(th, z)
+          .addScaledVector(back, R * Math.cos(deg * Math.PI / 180)).addScaledVector(down, R * Math.sin(deg * Math.PI / 180));
+        const pts = [knuckle, at(80), at(150), at(205 - 8 * Math.abs(j - 1.5))];
+        for (let i = 1; i < pts.length; i++) this.cap(0.0062, pts[i - 1], pts[i], MAT.bone);
+      } else {
+        const knuckle = w.clone().addScaledVector(th, z).addScaledVector(down, 0.095);
+        this.cap(0.0065, base, knuckle, MAT.bone);
+        this.cap(0.006, knuckle, knuckle.clone().addScaledVector(down, 0.085 - 0.012 * Math.abs(j - 1.5)), MAT.bone);
+      }
+    }
+    const tBase = w.clone().addScaledVector(th, 0.022).addScaledVector(down, 0.01);
+    const tMid = w.clone().addScaledVector(th, 0.045).addScaledVector(down, 0.045).addScaledVector(back, grip ? -0.01 : 0);
+    const tTip = grip ? c.clone().addScaledVector(th, 0.04).addScaledVector(back, -R)
+      : tMid.clone().addScaledVector(down, 0.04).addScaledVector(th, 0.01);
+    this.cap(0.0075, tBase, tMid, MAT.bone); this.cap(0.0065, tMid, tTip, MAT.bone);
+  }
+  barMesh(bar) {
+    const seg = (r, a, b) => this.cap(r, bar.centre.clone().addScaledVector(bar.axis, a), bar.centre.clone().addScaledVector(bar.axis, b), MATS.bar);
+    seg(bar.radius, -BAR_HALF + 0.14, BAR_HALF - 0.14);
+    for (const s of [1, -1]) { seg(0.03, s * (BAR_HALF - 0.14), s * (BAR_HALF - 0.12)); seg(0.025, s * (BAR_HALF - 0.12), s * BAR_HALF); }
+  }
+  contact(p, r) {
+    const m = this.bones.mesh(`d${r}`, () => new THREE.CircleGeometry(r, 32), MATS.contact);
+    m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.001, p.z);
+  }
+  muscleTube(st, headAt, p) {
+    const curve = tubeCurve(st, headAt), S = st.pts.length > 2 ? TUBE_SEGS : TUBE_SEGS / 2;
+    const pts = curve.getPoints(S);                  // even in the curve's parameter: cheap, and close enough to even
+    const m = this.tubes.mesh(`t${S}`, () => tubeGeometry(S));
+    sweepTube(m.geometry, pts, st.m.r);
+    const { c, op } = muscleColour(p.colorBy, st), mat = m.material;
+    mat.color.copy(c); mat.opacity = op;
+    mat.emissive.copy(c).multiplyScalar(p.colorBy === 'Activity' && !st.weak ? .25 * st.act : .05);
   }
 }
 
 // ---------- drawing helpers ------------------------------------------------------------------------------------------
 const frontZ = (x, y) => RC * Math.sqrt(Math.max(0, 1 - (x / RA) ** 2 - (y / RB) ** 2));
-// One rib: a hoop round the cage at height y (rib-cage local), sloping down toward the front, just inside the surface.
-function ribHoop(T, y) {
-  const pts = [];
-  for (let i = 0; i <= 48; i++) {
-    const th = i / 48 * 2 * Math.PI, yy = y - 0.03 * (1 + Math.cos(th)) / 2;
-    const r = Math.sqrt(Math.max(0, 1 - (yy / RB) ** 2)) * RIB_DRAW * 0.995;
-    pts.push(tW(T, RA * r * Math.sin(th), yy, RC * r * Math.cos(th)));
+// What rides rigidly on the rib cage's frame, built once in its local coordinates (T0: origin 0, no rotation):
+// the translucent cage, ten rib hoops (sloping down toward the front, just inside the surface), the sternum, the
+// thoracic vertebrae, the neck and the head.
+function trunkGroup() {
+  const T0 = { origin: V(0, 0, 0), q: new THREE.Quaternion() }, g = new THREE.Group();
+  g.add(sphere(1, V(0, 0, 0), MATS.rib, V(RA, RB, RC).multiplyScalar(RIB_DRAW)));
+  for (let i = 0; i < 10; i++) {
+    const y = -0.15 + i * 0.03, pts = [];
+    for (let k = 0; k <= 48; k++) {
+      const th = k / 48 * 2 * Math.PI, yy = y - 0.03 * (1 + Math.cos(th)) / 2;
+      const r = Math.sqrt(Math.max(0, 1 - (yy / RB) ** 2)) * RIB_DRAW * 0.995;
+      pts.push(V(RA * r * Math.sin(th), yy, RC * r * Math.cos(th)));
+    }
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 48, 0.0035, 6, true), MATS.hoop));
   }
-  return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 48, 0.0035, 6, true), MATS.hoop);
-}
-function vertebra(at, dir, r) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.016, 12), MAT.bone);
-  m.position.copy(at); m.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
-  return m;
+  g.add(capsule(0.011, V(0, 0.135, frontZ(0, 0.135)), V(0, -0.07, frontZ(0, -0.07)), MAT.bone));   // sternum
+  const vert = (at, r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.016, 12), MAT.bone); m.position.copy(at); g.add(m); };
+  for (let i = 0; i < 12; i++) vert(spineAt(T0, 0.012 + i * 0.024), 0.016);
+  const neck = spineAt(T0, 0.30);
+  for (let i = 0; i < 5; i++) vert(neck.clone().add(V(0, 0.018 * i, 0)), 0.012);
+  g.add(sphere(1, headCentre(T0), MATS.head, V(0.075, 0.095, 0.09)));
+  return g;
 }
 // Push-up winging lifts the inner border off the ribs: full at the border, none 8 cm out along the blade (as muscles.js).
 function bladeLift(s) {
   if (!s.wingLift || !s.wingDir) return p => p.clone();
   const along = V(s.side, 0, 0).applyQuaternion(s.scap.q);   // the blade's medial -> lateral direction
   return p => p.clone().addScaledVector(s.wingDir, s.wingLift * clamp(1 - p.clone().sub(s.scap.medialTop).dot(along) / 0.08, 0, 1));
-}
-// The blade: a flat plate through its border points (fan from the centre), lifted by any winging.
-function bladeMesh(s) {
-  const sc = s.scap, lift = bladeLift(s);
-  const neck = sc.glenoid.clone().lerp(sc.medialTop, 0.12);
-  const ring = [sc.superiorAngle, sc.medialTop, sc.medialBottom, sc.inferiorAngle,
-    sc.inferiorAngle.clone().lerp(neck, 0.55), neck, sc.superiorAngle.clone().lerp(neck, 0.5)].map(lift);
-  const c = ring.reduce((m, q) => m.add(q), V()).divideScalar(ring.length);
-  const pos = [];
-  for (let i = 0; i < ring.length; i++) pos.push(...c.toArray(), ...ring[i].toArray(), ...ring[(i + 1) % ring.length].toArray());
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-  return new THREE.Mesh(g, MATS.blade);
-}
-// A simple hand: four metacarpals to the knuckles, four fingers and a thumb. Gripping, the fingers curl round the grip
-// centre (arm.hand, where the bar sits) and the palm sits behind it; open, they run on straight.
-function handMeshes(add, a, side, grip) {
-  const q = a.handQ, down = V(0, -1, 0).applyQuaternion(q), th = V(0, 0, 1).applyQuaternion(q);
-  const back = V(side, 0, 0).applyQuaternion(q);              // the palm faces -back
-  const w = a.wrist, c = a.hand, R = 0.024;
-  const palm = sphere(1, w.clone().addScaledVector(down, 0.05).addScaledVector(back, grip ? 0.014 : 0), MAT.bone,
-    V(0.012, 0.045, 0.036));                                    // hand local: x through the palm, y along, z across
-  palm.quaternion.copy(q); add(palm);
-  for (const [j, z] of [-0.026, -0.009, 0.009, 0.026].entries()) {
-    const base = w.clone().addScaledVector(th, z * 0.6).addScaledVector(down, 0.012);
-    if (grip) {
-      const knuckle = c.clone().addScaledVector(th, z).addScaledVector(back, R).addScaledVector(down, 0.006);
-      add(capsule(0.0065, base.addScaledVector(back, 0.004), knuckle, MAT.bone));
-      const at = deg => c.clone().addScaledVector(th, z)
-        .addScaledVector(back, R * Math.cos(deg * Math.PI / 180)).addScaledVector(down, R * Math.sin(deg * Math.PI / 180));
-      const pts = [knuckle, at(80), at(150), at(205 - 8 * Math.abs(j - 1.5))];
-      for (let i = 1; i < pts.length; i++) add(capsule(0.0062, pts[i - 1], pts[i], MAT.bone));
-    } else {
-      const knuckle = w.clone().addScaledVector(th, z).addScaledVector(down, 0.095);
-      add(capsule(0.0065, base, knuckle, MAT.bone));
-      add(capsule(0.006, knuckle, knuckle.clone().addScaledVector(down, 0.085 - 0.012 * Math.abs(j - 1.5)), MAT.bone));
-    }
-  }
-  const tBase = w.clone().addScaledVector(th, 0.022).addScaledVector(down, 0.01);
-  const tMid = w.clone().addScaledVector(th, 0.045).addScaledVector(down, 0.045).addScaledVector(back, grip ? -0.01 : 0);
-  const tTip = grip ? c.clone().addScaledVector(th, 0.04).addScaledVector(back, -R)
-    : tMid.clone().addScaledVector(down, 0.04).addScaledVector(th, 0.01);
-  add(capsule(0.0075, tBase, tMid, MAT.bone)); add(capsule(0.0065, tMid, tTip, MAT.bone));
-}
-function barMesh(bar) {
-  const g = new THREE.Group(), seg = (r, a, b) => g.add(capsule(r, bar.centre.clone().addScaledVector(bar.axis, a),
-    bar.centre.clone().addScaledVector(bar.axis, b), MATS.bar));
-  seg(bar.radius, -0.66, 0.66);
-  for (const s of [1, -1]) { seg(0.03, s * 0.66, s * 0.68); seg(0.025, s * 0.68, s * 0.8); }
-  return g;
-}
-function contact(p, r) {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), MATS.contact);
-  m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.001, p.z);
-  return m;
 }
 // Muscle tube: the line from muscles.js, smoothed, with any sample inside the humeral head (plus the tube's radius)
 // pushed out to its surface.
@@ -251,6 +318,10 @@ export function tubeCurve(st, headAt) {
   const clear = HEAD_R + st.m.r;
   const base = st.pts.length > 2 ? new THREE.CatmullRomCurve3(st.pts, false, 'centripetal') : new THREE.LineCurve3(st.pts[0], st.pts[1]);
   const n = st.pts.length > 2 ? 64 : 16;
+  // Most lines pass nowhere near the head: a coarse look (with a centimetre to spare) settles those without the
+  // even-spacing work.
+  if (base.getPoints(64).every(q => q.distanceTo(headAt) > clear + 0.01)) return base;
+  base.arcLengthDivisions = 2 * n;
   return new THREE.CatmullRomCurve3(base.getSpacedPoints(n).map((q, i) => {   // even spacing along the line
     const d = q.clone().sub(headAt);
     if (d.length() >= clear) return q;
@@ -259,9 +330,39 @@ export function tubeCurve(st, headAt) {
     return headAt.clone().addScaledVector(t, along).addScaledVector(out, Math.sqrt(Math.max(0, clear * clear - along * along)));
   }), false, 'centripetal');
 }
-function muscleTube(st, headAt, p) {
-  const curve = tubeCurve(st, headAt);
-  return new THREE.Mesh(new THREE.TubeGeometry(curve, curve.points.length, st.m.r, 10, false), muscleMat(p, st));
+const TUBE_SEGS = 48, TUBE_SIDES = 8;   // a tube's segments along (straight lines: half) and sides round
+// A tube's geometry for S segments: TUBE_SIDES vertices round each of the S + 1 rings (filled in by sweepTube).
+function tubeGeometry(S) {
+  const g = new THREE.BufferGeometry(), N = (S + 1) * TUBE_SIDES, idx = [];
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  for (let i = 0; i < S; i++) for (let j = 0; j < TUBE_SIDES; j++) {
+    const a = i * TUBE_SIDES + j, b = a + TUBE_SIDES, d = i * TUBE_SIDES + (j + 1) % TUBE_SIDES, c = d + TUBE_SIDES;
+    idx.push(a, d, b, b, d, c);                     // counter-clockwise seen from outside
+  }
+  g.setIndex(idx);
+  return g;
+}
+// Sweep a circle of radius r along pts with parallel-transported frames (no twisting), into g's buffers.
+const RING = Array.from({ length: TUBE_SIDES }, (_, j) => [Math.cos(j / TUBE_SIDES * 2 * Math.PI), Math.sin(j / TUBE_SIDES * 2 * Math.PI)]);
+function sweepTube(g, pts, r) {
+  const S = pts.length - 1, pos = g.attributes.position.array, nor = g.attributes.normal.array;
+  const t = V(), n = V(), b = V();
+  for (let i = 0; i <= S; i++) {
+    t.copy(pts[Math.min(i + 1, S)]).sub(pts[Math.max(i - 1, 0)]).normalize();
+    if (i === 0) n.set(Math.abs(t.x) < 0.9 ? 1 : 0, Math.abs(t.x) < 0.9 ? 0 : 1, 0);
+    n.addScaledVector(t, -n.dot(t)).normalize();
+    b.crossVectors(t, n);
+    const p = pts[i];
+    for (let j = 0; j < TUBE_SIDES; j++) {
+      const [cs, sn] = RING[j], k = (i * TUBE_SIDES + j) * 3;
+      const nx = cs * n.x + sn * b.x, ny = cs * n.y + sn * b.y, nz = cs * n.z + sn * b.z;
+      nor[k] = nx; nor[k + 1] = ny; nor[k + 2] = nz;
+      pos[k] = p.x + r * nx; pos[k + 1] = p.y + r * ny; pos[k + 2] = p.z + r * nz;
+    }
+  }
+  g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+  g.boundingBox = g.boundingSphere = null;
 }
 // Colours as Phase 1: effort (idle -> working, grey = under-working) or length against standing. The length colour
 // saturates at +-20 % (the rhomboids reach ~2x rest overhead and the serratus ~0.55x: past 20 % they read full colour).
@@ -272,11 +373,6 @@ export function muscleColour(colorBy, st) {
   }
   if (st.weak) return { c: new THREE.Color(0x8a8a8a), op: 0.55 };
   return { c: new THREE.Color(0x6b5848).lerp(new THREE.Color(0xe0453a), st.act), op: 0.92 };
-}
-function muscleMat(p, st) {
-  const { c, op } = muscleColour(p.colorBy, st);
-  return new THREE.MeshStandardMaterial({ color: c, roughness: .55, transparent: op < 1, opacity: op,
-    emissive: c.clone().multiplyScalar(p.colorBy === 'Activity' && !st.weak ? .25 * st.act : .05) });
 }
 // Where each load glows: inner elbow (medial epicondyle), wrist, front of the shoulder, under the acromion (above the
 // humeral head, along the trunk), lower back (mid-lumbar, behind the spine).
@@ -302,8 +398,7 @@ function bar(label, v) {
   return `<div class="row"><span>${label}</span><b>${Math.round(clamp(v, 0, 1.2) * 100)}%</b></div>
     <div class="bar"><i class="hot" style="width:${clamp(v, 0, 1) * 100}%"></i></div>`;
 }
-const SHORT_MAX = 10;   // deg: the model shows up to this much shortfall as the arms stopping short (model.js)
-export function upperReadoutRows(P, US) {
+export function upperReadoutRows(US) {
   const A = US.angles, pos = US.position, rows = [];
   rows.push(['Arm raised (vs trunk)', `${fmt(A.elevation)}°`]);
   rows.push(['Shoulder joint elevation', `${fmt(A.ghElevation)}°`]);
@@ -346,7 +441,7 @@ export function renderUpperReadout(el, P, rigA, rigB) {
     <h1>Anatomy Studio</h1>
     <div class="sub">${US.position} · ${P.compare ? 'right: your settings, left: ' + P.uCompareTo : P.uPreset} · left side</div>
     <h2>Joint angles</h2>
-    ${upperReadoutRows(P, US).map(([l, v]) => row(l, v)).join('')}
+    ${upperReadoutRows(US).map(([l, v]) => row(l, v)).join('')}
     <h2>Load on the joint (relative)</h2>
     ${bar('Inner elbow (pulled open)', L.innerElbow)}
     ${bar('Wrist', L.wrist)}
