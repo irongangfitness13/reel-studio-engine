@@ -1,15 +1,28 @@
-// The lower-body model, moved out of the inline script, still produces the Phase 1 results.
+// The lower-body model. Since 1.10 the foot follows the coach's model (pressure under the big-toe ball and inside
+// heel, controlled pronation with the thigh turning in, knee over the big toe); the 1.9 results stay on file
+// (fixtures/lower-solve.json) so the last test can say which readings moved for each 1.9 pattern.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { register } from 'node:module';
 import { roundAll } from './serialize.mjs';
-import { solve, REST } from '../../tools/anatomy-studio/lower/model.js';
+import { solve, REST, PRESETS, LEGACY_PRESETS, PRESET_ALIASES, DEFAULTS, pressureWeights, muscleState }
+  from '../../tools/anatomy-studio/lower/model.js';
+// lower/region.js draws with core/scene.js (DOM + WebGL): swap in tests/anatomy/scene-stub.mjs before loading it.
+register('./scene-stub-resolver.mjs', import.meta.url);
+const { lower } = await import('../../tools/anatomy-studio/lower/region.js');
+const { loadState, SHARED_DEFAULTS } = await import('../../tools/anatomy-studio/core/state.js');
+const { scene } = await import('../../tools/anatomy-studio/core/scene.js');
 
-// The fixture went through JSON, which turns -0 into 0; push the live values through it too.
+// The fixtures went through JSON, which turns -0 into 0; push the live values through it too.
 const viaJson = v => JSON.parse(JSON.stringify(roundAll(v)));
-const fixture = JSON.parse(readFileSync(new URL('./fixtures/lower-solve.json', import.meta.url), 'utf8'));
+const fixture = JSON.parse(readFileSync(new URL('./fixtures/lower-solve-1.10.json', import.meta.url), 'utf8'));
+const old = JSON.parse(readFileSync(new URL('./fixtures/lower-solve.json', import.meta.url), 'utf8'));
+const enc = o => encodeURIComponent(JSON.stringify(o));
+const at = (name, extra = {}) => solve({ ...DEFAULTS, ...PRESETS[name], depth: 0.65, exercise: 'Squat', ...extra });
+const SLIDERS = ['pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean'];
 
-test('lower solve matches the Phase 1 fixture', () => {
+test('lower solve matches the 1.10 fixture', () => {
   assert.ok(fixture.cases.length > 0);
   for (const { params, S } of fixture.cases) assert.deepEqual(viaJson(solve(params)), S);
 });
@@ -27,4 +40,162 @@ test('antTilt tips the pelvis forward and stays finite', () => {
   const plain = solve(base), tipped = solve({ ...base, antTilt: 12 });
   assert.ok(tipped.pelvisQ.x > plain.pelvisQ.x, 'pelvis x-rotation should grow with antTilt');
   for (const v of [...tipped.pelvisQ.toArray(), ...tipped.pelvis.toArray()]) assert.ok(Number.isFinite(v));
+});
+
+// ---------- 1.10: the coach's foot model --------------------------------------------------------------------------
+test('patterns: new names in order, the 1.9 ones kept as legacy values, and the old -> new map', () => {
+  assert.deepEqual(Object.keys(PRESETS), ['Ideal', 'Knees caving', 'Knees shoved out', 'Weight on the toes', 'Weak glute medius']);
+  assert.deepEqual(LEGACY_PRESETS, {
+    'Ideal (tripod foot)':  { pronation: 0,   gluteMed: 0,   knee: 0.15, heel: 0.40, big: 0.35, little: 0.25, lean: 0 },
+    'Foot collapse':        { pronation: 0.9, gluteMed: 0.2, knee: 0,    heel: 0.35, big: 0.50, little: 0.15, lean: 0 },
+    'Knees out (overdone)': { pronation: 0,   gluteMed: 0,   knee: 1.0,  heel: 0.35, big: 0.15, little: 0.50, lean: 0 },
+  });
+  assert.deepEqual(PRESET_ALIASES, { 'Ideal (tripod foot)': 'Ideal', 'Foot collapse': 'Knees caving', 'Knees out (overdone)': 'Knees shoved out' });
+  for (const [name, v] of Object.entries(PRESETS)) assert.deepEqual(Object.keys(v).sort(), [...SLIDERS].sort(), `${name} sets every slider`);
+  assert.equal(DEFAULTS.preset, 'Ideal'); assert.equal(DEFAULTS.compareTo, 'Ideal');
+  for (const k of SLIDERS) assert.equal(DEFAULTS[k], PRESETS.Ideal[k], k);
+});
+
+test('Ideal: pressure under the big-toe ball and inside heel, controlled pronation, knee over the big toe, thigh turned in', () => {
+  const w = pressureWeights(PRESETS.Ideal);
+  assert.ok(w.big + w.heel >= 0.8, `big + heel ${w.big + w.heel}`);
+  assert.ok(w.little <= 0.12 && w.little > 0.03, `little ${w.little}: small, but there`);
+  assert.ok(w.big > w.little && w.heel > w.little);
+  assert.ok(Math.abs(PRESETS.Ideal.pronation - 0.3) <= 0.1, 'controlled pronation (about 0.3)');
+  for (const exercise of ['Squat', 'Single-leg squat']) {
+    const l = at('Ideal', { exercise }).legs[0];
+    assert.ok(Math.abs(l.overBigToe) <= 0.01, `${exercise}: knee ${l.overBigToe} from the big-toe line`);
+    assert.ok(l.femurRot > 0, `${exercise}: femur internally rotated (${l.femurRot})`);
+    assert.ok(l.loads.valgus < 0.1 && l.loads.varus < 0.1, `${exercise}: no inner/outer knee load ${l.loads.valgus} ${l.loads.varus}`);
+  }
+});
+
+test('Knees caving: knee inside the big-toe line, inside heel lost, inner-knee load up', () => {
+  const I = at('Ideal'), C = at('Knees caving'), i = I.legs[0], c = C.legs[0];
+  assert.ok(c.overBigToe <= -0.03, `knee ${c.overBigToe} inside the line`);
+  assert.ok(C.w.heel < I.w.heel - 0.05, `heel ${C.w.heel} vs ${I.w.heel}`);
+  assert.ok(c.loads.valgus > i.loads.valgus + 0.3, `inner knee ${c.loads.valgus} vs ${i.loads.valgus}`);
+  assert.ok(c.femurRot > i.femurRot, 'the thigh turns in further');
+  assert.ok(c.fppa > i.fppa, 'the knee angle seen from the front caves');
+});
+
+test('Knees shoved out: knee outside the line, femur externally rotated, little-toe side up, rigid high arch, ankle range blocked', () => {
+  const I = at('Ideal'), O = at('Knees shoved out'), i = I.legs[0], o = O.legs[0];
+  assert.ok(o.overBigToe >= 0.03, `knee ${o.overBigToe} outside the line`);
+  assert.ok(o.femurRot < 0 && o.femurRot < i.femurRot, `femur ${o.femurRot} vs ${i.femurRot}`);
+  assert.ok(O.w.little > I.w.little + 0.1, `little ${O.w.little} vs ${I.w.little}`);
+  assert.ok(PRESETS['Knees shoved out'].pronation <= 0.05, 'no pronation (rigid, high arch)');
+  assert.ok(o.dorsi <= i.dorsi - 5, `dorsiflexion ${o.dorsi} vs ${i.dorsi}`);
+  assert.ok(o.loads.varus > i.loads.varus + 0.3, `outer knee ${o.loads.varus} vs ${i.loads.varus}`);
+  const gmax = (name, S) => muscleState({ ...DEFAULTS, ...PRESETS[name], depth: 0.65 }, S).find(s => s.m.id === 'gmax' && s.l.ls === 1).len;
+  assert.ok(gmax('Knees shoved out', O) < gmax('Ideal', I), 'glute max shorter');
+});
+
+test('Weight on the toes: forefoot loaded, inside heel lost', () => {
+  const I = at('Ideal'), T = at('Weight on the toes');
+  assert.ok(T.w.heel < 0.15 && T.w.heel < I.w.heel - 0.2, `heel ${T.w.heel}`);
+  assert.ok(T.legs[0].loads.ankle > I.legs[0].loads.ankle, 'calf / ankle load up');
+});
+
+test('old link keeps tweaked sliders', () => {
+  const regions = [lower];
+  const oldIdeal = { ...LEGACY_PRESETS['Ideal (tripod foot)'] };
+  // Untouched 1.9 Ideal: the link meant "Ideal", so it opens the new Ideal values.
+  const P = loadState(enc({ depth: 0.5, preset: 'Ideal (tripod foot)', ...oldIdeal }), regions);
+  assert.equal(P.preset, 'Ideal');
+  for (const k of SLIDERS) assert.equal(P[k], PRESETS.Ideal[k], k);
+  assert.equal(P.depth, 0.5);
+  // The coach moved one slider: everything he stored is kept, only the name changes.
+  const Q = loadState(enc({ depth: 0.5, preset: 'Ideal (tripod foot)', ...oldIdeal, heel: 0.5 }), regions);
+  assert.equal(Q.preset, 'Ideal');
+  assert.equal(Q.heel, 0.5);
+  for (const k of SLIDERS.filter(k => k !== 'heel')) assert.equal(Q[k], oldIdeal[k], k);
+});
+
+test('old names open the new patterns (preset and compareTo)', () => {
+  const regions = [lower];
+  for (const [from, to] of Object.entries(PRESET_ALIASES)) {
+    const P = loadState(enc({ preset: from, ...LEGACY_PRESETS[from], compare: true, compareTo: from }), regions);
+    assert.equal(P.preset, to); assert.equal(P.compareTo, to);
+    for (const k of SLIDERS) assert.equal(P[k], PRESETS[to][k], `${from}: ${k}`);
+  }
+  assert.equal(loadState(enc({ compareTo: 'Foot collapse' }), regions).compareTo, 'Knees caving');
+  assert.equal(loadState(enc({ compareTo: 'Knees out (overdone)' }), regions).compareTo, 'Knees shoved out');
+  // New names, and unknown names, are left to the usual rules.
+  assert.equal(loadState(enc({ preset: 'Weak glute medius', compareTo: 'Nope' }), regions).preset, 'Weak glute medius');
+  assert.equal(loadState(enc({ compareTo: 'Nope' }), regions).compareTo, 'Ideal');
+});
+
+test('lower.sanitize puts out-of-range or broken sliders back', () => {
+  const P = loadState(enc({ exercise: 'Lunge', depth: 4, knee: -3, heel: 'x', toeOut: null, lean: 99, pronation: 0.4 }), [lower]);
+  assert.equal(P.exercise, 'Squat'); assert.equal(P.depth, 1); assert.equal(P.knee, -1);
+  assert.equal(P.heel, DEFAULTS.heel); assert.equal(P.toeOut, DEFAULTS.toeOut); assert.equal(P.lean, 25);
+  assert.equal(P.pronation, 0.4);
+});
+
+test('readout and GUI say "big-toe ball and inside heel" and the big-toe line, never "tripod"', () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = { getElementById: () => null };
+  try {
+    const P = { ...SHARED_DEFAULTS, ...DEFAULTS, pressure: false, compare: true, compareTo: 'Knees caving' };
+    const rigA = lower.makeRig(scene), rigB = lower.makeRig(scene);
+    rigA.update(lower.paramsFor(P, 'A')); rigB.update(P);
+    const el = { innerHTML: '' };
+    lower.renderReadout(el, P, rigA, rigB);
+    const html = el.innerHTML.toLowerCase();
+    for (const want of ['big-toe ball and inside heel', 'knee vs big-toe line', 'femur rotation', 'inside heel'])
+      assert.ok(html.includes(want), want);
+    assert.ok(!html.includes('tripod') && !html.includes('2nd-toe'), 'no tripod, no 2nd-toe line');
+    assert.ok(!html.includes('nan') && !html.includes('undefined'));
+    rigA.root.removeFromParent(); rigB.root.removeFromParent();
+    // GUI labels: a fake lil-gui that records every name.
+    const names = [];
+    const ctl = { name: n => (names.push(n), ctl), onChange: () => ctl };
+    const folder = { add: () => ctl, addFolder: () => folder };
+    lower.buildGui({ ...folder, controllersRecursive: () => [] }, { ...P }, () => {}, { onPlay() {} });
+    const all = names.join(' | ').toLowerCase();
+    assert.ok(!all.includes('tripod'), all);
+    for (const want of ['knee vs big-toe line', 'big-toe line + knee marker', 'inside heel']) assert.ok(all.includes(want), all);
+  } finally { globalThis.document = prevDoc; }
+});
+
+// ---------- which readings moved from 1.9 (the list goes into the CHANGELOG) ---------------------------------------
+// Each 1.9 pattern on the Phase 1 grid (both movements, depths 0 / .3 / .65 / 1) against the pattern an old link with
+// that name now opens. Readings are the readout's, for the left leg; the biggest change over the grid is reported.
+const OLD_VALUES = { ...LEGACY_PRESETS,
+  'Weak glute medius':  { pronation: 0.2, gluteMed: 0.9, knee: 0,   heel: 0.40, big: 0.40, little: 0.20, lean: 0 },
+  'Weight on the toes': { pronation: 0.2, gluteMed: 0,   knee: 0.1, heel: 0.08, big: 0.55, little: 0.37, lean: -6 } };
+const READINGS = [
+  ['knee bend (deg)', S => S.legs[0].kneeFlex, 0.1], ['hip bend (deg)', S => S.legs[0].hipFlex, 0.1],
+  ['ankle dorsiflexion (deg)', S => S.legs[0].dorsi, 0.1],
+  ['knee vs 2nd-toe line (cm)', S => S.legs[0].overToe * 100, 0.1], ['knee vs ground-force line (cm)', S => S.legs[0].kneeOffset * 100, 0.1],
+  ...['heel', 'big', 'little', 'arch'].map(k => [`pressure ${k} (%)`, S => S.w[k] * 100, 0.5]),
+  ...['valgus', 'varus', 'quad', 'hipExt', 'hipAbd', 'ankle'].map(k => [`load ${k} (%)`, S => S.legs[0].loads[k] * 100, 0.5]),
+];
+export function movedReadings() {
+  const moved = {};
+  for (const { params, S: S0 } of old.cases.slice(0, 40)) {
+    const name = Object.keys(OLD_VALUES).find(n => SLIDERS.every(k => params[k] === OLD_VALUES[n][k]));
+    assert.ok(name, 'every 1.9 grid case is one of the 1.9 patterns');
+    const to = PRESET_ALIASES[name] || name, key = to === name ? name : `${name} -> ${to}`;
+    const S1 = viaJson(solve({ ...params, ...PRESETS[to] }));
+    for (const [reading, get, tol] of READINGS) {
+      const d = get(S1) - get(S0);
+      if (Math.abs(d) > tol && Math.abs(d) > Math.abs(moved[key]?.[reading] || 0)) (moved[key] ||= {})[reading] = d;
+    }
+  }
+  return moved;
+}
+
+test('which readings moved from 1.9, per pattern (CHANGELOG list)', t => {
+  const moved = movedReadings();
+  for (const [k, v] of Object.entries(moved))
+    t.diagnostic(`${k}: ${Object.entries(v).map(([r, d]) => `${r} ${d > 0 ? '+' : ''}${d.toFixed(1)}`).join(', ')}`);
+  // Every 1.9 pattern moves: the knee is placed against the big-toe line now (Ideal: over it, about 5 cm further in
+  // than 1.9's "outside the 2nd toe"), and the heel point is the inside heel. The two patterns that kept their name
+  // and values keep their foot pressure.
+  assert.deepEqual(Object.keys(moved).sort(), ['Foot collapse -> Knees caving', 'Ideal (tripod foot) -> Ideal',
+    'Knees out (overdone) -> Knees shoved out', 'Weak glute medius', 'Weight on the toes']);
+  for (const k of ['Weak glute medius', 'Weight on the toes'])
+    assert.deepEqual(Object.keys(moved[k]).filter(r => r.startsWith('pressure')), [], `${k}: foot pressure unchanged`);
 });

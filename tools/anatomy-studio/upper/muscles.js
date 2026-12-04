@@ -173,7 +173,7 @@ const polyLen = pts => pts.slice(1).reduce((sum, p, i) => sum + p.distanceTo(pts
 // ---------- rest lengths --------------------------------------------------------------------------------------------
 // Standing, arms at the sides: rib cage upright on Phase 1's standing pelvis, blades at rest, arms hanging.
 function restPose() {
-  const lower = solveLower({ ...LOWER_DEFAULTS, ...LOWER_PRESETS['Ideal (tripod foot)'], exercise: 'Squat', depth: 0 });
+  const lower = solveLower({ ...LOWER_DEFAULTS, ...LOWER_PRESETS['Ideal'], exercise: 'Squat', depth: 0 });
   const lumbarBase = LUMBAR_BASE.clone().applyQuaternion(lower.pelvisQ).add(lower.pelvis);
   const T = thorax(lumbarBase.clone().add(UP.clone().multiplyScalar(LUMBAR)), UP.clone(), 0);
   const sides = [1, -1].map(side => {

@@ -311,7 +311,7 @@ function solveBarHold(p) {
   const grip = clamp(p.uGrip, 0.25, 0.60), barKind = BAR_AT[p.uBar] ? p.uBar : 'High bar';
 
   // Legs and pelvis: Phase 1's squat; pinning tips the pelvis, leans the trunk and puts the weight on the toes.
-  const base = { ...LOWER_DEFAULTS, ...LOWER_PRESETS['Ideal (tripod foot)'] };
+  const base = { ...LOWER_DEFAULTS, ...LOWER_PRESETS['Ideal'] };
   // The extra lean: 60 % from the start, the rest over the first 40 % of the rep (the hips go back early).
   const antTilt = 12 * k, extraLean = LEAN_K * k * (0.6 + 0.4 * Math.min(1, phase / 0.4));
   const lowerParams = { ...base, exercise: 'Squat', depth: 0.85 * phase, antTilt, lean: base.lean + extraLean,
@@ -421,7 +421,7 @@ function solveOverhead(p) {
 
   // Standing still, upright, on Phase 1's pelvis (its built-in standing trunk lean is not used: the trunk line starts
   // vertical); lumbar extension tips the trunk line back about its base on the pelvis.
-  const lowerParams = { ...LOWER_DEFAULTS, ...LOWER_PRESETS['Ideal (tripod foot)'], exercise: 'Squat', depth: 0 };
+  const lowerParams = { ...LOWER_DEFAULTS, ...LOWER_PRESETS['Ideal'], exercise: 'Squat', depth: 0 };
   const lower = solveLower(lowerParams);
   const lumbarBase = LUMBAR_BASE.clone().applyQuaternion(lower.pelvisQ).add(lower.pelvis);
   const dir = Y.clone().applyAxisAngle(X, -lumbarExt * DEG);

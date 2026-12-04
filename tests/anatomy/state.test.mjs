@@ -6,7 +6,7 @@ import { register } from 'node:module';
 // full/region.js draws with core/scene.js (DOM + WebGL): swap in tests/anatomy/scene-stub.mjs before loading it.
 register('./scene-stub-resolver.mjs', import.meta.url);
 const { full } = await import('../../tools/anatomy-studio/full/region.js');
-import { DEFAULTS as lowerDefaults, PRESETS as lowerPresets } from '../../tools/anatomy-studio/lower/model.js';
+import { DEFAULTS as lowerDefaults, PRESETS as lowerPresets, LEGACY_PRESETS, applyAliases } from '../../tools/anatomy-studio/lower/model.js';
 
 // Literal copy of the Phase 1 DEFAULTS (index.html at commit 31f6c7c), with PRESETS['Ideal (tripod foot)'] spread in.
 const PHASE1_DEFAULTS = {
@@ -18,13 +18,16 @@ const PHASE1_DEFAULTS = {
   exportSize: '1080x1920 (full reel)', exportMode: 'One rep', exportFit: true,
 };
 
-const lowerStub = { id: 'Lower', DEFAULTS: lowerDefaults, PRESETS: lowerPresets, presetKey: 'preset', compareKey: 'compareTo' };
+const lowerStub = { id: 'Lower', DEFAULTS: lowerDefaults, PRESETS: lowerPresets, presetKey: 'preset', compareKey: 'compareTo', aliases: applyAliases };
 const upperStub = { id: 'Upper', DEFAULTS: { uPreset: 'Ideal', uCompareTo: 'Ideal' }, PRESETS: { Ideal: {} }, presetKey: 'uPreset', compareKey: 'uCompareTo' };
 const regions = [lowerStub, upperStub];
 const enc = o => encodeURIComponent(JSON.stringify(o));
 
-test('shared + lower defaults equal the Phase 1 DEFAULTS', () =>
-  assert.deepEqual({ ...SHARED_DEFAULTS, region: undefined, ...lowerDefaults }, { ...PHASE1_DEFAULTS, region: undefined }));
+// 1.10 (Ruling B): the default pattern is the coach's Ideal; every other default is Phase 1's.
+const IDEAL_1_10 = { pronation: 0.3, gluteMed: 0, knee: 0, heel: 0.42, big: 0.42, little: 0.16, lean: 0 };
+test('shared + lower defaults equal the Phase 1 DEFAULTS, with the 1.10 Ideal', () =>
+  assert.deepEqual({ ...SHARED_DEFAULTS, region: undefined, ...lowerDefaults },
+    { ...PHASE1_DEFAULTS, region: undefined, preset: 'Ideal', compareTo: 'Ideal', ...IDEAL_1_10 }));
 
 test('SHARED_DEFAULTS has region Lower and no region-specific keys', () => {
   assert.equal(SHARED_DEFAULTS.region, 'Lower');
@@ -33,13 +36,15 @@ test('SHARED_DEFAULTS has region Lower and no region-specific keys', () => {
 
 test('phase1HashOpensLower', () => {
   // A real Phase 1 link: Foot collapse, compare on, Side cam, with stale keys from older builds.
-  const phase1Hash = enc({ ...PHASE1_DEFAULTS, ...lowerPresets['Foot collapse'], preset: 'Foot collapse', compare: true,
+  // 1.10: its untouched Foot collapse opens as Knees caving (with that pattern's values), compareTo as Ideal.
+  const phase1Hash = enc({ ...PHASE1_DEFAULTS, ...LEGACY_PRESETS['Foot collapse'], preset: 'Foot collapse', compare: true,
     compareTo: 'Ideal (tripod foot)', exportMode: 'One rep (3 s)', exportWhich: 'Current view', cam: 'Side' });
   const P = loadState(phase1Hash, regions);
   assert.equal(P.region, 'Lower');
-  assert.equal(P.pronation, .9);
+  assert.equal(P.pronation, lowerPresets['Knees caving'].pronation);
   assert.equal(P.compare, true);
-  assert.equal(P.preset, 'Foot collapse');
+  assert.equal(P.preset, 'Knees caving');
+  assert.equal(P.compareTo, 'Ideal');
   assert.equal(P.exportMode, 'One rep (3 s)');       // unknown values are kept harmlessly
   assert.equal(P.exportWhich, 'Current view');
   assert.equal(P.uPreset, 'Ideal');                  // the other region's defaults are present
@@ -60,14 +65,24 @@ test('playing is forced off', () => assert.equal(loadState(enc({ playing: true }
 
 test('unknownPresetFallsBack', () => {
   const P = loadState(enc({ compareTo: 'Nope', uCompareTo: 'Nope', uPreset: 'Nope', preset: 'Nope' }), regions);
-  assert.equal(P.compareTo, 'Ideal (tripod foot)');
+  assert.equal(P.compareTo, 'Ideal');
   assert.equal(P.uCompareTo, 'Ideal');
   assert.equal(P.uPreset, 'Ideal');
-  assert.equal(P.preset, 'Ideal (tripod foot)');
+  assert.equal(P.preset, 'Ideal');
 });
 
-test('known presets are kept', () =>
-  assert.equal(loadState(enc({ compareTo: 'Foot collapse' }), regions).compareTo, 'Foot collapse'));
+test('known presets are kept; old names are renamed before the fallback', () => {
+  assert.equal(loadState(enc({ compareTo: 'Knees caving' }), regions).compareTo, 'Knees caving');
+  assert.equal(loadState(enc({ compareTo: 'Foot collapse' }), regions).compareTo, 'Knees caving');
+});
+
+test('optional aliases(P): run for every region that has one, before the preset checks', () => {
+  const seen = [];
+  const aliased = { ...upperStub, aliases: P => { seen.push(P.uPreset); if (P.uPreset === 'Old') P.uPreset = 'Ideal'; } };
+  const P = loadState(enc({ uPreset: 'Old' }), [lowerStub, aliased]);
+  assert.deepEqual(seen, ['Old'], 'called once, with the name as the link had it');
+  assert.equal(P.uPreset, 'Ideal');
+});
 
 test('other region keys survive a save/load round trip', () => {
   const P = loadState(enc({ region: 'Upper', uPreset: 'Ideal', depth: 0.4, compare: true, somethingNew: 7 }), regions);

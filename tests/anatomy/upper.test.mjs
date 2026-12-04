@@ -9,7 +9,7 @@ import { U_DEFAULTS, U_PRESETS, U_PRESET_POSITIONS, U_POSITIONS, presetsFor, app
 import { ribDistance, humerusAxis } from '../../tools/anatomy-studio/upper/skeleton.js';
 
 const viaJson = v => JSON.parse(JSON.stringify(roundAll(v)));
-const lowerIdeal = { ...DEFAULTS, ...PRESETS['Ideal (tripod foot)'] };
+const lowerIdeal = { ...DEFAULTS, ...PRESETS['Ideal'] };
 const hold = (preset, extra = {}) => solveUpper({ ...applyPreset(U_DEFAULTS, preset), ...extra });
 const ideal = () => hold('Ideal'), LER = () => hold('Limited shoulder ER');
 const pinned = () => hold('Pinned shoulder blades'), both = () => hold('Limited ER + pinned blades');

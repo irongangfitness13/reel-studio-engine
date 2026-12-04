@@ -1,6 +1,12 @@
-// Generates fixtures/lower-solve.json: the Phase 1 lower-body model's solve() output over a parameter grid.
+// Generates the lower-body solve() fixtures over a parameter grid (every pattern x both movements x four depths, plus
+// a few extremes around the first pattern, Ideal).
 //
-// IMPORTANT: this extracts the model from the inline <script type="module"> of the Phase 1 page, which no longer
+// --current: imports tools/anatomy-studio/lower/model.js and writes fixtures/lower-solve-1.10.json (the 1.10 foot
+// model: big-toe ball and inside heel). Regenerate it only when the model is meant to change, and say which readings
+// moved (lower.test.mjs prints them against the 1.9 record). From the repo root:
+//   node --import ./tests/anatomy/register.mjs tests/anatomy/make-lower-fixture.mjs --current
+//
+// fixtures/lower-solve.json is the 1.9 record (kept so the moved readings can be listed). IMPORTANT: that mode extracts the model from the inline <script type="module"> of the Phase 1 page, which no longer
 // exists in the working tree (the model now lives in tools/anatomy-studio/lower/model.js). It is documented as running
 // against commit 55d0772's index.html. To regenerate:
 //   git show 55d0772:tools/anatomy-studio/index.html > /tmp/x.html
@@ -13,6 +19,7 @@ import { roundAll } from './serialize.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const FIXTURE_PATH = join(HERE, 'fixtures', 'lower-solve.json');
+export const CURRENT_PATH = join(HERE, 'fixtures', 'lower-solve-1.10.json');
 
 const NAMES = ['PRESETS', 'DEFAULTS', 'solve', 'REST'];
 
@@ -33,13 +40,14 @@ async function loadModel(htmlPath) {
 }
 
 export async function buildFixture(htmlPath) {
-  const { PRESETS, DEFAULTS, solve, REST } = await loadModel(htmlPath);
+  const model = htmlPath === '--current' ? await import('../../tools/anatomy-studio/lower/model.js') : await loadModel(htmlPath);
+  const { PRESETS, DEFAULTS, solve, REST } = model;
   const grid = [];
   for (const k of Object.keys(PRESETS))
     for (const exercise of ['Squat', 'Single-leg squat'])
       for (const depth of [0, 0.3, 0.65, 1])
         grid.push({ ...DEFAULTS, ...PRESETS[k], exercise, depth });
-  const ideal = { ...DEFAULTS, ...PRESETS['Ideal (tripod foot)'], depth: 0.65 };
+  const ideal = { ...DEFAULTS, ...PRESETS[Object.keys(PRESETS)[0]], depth: 0.65 };
   for (const exercise of ['Squat', 'Single-leg squat'])
     for (const extra of [{ knee: -1 }, { lean: 25 }, { toeOut: 35, stance: 0.25 }])
       grid.push({ ...ideal, ...extra, exercise });
@@ -50,8 +58,9 @@ export async function buildFixture(htmlPath) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  if (!process.argv[2]) throw new Error('usage: make-lower-fixture.mjs <path to the 55d0772 index.html>');
+  if (!process.argv[2]) throw new Error('usage: make-lower-fixture.mjs --current | <path to the 55d0772 index.html>');
   const fixture = await buildFixture(process.argv[2]);
-  writeFileSync(FIXTURE_PATH, JSON.stringify(fixture, null, 1) + '\n');
-  console.log(`wrote ${FIXTURE_PATH}: ${fixture.cases.length} cases, ${fixture.rest.length} rest lengths`);
+  const out = process.argv[2] === '--current' ? CURRENT_PATH : FIXTURE_PATH;
+  writeFileSync(out, JSON.stringify(fixture, null, 1) + '\n');
+  console.log(`wrote ${out}: ${fixture.cases.length} cases, ${fixture.rest.length} rest lengths`);
 }

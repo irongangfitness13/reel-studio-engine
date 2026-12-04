@@ -1,13 +1,14 @@
 // Captures the drawn feet (every mesh whose world centre is within FOOT_Y of the floor) and the lumbar vertebrae of the
 // Lower and Upper figures, so a test can check that Full-only drawing changes leave them exactly as they were.
-// fixtures/lower-upper-feet.json was written by make-feet-fixture.mjs at ac669ed (before Task 4 of Phase 3).
+// fixtures/lower-upper-feet.json was written by make-feet-fixture.mjs at ac669ed (before Task 4 of Phase 3), and re-captured
+// in Task 5 (the 1.10 foot model moves the Lower and Upper feet on purpose; Task 4's Full-only changes still leave them alone).
 // Needs the scene-stub resolve hook registered (core/scene.js -> scene-stub.mjs).
 const R = '../../tools/anatomy-studio/';
 const FOOT_Y = 0.15;
 const r6 = v => Math.round(v * 1e6) / 1e6 + 0;   // + 0: no -0 (JSON round trip)
 
 export const CASES = {
-  Lower: ['Ideal (tripod foot)', 'Foot collapse'].flatMap(preset => [0, 0.65].map(depth => ({ preset, depth }))),
+  Lower: ['Ideal', 'Knees caving'].flatMap(preset => [0, 0.65].map(depth => ({ preset, depth }))),
   Upper: ['Bar hold', 'Overhead', 'Push-up'].flatMap(uPosition => [0, 0.5, 1].map(uPhase => ({ uPosition, uPhase }))),
 };
 

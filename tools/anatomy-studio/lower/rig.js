@@ -87,7 +87,7 @@ export class LowerRig {
         add(capsule(.045, Ft(0, .03, -.04), Ft(0, .03, .16), MAT.ghost));
       }
       if (!l.stance) continue;
-      // toe line from the big toe, and a knee marker (same as the reel's pose lines)
+      // the big-toe line (up from the big toe's tip), and a knee marker (same as the reel's pose lines)
       if (p.toeLine && show) {
         const toe = l.toWorld(FOOT_PTS.bigToeTip);
         add(capsule(.0035, toe, V(toe.x, l.knee.y + .12, toe.z), MAT.toe));
@@ -196,14 +196,15 @@ export function renderLowerReadout(el, P, rigA, rigB) {
     <div class="row"><span>Knee bend</span><b>${fmt(l.kneeFlex)}°</b></div>
     <div class="row"><span>Hip bend (vs trunk)</span><b>${fmt(l.hipFlex)}°</b></div>
     <div class="row"><span>Ankle dorsiflexion</span><b>${fmt(l.dorsi)}°</b></div>
-    <div class="row"><span>Knee vs 2nd-toe line</span><b>${fmt(Math.abs(l.overToe * 100), 1)} cm ${l.overToe < 0 ? 'inside' : 'outside'}</b></div>
+    <div class="row"><span>Knee vs big-toe line</span><b>${Math.abs(l.overBigToe) < .005 ? 'over it' : fmt(Math.abs(l.overBigToe * 100), 1) + ' cm ' + (l.overBigToe < 0 ? 'inside' : 'outside')}</b></div>
+    <div class="row"><span>Femur rotation (thigh turned in / out)</span><b>${l.kneeFlex < 30 ? '–' : fmt(Math.abs(l.femurRot)) + '° ' + (l.femurRot >= 0 ? 'in' : 'out')}</b></div>
     <div class="row"><span>Knee vs ground-force line</span><b>${fmt(Math.abs(l.kneeOffset * 100), 1)} cm ${l.kneeOffset < 0 ? 'inside' : 'outside'}</b></div>
     <h2>Foot pressure</h2>
-    <div class="row"><span>Heel · big toe · little toe · arch</span><b>${[w.heel, w.big, w.little, w.arch].map(v => Math.round(v * 100)).join(' · ')}</b></div>
+    <div class="row"><span>Inside heel · big-toe ball · little-toe side · arch</span><b>${[w.heel, w.big, w.little, w.arch].map(v => Math.round(v * 100)).join(' · ')}</b></div>
     <div class="maps">${P.compare ? '<figure><canvas id="mapA" width="64" height="128"></canvas><figcaption>' + P.compareTo.replace(/ \(.*/, '') + '</figcaption></figure>' : ''}<figure><canvas id="mapB" width="64" height="128"></canvas><figcaption>${P.compare ? 'Yours' : 'Left foot'}</figcaption></figure><div class="maplegend">toes ↑<br>inner ← → outer</div></div>
     <h2>Load on the joint (relative)</h2>
-    ${bar('Inner-knee stress (knee drifting inside)', l.loads.valgus, true)}
-    ${l.loads.varus > .02 ? bar('Outer-knee stress (pushed too far out)', l.loads.varus, true) : ''}
+    ${bar('Inner-knee stress (knee caving inside)', l.loads.valgus, true)}
+    ${l.loads.varus > .02 ? bar('Outer-knee stress (knees shoved out)', l.loads.varus, true) : ''}
     ${bar('Quads holding the knee', l.loads.quad)}
     ${bar('Hip extensors (glutes, hamstrings)', l.loads.hipExt)}
     ${bar('Hip abductors (glute med) holding the pelvis', l.loads.hipAbd)}
@@ -213,6 +214,7 @@ export function renderLowerReadout(el, P, rigA, rigB) {
     <div class="legend note">${P.colorBy === 'Activity'
       ? 'Muscle colour = how hard it works:<span style="background:#6b5848"></span>idle<span style="background:#e0453a"></span>working<span style="background:#8a8a8a"></span>under-working'
       : 'Muscle colour = length:<span style="background:#4aa3ff"></span>lengthened<span style="background:#ff8a3d"></span>shortened'}</div>
+    <div class="note">The coach's foot: pressure under the big-toe ball and inside heel, the big toe itself relaxed, just enough little-toe side to stop the foot collapsing; at the bottom the foot pronates and the thigh turns in, with the knee over the big toe. Caving is the knee inside that line; shoving the knees out turns the thigh out, rolls the foot onto its outside and blocks the ankle.</div>
     <div class="note">A teaching model: proportions from standard anthropometry, loads from where the ground-force line passes each joint (static). Use it to show cause and effect, not as a measurement.</div>`;
   for (const [id, rig] of [['mapA', rigA], ['mapB', rigB]]) {
     const cv = document.getElementById(id), src = rig.footTex[1];
