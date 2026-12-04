@@ -1,4 +1,4 @@
-// Upper-body model: patterns, and the back squat bar hold with the whole body.
+// Upper-body model: patterns, the back squat bar hold with the whole body, and the overhead reach.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { roundAll } from './serialize.mjs';
@@ -155,5 +155,78 @@ test('Forearm clears the bar', () => {
 });
 
 test('positions not built yet say so', () => {
-  assert.throws(() => solveUpper({ uPosition: 'Overhead' }), /not built yet/);
+  assert.throws(() => solveUpper({ uPosition: 'Push-up' }), /not built yet/);
+});
+
+// ---------- overhead reach ----------
+const OVER_PRESETS = presetsFor('Overhead');
+const reach = (preset, extra = {}) => solveUpper({ ...applyPreset(U_DEFAULTS, preset), uPosition: 'Overhead', uPhase: 1, ...extra });
+const spineExt = A => A.thoracicExt + A.lumbarExt;
+
+test('overhead output: finite angles and loads, both sides mirror, straight arms, a pelvis to stand on', () => {
+  assert.deepEqual(OVER_PRESETS, ['Ideal', 'Limited shoulder ER', 'Pinned shoulder blades', 'Limited ER + pinned blades',
+    'Tight lats']);
+  for (const name of OVER_PRESETS) for (const uPhase of [0, 0.5, 1]) {
+    const US = reach(name, { uPhase });
+    assert.equal(US.position, 'Overhead');
+    assert.equal(US.bar, undefined);
+    for (const [k, v] of Object.entries(US.angles)) assert.ok(Number.isFinite(v), `${name} angle ${k}`);
+    for (const k of ['pelvicTilt', 'comFwd', 'hipFlex', 'kneeFlex', 'dorsi']) assert.equal(US.angles[k], 0, `${k} unused`);
+    for (const [k, v] of Object.entries(US.loads)) assert.ok(v >= 0 && v <= 1.2, `${name} load ${k} ${v}`);
+    assert.ok(US.angles.shortOfEars >= 0 && US.angles.shortOfEars <= 10);
+    assert.ok(Math.abs(US.angles.ribFlare - spineExt(US.angles)) < 1e-9, 'rib flare = the cage tipping back on the pelvis');
+    const [L, R] = US.sides.map(s => s.arm);
+    for (const k of ['shoulder', 'elbow', 'wrist', 'hand'])
+      assert.ok(L[k].distanceTo(V(-R[k].x, R[k].y, R[k].z)) < 1e-6, `${name} ${k} mirrors`);
+    assert.equal(L.elbowFlex, 0);
+    assert.ok(L.er <= US.angles.erAvail + 1e-9, 'the shoulder never goes past the ER it has');
+    assert.ok(US.lower && US.lower.pelvis && US.trunk && US.trunk.t12.distanceTo(US.T.base) < 1e-9, 'trunk on a pelvis');
+  }
+});
+
+test('Ideal overhead: all the way up, no arch, low loads', () => {
+  for (const uPhase of [0, 0.5, 1]) {
+    const US = reach('Ideal', { uPhase }), A = US.angles;
+    assert.ok(A.elevation >= 175 * uPhase - 3, `phase ${uPhase}: elevation ${A.elevation}`);
+    assert.ok(spineExt(A) <= 3, `phase ${uPhase}: spine ${spineExt(A)}`);
+    assert.equal(A.shortOfEars, 0);
+    for (const [k, v] of Object.entries(US.loads)) assert.ok(v <= 0.35, `phase ${uPhase} ${k} ${v}`);
+  }
+  const US = reach('Ideal');
+  assert.ok(US.angles.elevation >= 170, `elevation ${US.angles.elevation}`);
+  const L = US.sides[0].arm;
+  assert.ok(L.hand.y > L.shoulder.y + 0.6, 'the hands are overhead');
+  assert.ok(Math.abs(L.hand.x - L.shoulder.x) < 0.12, 'by the ears, not out to the side');
+});
+
+test('Ideal overhead at half way shares 2:1', () => {
+  const A = reach('Ideal', { uPhase: 0.5 }).angles;
+  assert.ok(Math.abs(A.upRot - A.ghElevation / 2) <= 5, `upRot ${A.upRot} vs gh ${A.ghElevation}`);
+});
+
+test('Pinned blades overhead: the shoulder joint does more, the arms stop short, the back arches, the acromion squeezes', () => {
+  const I = reach('Ideal'), Pn = reach('Pinned shoulder blades');
+  assert.ok(Pn.angles.upRot < I.angles.upRot - 20, `upRot ${Pn.angles.upRot} vs ${I.angles.upRot}`);
+  assert.ok(Pn.angles.ghElevation / Pn.angles.elevation > I.angles.ghElevation / I.angles.elevation + 0.05, 'gh share');
+  assert.ok(Pn.loads.subacromial >= I.loads.subacromial + 0.2, `subacromial ${Pn.loads.subacromial} vs ${I.loads.subacromial}`);
+  assert.ok(spineExt(Pn.angles) > spineExt(I.angles) + 5, `spine ${spineExt(Pn.angles)}`);
+  assert.equal(Pn.angles.shortOfEars, 10);
+  assert.ok(Pn.loads.lowBack > I.loads.lowBack);
+  // the arch shows: the rib cage tips back (its long axis leans toward -z)
+  const up = T => V(0, 1, 0).applyQuaternion(T.q);
+  assert.ok(up(Pn.T).z < up(I.T).z - 0.2, `cage ${up(Pn.T).z} vs ${up(I.T).z}`);
+});
+
+test('Tight lats overhead: less elevation or more arch, and the low back takes it', () => {
+  const I = reach('Ideal'), Lt = reach('Tight lats');
+  assert.ok(Lt.angles.elevation < I.angles.elevation - 5 || spineExt(Lt.angles) > spineExt(I.angles) + 5);
+  assert.ok(Lt.loads.lowBack >= I.loads.lowBack + 0.15, `lowBack ${Lt.loads.lowBack} vs ${I.loads.lowBack}`);
+  assert.ok(Lt.sides[0].blade.postTilt < I.sides[0].blade.postTilt, 'the blade tips forward');
+});
+
+test('Limited ER overhead squeezes under the acromion', () => {
+  const I = reach('Ideal'), E = reach('Limited shoulder ER');
+  assert.ok(E.angles.erDeficit > 0);
+  assert.ok(E.loads.subacromial > I.loads.subacromial + 0.1, `subacromial ${E.loads.subacromial} vs ${I.loads.subacromial}`);
+  assert.ok(reach('Limited ER + pinned blades').loads.subacromial > reach('Pinned shoulder blades').loads.subacromial);
 });

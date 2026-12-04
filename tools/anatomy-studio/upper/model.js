@@ -16,6 +16,8 @@
   elbowFlex, wristExt, pronation) and thElevation (thoraco-humeral). Angle fields a position has no use for are 0.
   Bar hold: `hold` is where that hand grips the bar; bar = { centre, axis (unit, toward the left), grip (asked),
   gripReached (left side), radius, kind }; lower = the Phase 1 solve output (S).
+  Every position also gives trunk = { lumbarBase, t12, dir }: the lumbar segment from its base on the pelvis to the
+  rib cage's base (T.base), dir its unit direction, so a drawing can join the pelvis to the rib cage.
 
   Back squat bar hold (the whole body):
     Legs and pelvis are Phase 1's squat (lower/model.js solve) at depth .85 * phase. Pinning the blades
@@ -45,6 +47,30 @@
     Loads: innerElbow and wrist grow with D, a little with pinning, and clearly with both (a D-by-k term), so
     Limited ER + pinned reads highest on the elbow; lowBack grows with depth, lumbar extension + anterior tilt and
     the extra lean.
+
+  Overhead reach (a reach, straight arms, palms facing each other; no bar):
+    Standing still: lower = Phase 1's Ideal squat solve at depth 0 (the pelvis and legs, unchanged through the rep);
+    the leg readout fields (pelvicTilt, comFwd, hipFlex, kneeFlex, dorsi) are 0.
+    The arms go up in flexion (in the trunk's sagittal plane, in front, toward the ears); required total elevation
+    R = 175 * phase. What each part has (model angles, the budget):
+      blade upward rotation  B = 60 * (.2 + .8 * uBlade)
+      gleno-humeral          G = 120 - 30 * uLat - .8 * max(0, erNeed - uER),  erNeed = 55 * phase
+    Shared 2:1 (gleno-humeral : blade) while both have room, then whichever still has room takes the rest.
+    Shortfall S = R - (upRot + gh): the first SHORT_MAX (10) deg show as the arms stopping in front of the ears
+    (angles.shortOfEars), the rest comes from the spine, 40 % thoracic and 60 % lumbar extension. Tight lats also pull
+    the lumbar spine into extension (LAT_ARCH * uLat * phase). Caps: thoracic 20, lumbar 30 (past them the arms just
+    stay lower). Lumbar extension tips the trunk line back about its base on the pelvis, thoracic extension tips the
+    rib cage further (thorax extDeg), so ribFlare = thoracicExt + lumbarExt is the cage tipping back on the pelvis.
+    Blade: protracts and elevates a little and tips back (posterior tilt) with its upward rotation; pinning
+    (k = 1 - uBlade) retracts and depresses it and caps the tilt; uLat tips it forward (less posterior tilt) as the
+    arms go up (the lats are stretched more the higher the arms).
+    Arm: the humerus is pointed at elevation upRot + gh from the trunk's down axis in the trunk's sagittal plane (so
+    angles.elevation, measured from the bones, is the total reached vs the trunk); armToTarget gives the gleno-humeral
+    elevation and plane for that from the blade as placed (angles.ghElevation is that geometric value, within a few
+    degrees of the budget's gh). er = min(erNeed, uER), elbow and wrist straight, palms turned toward each other.
+    Loads from the budget's model angles: subacromial grows with gh reached x (rhythm shortfall max(0, gh/2 - upRot)
+    + ER deficit) and with uLat; lowBack with lumbar extension; frontShoulder a little with the ER deficit and
+    uLat * phase; the straight, unloaded elbow and wrist stay low.
 */
 import * as THREE from 'three';
 import { V, clamp, DEG } from '../core/math.js';
@@ -254,8 +280,8 @@ function solveBarHold(p) {
 
   // Rib cage on the trunk line. The ER deficit only depends on the rib-cage-relative geometry (bar, blades, arms
   // ride the trunk), so it is worked out once on an upright cage, then the flare is added.
-  const t12 = LUMBAR_BASE.clone().applyQuaternion(lower.pelvisQ).add(lower.pelvis)
-    .add(lower.trunkDir.clone().multiplyScalar(LUMBAR));
+  const lumbarBase = LUMBAR_BASE.clone().applyQuaternion(lower.pelvisQ).add(lower.pelvis);
+  const t12 = lumbarBase.clone().add(lower.trunkDir.clone().multiplyScalar(LUMBAR));
   const barOn = T => ({ centre: toThorax(T, BAR_AT[barKind]), axis: X.clone().applyQuaternion(T.q), grip });
   const T0 = thorax(t12, lower.trunkDir, 0);
   const flare = 14 * k + Math.min(4, 0.1 * barHoldSide(T0, 1, k, uER, barOn(T0)).deficit);
@@ -273,6 +299,7 @@ function solveBarHold(p) {
     erNeed: L.erNeed, erAvail: uER, erDeficit: D, elbowFlex: L.arm.elbowFlex, wristExt: L.arm.wristExt,
     thoracicExt: flare, lumbarExt, ribFlare: flare, pelvicTilt: new THREE.Euler().setFromQuaternion(lower.pelvisQ, 'ZXY').x / DEG,
     comFwd: lower.com.z - midFootZ, hipFlex: 180 - leg.hipFlex, kneeFlex: leg.kneeFlex, dorsi: leg.dorsi,
+    shortOfEars: 0,
   };
   const loads = {
     innerElbow: loadLevel(0.10 + 0.012 * D + 0.06 * k + 0.006 * D * k),
@@ -284,11 +311,99 @@ function solveBarHold(p) {
   return { position: 'Bar hold', phase, T,
     sides: sides.map(({ side, scap, clav, blade, arm: a, target }) => ({ side, scap, clav, blade, arm: a, hold: target })),
     bar: { ...bar, radius: BAR_RADIUS, kind: barKind, gripReached: L.gripReached },
-    lower, angles, loads, winging: 0 };
+    lower, trunk: { lumbarBase, t12, dir: lower.trunkDir.clone().normalize() }, angles, loads, winging: 0 };
+}
+
+// ---------- overhead reach -----------------------------------------------------------------------------------------
+const SHORT_MAX = 10;                                          // deg of shortfall shown as the arms stopping short
+const THORACIC_MAX = 20, LUMBAR_MAX = 30;                      // deg: the spine makes up the rest, to these caps
+const LAT_ARCH = 10;                                           // deg lumbar extension at uLat 1, arms fully up
+const OVERHEAD_POLE = V(0, 0, -1);                             // rib-cage local: a straight arm's elbow points back
+
+// Share the required elevation R between the blade (upward rotation, up to B) and the shoulder joint (up to G):
+// 2:1 (gleno-humeral : blade) while both have room, then whichever still has room takes the rest.
+function shareElevation(R, B, G) {
+  let upRot = R / 3, gh = 2 * R / 3;
+  if (upRot > B) [upRot, gh] = [B, Math.min(G, R - B)];
+  else if (gh > G) [upRot, gh] = [Math.min(B, R - G), G];
+  return { upRot, gh };
+}
+
+const overheadBlade = (k, uLat, upRot, phase) => ({
+  protraction: 8 * upRot / 60 - 15 * k,
+  elevation: 8 * upRot / 60 - 6 * k,
+  upRot,
+  postTilt: 20 * (upRot / 60) * (1 - k) - 12 * uLat * phase,
+});
+
+function overheadSide(T, side, blade, elev, er) {
+  const sc = scapula(T, side, blade);
+  // The humerus' aim: `elev` deg up from the trunk's down axis, in the trunk's sagittal plane (forward, then up).
+  const aim = dirThorax(T, V(0, -Math.cos(elev * DEG), Math.sin(elev * DEG)));
+  const reachLen = UA.upperArm + UA.forearm + UA.grip;
+  const shoulder = arm(sc.glenoid, sc.q, side).shoulder;
+  // armToTarget keeps the elbow a hair bent (it stops 0.1 mm short of full reach): re-aim a few times so the
+  // straightened humerus lands on `aim` (at phase 0 too: a retracted or tipped blade still lets the arm hang plumb).
+  let a, toward = aim.clone();
+  for (let i = 0; i < 4; i++) {
+    const r = armToTarget(sc.glenoid, sc.q, side, shoulder.clone().addScaledVector(toward, reachLen), dirThorax(T, OVERHEAD_POLE));
+    a = { elevation: r.elevation, plane: r.plane };
+    const got = humerusAxis(arm(sc.glenoid, sc.q, side, a).humerusQ);
+    toward.add(aim.clone().sub(got)).normalize();
+  }
+  const pose = { ...a, er, elbowFlex: 0, wristExt: 0, pronation: 0 };
+  pose.pronation = palmToward(sc.glenoid, sc.q, side, pose, dirThorax(T, V(-side, 0, 0)));   // palms face each other
+  const bones = arm(sc.glenoid, sc.q, side, pose);
+  return { side, scap: sc, clav: clavicle(T, side, sc), blade,
+    arm: { ...bones, ...pose, thElevation: trunkElevation(T, bones.humerusQ) } };
+}
+
+function solveOverhead(p) {
+  const phase = clamp(p.uPhase, 0, 1), k = 1 - clamp(p.uBlade, 0, 1), uER = clamp(p.uER, 0, 110);
+  const uLat = clamp(p.uLat, 0, 1);
+
+  // What is needed and what each part has, in model angles.
+  const R = 175 * phase, erNeed = 55 * phase, D = Math.max(0, erNeed - uER);
+  const B = 60 * (0.2 + 0.8 * (1 - k)), G = 120 - 30 * uLat - 0.8 * D;
+  const { upRot, gh } = shareElevation(R, B, G);
+  const shortfall = Math.max(0, R - upRot - gh);
+  const shortOfEars = Math.min(SHORT_MAX, shortfall), rest = shortfall - shortOfEars;
+  const thoracicExt = Math.min(THORACIC_MAX, 0.4 * rest);
+  const lumbarExt = Math.min(LUMBAR_MAX, 0.6 * rest + LAT_ARCH * uLat * phase);
+
+  // Standing still on Phase 1's pelvis; lumbar extension tips the trunk line back about its base on the pelvis.
+  const lower = solveLower({ ...LOWER_DEFAULTS, ...LOWER_PRESETS['Ideal (tripod foot)'], exercise: 'Squat', depth: 0 });
+  const lumbarBase = LUMBAR_BASE.clone().applyQuaternion(lower.pelvisQ).add(lower.pelvis);
+  const dir = lower.trunkDir.clone().normalize().applyAxisAngle(X, -lumbarExt * DEG);
+  const t12 = lumbarBase.clone().add(dir.clone().multiplyScalar(LUMBAR));
+  const T = thorax(t12, dir, thoracicExt);
+
+  const blade = overheadBlade(k, uLat, upRot, phase);
+  const er = Math.min(erNeed, uER);
+  const sides = [1, -1].map(side => overheadSide(T, side, blade, upRot + gh, er));
+  const L = sides[0];
+
+  const leg0 = { pelvicTilt: 0, comFwd: 0, hipFlex: 0, kneeFlex: 0, dorsi: 0 };
+  const angles = {
+    elevation: L.arm.thElevation, ghElevation: L.arm.elevation, upRot, protraction: blade.protraction,
+    erNeed, erAvail: uER, erDeficit: D, elbowFlex: 0, wristExt: 0,
+    thoracicExt, lumbarExt, ribFlare: thoracicExt + lumbarExt, ...leg0, shortOfEars,
+  };
+  const ghShare = gh / 120, rhythmShort = Math.max(0, gh / 2 - upRot);
+  const loads = {
+    innerElbow: loadLevel(0.04),
+    wrist: loadLevel(0.04),
+    frontShoulder: loadLevel(0.06 + 0.004 * D + 0.10 * uLat * phase),
+    subacromial: loadLevel(0.05 + 0.008 * ghShare * (rhythmShort + D) + 0.12 * uLat * ghShare),
+    lowBack: loadLevel(0.06 + 0.015 * lumbarExt),
+  };
+  return { position: 'Overhead', phase, T,
+    sides: sides.map(({ side, scap, clav, blade: b, arm: a }) => ({ side, scap, clav, blade: b, arm: a })),
+    lower, trunk: { lumbarBase, t12, dir }, angles, loads, winging: 0 };
 }
 
 // ---------- entry point ------------------------------------------------------------------------------------------
-const SOLVERS = { 'Bar hold': solveBarHold };
+const SOLVERS = { 'Bar hold': solveBarHold, 'Overhead': solveOverhead };
 
 export function solveUpper(p) {
   const q = { ...U_DEFAULTS, ...p };
