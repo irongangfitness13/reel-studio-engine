@@ -3,8 +3,8 @@
 // active region (lower/region.js, upper/region.js, full/region.js; the Region contract is documented in core/state.js). setRegion
 // switches between them.
 import GUI from 'lil-gui';
-import { V } from './core/math.js';
 import { renderer, scene, camera, controls, ground } from './core/scene.js';
+import { labelPlace } from './core/labels.js';
 import { exportFrames as runExport } from './core/export.js';
 import { solve } from './lower/model.js';
 import { loadState, saveState, regionById } from './core/state.js';
@@ -39,7 +39,7 @@ function update(phaseOverride) {
   rigB.update(pB);
   if (P.compare) rigA.update({ ...region.paramsFor(P, 'A'), [pk]: pB[pk] });
   ground.visible = P.ground;
-  region.renderReadout(document.getElementById('readout'), P, rigA, rigB);
+  region.renderReadout(document.getElementById('readout'), P, rigA, rigB, regionGui.get(region)?.cam.camera);
   try { history.replaceState(null, '', '#' + saveState(P)); } catch (e) {}
 }
 function setCam(name) {
@@ -51,9 +51,11 @@ function setCam(name) {
 setCam(region.defaultCam);
 function labelPositions() {
   if (!P.compare) return;
+  const top = document.getElementById('compareLabels').offsetTop;
   for (const [id, rig] of [['labA', rigA], ['labB', rigB]]) {
-    const p = V(rig.root.position.x, region.labelY(P), 0).project(camera);
-    document.getElementById(id).style.left = ((p.x + 1) / 2 * innerWidth) + 'px';
+    const at = labelPlace(region, P, rig.root.position.x, camera, innerWidth, innerHeight), el = document.getElementById(id);
+    el.style.left = at.left + 'px';
+    el.style.top = at.top == null ? '' : (at.top - top) + 'px';      // '' keeps index.html's place (Lower, Upper)
   }
   document.getElementById('labA').textContent = P[region.compareKey].toUpperCase();
   document.getElementById('labB').textContent = 'YOUR SETTINGS';
@@ -95,7 +97,7 @@ for (const r of REGIONS) {
     onPlay: v => { t0 = performance.now(); if (!v) dirty = true; },
     onPosition: () => { leftCtl.options(compareList()); layout(); setCam(camState().camera); } });
   const vw = view || gui.addFolder('View');
-  const camCtl = vw.add(cam, 'camera', Object.keys(r.cams(P))).name('Camera').onChange(v => setCam(v));
+  const camCtl = vw.add(cam, 'camera', Object.keys(r.cams(P))).name('Camera').onChange(v => { setCam(v); dirty = true; });
   regionGui.set(r, { folders: view ? folders : [...folders, vw], camCtl, cam, afterShow });
 }
 const cp = gui.addFolder('Compare');

@@ -8,13 +8,16 @@ register('./scene-stub-resolver.mjs', import.meta.url);
 const R = '../../tools/anatomy-studio/';
 const THREE = await import('three');
 const { full } = await import(R + 'full/region.js');
-const { FullRig, renderFullReadout, fullReadoutRows, glowSpots, GLOW_ON, BENCH_HALF, BENCH_DEPTH, BALL_MAT, flareMatrix, ARM_REST }
+const { FullRig, compareCaption, fullReadoutRows, glowSpots, GLOW_ON, BENCH_HALF, BENCH_DEPTH, BALL_MAT, flareMatrix, ARM_REST }
   = await import(R + 'full/rig.js');
 const { F_DEFAULTS, F_PRESETS, presetsFor, applyPreset, solveFull, BENCH_H } = await import(R + 'full/model.js');
 const { F_MUSCLES } = await import(R + 'full/muscles.js');
 const { muscleColour } = await import(R + 'upper/rig.js');
 const { SHARED_DEFAULTS } = await import(R + 'core/state.js');
 const { scene } = await import(R + 'core/scene.js');
+const { labelPlace } = await import(R + 'core/labels.js');
+const { upper } = await import(R + 'upper/region.js');
+const { lower } = await import(R + 'lower/region.js');
 
 const base = (extra = {}) => ({ ...SHARED_DEFAULTS, ...F_DEFAULTS, region: 'Full', ...extra });
 const withPattern = (name, extra = {}) => ({ ...applyPreset(base(), name), ...extra });
@@ -85,13 +88,12 @@ test('readout: hip extension, lower-back arch, pelvic tilt, rib flare, and the t
   rig.update(P); rigA.update(full.paramsFor(P, 'A'));
   const el = { innerHTML: '' };
   full.renderReadout(el, P, rigA, rig);
-  assert.equal(full.renderReadout, renderFullReadout);
   const html = el.innerHTML.toLowerCase();
   for (const want of ['hip extension', 'lower-back arch', 'pelvic tilt', 'rib flare', 'lower back', 'front of the hip', 'high glute'])
     assert.ok(html.includes(want), want);
   assert.ok(!html.includes('nan') && !html.includes('undefined'), 'no NaN or undefined in the panel');
   assert.ok(!html.includes('tripod'), 'never "tripod"');
-  assert.ok(html.includes('right: your settings, left: ideal'), 'compare caption');
+  assert.ok(html.includes('nearer: your settings, behind: ideal'), 'compare caption for the default camera');
   rigA.root.removeFromParent();
 });
 
@@ -225,5 +227,77 @@ test("cameras: aimed at the lying figure; 'Side, above' (default) shows both sid
     for (const s of [...near, ...far]) assert.ok(Math.abs(s.x) < 0.98 && Math.abs(s.y) < 0.98, `${ph}: in view`);
     const nearTop = Math.max(...near.map(s => s.y)), farBottom = Math.min(...far.map(s => s.y));
     assert.ok(farBottom > nearTop, `${ph}: far figure clear above the near one (${farBottom.toFixed(3)} vs ${nearTop.toFixed(3)})`);
+  }
+});
+
+// A camera as main.js frames it: side by side it backs off by (close ? 2.1 : 1.35) x gap / 0.55.
+function frameCam(region, P, name, W = 1500, H = 950) {
+  const [pos, tgt] = region.cams(P)[name], close = pos.distanceTo(tgt) < 2;
+  const gap = region.compareGap ? region.compareGap(P) : 0.55, k = (close ? 2.1 : 1.35) * gap / 0.55;
+  const cam = new THREE.PerspectiveCamera(32, W / H, 0.05, 50);
+  cam.position.copy(tgt.clone().add(pos.clone().sub(tgt).multiplyScalar(k))); cam.lookAt(tgt);
+  cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  return { cam, gap };
+}
+
+test('side-by-side labels: in every Full camera (default first) the two labels land >= 60 px apart on a 1500 x 950 view', () => {
+  const P = base({ compare: true, fCompareTo: 'Low back arching' });
+  for (const name of [full.defaultCam, ...Object.keys(full.cams(P))]) {
+    const { cam, gap } = frameCam(full, P, name);
+    const A = labelPlace(full, P, -gap, cam, 1500, 950), B = labelPlace(full, P, gap, cam, 1500, 950);
+    const apart = Math.hypot(A.left - B.left, A.top - B.top);
+    assert.ok(apart >= 60, `${name}: labels ${apart.toFixed(0)} px apart`);
+    for (const l of [A, B]) assert.ok(l.left > 0 && l.left < 1500 && l.top > 0 && l.top < 950, `${name}: on screen`);
+  }
+  // From the default camera each label stays with its own figure: your settings (near, +x) below the compared one.
+  const { cam, gap } = frameCam(full, P, full.defaultCam);
+  assert.ok(labelPlace(full, P, gap, cam, 1500, 950).top > labelPlace(full, P, -gap, cam, 1500, 950).top);
+});
+
+test('Lower and Upper labels are placed as before: centred over the figure at labelY, top left to the page', () => {
+  for (const [region, P] of [[lower, { ...SHARED_DEFAULTS, ...lower.DEFAULTS, compare: true }],
+    [upper, { ...SHARED_DEFAULTS, ...upper.DEFAULTS, region: 'Upper', compare: true }]]) {
+    assert.equal(region.labelAnchor, undefined);
+    const { cam, gap } = frameCam(region, P, region.defaultCam);
+    const at = labelPlace(region, P, gap, cam, 1500, 950), p = new THREE.Vector3(gap, region.labelY(P), 0).project(cam);
+    assert.deepEqual(at, { left: (p.x + 1) / 2 * 1500, top: null });
+  }
+});
+
+test('the compare caption names the layout actually on screen, for every Full camera', () => {
+  const P = base({ compare: true, fCompareTo: 'Low back arching' });
+  for (const name of Object.keys(full.cams(P))) {
+    const { cam, gap } = frameCam(full, P, name);
+    const yours = new THREE.Vector3(gap, 0.45, 0.4), other = new THREE.Vector3(-gap, 0.45, 0.4);
+    const cap = compareCaption(P, full.cams(P)[name]);
+    if (cap.startsWith('nearer')) {
+      assert.ok(cam.position.distanceTo(yours) < cam.position.distanceTo(other) - 0.5, `${name}: yours is nearer`);
+      assert.equal(cap, 'nearer: your settings, behind: Low back arching');
+    } else {
+      const right = yours.clone().project(cam).x > other.clone().project(cam).x;
+      assert.equal(cap, right ? 'right: your settings, left: Low back arching' : 'left: your settings, right: Low back arching', name);
+    }
+  }
+  assert.ok(compareCaption(P, full.cams(P)[full.defaultCam]).startsWith('nearer'), 'the default view: nearer / behind');
+  // The panel uses the active camera's caption.
+  const el = { innerHTML: '' }, rigA = new FullRig(scene);
+  rig.update(P); rigA.update(full.paramsFor(P, 'A'));
+  full.renderReadout(el, P, rigA, rig, 'Front');
+  assert.ok(el.innerHTML.includes('right: your settings, left: Low back arching'));
+  full.renderReadout(el, P, rigA, rig, 'Side, above');
+  assert.ok(el.innerHTML.includes('nearer: your settings, behind: Low back arching'));
+  rigA.root.removeFromParent();
+});
+
+test('the xiphoid keeps the front of the rib cage joined when the ribs flare', () => {
+  for (const pre of PRESETS) {
+    const FS = rig.update(withPattern(pre));
+    const [tip, arch] = rig.xiphoid, m = flareMatrix(FS.angles.ribFlare);
+    const local = new THREE.Vector3(0, -0.07, 0).setZ(0.99 * 0.11 * Math.sqrt(1 - (0.07 / 0.2) ** 2)).applyMatrix4(m);
+    assert.ok(arch.distanceTo(local.applyQuaternion(FS.rib.q).add(FS.rib.origin)) < 1e-9, `${pre}: ends on the moved arch`);
+    let drawn = false;
+    rig.root.traverse(o => { if (o.isMesh && o.position.distanceTo(tip.clone().add(arch).multiplyScalar(0.5)) < 1e-9) drawn = true; });
+    assert.ok(drawn, `${pre}: the xiphoid is drawn between them`);
+    if (pre === 'Low back arching') assert.ok(tip.distanceTo(arch) > 0.03, 'it bridges a real gap at full flare');
   }
 });

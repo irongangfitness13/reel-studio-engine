@@ -62,19 +62,22 @@ function buildGui(gui, P, touch, hooks = {}) {
 // Side by side, each figure (its bench included, BENCH_HALF to each side) stands this far from the middle: the two
 // benches don't overlap, and from 'Side, above' the far figure's body sits wholly above the near one's (tested).
 export const COMPARE_GAP = 0.85;
+// Each side-by-side label sits just beyond its own figure's feet, at shin height: from 'Side, above' (where the figures
+// are stacked, near below far) each label stays level with its own figure, and from Front / Back the two stand apart.
+export const LABEL_ANCHOR = V(0, 0.25, 1.25);
 
 const slug = s => s.replace(/\W+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 
 export const full = {
   id: 'Full', DEFAULTS: F_DEFAULTS, PRESETS: F_PRESETS,
   presetKey: 'fPreset', compareKey: 'fCompareTo', phaseKey: 'fPhase',
-  cams: P => CAMS, defaultCam: 'Side, above', labelY: P => 1.1,
+  cams: P => CAMS, defaultCam: 'Side, above', labelY: P => 1.1, labelAnchor: P => LABEL_ANCHOR.clone(),
   makeRig: scene => new FullRig(scene),
   paramsFor: (P, which) => which === 'A' ? applyPreset(P, P.fCompareTo) : P,
   compareOptions: P => presetsFor(P.fPosition),
   compareGap: P => COMPARE_GAP,
   sanitize,
   buildGui,
-  renderReadout: renderFullReadout,
+  renderReadout: (el, P, rigA, rigB, camName) => renderFullReadout(el, P, rigA, rigB, CAMS[camName] || CAMS['Side, above']),
   exportName: (P, W, H) => `anatomy_${slug(P.fPosition)}_${slug(P.fPreset)}_${W}x${H}.zip`,
 };

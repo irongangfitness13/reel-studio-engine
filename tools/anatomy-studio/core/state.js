@@ -4,11 +4,14 @@
 // Region contract (what main.js needs from a region; lower/region.js is the reference):
 //   id, DEFAULTS, PRESETS, presetKey, compareKey, phaseKey, exportName(P, W, H),
 //   cams(P) -> { name: [pos, target] }, defaultCam, labelY(P), makeRig(scene), paramsFor(P, 'A' | 'B'),
-//   buildGui(gui, P, touch, hooks = { onPlay }) -> { folders, view }, renderReadout(el, P, rigA, rigB).
+//   buildGui(gui, P, touch, hooks = { onPlay }) -> { folders, view }, renderReadout(el, P, rigA, rigB, camName)
+//   (camName: the active camera's name, for regions whose caption depends on the view; others ignore it).
 //   `folders` are every GUI folder the region owns (shown/hidden with the region); `view` is the one that receives
 //   the shared Camera control, or null if the region has none (main.js then creates a View folder).
 //   Optional (upper/region.js and full/region.js use them): compareOptions(P) -> the Left figure's pattern list (default: every preset);
 //   compareGap(P) -> how far each figure stands from the middle side by side (default 0.55);
+//   labelAnchor(P) -> a point in a figure's own frame where its side-by-side label goes, across and down (core/labels.js;
+//   without it the label is centred over the figure at labelY and stays at the top of the page);
 //   sanitize(P) -> called by loadState for every region (after the preset checks): put any of the region's own
 //   settings a link got wrong back to something it can draw (Lower defines none; Upper and Full do);
 //   buildGui's result may carry afterShow() (re-hides folders the region hides itself) and buildGui may call

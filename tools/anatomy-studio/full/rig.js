@@ -80,6 +80,7 @@ const costal = (side, t) => {
   return V(x, y, 0.99 * frontZ(x, y));
 };
 
+const STERNUM_TIP = V(0, -0.07, frontZ(0, -0.07));   // as upper/rig.js trunkGroup's sternum
 const R = { 'Glute max': 0.024, 'Hamstrings': 0.016, 'Adductors': 0.018, 'Erector spinae': 0.015,
   'Rectus abdominis': 0.012, 'Obliques': 0.012, 'Psoas': 0.016, 'Rectus femoris': 0.013 };
 
@@ -169,6 +170,9 @@ export class FullRig extends UpperRig {
       for (let i = 0; i < 5; i++) this.vertebra(lumbarBase.clone().lerp(t12, (i + 0.5) / 5), dir, 0.019);
       this.pelvisBones(FS.pelvis.pos, FS.pelvis.q);
     } else this.trunk.removeFromParent();
+    // The xiphoid joins the rigid sternum's tip to the top of the costal arch, wherever the flare has moved it.
+    this.xiphoid = [ribToWorld(T, STERNUM_TIP), ribToWorld(T, costal(1, 0).applyMatrix4(this.flareM))];
+    if (p.bones) this.cap(0.008, ...this.xiphoid, MAT.bone);
     this.headAndNeck(T, p);
     // ---- shoulder girdles and arms, resting on the bench
     this.sides = [1, -1].map(side => this.restingArm(T, side));
@@ -268,13 +272,21 @@ export function fullReadoutRows(FS) {
   rows.push(['Thighs turned out', A.femurER < 0.5 ? 'no (squeezing the ball)' : `${fmt(A.femurER)}°`]);
   return rows;
 }
-export function renderFullReadout(el, P, rigA, rigB) {
+// Which way the pair reads from a camera ([pos, target]): main.js stands your settings at +x, the compared pattern at -x.
+// From the subject's left side (Side, Side above, 45°, the close-up) your settings are the nearer figure; from the front
+// they are on the right, from behind on the left.
+export function compareCaption(P, cam) {
+  const d = cam[0].clone().sub(cam[1]), other = P.fCompareTo;
+  if (d.x > 0.3 * d.length()) return `nearer: your settings, behind: ${other}`;
+  return d.z >= 0 ? `right: your settings, left: ${other}` : `left: your settings, right: ${other}`;
+}
+export function renderFullReadout(el, P, rigA, rigB, cam) {
   const FS = rigB.FS, L = FS.loads;
   const muscles = rigB.ms.filter(s => s.side === 1).map(s => ({ name: s.m.name, d: (s.len - 1) * 100, act: s.act }))
     .sort((a, b) => b.act - a.act);
   el.innerHTML = `
     <h1>Anatomy Studio</h1>
-    <div class="sub">${FS.position} · ${P.compare ? 'right: your settings, left: ' + P.fCompareTo : P.fPreset} · left side</div>
+    <div class="sub">${FS.position} · ${P.compare ? (cam ? compareCaption(P, cam) : 'right: your settings, left: ' + P.fCompareTo) : P.fPreset} · left side</div>
     <h2>Joint angles</h2>
     ${fullReadoutRows(FS).map(([l, v]) => row(l, v)).join('')}
     <h2>Load on the joint (relative)</h2>
