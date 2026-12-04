@@ -53,13 +53,13 @@ Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the s
 - **Positions:**
   - *Bar hold* is a back squat with the bar on the back, so the whole body squats under it. Extra controls: grip
     (hand from the middle, .36 to .60 m) and *High bar* or *Low bar*.
-  - *Overhead reach* is the arms going from down to overhead.
+  - *Overhead* is the arms going from down to overhead.
   - *Push-up* goes from the top to the bottom. Extra control: elbow flare (15 to 80°).
 - **Shoulder sliders:** *Shoulder joint ER available* (external rotation in the joint itself), *Shoulder blade
   freedom*, and *Lat / pec minor stiffness*.
 - **Patterns:** each position offers the ones that tell its story.
   - Bar hold: *Ideal*, *Limited shoulder ER*, *Pinned shoulder blades*, *Limited ER + pinned blades*.
-  - Overhead reach: the same four plus *Tight lats*.
+  - Overhead: the same four plus *Tight lats*.
   - Push-up: *Ideal*, *Pinned shoulder blades*, *Elbows flared* (the push-up asks little ER, so there are no
     limited-ER patterns).
 - **What it shows:** where the shoulder blades, shoulder joint, elbow and wrist take the movement, the range each one

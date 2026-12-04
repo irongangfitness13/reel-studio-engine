@@ -8,7 +8,7 @@
   sliders the patterns set: uER (gleno-humeral external rotation available, clinical and plane-referenced like
   skeleton.js, 0..110), uBlade (shoulder blade freedom, 0 pinned back and down .. 1 free), uLat (lat / pec minor
   stiffness, 0..1), uFlare (push-up elbow flare, 15..90; the GUI slider is 15..80). Position-specific: uGrip (hand distance from the midline,
-  .25-.60 m) and uBar ('High bar' | 'Low bar') for the bar hold.
+  .25-.60 m accepted by the model; the GUI slider is .36-.60) and uBar ('High bar' | 'Low bar') for the bar hold.
 
   solveUpper(p) -> US = { position, phase, T, sides: [{ side, scap, clav, blade, arm, hold?, headDrift?, wingLift?,
   wingDir? }], bar?, lower?, plank?, chestClearance?, trunk, angles, loads, winging }. sides[0] is the left (+x) side, the one the readout reports; sides[1] is its mirror image.
