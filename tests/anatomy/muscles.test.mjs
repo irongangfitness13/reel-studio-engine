@@ -147,3 +147,52 @@ test('lengths move the right way', () => {
   for (const s of down.filter(s => s.side === 1))
     assert.ok(Math.abs(s.len / U_REST.get(s.m.id + 1) - 1) < 0.12, `${s.m.id} overhead phase 0 vs rest ${s.len / U_REST.get(s.m.id + 1)}`);
 });
+
+test('cuff origins on the right face of the blade: subscapularis costal (+z in S), infraspinatus posterior (-z)', () => {
+  for (const [id, sign] of [['subscap', 1], ['infra', -1], ['serr', 1]]) {
+    const listed = U_MUSCLES.find(m => m.id === id).pts[0];
+    assert.equal(listed[0], 'S', id);
+    assert.ok(sign * listed[3] >= 0, `${id} listed on the ${sign > 0 ? 'costal' : 'posterior'} side`);
+  }
+  // As placed (after any lift off the ribs), in every position, pattern and phase.
+  for (const position of U_POSITIONS) for (const preset of presetsFor(position)) for (const phase of PHASES) {
+    const p = settings(position, preset, phase), US = solveUpper(p), st = upperMuscleState(p, US);
+    for (const s of US.sides) {
+      const inv = s.scap.q.clone().invert();
+      const zS = id => st.find(x => x.m.id === id && x.side === s.side).pts[0].clone().sub(s.scap.medialTop).applyQuaternion(inv).z;
+      const tag = `${position} / ${preset} / ${phase} side ${s.side}`;
+      assert.ok(zS('subscap') >= 0, `${tag}: subscap origin z ${zS('subscap')}`);
+      assert.ok(zS('infra') < 0, `${tag}: infra origin z ${zS('infra')}`);
+    }
+  }
+});
+
+test('external rotation winds the cuff: subscapularis long in the bar hold; more ER, longer subscap and shorter infra', () => {
+  const st = state('Bar hold', 'Ideal', 0.6);
+  assert.ok(get(st, 'subscap').len / U_REST.get('subscap1') > 1.05, `subscap ${get(st, 'subscap').len / U_REST.get('subscap1')}`);
+  // Same blade and arm aim, more ER: the subscapularis lengthens and the infraspinatus shortens.
+  const run = p => upperMuscleState(p, solveUpper(p));
+  const lo = run({ ...settings('Overhead', 'Ideal', 0.5), uER: 10 }), hi = run(settings('Overhead', 'Ideal', 0.5));
+  assert.ok(get(hi, 'subscap').len > get(lo, 'subscap').len, 'subscap longer with more ER');
+  assert.ok(get(hi, 'infra').len < get(lo, 'infra').len, 'infra shorter with more ER');
+});
+
+test('grey rule just past the pinning threshold, and not just before it', () => {
+  const at = (position, phase, uBlade) => {
+    const p = { ...settings(position, 'Ideal', phase), uBlade };
+    return upperMuscleState(p, solveUpper(p));
+  };
+  for (const id of ['serr', 'lTrap']) {
+    assert.equal(get(at('Overhead', 1, 0.6), id).weak, true, `overhead k .4 ${id}`);
+    assert.equal(get(at('Push-up', 0, 0.6), id).weak, true, `push-up top k .4 ${id}`);
+    assert.equal(get(at('Overhead', 1, 0.7), id).weak, false, `overhead k .3 ${id}`);
+    assert.equal(get(at('Push-up', 0, 0.7), id).weak, false, `push-up top k .3 ${id}`);
+  }
+});
+
+test('push-up grey follows the winging (no pop at mid-rep)', () => {
+  for (let i = 0; i <= 20; i++) {
+    const phase = i / 20, p = settings('Push-up', 'Pinned shoulder blades', phase), US = solveUpper(p);
+    assert.equal(get(upperMuscleState(p, US), 'serr').weak, US.winging >= 0.2, `phase ${phase} winging ${US.winging}`);
+  }
+});

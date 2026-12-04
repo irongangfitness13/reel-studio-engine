@@ -26,8 +26,8 @@
 
   Lines stay outside the rib cage. Where a muscle wraps the ribs (serratus round the side wall, the lat over the
   posterior ribs and the inferior angle, pec minor and pec major on the front of the chest) the listed points
-  include via-points, and attachments on the blade and the clavicle are kept CLEAR outside the ribs (the blade is a
-  rigid plate on a curved cage); then every segment is checked against the rib ellipsoid and, where it would dip within CLEAR
+  include via-points, and attachments on the blade and the clavicle are kept ATTACH_CLEAR (1 mm) outside the ribs
+  (the blade is a rigid plate on a curved cage); then every segment is checked against the rib ellipsoid and, where it would dip within CLEAR
   of the surface, it is split into short pieces lifted to CLEAR outside (the line follows the ribs round).
 
   State. upperMuscleState(p, US) -> [{ m, side, pts (world, via-points included), len, act (0..1), weak }], both
@@ -41,8 +41,9 @@
   to [0, 1]. With k = 1 - uBlade:
     Pinned blades (k past PIN_ON): the rhomboids and middle trapezius are locked on, act >= .7 everywhere.
     The serratus and lower trapezius are the upward rotators / protractors the pinning switches off: weak (grey,
-    act cut by k) when they should be working: overhead with the arm raised past RAISED deg, and the push-up's top
-    half (where the blade must protract; the model's winging = k * (1 - phase)).
+    act cut by k) when they should be working: overhead with the arm raised past RAISED deg, and the push-up while
+    the blade wings (US.winging = k * (1 - phase) >= WING_GREY: the top of the rep, where the blade must protract;
+    tied to the winging so scrubbing the phase greys and un-greys with what the drawing shows).
     Limited ER bar hold: the flexor-pronators and subscapularis rise with the inner-elbow load (it grows with the
     ER deficit and with pinning); the infraspinatus works more holding the end of the range.
     Tight lats overhead: the lat (and pec minor) read lengthened, and their effort rises with uLat and the stretch.
@@ -55,8 +56,10 @@ import { LUMBAR, LUMBAR_BASE } from './model.js';
 const [RA, RB, RC] = UA.rib;
 const SPINOUS = 0.12;      // spinous-process tips: this far behind the rib-cage centre (just behind the rib surface)
 const CLEAR = 0.005;       // m: a wrapping line keeps at least this far outside the rib surface
+const ATTACH_CLEAR = 0.001; // m: a blade / clavicle attachment is kept at least this far outside it
 const PIECE = 0.012;       // m: wrapped segments are split into pieces this short
 const PIN_ON = 0.35;       // k past this: pinned (rhomboids / middle trap locked on, serratus / lower trap weak)
+const WING_GREY = 0.2;     // push-up: grey while the blade wings at least this much (winging = k * (1 - phase))
 const RAISED = 30;         // deg thoraco-humeral elevation past which overhead asks for upward rotation
 const STRETCH_OK = 0.12;   // stretch past rest that costs no effort
 const STIFF = 0.5;         // passive stiffness of a normal muscle (the lat and pec minor add 3 * uLat)
@@ -79,7 +82,7 @@ export const U_MUSCLES = [
   // Spinous processes C7-T5 -> the medial border, root of the spine to the inferior angle.
   { id: 'rhomb', name: 'Rhomboids', r: 0.012, pts: [spinous(0.11), ['S', 0.002, -0.06, -0.007]] },
   // Medial border (anterior lip, toward the inferior angle) -> round the side wall -> ribs 4-8 at the front.
-  { id: 'serr', name: 'Serratus anterior', r: 0.012, pts: [['S', 0.006, -0.085, -0.004], ['T', RA + 0.012, -0.02, -0.01], onFront(0.12, -0.035, 0.004)] },
+  { id: 'serr', name: 'Serratus anterior', r: 0.012, pts: [['S', 0.006, -0.085, 0.002], ['T', RA + 0.012, -0.02, -0.01], onFront(0.12, -0.035, 0.004)] },
   // Coracoid -> ribs 3-5 at the front.
   { id: 'pecMin', name: 'Pec minor', r: 0.008, pts: [['S', 0.148, 0.015, 0.056], onFront(0.07, 0.06, 0.004)] },
   // Sternum -> over the front of the chest -> lateral lip of the bicipital groove.
@@ -93,10 +96,14 @@ export const U_MUSCLES = [
   { id: 'dMid', name: 'Side deltoid', r: 0.013, pts: [['S', 0.16, 0.035, -0.005], ['H', 0.033, -0.005, 0], ['H', 0.016, -0.11, 0]] },
   // Spine of the scapula (lateral half, lower lip) -> behind the head -> deltoid tuberosity.
   { id: 'dPost', name: 'Rear deltoid', r: 0.012, pts: [['S', 0.09, 0.018, -0.02], ['H', 0.012, -0.01, -0.03], ['H', 0.014, -0.11, -0.004]] },
-  // Infraspinous fossa (with teres minor below it) -> behind the head -> greater tubercle, posterior facets.
-  { id: 'infra', name: 'Infraspinatus + teres minor', r: 0.012, pts: [['S', 0.06, -0.05, -0.02], ['H', 0.01, 0.004, -0.028], ['H', 0.02, -0.012, -0.012]] },
-  // Subscapular fossa (front of the blade) -> in front of the head -> lesser tubercle.
-  { id: 'subscap', name: 'Subscapularis', r: 0.012, pts: [['S', 0.07, -0.04, -0.010], ['H', 0, 0, 0.028], ['H', -0.006, -0.014, 0.022]] },
+  // The rotator cuff wraps the humeral head (centre ~S(.155, -.009, -.002)) over via-points fixed to the blade, so
+  // turning the humerus winds it on or off: external rotation lengthens the subscapularis, shortens the infraspinatus.
+  // Infraspinous fossa (back of the blade, with teres minor below it) -> behind the head -> greater tubercle,
+  // posterior facets.
+  { id: 'infra', name: 'Infraspinatus + teres minor', r: 0.012, pts: [['S', 0.06, -0.05, -0.02], ['S', 0.152, -0.004, -0.03], ['H', 0.02, -0.012, -0.012]] },
+  // Subscapular fossa (front, costal side of the blade, lateral where the plate clears the ribs) -> in front of the
+  // head -> lesser tubercle.
+  { id: 'subscap', name: 'Subscapularis', r: 0.012, pts: [['S', 0.115, -0.04, 0.004], ['S', 0.15, -0.012, 0.028], ['H', -0.006, -0.014, 0.022]] },
   // Long head: supraglenoid tubercle -> bicipital groove -> front of the arm -> radial tuberosity.
   { id: 'biceps', name: 'Biceps', r: 0.010, pts: [['S', 0.13, 0.012, 0.004], ['H', 0.006, -0.03, 0.022], ['H', 0, -(UH - 0.05), 0.028], ['F', 0.008, -0.03, 0.012]] },
   // Long head: infraglenoid tubercle -> back of the arm -> olecranon.
@@ -134,12 +141,12 @@ function frames(US, s) {
 
 // A point lifted to CLEAR outside the rib surface (along the outward normal from its radial projection), unless it
 // is already that far out.
-function lift(T, p) {
-  if (ribDistance(T, p) >= CLEAR) return p;
+function lift(T, p, clear = CLEAR) {
+  if (ribDistance(T, p) >= clear) return p;
   const l = fromT(T, p), k = Math.hypot(l.x / RA, l.y / RB, l.z / RC);
   const s = l.divideScalar(Math.max(k, 1e-9));
   const n = V(s.x / (RA * RA), s.y / (RB * RB), s.z / (RC * RC)).normalize();
-  return toT(T, s.addScaledVector(n, CLEAR));
+  return toT(T, s.addScaledVector(n, clear));
 }
 // Split every segment that comes within CLEAR of the ribs into short pieces lifted outside them.
 function wrapRibs(T, pts) {
@@ -155,10 +162,11 @@ function wrapRibs(T, pts) {
 }
 
 // The blade and the clavicle lie on the ribs, and the model's blade is a rigid plate on a curved cage: an attachment
-// on either is kept CLEAR outside the rib surface (moved under 6 mm in every position and pattern).
+// on either is kept ATTACH_CLEAR outside the rib surface. The medial border lies on the ribs, so an attachment on
+// its costal lip (the serratus) sits on the border edge.
 const ON_RIBS = new Set(['S', 'C']);
 function musclePoints(m, US, s, F = frames(US, s)) {
-  return wrapRibs(US.T, m.pts.map(([fr, lat, y, z]) => (ON_RIBS.has(fr) ? lift(US.T, F[fr](lat, y, z)) : F[fr](lat, y, z))));
+  return wrapRibs(US.T, m.pts.map(([fr, lat, y, z]) => (ON_RIBS.has(fr) ? lift(US.T, F[fr](lat, y, z), ATTACH_CLEAR) : F[fr](lat, y, z))));
 }
 const polyLen = pts => pts.slice(1).reduce((sum, p, i) => sum + p.distanceTo(pts[i]), 0);
 
@@ -226,7 +234,7 @@ function demand(US, s, p) {
 function underWorking(US, s, k, id) {
   if (k <= PIN_ON || (id !== 'serr' && id !== 'lTrap')) return false;
   if (US.position === 'Overhead') return s.arm.thElevation > RAISED;
-  if (US.position === 'Push-up') return US.phase < 0.5;
+  if (US.position === 'Push-up') return US.winging >= WING_GREY;
   return false;
 }
 
