@@ -14,8 +14,18 @@ import { V, clamp, DEG, rotY, orth, HEIGHT } from '../core/math.js';
 export const L1 = 0.245 * HEIGHT, L2 = 0.246 * HEIGHT, ANKLE_H = 0.039 * HEIGHT, HIP_HALF = 0.085;
 // Builder's numbers for the 1.10 foot model: pronation up to PR_CONTROLLED is the controlled kind (knee stays over the
 // big toe); LEAN_BLOCKED (deg at full depth) is the extra trunk lean when the knees are shoved out and the ankle is
-// blocked; REF_* is where an ideal knee sits outside the ground-force line (m), two feet / one.
-const PR_CONTROLLED = 0.3, LEAN_BLOCKED = 30, REF_TWO = 0.05, REF_SINGLE = 0.03, VARUS_MARGIN = 0.015;
+// blocked; GMED_PULL (m at full weakness) is how far weak hip abductors let the knee drift in, two feet / one (on two
+// feet the other leg shares the job, so the drift is milder); REF_* is, by depth, where an Ideal knee (over the big toe)
+// sits outside the ground-force line (m, default stance and toe-out; set a few mm under it so Ideal reads no inner-knee
+// stress through the whole rep), two feet / one, interpolated linearly between the listed depths.
+const PR_CONTROLLED = 0.3, LEAN_BLOCKED = 30, VARUS_MARGIN = 0.015, GMED_PULL_TWO = 0.025, GMED_PULL_SINGLE = 0.05;
+const REF_TWO = [[0, 0], [0.1, 0.018], [0.3, 0.033], [0.65, 0.045], [1, 0.048]];
+const REF_SINGLE = [[0, -0.02], [0.1, 0], [0.3, 0.016], [0.65, 0.028], [1, 0.025]];
+const lerpTable = (t, x) => {
+  if (x <= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) if (x <= t[i][0]) return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (x - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+  return t[t.length - 1][1];
+};
 
 // ---------- parameters -------------------------------------------------------------------------------
 // The coach's model (1.10): pressure under the big-toe ball and inside heel, the big toe itself relaxed, just enough
@@ -24,7 +34,7 @@ const PR_CONTROLLED = 0.3, LEAN_BLOCKED = 30, REF_TWO = 0.05, REF_SINGLE = 0.03,
 // outside); pronation alone is not a fault: past the controlled amount it pulls the knee inside the line (the cave).
 export const PRESETS = {
   'Ideal':              { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.42, big: 0.42, little: 0.16, lean: 0 },
-  'Knees caving':       { pronation: 0.8, gluteMed: 0.2, knee: -0.2, heel: 0.25, big: 0.50, little: 0.10, lean: 0 },
+  'Knees caving':       { pronation: 0.8, gluteMed: 0.2, knee: -0.3, heel: 0.25, big: 0.50, little: 0.10, lean: 0 },
   'Knees shoved out':   { pronation: 0,   gluteMed: 0,   knee: 0.8,  heel: 0.45, big: 0.30, little: 0.25, lean: 0 },
   'Weight on the toes': { pronation: 0.2, gluteMed: 0,   knee: 0.1,  heel: 0.08, big: 0.55, little: 0.37, lean: -6 },
   'Weak glute medius':  { pronation: 0.2, gluteMed: 0.9, knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0 },
@@ -40,11 +50,12 @@ export const PRESET_ALIASES = { 'Ideal (tripod foot)': 'Ideal', 'Foot collapse':
 // An old pattern name in a link (preset or compareTo) becomes the new one. For the preset: if the link's sliders
 // still equal the old pattern's 1.9 values, the link meant that pattern, so the new pattern's values are applied; if
 // any was moved, the stored sliders are kept and only the name changes. Runs before loadState's unknown-name fallback.
-export function applyAliases(P) {
+// `link` is the hash as parsed (before defaults were merged in): a slider the link does not carry counts as untouched.
+export function applyAliases(P, link = P) {
   const from = P.preset;
   if (Object.hasOwn(PRESET_ALIASES, from)) {
     const to = PRESET_ALIASES[from], was = LEGACY_PRESETS[from];
-    if (Object.keys(was).every(k => P[k] === was[k])) Object.assign(P, PRESETS[to]);
+    if (Object.keys(was).every(k => !Object.hasOwn(link, k) || link[k] === was[k])) Object.assign(P, PRESETS[to]);
     P.preset = to;
   }
   if (Object.hasOwn(PRESET_ALIASES, P.compareTo)) P.compareTo = PRESET_ALIASES[P.compareTo];
@@ -117,29 +128,35 @@ export function solve(p) {
   for (let it = 0; it < 6; it++) {
     legs = S.sides.map(s => {
       const hip = V(s.ls * HIP_HALF, 0, 0).applyQuaternion(pelvisQ).add(pelvis);
-      let ankleT = s.ankle, pole, swing = 0;
+      let ankleT = s.ankle, pole, femurRot = 0;
       if (s.stance) {
         // where the knee sits (across the foot, from the ankle): over the big-toe line, moved by the knee slider
         // (- inside .. + outside), pulled inside by pronation past the controlled amount (bottom up) and by hip
         // abductors that can't hold the thigh (top down)
         const toeLine = (FOOT_PTS.bigToeTip[0] + 0.012 * pr);                  // the big-toe line, from the ankle
-        const target = toeLine + (k >= 0 ? 0.07 : 0.05) * k - 0.06 * Math.max(0, pr - PR_CONTROLLED) - 0.05 * g;
+        const target = toeLine + (k >= 0 ? 0.07 : 0.05) * k - 0.06 * Math.max(0, pr - PR_CONTROLLED)
+          - (single ? GMED_PULL_SINGLE : GMED_PULL_TWO) * g;
         const poleAt = sig => s.fwd.clone().multiplyScalar(Math.cos(sig)).add(s.lat.clone().multiplyScalar(Math.sin(sig)));
-        let lo = -70 * DEG, hi = 70 * DEG;
-        for (let i = 0; i < 30; i++) {                                         // bisection on the swing angle
-          const mid = (lo + hi) / 2;
-          const kn = ik(hip, s.ankle, poleAt(mid)).knee;
-          if (kn.clone().sub(s.ankle).dot(s.lat) < target) lo = mid; else hi = mid;
-        }
-        swing = (lo + hi) / 2;
+        const swingTo = t => {                                                  // bisection on the swing angle
+          let lo = -70 * DEG, hi = 70 * DEG;
+          for (let i = 0; i < 30; i++) {
+            const mid = (lo + hi) / 2;
+            const kn = ik(hip, s.ankle, poleAt(mid)).knee;
+            if (kn.clone().sub(s.ankle).dot(s.lat) < t) lo = mid; else hi = mid;
+          }
+          return (lo + hi) / 2;
+        };
+        const swing = swingTo(target);
         pole = poleAt(swing);
+        // femur rotation against the foot: how far the thigh has turned about the hip-ankle line from where it would
+        // put the knee over the 2nd toe (the ankle), + = turned in (internal), - = turned out
+        femurRot = -(swing - swingTo(0)) / DEG;
       } else {                                                                  // the free leg, held forward
         ankleT = hip.clone().add(V(-0.02 * s.ls, -0.60, 0.30));
         pole = V(0, 0.2, 1);
       }
       const r = ik(hip, ankleT, pole);
-      // femur rotation: the knee's swing about the hip-ankle line, + = turned in (internal), - = turned out
-      return { ...s, hip, knee: r.knee, ankle: s.stance ? s.ankle : r.ankle, pole, femurRot: -swing / DEG };
+      return { ...s, hip, knee: r.knee, ankle: s.stance ? s.ankle : r.ankle, pole, femurRot };
     });
     // centre of mass: trunk + head + arms (~62 %) above the pelvis, legs (~38 %) at the thighs and shanks
     const trunkCom = pelvis.clone().add(trunkDir.clone().multiplyScalar(0.30)).add(V(0, 0, 0.05 * d));
@@ -188,9 +205,9 @@ export function solve(p) {
     l.loads.ankle = clamp((l.cop.clone().sub(l.ankle).dot(fwd)) * share / 0.13, 0, 1.2);
     // frontal: knee inside the line -> valgus (inner-knee) load; line inside the hip -> abductors (glute med) hold it
     const latK = (l.knee.x - lk.x) * l.ls, latH = (l.hip.x - lh.x) * l.ls;
-    // Relative to an ideal rep (knee over the big toe sits about REF cm outside the force line): drifting toward the
-    // inside of the line loads the inner knee (valgus stress); pushed well past it, the outer knee (varus stress).
-    const ref = single ? REF_SINGLE : REF_TWO;
+    // Relative to an ideal rep at this depth (knee over the big toe, REF_* above): drifting toward the inside of the
+    // line loads the inner knee (valgus stress); pushed well past it, the outer knee (varus stress).
+    const ref = lerpTable(single ? REF_SINGLE : REF_TWO, d);
     l.loads.valgus = clamp((ref - latK) / 0.05 * share * 2, 0, 1.2);
     l.loads.varus = clamp((latK - ref - VARUS_MARGIN) / 0.03 * share * 2, 0, 1.2);
     l.loads.hipAbd = clamp(latH * share / 0.10, 0, 1.2);

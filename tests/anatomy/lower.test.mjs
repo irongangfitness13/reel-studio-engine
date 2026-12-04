@@ -70,6 +70,38 @@ test('Ideal: pressure under the big-toe ball and inside heel, controlled pronati
   }
 });
 
+// Through the rep (depth .1 to 1, both movements): Ideal shows no inner- or outer-knee stress (threshold .05, ie it
+// never glows: the rig lights the inner knee above .05); the femur rotation reads Ideal mildly in, Knees caving further
+// in, Knees shoved out out (from depth .3, where the readout shows it).
+const DEPTHS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 0.9, 1];
+const MOVES = ['Squat', 'Single-leg squat'];
+test('Ideal: no inner- or outer-knee stress anywhere in the rep, both movements', () => {
+  for (const exercise of MOVES) for (const depth of DEPTHS) {
+    const l = at('Ideal', { exercise, depth }).legs[0];
+    assert.ok(l.loads.valgus <= 0.05 && l.loads.varus <= 0.05, `${exercise} ${depth}: inner ${l.loads.valgus} outer ${l.loads.varus}`);
+  }
+});
+
+test('femur rotation through the rep: Ideal mildly in, caving further in, shoved out turned out (both movements)', () => {
+  for (const exercise of MOVES) for (const depth of DEPTHS.filter(d => d >= 0.3)) {
+    const [i, c, o] = ['Ideal', 'Knees caving', 'Knees shoved out'].map(n => at(n, { exercise, depth }).legs[0].femurRot);
+    const tag = `${exercise} ${depth}: ideal ${i.toFixed(1)} caving ${c.toFixed(1)} out ${o.toFixed(1)}`;
+    assert.ok(i > 1 && i < 12, `${tag}: Ideal mildly in`);
+    assert.ok(c > i + 3, `${tag}: caving further in`);
+    assert.ok(o < -1, `${tag}: shoved out turned out`);
+  }
+});
+
+test('Weak glute medius: in the two-foot squat a milder drift than Knees caving; on one leg the pelvis drops and glute med under-works', () => {
+  const W = at('Weak glute medius').legs[0], C = at('Knees caving').legs[0];
+  assert.ok(W.overBigToe < -0.01 && W.overBigToe > C.overBigToe + 0.02, `inside ${W.overBigToe} vs caving ${C.overBigToe}`);
+  assert.ok(W.loads.valgus < C.loads.valgus - 0.2, `inner knee ${W.loads.valgus} vs caving ${C.loads.valgus}`);
+  const p = { ...DEFAULTS, ...PRESETS['Weak glute medius'], depth: 0.65, exercise: 'Single-leg squat' };
+  const S = solve(p), I = solve({ ...p, ...PRESETS.Ideal });
+  assert.ok(Math.abs(S.pelvisQ.z) > Math.abs(I.pelvisQ.z) + 0.03, 'the pelvis drops on the free side');
+  assert.ok(muscleState(p, S).find(s => s.m.id === 'gmed' && s.l.ls === 1).weak, 'glute med under-working');
+});
+
 test('Knees caving: knee inside the big-toe line, inside heel lost, inner-knee load up', () => {
   const I = at('Ideal'), C = at('Knees caving'), i = I.legs[0], c = C.legs[0];
   assert.ok(c.overBigToe <= -0.03, `knee ${c.overBigToe} inside the line`);
@@ -110,6 +142,17 @@ test('old link keeps tweaked sliders', () => {
   assert.equal(Q.preset, 'Ideal');
   assert.equal(Q.heel, 0.5);
   for (const k of SLIDERS.filter(k => k !== 'heel')) assert.equal(Q[k], oldIdeal[k], k);
+});
+
+test('a hand-made old link with only the name opens that pattern with its values', () => {
+  for (const [from, to] of Object.entries(PRESET_ALIASES)) {
+    const P = loadState(enc({ preset: from }), [lower]);
+    assert.equal(P.preset, to);
+    for (const k of SLIDERS) assert.equal(P[k], PRESETS[to][k], `${from}: ${k}`);
+  }
+  // A partial link with one stored slider that differs from 1.9 is a tweak: kept, the rest stay as merged.
+  const Q = loadState(enc({ preset: 'Foot collapse', knee: -0.5 }), [lower]);
+  assert.equal(Q.preset, 'Knees caving'); assert.equal(Q.knee, -0.5);
 });
 
 test('old names open the new patterns (preset and compareTo)', () => {
