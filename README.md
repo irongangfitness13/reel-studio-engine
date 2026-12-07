@@ -93,6 +93,7 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
   "watermark": true,             // logo in the corner (brand setting by default)
   "endcard": true,               // append the brand end card
   "loudnorm": true,              // normalise loudness to -14 LUFS
+  "music": "track.mp3",          // background music under the whole reel (see Background music); off by default
   "crf": 18, "preset": "medium", // x264 quality (0-51, lower = better; 18 default, 16 for 4K masters) / speed
 
   "clips": [                     // played back to back; omit to use the whole INPUT once
@@ -381,6 +382,22 @@ bodies come out smaller than side by side. Side by side is the better layout for
 - `--dry-run` prints the chosen positions under `placements`, the captions' `y`, and each clip's final
   zoom under `framing`.
 
+### Background music
+
+```jsonc
+"music": {
+  "file": "track.mp3",   // relative to the spec file; use only tracks you hold a commercial licence for
+  "volume": 0.15,        // 0 to 2. 0.10 to 0.15 under talking, 0.3 to 0.5 under muted demo clips
+  "start": 0,            // seconds into the track to start (skip a slow intro)
+  "fade_in": 0.5,
+  "fade_out": 1.5        // ends on the last frame of the end card
+}
+```
+
+A plain string (`"music": "track.mp3"`) uses those defaults. The track runs under the main reel and the end card,
+loops if it is shorter than the reel, and is mixed in before loudness normalisation, so the finished file still lands at
+-14 LUFS. Covers and still frames ignore it.
+
 ### Finding reps
 
 ```bash
@@ -479,5 +496,4 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.5.0** adds cover images (`"cover"` in the spec, or
-`reel-engine cover`).
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.6.0** adds background music (`"music"` in the spec).

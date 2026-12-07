@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+
+- **Background music**: `"music": "track.mp3"` or `{"file", "volume", "start", "fade_in", "fade_out"}` mixes a track
+  under the whole reel, end card included. Short tracks loop; the mix happens before loudnorm. A missing or invalid
+  track stops the render before any slow work.
+- **Compatibility:** specs without `"music"` render exactly as in 1.5.0.
+
 ## 1.5.0
 
 - **Cover images** for reels / shorts, only when asked for: `"cover"` in a render spec writes `<name>.cover.jpg` next to

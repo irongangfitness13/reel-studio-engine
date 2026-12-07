@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import color, cover, deadtime, geometry, media, pose, reps, speech
+from . import color, cover, deadtime, geometry, media, music, pose, reps, speech
 from .brand import Brand
 from .text import TextRenderer
 
@@ -1714,10 +1714,16 @@ class Job:
             graph.append("[araw]anullsink")
             return args + ["-filter_complex", ";".join(graph), "-map", "[vout]", "-ss", f"{still[0]:.3f}",
                            "-frames:v", "1", "-update", "1", str(still[1])], total
+        mixed = "araw"
+        mu = music.parse(self.spec.get("music"), self.spec_dir)
+        if mu:
+            mi = inp(*music.input_args(mu))
+            graph += music.audio_filters(mu, "araw", mi, total, "amusic")
+            mixed = "amusic"
         if self.spec.get("loudnorm", True):
-            graph.append("[araw]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
+            graph.append(f"[{mixed}]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
         else:
-            graph.append("[araw]anull[aout]")
+            graph.append(f"[{mixed}]anull[aout]")
         crf = self.spec.get("crf", 18)
         if not isinstance(crf, (int, float)) or not 0 <= crf <= 51:
             raise SpecError("crf must be a number from 0 (lossless) to 51; 18 is the default, 14-16 for archive quality")
@@ -1733,6 +1739,9 @@ class Job:
         cv = self.cover_opts(cover_only)
         if cover_only and not cover.needs_video(cv):
             return self.cover_without_video(cv, cover_out, dry_run)
+        mu = None if cover_only else music.parse(self.spec.get("music"), self.spec_dir)   # fail fast on a bad track
+        if mu:
+            self.log(f"  music: {mu['file'].name} at volume {mu['volume']:g}")
         self.build_timeline()
         self.log(f"  timeline: {len(self.segs)} segments, {self.main_dur:.2f} s before end card")
         self.apply_corrections()
