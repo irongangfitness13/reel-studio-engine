@@ -119,7 +119,20 @@ export class LowerRig {
         if (l.loads.varus > .05) add(sphere(.04, T(.035, L2 - .025, 0), new THREE.MeshBasicMaterial({ color: 0xA82323, transparent: true, opacity: clamp(.25 + .55 * l.loads.varus, 0, .85), depthWrite: false })));
         const ha = l.loads.hipAbd;
         if (ha > .4) add(sphere(.035, F(.06, L1 - .03, -.01), new THREE.MeshBasicMaterial({ color: 0xd4b896, transparent: true, opacity: clamp(.15 + .35 * (ha - .4), 0, .6), depthWrite: false })));
+        // Single-leg stance (1.11): red on the side of the hip when the thigh angles in under the pelvis (outer-hip
+        // compression: a sign to look at, not a diagnosis)
+        const oh = l.loads.outerHip || 0;
+        if (oh > .15) add(sphere(.045, F(.065, L1 - .04, -.01), new THREE.MeshBasicMaterial({ color: 0xA82323, transparent: true, opacity: clamp(.25 + .5 * oh, 0, .85), depthWrite: false })));
       }
+    }
+    // ---- Single-leg stance (1.11): the pelvis line through both hip joints (gold) and a level line from the standing
+    // hip (dashed), with the guides: a pelvis that drops on the free side opens a gap between them
+    if (S.stance && p.toeLine) {
+      const [hl, hr] = [S.legs[0].hip, S.legs[1].hip], across = hr.clone().sub(hl).normalize();
+      add(capsule(.0035, hl.clone().addScaledVector(across, -.08), hr.clone().addScaledVector(across, .08), MAT.toe));
+      const lg = new THREE.BufferGeometry().setFromPoints([hl.clone().add(V(.08, 0, 0)), V(hr.x - .08, hl.y, hl.z)]);
+      const level = new THREE.Line(lg, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: .02, gapSize: .015 }));
+      level.computeLineDistances(); add(level);
     }
     // ---- muscles
     this.ms = muscleState(p, S);
@@ -189,6 +202,7 @@ export function renderLowerReadout(el, P, rigA, rigB) {
   const w = S.w;
   const rows = ms.filter(s => s.l.ls === 1).map(s => ({ name: s.m.name, d: (s.len / REST.get(s.m.id + 1) - 1) * 100, act: s.act, weak: s.weak }))
                  .sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 7);
+  if (S.stance) return renderStanceReadout(el, P, S, l, w, rows, rigA, rigB);
   el.innerHTML = `
     <h1>Anatomy Studio</h1>
     <div class="sub">${P.exercise} · ${P.compare ? 'right: your settings, left: ' + P.compareTo : P.preset} · left leg</div>
@@ -216,6 +230,39 @@ export function renderLowerReadout(el, P, rigA, rigB) {
       : 'Muscle colour = length:<span style="background:#4aa3ff"></span>lengthened<span style="background:#ff8a3d"></span>shortened'}</div>
     <div class="note">The coach's foot: pressure under the big-toe ball and inside heel, the big toe itself relaxed, just enough little-toe side to stop the foot collapsing; at the bottom the foot pronates and the thigh turns in, with the knee over the big toe. Caving is the knee inside that line; shoving the knees out turns the thigh out, rolls the foot onto its outside and blocks the ankle.</div>
     <div class="note">A teaching model: proportions from standard anthropometry, loads from where the ground-force line passes each joint (static). Use it to show cause and effect, not as a measurement.</div>`;
+  for (const [id, rig] of [['mapA', rigA], ['mapB', rigB]]) {
+    const cv = document.getElementById(id), src = rig.footTex[1];
+    if (cv && src) cv.getContext('2d').drawImage(src.image, 0, 0, 64, 128);
+  }
+}
+
+// Single-leg stance (1.11, the Week 6 row): the hip's story, standing on the left leg.
+function renderStanceReadout(el, P, S, l, w, rows, rigA, rigB) {
+  const st = S.stance;
+  el.innerHTML = `
+    <h1>Anatomy Studio</h1>
+    <div class="sub">${P.exercise} · ${P.compare ? 'right: your settings, left: ' + P.compareTo : P.preset} · standing on the left leg</div>
+    <h2>Pelvis and hip</h2>
+    <div class="row"><span>Pelvis, free side</span><b>${st.drop < 0.5 ? 'level' : 'drops ' + fmt(st.drop) + '°'}</b></div>
+    <div class="row"><span>Standing hip slid out sideways</span><b>${st.shiftCm < 0.5 ? 'no (hip over the foot)' : fmt(st.shiftCm, 1) + ' cm'}</b></div>
+    <div class="row"><span>Trunk leans to the free side</span><b>${st.trunkLean < 0.5 ? 'no' : fmt(st.trunkLean) + '°'}</b></div>
+    <div class="row"><span>Standing hip adduction (thigh angled in)</span><b>${fmt(st.hipAdd)}°</b></div>
+    <div class="row"><span>Knee bend (standing leg)</span><b>${fmt(l.kneeFlex)}°</b></div>
+    <h2>Foot pressure</h2>
+    <div class="row"><span>Inside heel · big-toe ball · little-toe side · arch</span><b>${[w.heel, w.big, w.little, w.arch].map(v => Math.round(v * 100)).join(' · ')}</b></div>
+    <div class="maps">${P.compare ? '<figure><canvas id="mapA" width="64" height="128"></canvas><figcaption>' + P.compareTo + '</figcaption></figure>' : ''}<figure><canvas id="mapB" width="64" height="128"></canvas><figcaption>${P.compare ? 'Yours' : 'Left foot'}</figcaption></figure><div class="maplegend">toes ↑<br>inner ← → outer</div></div>
+    <h2>Load (relative)</h2>
+    ${bar('Hip abductors (glute med) holding the pelvis', l.loads.hipAbd)}
+    ${bar('Outer hip compression (side of the hip: a sign, not a diagnosis)', l.loads.outerHip, true)}
+    ${bar('Calf / ankle', l.loads.ankle)}
+    <h2>Muscles: length vs standing</h2>
+    ${rows.map(r => `<div class="row"><span>${r.name}${r.weak ? ' <span class="tag">under-working</span>' : ''}</span><b>${r.d > 0 ? '+' : ''}${fmt(r.d)}%</b></div>`).join('')}
+    <div class="legend note">${P.colorBy === 'Activity'
+      ? 'Muscle colour = how hard it works:<span style="background:#6b5848"></span>idle<span style="background:#e0453a"></span>working<span style="background:#8a8a8a"></span>under-working'
+      : 'Muscle colour = length:<span style="background:#4aa3ff"></span>lengthened<span style="background:#ff8a3d"></span>shortened'}</div>
+    <div class="note">Cue: stand tall, hip over your foot, other hip level. Feel the side of the standing hip and the inner thigh working together, no gripping.</div>
+    <div class="note">The seated abduction machine builds these muscles; standing on one leg is the job they do: keeping the pelvis level over the foot. The knee loads are the squats' and are not read here.</div>
+    <div class="note">A teaching model: proportions from standard anthropometry, loads static and relative. Use it to show cause and effect, not as a measurement or a diagnosis.</div>`;
   for (const [id, rig] of [['mapA', rigA], ['mapB', rigB]]) {
     const cv = document.getElementById(id), src = rig.footTex[1];
     if (cv && src) cv.getContext('2d').drawImage(src.image, 0, 0, 64, 128);

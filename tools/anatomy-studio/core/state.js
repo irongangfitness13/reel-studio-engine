@@ -8,7 +8,7 @@
 //   (camName: the active camera's name, for regions whose caption depends on the view; others ignore it).
 //   `folders` are every GUI folder the region owns (shown/hidden with the region); `view` is the one that receives
 //   the shared Camera control, or null if the region has none (main.js then creates a View folder).
-//   Optional (each says which region uses it): compareOptions(P) (Upper, Full) -> the Left figure's pattern list (default: every preset);
+//   Optional (each says which region uses it): compareOptions(P) (Lower, Upper, Full) -> the Left figure's pattern list (default: every preset);
 //   compareGap(P) (Upper, Full) -> how far each figure stands from the middle side by side (default 0.55);
 //   labelAnchor(P) (Full only) -> a point in a figure's own frame where its side-by-side label goes, across and down (core/labels.js;
 //   without it the label is centred over the figure at labelY and stays at the top of the page);
@@ -18,7 +18,7 @@
 //   sanitize(P) (Lower, Upper, Full) -> called by loadState for every region (after the preset checks): put any of the region's own
 //   settings a link got wrong back to something it can draw (Lower, Upper and Full do);
 //   buildGui's result may carry afterShow() (Upper only: re-hides folders the region hides itself) and buildGui may call
-//   hooks.onPosition() (Upper, Full) when its figure changes position (main.js rebuilds the Left figure list, re-lays out
+//   hooks.onPosition() (Lower, Upper, Full) when its figure changes position or movement (main.js rebuilds the Left figure list, re-lays out
 //   the pair, re-frames the camera).
 export const SHARED_DEFAULTS = {
   region: 'Lower', playing: false, repSeconds: 3, colorBy: 'Activity', compare: false,

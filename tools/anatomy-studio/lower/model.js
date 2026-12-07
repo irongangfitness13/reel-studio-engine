@@ -18,6 +18,15 @@ export const L1 = 0.245 * HEIGHT, L2 = 0.246 * HEIGHT, ANKLE_H = 0.039 * HEIGHT,
 // feet the other leg shares the job, so the drift is milder); REF_* is, by depth, where an Ideal knee (over the big toe)
 // sits outside the ground-force line (m, default stance and toe-out; set a few mm under it so Ideal reads no inner-knee
 // stress through the whole rep), two feet / one, interpolated linearly between the listed depths.
+// Single-leg stance (1.11, the Week 6 row): SHIFT_MAX (m) is how far a full 'hip shifts out' slides the pelvis out
+// sideways past its balanced place; DROP_STANCE (deg) the pelvis drop on the free side at a full 'other hip drops';
+// STANCE_BEND the squat depth the stance's tilt and lean tables read (nearly standing); STANCE_SPAN (m) the standing
+// hip-to-ankle distance (the pelvis height follows it, so the standing knee stays soft, ~10 deg, wherever the hip
+// sits across the foot); ADD_REF (deg) the stance-hip adduction an Ideal stance stays
+// under, and ADD_SPAN the degrees past it that read as a full outer-hip compression load.
+export const STANCE = 'Single-leg stance';
+export const EXERCISES = ['Squat', 'Single-leg squat', STANCE];
+const SHIFT_MAX = 0.06, DROP_STANCE = 10, STANCE_BEND = 0.03, STANCE_SPAN = 0.869, ADD_REF = 12.5, ADD_SPAN = 6;
 const PR_CONTROLLED = 0.3, LEAN_BLOCKED = 30, VARUS_MARGIN = 0.015, GMED_PULL_TWO = 0.025, GMED_PULL_SINGLE = 0.05;
 const REF_TWO = [[0, 0], [0.1, 0.018], [0.3, 0.033], [0.65, 0.045], [1, 0.048]];
 const REF_SINGLE = [[0, -0.02], [0.1, 0], [0.3, 0.016], [0.65, 0.028], [1, 0.025]];
@@ -32,13 +41,25 @@ const lerpTable = (t, x) => {
 // little-toe side to stop the foot collapsing; at the bottom the foot pronates (controlled, about 0.3) and the thigh
 // turns in, with the knee tracking over the big toe. `knee` is the knee against the big-toe line (-1 inside .. +1
 // outside); pronation alone is not a fault: past the controlled amount it pulls the knee inside the line (the cave).
+// Since 1.11 every pattern also sets the two stance sliders (hipShift, hipDrop: 0 for the squat patterns, which they
+// never touch: they act only in Single-leg stance), so picking a pattern always resets them.
 export const PRESETS = {
-  'Ideal':              { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.42, big: 0.42, little: 0.16, lean: 0 },
-  'Knees caving':       { pronation: 0.8, gluteMed: 0.2, knee: -0.3, heel: 0.25, big: 0.50, little: 0.10, lean: 0 },
-  'Knees shoved out':   { pronation: 0,   gluteMed: 0,   knee: 0.8,  heel: 0.45, big: 0.30, little: 0.25, lean: 0 },
-  'Weight on the toes': { pronation: 0.2, gluteMed: 0,   knee: 0.1,  heel: 0.08, big: 0.55, little: 0.37, lean: -6 },
-  'Weak glute medius':  { pronation: 0.2, gluteMed: 0.9, knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0 },
+  'Ideal':              { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.42, big: 0.42, little: 0.16, lean: 0, hipShift: 0,   hipDrop: 0 },
+  'Knees caving':       { pronation: 0.8, gluteMed: 0.2, knee: -0.3, heel: 0.25, big: 0.50, little: 0.10, lean: 0, hipShift: 0,   hipDrop: 0 },
+  'Knees shoved out':   { pronation: 0,   gluteMed: 0,   knee: 0.8,  heel: 0.45, big: 0.30, little: 0.25, lean: 0, hipShift: 0,   hipDrop: 0 },
+  'Weight on the toes': { pronation: 0.2, gluteMed: 0,   knee: 0.1,  heel: 0.08, big: 0.55, little: 0.37, lean: -6, hipShift: 0,  hipDrop: 0 },
+  'Weak glute medius':  { pronation: 0.2, gluteMed: 0.9, knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0, hipShift: 0,   hipDrop: 0 },
+  // Single-leg stance only (the Week 6 row: "if your hip shifts out or the other side drops"). Hip shifts out: the
+  // pelvis slides out over the standing foot, the trunk leans the other way to stay balanced and the weight rolls to
+  // the outside of the foot. Other hip drops: the pelvis drops on the free side.
+  'Hip shifts out':     { pronation: 0,   gluteMed: 0,   knee: 0,    heel: 0.36, big: 0.24, little: 0.40, lean: 0, hipShift: 0.9, hipDrop: 0 },
+  'Other hip drops':    { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0, hipShift: 0,   hipDrop: 0.9 },
 };
+// The patterns each movement offers (the squat patterns stay as they were; the stance offers its own three).
+const SQUAT_PATTERNS = ['Ideal', 'Knees caving', 'Knees shoved out', 'Weight on the toes', 'Weak glute medius'];
+export const PRESET_EXERCISES = Object.fromEntries(Object.keys(PRESETS).map(n => [n,
+  n === 'Ideal' ? EXERCISES : SQUAT_PATTERNS.includes(n) ? ['Squat', 'Single-leg squat'] : [STANCE]]));
+export const presetsFor = exercise => Object.keys(PRESETS).filter(n => PRESET_EXERCISES[n].includes(exercise));
 // The 1.9 patterns an old link may name, with their 1.9 values, and the pattern each now opens (applyAliases).
 export const LEGACY_PRESETS = {
   'Ideal (tripod foot)':  { pronation: 0,   gluteMed: 0,   knee: 0.15, heel: 0.40, big: 0.35, little: 0.25, lean: 0 },
@@ -95,8 +116,13 @@ export function pressureWeights(p) {
 }
 
 export function solve(p) {
-  const single = p.exercise === 'Single-leg squat';
-  const d = p.depth, pr = p.pronation, g = p.gluteMed, k = p.knee;
+  // Single-leg stance (1.11): standing tall on the left leg (a soft knee, STANCE_BEND); the Depth slider lifts the free
+  // foot (0 just off the floor .. 1 knee up). Everything new is gated on it, so the squats solve exactly as in 1.10.
+  const stanceEx = p.exercise === STANCE;
+  const single = p.exercise === 'Single-leg squat' || stanceEx;
+  const d = stanceEx ? STANCE_BEND : p.depth, pr = p.pronation, g = p.gluteMed, k = p.knee;
+  const lift = stanceEx ? clamp(p.depth, 0, 1) : 0;
+  const shift = stanceEx ? clamp(p.hipShift || 0, 0, 1) : 0, hd = stanceEx ? clamp(p.hipDrop || 0, 0, 1) : 0;
   // Knees shoved out (knee well outside the big-toe line): the femur turns out, the glutes shorten and the ankle can't
   // dorsiflex, so the shins stay upright and the hips go back with more trunk lean.
   const kOut = Math.max(0, k - 0.3) / 0.7;
@@ -118,14 +144,22 @@ export function solve(p) {
 
   // pelvis: height from depth, tilt with depth, drop on the swing side when the hip abductors can't hold it
   const hipY = ANKLE_H + L1 + L2 - 0.012 - d * 0.47 - (single ? 0.02 : 0);
-  const tilt = 10 * d * DEG + (p.antTilt || 0) * DEG, drop = single ? 9 * g * DEG : 0;
+  const tilt = 10 * d * DEG + (p.antTilt || 0) * DEG, drop = single ? (stanceEx ? 9 * g + DROP_STANCE * hd : 9 * g) * DEG : 0;
   const pelvisQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, drop, 'ZXY'));
-  const lean = (8 + 38 * d + p.lean + LEAN_BLOCKED * kOut * d) * DEG;
-  const trunkDir = V(0, Math.cos(lean), Math.sin(lean));
+  const lean = stanceEx ? (2 + p.lean) * DEG : (8 + 38 * d + p.lean + LEAN_BLOCKED * kOut * d) * DEG;
+  // phi: the trunk's lean toward the free side (stance only; it balances a hip shifted out)
+  const dirOf = phi => stanceEx ? V(-Math.sin(phi), Math.cos(phi) * Math.cos(lean), Math.cos(phi) * Math.sin(lean))
+    : V(0, Math.cos(lean), Math.sin(lean));
+  let phi = 0, trunkDir = dirOf(0);
   const pelvis = V(single ? copT.x : 0, hipY, copT.z - 0.12 * d);
 
   let legs;
-  for (let it = 0; it < 6; it++) {
+  const place = () => {
+    if (stanceEx) {                                    // stance: pelvis height so the standing leg spans STANCE_SPAN
+      const st = S.sides[0], off = V(st.ls * HIP_HALF, 0, 0).applyQuaternion(pelvisQ);
+      const dx = pelvis.x + off.x - st.ankle.x, dz = pelvis.z + off.z - st.ankle.z;
+      pelvis.y = st.ankle.y - off.y + Math.sqrt(Math.max(0.5, STANCE_SPAN ** 2 - dx * dx - dz * dz));
+    }
     legs = S.sides.map(s => {
       const hip = V(s.ls * HIP_HALF, 0, 0).applyQuaternion(pelvisQ).add(pelvis);
       let ankleT = s.ankle, pole, femurRot = 0;
@@ -151,6 +185,9 @@ export function solve(p) {
         // femur rotation against the foot: how far the thigh has turned about the hip-ankle line from where it would
         // put the knee over the 2nd toe (the ankle), + = turned in (internal), - = turned out
         femurRot = -(swing - swingTo(0)) / DEG;
+      } else if (stanceEx) {                                                    // the free leg, lifted by Depth
+        ankleT = hip.clone().add(V(-0.01 * s.ls, -(0.80 - 0.30 * lift), 0.04 + 0.22 * lift));
+        pole = V(0, 0.2, 1);
       } else {                                                                  // the free leg, held forward
         ankleT = hip.clone().add(V(-0.02 * s.ls, -0.60, 0.30));
         pole = V(0, 0.2, 1);
@@ -165,8 +202,23 @@ export function solve(p) {
                        .multiplyScalar(1 / legs.length / 0.8);
     const com = trunkCom.multiplyScalar(0.62).add(legCom.multiplyScalar(0.38));
     S.com = com;
+    return com;
+  };
+  for (let it = 0; it < 6; it++) {
+    const com = place();
     pelvis.z += (copT.z - com.z) * 0.9;
     if (single) pelvis.x += (copT.x - com.x) * 0.9;
+  }
+  // Hip shifts out (stance): the pelvis slides out over the standing foot (+x, the left leg) and the trunk leans toward
+  // the free side until the centre of mass is back over the foot.
+  if (shift > 0) {
+    pelvis.x += SHIFT_MAX * shift;
+    for (let it = 0; it < 10; it++) {
+      const com = place();
+      phi += Math.asin(clamp((com.x - copT.x) / (0.62 * 0.30), -0.5, 0.5)) * 0.9;
+      trunkDir = dirOf(phi);
+    }
+    place();
   }
   S.pelvis = pelvis; S.pelvisQ = pelvisQ; S.trunkDir = trunkDir; S.legs = legs;
 
@@ -212,6 +264,19 @@ export function solve(p) {
     l.loads.varus = clamp((latK - ref - VARUS_MARGIN) / 0.03 * share * 2, 0, 1.2);
     l.loads.hipAbd = clamp(latH * share / 0.10, 0, 1.2);
     l.kneeOffset = latK;                                     // + lateral of the line, - medial
+  }
+  // Stance readings (1.11, only in Single-leg stance so the squats' results keep their shape): the standing hip's
+  // adduction (the thigh angled in under the pelvis, in the pelvis' own front plane: grows when the hip slides out and
+  // when the other side drops), the pelvis drop on the free side, how far the pelvis slid out, the trunk's lean to
+  // the free side; and the outer-hip compression load (the side of the hip squeezed as the thigh angles in: a sign to
+  // look at, not a diagnosis). The inner / outer knee loads are the squats' (calibrated on a bent knee against the
+  // big-toe line); on a nearly straight standing leg they would not mean the same thing, so the stance leaves them at 0.
+  if (stanceEx) {
+    const l = legs[0], v = l.knee.clone().sub(l.hip).applyQuaternion(pelvisQ.clone().invert());
+    const hipAdd = Math.atan2(-v.x * l.ls, -v.y) / DEG;
+    S.stance = { lift, hipAdd, drop: drop / DEG, shiftCm: SHIFT_MAX * shift * 100, trunkLean: phi / DEG };
+    l.loads.outerHip = clamp((hipAdd - ADD_REF) / ADD_SPAN, 0, 1.2);
+    l.loads.valgus = 0; l.loads.varus = 0;
   }
 
   // angles
@@ -280,6 +345,17 @@ export function muscleState(p, S) {
       tp: (.3 + .7 * (w.big + w.arch)) * (1 - .8 * pr), pl: .1 + 1.4 * w.little,
     };
     const weak = { gmed: g > .35 && l.stance, tp: pr > .35 && l.stance };
+    // Single-leg stance (the Week 6 row's feel cue: the side of the standing hip and the inner thigh working
+    // together): Ideal works glute med and the adductors together; a hip that shifts out hangs on the side of the hip
+    // (glute med eased off on stretch, TFL / IT band taking over); a dropping hip leaves glute med short of its standing
+    // job. Glute med reads under-working when its effort falls under .45.
+    if (S.stance && l.stance) {
+      const sh = clamp(p.hipShift || 0, 0, 1), dr = Math.max(clamp(p.hipDrop || 0, 0, 1), g);
+      act.gmed = .78 * (1 - .55 * sh) * (1 - .6 * dr);
+      act.add = .6 * (1 - .65 * sh) * (1 - .5 * dr);
+      act.tfl = .25 + .55 * sh + .45 * dr;
+      weak.gmed = act.gmed < .45;
+    }
     for (const m of MUSCLES) {
       const pts = musclePoints(m, S, l);
       out.push({ m, l, pts, len: polyLen(pts), act: l.stance ? clamp(act[m.id], 0, 1) : .08, weak: !!weak[m.id] });
