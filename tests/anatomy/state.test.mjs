@@ -25,9 +25,10 @@ const enc = o => encodeURIComponent(JSON.stringify(o));
 
 // 1.10 (Ruling B): the default pattern is the coach's Ideal; every other default is Phase 1's.
 const IDEAL_1_10 = { pronation: 0.3, gluteMed: 0, knee: 0, heel: 0.42, big: 0.42, little: 0.16, lean: 0 };
-test('shared + lower defaults equal the Phase 1 DEFAULTS, with the 1.10 Ideal', () =>
+// 1.11 adds the two Single-leg stance sliders (0: they never act on the squats).
+test('shared + lower defaults equal the Phase 1 DEFAULTS, with the 1.10 Ideal and the 1.11 stance sliders at 0', () =>
   assert.deepEqual({ ...SHARED_DEFAULTS, region: undefined, ...lowerDefaults },
-    { ...PHASE1_DEFAULTS, region: undefined, preset: 'Ideal', compareTo: 'Ideal', ...IDEAL_1_10 }));
+    { ...PHASE1_DEFAULTS, region: undefined, preset: 'Ideal', compareTo: 'Ideal', ...IDEAL_1_10, hipShift: 0, hipDrop: 0 }));
 
 test('SHARED_DEFAULTS has region Lower and no region-specific keys', () => {
   assert.equal(SHARED_DEFAULTS.region, 'Lower');

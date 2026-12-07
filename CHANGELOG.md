@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.11.0 (2026-12-07)
+
+- **Anatomy Studio: Single-leg stance (Lower region).** Built for Week 6 of the tracker (Locked Doors: Seated Hip
+  Abduction Machine vs Single Leg Hip Control). A third **Movement**, *Single-leg stance*: standing tall on the left
+  leg with a soft knee; the Depth slider becomes **Lift the other leg** (the free foot from just off the floor to knee
+  up), so *Play the rep* lifts and lowers it.
+  - Its own patterns: *Ideal* (pelvis level, hip over the foot, trunk upright: the row's "stand tall, hip over your
+    foot, other hip level"), *Hip shifts out* (the pelvis slides out over the standing foot, the trunk leans to the
+    free side to stay balanced, the weight rolls to the outside of the foot) and *Other hip drops* (the pelvis drops
+    on the free side). The squats keep their five patterns; the Pattern and Left figure lists follow the movement.
+  - Two new sliders, shown for the stance only: **Standing hip shifts out** and **Other hip drops**.
+  - Readings: pelvis drop on the free side, how far the hip slid out, the trunk's lean to the free side, standing-hip
+    adduction (the thigh angled in under the pelvis), and a new **Outer hip compression** load (the side of the hip:
+    a sign to look at, not a diagnosis) that glows red on the side of the hip. Muscles: Ideal works glute med and the
+    adductors together (the row's feel cue); in both faults glute med eases off (under-working) and TFL / IT band
+    takes over.
+  - A pelvis guide (with *Big-toe line + knee marker* on): a line through both hip joints and a dashed level line,
+    and a new camera, **Pelvis (back)**.
+  - The inner / outer knee loads are the squats' (calibrated on a bent knee); the stance leaves them at 0 and its panel
+    does not show them.
+  - **No earlier reading moved.** Squat and Single-leg squat solve exactly as in 1.10 (the 1.10 fixtures still match,
+    and a test checks the stance sliders never touch them); Upper and Full are unchanged. Every pattern now also
+    sets the two stance sliders (0 for the squat patterns), so picking a pattern resets them. Old links open as
+    before, with the stance sliders at 0; a link naming a pattern its movement does not offer opens *Ideal*.
+
 ## 1.10.0 (2026-12-04)
 
 - **Anatomy Studio: Full region.** A third **Region** (Lower, Upper, Full) for movements that need the legs, pelvis,

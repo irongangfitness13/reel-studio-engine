@@ -1,7 +1,7 @@
 # Anatomy Studio
 
 A 3D teaching model for reels with three regions: Lower, Upper and Full. Change how the foot loads the ground, how the hip
-controls the knee, how the shoulder blades and shoulder joint share a movement, or how the rib cage and pelvis stack
+controls the knee and keeps the pelvis level on one leg, how the shoulder blades and shoulder joint share a movement, or how the rib cage and pelvis stack
 in a hip extension, and watch what the bones, joints and muscles do, then export the shot as transparent frames for a cutaway.
 
 It is a single HTML page (Three.js). Nothing to install; it needs an internet connection the first time to load
@@ -27,7 +27,8 @@ the link. A link made before the Upper region existed has no region in it and op
 
 ## Lower body
 
-- **Movement:** squat or single-leg squat, any depth; *Play the rep* animates it.
+- **Movement:** squat or single-leg squat, any depth; *Play the rep* animates it. *Single-leg stance* is the third
+  (see below).
 - **The foot model:** the weight sits under the **big-toe ball and inside heel**, with just enough little-toe side to
   stop the foot collapsing. At the bottom the foot pronates a little (controlled) and the thigh turns in, and the
   knee tracks over the big-toe line. That is the ideal. The knee going inside the big-toe line is *Knees caving*;
@@ -57,6 +58,29 @@ the link. A link made before the Upper region existed has no region in it and op
   rep timing. Labels follow the figures.
 - **Cameras:** front, side, 45°, back, feet (front, low), knee close-up, foot pressure (above), plus mouse orbit / zoom.
 - **Cutaway (left leg only)** hides the right leg to see the inner thigh; **Body outline** adds a faint skin.
+
+### Single-leg stance
+
+Pick **Movement: Single-leg stance**. You stand tall on the left leg with a soft knee; **Lift the other leg** (the
+Depth slider) takes the free foot from just off the floor to knee up, and *Play the rep* lifts and lowers it.
+
+- **Patterns** (the stance offers its own three; the squats keep theirs): *Ideal* (pelvis level, hip over the foot,
+  trunk upright: "stand tall, hip over your foot, other hip level"), *Hip shifts out* (the pelvis slides out over the
+  standing foot and the trunk leans the other way to stay balanced; the weight rolls to the outside of the foot) and
+  *Other hip drops* (the pelvis drops on the free side).
+- **Sliders** shown for the stance only: *Standing hip shifts out* and *Other hip drops*.
+- **What it shows:** the pelvis drop, how far the hip slid out, the trunk lean, the standing hip's adduction (the
+  thigh angled in under the pelvis), the hip abductors' demand, and **Outer hip compression** (red on the side of the
+  hip: a sign to look at, not a diagnosis). Muscles: in Ideal glute med and the adductors work together; in both
+  faults glute med eases off (grey, under-working) and TFL / IT band takes over. The inner and outer knee loads are the
+  squats' and are not read here.
+- **Pelvis guide:** with *Big-toe line + knee marker* on, a gold line through both hip joints and a dashed level line:
+  a dropping pelvis opens a gap between them.
+- **Camera:** *Pelvis (back)*, behind at pelvis height.
+
+**Week 6 shot** (Seated Hip Abduction Machine vs Single Leg Hip Control): *Pelvis (back)* camera, side by side, *Ideal*
+on your side and *Hip shifts out* or *Other hip drops* as the Left figure. The machine itself is filmed live, not
+modelled.
 
 The Upper bar hold squats on the same legs, so it uses the same foot model. Push-up and overhead reach are unchanged
 apart from their standing legs.

@@ -20,7 +20,10 @@ const fixture = JSON.parse(readFileSync(new URL('./fixtures/lower-solve-1.10.jso
 const old = JSON.parse(readFileSync(new URL('./fixtures/lower-solve.json', import.meta.url), 'utf8'));
 const enc = o => encodeURIComponent(JSON.stringify(o));
 const at = (name, extra = {}) => solve({ ...DEFAULTS, ...PRESETS[name], depth: 0.65, exercise: 'Squat', ...extra });
+// The 1.9 / 1.10 sliders (the moved-readings list compares these), and since 1.11 the two stance sliders every pattern
+// also sets.
 const SLIDERS = ['pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean'];
+const ALL_SLIDERS = [...SLIDERS, 'hipShift', 'hipDrop'];
 
 test('lower solve matches the 1.10 fixture', () => {
   assert.ok(fixture.cases.length > 0);
@@ -44,16 +47,17 @@ test('antTilt tips the pelvis forward and stays finite', () => {
 
 // ---------- 1.10: the coach's foot model --------------------------------------------------------------------------
 test('patterns: new names in order, the 1.9 ones kept as legacy values, and the old -> new map', () => {
-  assert.deepEqual(Object.keys(PRESETS), ['Ideal', 'Knees caving', 'Knees shoved out', 'Weight on the toes', 'Weak glute medius']);
+  assert.deepEqual(Object.keys(PRESETS), ['Ideal', 'Knees caving', 'Knees shoved out', 'Weight on the toes', 'Weak glute medius',
+    'Hip shifts out', 'Other hip drops']);
   assert.deepEqual(LEGACY_PRESETS, {
     'Ideal (tripod foot)':  { pronation: 0,   gluteMed: 0,   knee: 0.15, heel: 0.40, big: 0.35, little: 0.25, lean: 0 },
     'Foot collapse':        { pronation: 0.9, gluteMed: 0.2, knee: 0,    heel: 0.35, big: 0.50, little: 0.15, lean: 0 },
     'Knees out (overdone)': { pronation: 0,   gluteMed: 0,   knee: 1.0,  heel: 0.35, big: 0.15, little: 0.50, lean: 0 },
   });
   assert.deepEqual(PRESET_ALIASES, { 'Ideal (tripod foot)': 'Ideal', 'Foot collapse': 'Knees caving', 'Knees out (overdone)': 'Knees shoved out' });
-  for (const [name, v] of Object.entries(PRESETS)) assert.deepEqual(Object.keys(v).sort(), [...SLIDERS].sort(), `${name} sets every slider`);
+  for (const [name, v] of Object.entries(PRESETS)) assert.deepEqual(Object.keys(v).sort(), [...ALL_SLIDERS].sort(), `${name} sets every slider`);
   assert.equal(DEFAULTS.preset, 'Ideal'); assert.equal(DEFAULTS.compareTo, 'Ideal');
-  for (const k of SLIDERS) assert.equal(DEFAULTS[k], PRESETS.Ideal[k], k);
+  for (const k of ALL_SLIDERS) assert.equal(DEFAULTS[k], PRESETS.Ideal[k], k);
 });
 
 test('Ideal: pressure under the big-toe ball and inside heel, controlled pronation, knee over the big toe, thigh turned in', () => {
@@ -193,7 +197,7 @@ test('readout and GUI say "big-toe ball and inside heel" and the big-toe line, n
     rigA.root.removeFromParent(); rigB.root.removeFromParent();
     // GUI labels: a fake lil-gui that records every name.
     const names = [];
-    const ctl = { name: n => (names.push(n), ctl), onChange: () => ctl };
+    const ctl = { name: n => (names.push(n), ctl), onChange: () => ctl, show: () => ctl, options: () => ctl };
     const folder = { add: () => ctl, addFolder: () => folder };
     lower.buildGui({ ...folder, controllersRecursive: () => [] }, { ...P }, () => {}, { onPlay() {} });
     const all = names.join(' | ').toLowerCase();
