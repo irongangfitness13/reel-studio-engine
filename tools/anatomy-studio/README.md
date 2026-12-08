@@ -168,6 +168,22 @@ one-rep export.
                "mode": "pip", "pip": {"corner": "top-right", "width": 0.45}}]}
 ```
 
+## Export without clicking (headless)
+
+`reel-engine anatomy-clip` sets up a shot by the names on screen and renders it in headless Chromium:
+
+```bash
+reel-engine anatomy-clip --setup '{"Region": "Lower", "Movement": "Squat", "Pattern": "Knees caving",
+  "Side by side": true, "Left figure": "Ideal", "Camera": "Front"}' -o anatomy/caving.mov --loop 2
+reel-engine anatomy-clip --setup '{"Region": "Upper", "Position": "Overhead"}' --list   # controls and options
+```
+
+Keys are applied in order, as clicks would be (pick Region, then Movement or Position, then Pattern, then sliders).
+It needs Node, Playwright's Chromium and, once, `npm install --prefix ~/.cache/reel-engine-dev/node three@0.170.0
+lil-gui@0.19.2 jszip@3.10.1` (the page's libraries are served from there, not from jsDelivr). The labels the studio
+draws over the figures are page text, not part of the frames: put labels on in the reel spec. In a reel, use the clip
+full frame with `"backdrop": "dim"`; a side-by-side pair shrunk into a corner is too small to read on a phone.
+
 ## Weekly builds
 
 `weekly/` holds a small picker (`ledger.mjs`) and the prompt (`TASK.md`) for a scheduled task on the coach's Mac that

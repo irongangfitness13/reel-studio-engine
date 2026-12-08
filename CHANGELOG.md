@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.12.0 (2026-12-08)
+
+- **One line of releases again.** Main carried background music as 1.6.0 while the Anatomy Studio line carried
+  parody effects, voiceover, cutaways and Anatomy Studio as 1.6.0 to 1.11.0. 1.12.0 joins them: everything from both.
+- **Music with voiceover and two-pass loudness:** the music bed is mixed in before loudness, so the -14 LUFS
+  measure pass and the final pass both see the finished mix with music.
+- **`reel-engine anatomy-clip`:** renders an Anatomy Studio shot with no one clicking (headless Chromium through
+  Node and Playwright) and makes the transparent clip in one step. Set the shot with the studio's own control names
+  (`--setup '{"Region": "Lower", "Pattern": "Knees caving", "Camera": "Front"}'`); `--list` shows every control and
+  option. Three.js, lil-gui and JSZip load from a local `node_modules`, never the CDN, so it works where jsDelivr is
+  blocked. `doctor` reports whether it is ready.
+- **Anatomy Studio `configure()` and `controls()`** on `window.__studio`: set controls by name, in order, as a click
+  would (a pattern sets its sliders), or list them. An unknown name or option stops with the list of valid ones.
+- **`"backdrop"` on transparent cutaways:** `"dim"` (the reel blurred and darkened behind the figure) or `"dark"`
+  (a near-black panel), only while the cutaway shows. A small side-by-side pair in a corner is too small to read on a
+  phone; a full-frame cutaway on a dim backdrop is.
+
 ## 1.11.0 (2026-12-07)
 
 - **Anatomy Studio: Single-leg stance (Lower region).** Built for Week 6 of the tracker (Locked Doors: Seated Hip
@@ -179,6 +196,13 @@ Parody-commercial effects, so an over-the-top fake-commercial intro and the talk
   picture/sound sync at the clip boundary and after a speed ramp, loudness and captions.
 - **Compatibility:** specs that don't use the new fields render exactly as in 1.5.0 (identical dry runs for 8 test
   specs; byte-identical MP4s for three of them). The brand gains an `impact` style and `parody.json`.
+
+## 1.6.0 (music, released on main)
+
+- **Background music**: `"music": "track.mp3"` or `{"file", "volume", "start", "fade_in", "fade_out"}` mixes a track
+  under the whole reel, end card included. Short tracks loop; the mix happens before loudnorm. A missing or invalid
+  track stops the render before any slow work.
+- **Compatibility:** specs without `"music"` render exactly as in 1.5.0.
 
 ## 1.5.0
 

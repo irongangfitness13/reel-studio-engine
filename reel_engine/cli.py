@@ -6,6 +6,7 @@
   reel-engine transcribe INPUT.mp4                # word timings as JSON (for writing overlays)
   reel-engine reps INPUT.mov [--in S --out S]     # bottom of each squat rep as JSON (for freezes)
   reel-engine alpha-clip FRAMES.zip -o OUT.mov    # transparent PNG frames (Anatomy Studio) -> alpha cutaway clip
+  reel-engine anatomy-clip --setup JSON -o OUT.mov  # Anatomy Studio shot, rendered headless -> alpha cutaway clip
   reel-engine doctor                              # check ffmpeg, encoders, models, fonts
 """
 import argparse
@@ -105,6 +106,56 @@ def cmd_alpha_clip(a):
           f' (use it as a cutaway with "alpha": true)', file=sys.stderr)
 
 
+def studio_dir():
+    d = Path(os.environ.get("ANATOMY_STUDIO") or Path(__file__).resolve().parents[1] / "tools" / "anatomy-studio")
+    if not (d / "headless" / "export.cjs").exists():
+        raise FileNotFoundError(f"Anatomy Studio not found at {d} (install the engine with pip install -e from the "
+                                f"repo, or set ANATOMY_STUDIO)")
+    return d
+
+
+def cmd_anatomy_clip(a):
+    import shutil
+    import subprocess
+    import tempfile
+    try:
+        setup = json.loads(a.setup)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"--setup must be JSON, e.g. '{{\"Region\": \"Lower\", \"Pattern\": \"Knees caving\"}}': {e}")
+    if not isinstance(setup, dict):
+        raise ValueError("--setup must be a JSON object of control name -> value")
+    script = studio_dir() / "headless" / "export.cjs"
+    node = shutil.which("node")
+    if not node:
+        raise FileNotFoundError("node is not installed (Anatomy Studio renders in headless Chromium through Node)")
+    if a.list:
+        r = subprocess.run([node, str(script), "--list", "--setup", json.dumps(setup)], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(r.stderr.strip() or "anatomy export failed")
+        for c in json.loads(r.stdout):
+            opts = f"  [{' | '.join(map(str, c['options']))}]" if c.get("options") else ""
+            print(f"{c['name']} = {c['value']}{opts}")
+        return
+    if not a.output:
+        raise ValueError("-o OUT.mov is required (or use --list)")
+    tmp = Path(tempfile.mkdtemp(prefix="anatomy-"))
+    try:
+        cmd = [node, str(script), "--setup", json.dumps(setup), "--out", str(tmp), "--size", a.size,
+               "--clip", "hold" if a.hold else "rep"]
+        if a.seconds:
+            cmd += ["--seconds", str(a.seconds)]
+        print(f"anatomy: rendering {json.dumps(setup)} at {a.size} (about 1.5 s a frame without a GPU)",
+              file=sys.stderr, flush=True)
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(r.stderr.strip() or "anatomy export failed")
+        info = media.alpha_clip(tmp, a.output, fps=30, loops=a.loop)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"{a.output}: {info['frames']} frames, {info['seconds']} s, {info['width']}x{info['height']}, transparent"
+          f' (use it as a cutaway with "alpha": true)', file=sys.stderr)
+
+
 def cmd_doctor(a):
     ok = True
     def line(good, what, detail=""):
@@ -139,6 +190,27 @@ def cmd_doctor(a):
     else:
         print("note rubberband (optional) not in this ffmpeg - audio_fx pitch falls back to asetrate + atempo "
               "(same length and pitch, slightly grainier); everything else is unaffected")
+    import shutil as _sh
+    import subprocess as _sp
+    nm = Path(os.environ.get("ANATOMY_NODE_MODULES") or Path.home() / ".cache/reel-engine-dev/node/node_modules")
+    libs = [f for f in ("three/build/three.module.js", "lil-gui/dist/lil-gui.esm.js", "jszip/dist/jszip.min.js")
+            if not (nm / f).exists()]
+    node = _sh.which("node")
+    pw = bool(node) and _sp.run([node, "-e", "try{require('playwright')}catch(e){require(require('path').join("
+                                 "require('child_process').execSync('npm root -g').toString().trim(),'playwright'))}"],
+                                capture_output=True).returncode == 0
+    try:
+        studio_dir()
+        found = True
+    except FileNotFoundError:
+        found = False
+    anat_ok = bool(node) and pw and not libs and found
+    print(f"{'ok  ' if anat_ok else 'note'} anatomy-clip (optional): "
+          + ("node, Playwright, Three.js, lil-gui and JSZip found" if anat_ok else
+             "; ".join(x for x in ("" if node else "node missing", "" if pw else "Playwright missing",
+                                   "" if found else "Anatomy Studio folder missing",
+                                   f"run: npm install --prefix ~/.cache/reel-engine-dev/node three@0.170.0 "
+                                   f"lil-gui@0.19.2 jszip@3.10.1" if libs else "") if x)))
     assets = Path(a.assets)
     for name, env in (("ggml-small.en.bin", "REEL_ENGINE_WHISPER_MODEL"), ("pose_landmarker_full.task", "REEL_ENGINE_POSE_MODEL")):
         p = Path(os.environ.get(env) or assets / "models" / name)
@@ -220,6 +292,17 @@ def main(argv=None):
     ac.add_argument("--fps", type=float, default=30)
     ac.add_argument("--loop", type=int, default=1, help="play the frames N times (e.g. 3 reps from a one-rep export)")
     ac.set_defaults(fn=cmd_alpha_clip)
+    an = sub.add_parser("anatomy-clip", help="render an Anatomy Studio shot headless -> transparent cutaway clip")
+    an.add_argument("--setup", default="{}", help='JSON of control name -> value as the studio shows them, applied in '
+                    'order, e.g. \'{"Region": "Lower", "Pattern": "Knees caving", "Side by side": true, '
+                    '"Left figure": "Ideal", "Camera": "Front"}\'')
+    an.add_argument("-o", "--output", help="clip to write: .mov (ProRes 4444) or .webm (VP9 with alpha)")
+    an.add_argument("--size", default="1080x1920", help="1080x1920 (default), 536x1920, 1080x1080 or 1920x1080")
+    an.add_argument("--hold", action="store_true", help="hold the pose (2 s) instead of one rep")
+    an.add_argument("--seconds", type=float, help="clip length before --loop (default: one rep, or 2 s with --hold)")
+    an.add_argument("--loop", type=int, default=1, help="play the clip N times")
+    an.add_argument("--list", action="store_true", help="print the controls and options for this setup, render nothing")
+    an.set_defaults(fn=cmd_anatomy_clip)
     d = sub.add_parser("doctor", help="check that everything the engine needs is in place")
     d.add_argument("--assets", default=default_assets())
     d.set_defaults(fn=cmd_doctor)

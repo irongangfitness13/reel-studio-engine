@@ -58,6 +58,7 @@ model for `pose` lines.
 | `reel-engine transcribe INPUT` | Prints word timings as JSON (`[{"w","s","e"}]`, in seconds), useful for timing overlays. |
 | `reel-engine reps INPUT [--in S --out S]` | Finds the bottom of each squat rep and prints JSON, used to place freeze frames. See [Finding reps](#finding-reps). |
 | `reel-engine alpha-clip FRAMES.zip -o OUT.mov [--loop N] [--fps 30]` | Turns transparent PNG frames (the [Anatomy Studio](tools/anatomy-studio/README.md) export, or any folder of PNGs) into a ProRes 4444 `.mov` or VP9 `.webm` that keeps the transparency, for a cutaway with `"alpha": true`. |
+| `reel-engine anatomy-clip --setup JSON -o OUT.mov [--size 1080x1920] [--hold] [--seconds S] [--loop N] [--list]` | Renders an [Anatomy Studio](tools/anatomy-studio/README.md) shot headless (Node + Playwright's Chromium, no clicking) and makes the transparent clip in one step. `--setup` names the studio's controls as it shows them, applied in order: `'{"Region": "Lower", "Pattern": "Knees caving", "Side by side": true, "Left figure": "Ideal", "Camera": "Front"}'`. `--list` prints every control and its options for a setup. About 1.5 s a frame without a GPU (one 3 s rep at 1080x1920: about 2 minutes). |
 | `reel-engine doctor` | Checks the setup. Exits with 1 if anything is missing. |
 
 `render` options:
@@ -95,6 +96,7 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
   "watermark": true,             // logo in the corner (brand setting by default)
   "endcard": true,               // append the brand end card
   "loudnorm": true,              // normalise loudness to -14 LUFS
+  "music": "track.mp3",          // background music under the whole reel (see Background music); off by default
   "crf": 18, "preset": "medium", // x264 quality (0-51, lower = better; 18 default, 16 for 4K masters) / speed
   "sfx": [                       // sound effects on the finished timeline, mixed under the voice (see Parody effects)
     {"at": 0.0, "sound": "boom", "gain_db": -3},     // built-in: boom | riser | whoosh | air_horn_synth
@@ -400,6 +402,9 @@ the demo → back to you", or a picture-in-picture beside you.
   `margin`, `border` px at 1080 wide (default 6), `border_color`). Picture-in-picture stays inside the app safe zones.
 - `alpha: true` for transparent renders (3D anatomy, motion graphics): ProRes 4444 `.mov` or VP9 `.webm` with
   alpha. The whole render fits the frame (or the pip box) and the reel shows through the transparent parts.
+- `backdrop` (transparent cutaways only): `"dim"` blurs and darkens the reel inside the cutaway's box while it shows,
+  `"dark"` lays a near-black panel there. Use one whenever the figure must read over busy footage (a 3D model over the
+  gym); leave it out to keep the reel sharp behind a small overlay.
 - `fade` (default 0.12 s), and `volume` (default 0: picture only) to mix the b-roll's own sound in.
 - Cutaways sit above pose lines and below text and captions. Auto-placed text still keeps clear of the person in
   the reel underneath, not of the b-roll.
@@ -622,6 +627,22 @@ bodies come out smaller than side by side. Side by side is the better layout for
 - `--dry-run` prints the chosen positions under `placements`, the captions' `y`, and each clip's final
   zoom under `framing`.
 
+### Background music
+
+```jsonc
+"music": {
+  "file": "track.mp3",   // relative to the spec file; use only tracks you hold a commercial licence for
+  "volume": 0.15,        // 0 to 2. 0.10 to 0.15 under talking, 0.3 to 0.5 under muted demo clips
+  "start": 0,            // seconds into the track to start (skip a slow intro)
+  "fade_in": 0.5,
+  "fade_out": 1.5        // ends on the last frame of the end card
+}
+```
+
+A plain string (`"music": "track.mp3"`) uses those defaults. The track runs under the main reel and the end card,
+loops if it is shorter than the reel, and is mixed in before loudness normalisation, so the finished file still lands at
+-14 LUFS. Covers and still frames ignore it.
+
 ### Finding reps
 
 ```bash
@@ -724,6 +745,6 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.10.0** adds a Full-body region (hip extension) to Anatomy Studio, moves the squat's foot model to the big-toe ball
-and inside heel, and adds a weekly build task. 1.9.0 added the upper body (shoulder blades, shoulder rotation and
-the elbow in a bar hold, overhead reach and push-up). 1.8.0 added Anatomy Studio itself and `reel-engine alpha-clip`.
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.12.0** joins background music (`"music"` in the spec) with the
+Anatomy Studio line. 1.11.0 added the single-leg stance, 1.10.0 a Full-body region (hip extension) and a weekly build
+task, 1.9.0 the upper body, and 1.8.0 Anatomy Studio itself and `reel-engine alpha-clip`.
