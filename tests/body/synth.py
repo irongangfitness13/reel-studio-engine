@@ -71,6 +71,7 @@ def _body(H, phase, depth, knee_cm, trunk_deg, heel_cm):
         knee = list(_ik2(hip, ankle, THIGH * H, SHANK * H, (0, 0, 1)))
         # Knee x: on the big-toe line at the bottom (foot index x, shifted TOE_LINE_SHIFT of the
         # foot length toward the midline), knee_cm further outside (+) / inside (-), scaled by phase.
+        # Overwritten after the IK on purpose: thigh/shank lengths drift by millimetres.
         knee[0] = x0 + s * p * (-TOE_LINE_SHIFT * L + knee_cm / 100.0)
         lm[c + "Hip"], lm[c + "Knee"], lm[c + "Ankle"] = hip, tuple(knee), ankle
         lm[c + "Heel"] = (x0, heel_cm / 100.0 * p, toe_z - L * cos_al)
