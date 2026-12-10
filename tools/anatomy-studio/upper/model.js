@@ -115,7 +115,7 @@ import { solve as solveLower, DEFAULTS as LOWER_DEFAULTS, PRESETS as LOWER_PRESE
   from '../lower/model.js';
 
 // ---------- parameters ----------------------------------------------------------------------------------------
-export const U_POSITIONS = ['Bar hold', 'Overhead', 'Push-up'];
+export const U_POSITIONS = ['Bar hold', 'Overhead', 'Push-up', 'Goblet'];
 export const U_BARS = ['High bar', 'Low bar'];
 
 // Each pattern sets all four story sliders (Ideal values for the ones it doesn't name). Ideal must stay first:
@@ -142,7 +142,7 @@ export const presetsFor = position => Object.keys(U_PRESETS).filter(n => U_PRESE
 export const applyPreset = (P, name) => ({ ...P, ...(U_PRESETS[name] || {}), uPreset: name });
 
 export const U_DEFAULTS = { uPosition: 'Bar hold', uPhase: 0.6, uPreset: 'Ideal', uCompareTo: 'Ideal',
-  ...IDEAL, uGrip: 0.40, uBar: 'High bar' };
+  ...IDEAL, uGrip: 0.40, uBar: 'High bar', uLoad: 0.2, uDepthMax: 0.85 };
 
 // A relative load, 0 .. 1.2 (bars show up to 100 %).
 export const loadLevel = v => clamp(v, 0, 1.2);
@@ -638,8 +638,87 @@ function solvePushUp(p) {
     angles, loads, winging };
 }
 
+// ---------- goblet squat ---------------------------------------------------------------------------------------------
+// The Lower sliders the Goblet takes from its settings (Lower patterns are applied to them); the rest are Lower defaults.
+const LOWER_SLIDERS = ['stance', 'toeOut', 'pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean', 'hipShift', 'hipDrop'];
+const HELD_RADIUS = 0.09;                                      // m: the held load (a kettlebell body / dumbbell head), a sphere
+const GOBLET_POLE = V(0.2, -1, 0.3);                           // rib-cage local (left side): elbows down and slightly forward
+const GOBLET_LOAD = { alongTrunk: 0.30, forward: 0.12 };       // the load's place: up the trunk from the lumbar base, in front
+
+function solveGoblet(p) {
+  const phase = clamp(p.uPhase, 0, 1), k = 1 - clamp(p.uBlade, 0, 1), uER = clamp(p.uER, 0, 110);
+  const uLoad = clamp(p.uLoad, 0, 0.6), uDepthMax = clamp(p.uDepthMax, 0, 1);
+
+  // The whole body squats Phase 1's squat (the Lower patterns pass through) while holding the load at the chest.
+  const lowerParams = { ...LOWER_DEFAULTS };
+  for (const key of LOWER_SLIDERS) if (p[key] !== undefined) lowerParams[key] = p[key];
+  Object.assign(lowerParams, { exercise: 'Squat', depth: uDepthMax * phase, external: { ...GOBLET_LOAD, frac: uLoad } });
+  const lower = solveLower(lowerParams);
+
+  // Rib cage on the trunk line, as the bar hold (upright: no pinning flare in this version).
+  const lumbarBase = LUMBAR_BASE.clone().applyQuaternion(lower.pelvisQ).add(lower.pelvis);
+  const t12 = lumbarBase.clone().add(lower.trunkDir.clone().multiplyScalar(LUMBAR));
+  const T = thorax(t12, lower.trunkDir, 0);
+  const held = { centre: lower.external.point.clone(), radius: HELD_RADIUS };
+
+  const side1 = side => {
+    const pole0 = mvx(GOBLET_POLE, side);
+    // Free blades retract a little and rotate upward with the arm (2:1): a few fixed-point passes, as the bar hold.
+    let blade = barBlade(k, 40), sc, need, hold;
+    for (let i = 0; i < 4; i++) {
+      sc = scapula(T, side, blade);
+      // The palm rests on the sphere's surface, on the side facing this shoulder.
+      const shoulder = arm(sc.glenoid, sc.q, side).shoulder;
+      hold = held.centre.clone().addScaledVector(shoulder.clone().sub(held.centre).normalize(), held.radius);
+      need = armToTarget(sc.glenoid, sc.q, side, hold, dirThorax(T, pole0));
+      blade = barBlade(k, trunkElevation(T, arm(sc.glenoid, sc.q, side, need).humerusQ));
+    }
+    sc = scapula(T, side, blade);
+    need = armToTarget(sc.glenoid, sc.q, side, hold, dirThorax(T, pole0));
+    // ER read-back: what the position asks vs. what is available (informational: no deficit mechanics in this version).
+    const erNeed = need.er, deficit = Math.max(0, erNeed - uER);
+    const a = { elevation: need.elevation, plane: need.plane, er: need.er, elbowFlex: need.elbowFlex, wristExt: 0, pronation: 0 };
+    a.pronation = palmToward(sc.glenoid, sc.q, side, a, held.centre.clone().sub(hold).normalize());   // palm toward the load
+    const bones = arm(sc.glenoid, sc.q, side, a);
+    return { side, scap: sc, clav: clavicle(T, side, sc), blade,
+      arm: { ...bones, ...a, thElevation: trunkElevation(T, bones.humerusQ) }, hold, erNeed, deficit };
+  };
+  const sides = [1, -1].map(side1);
+  const L = sides[0];
+
+  // Readout angles (left side). comFwd uses the combined COM (body + held load): the load is part of what the body balances.
+  const leg = lower.legs[0];
+  const midFootZ = lower.sides.reduce((s, f) => s + f.toWorld(MIDFOOT).z, 0) / lower.sides.length;
+  const trunkDir = lower.trunkDir.clone().normalize();
+  const angles = {
+    elevation: L.arm.thElevation, ghElevation: L.arm.elevation, upRot: L.blade.upRot, protraction: L.blade.protraction,
+    erNeed: L.erNeed, erAvail: uER, erDeficit: L.deficit, elbowFlex: L.arm.elbowFlex, wristExt: L.arm.wristExt,
+    thoracicExt: 0, lumbarExt: 0, ribFlare: 0,
+    pelvicTilt: new THREE.Euler().setFromQuaternion(lower.pelvisQ, 'ZXY').x / DEG,
+    trunkLean: Math.acos(clamp(trunkDir.y, -1, 1)) / DEG,
+    comFwd: lower.comTotal.z - midFootZ, hipFlex: 180 - leg.hipFlex, kneeFlex: leg.kneeFlex, dorsi: leg.dorsi,
+    shortOfEars: 0,
+  };
+  const lg = leg.loads, lean = lowerParams.lean;
+  const loads = {
+    knee: loadLevel(lg.quad * (1 + 0.6 * uLoad)),
+    hips: loadLevel(lg.hipExt * (1 + 0.8 * uLoad)),
+    innerKnee: loadLevel(lg.valgus), outerKnee: loadLevel(lg.varus),
+    hipAbd: loadLevel(lg.hipAbd), ankle: loadLevel(lg.ankle),
+    // (the brief's 0.06 + 0.22 phase + 0.5 uLoad phase reads 0.43 for Ideal at phase 1, uLoad .3: over the .35 Ideal ceiling)
+    lowBack: loadLevel(0.06 + 0.18 * phase + 0.3 * uLoad * phase + 0.012 * Math.abs(lean)),
+    innerElbow: loadLevel(0.08 + 0.3 * uLoad),
+    wrist: loadLevel(0.08 + 0.25 * uLoad),
+    frontShoulder: loadLevel(0.06 + 0.2 * uLoad),
+    subacromial: 0.05,
+  };
+  return { position: 'Goblet', phase, T,
+    sides: sides.map(({ side, scap, clav, blade, arm: a, hold }) => ({ side, scap, clav, blade, arm: a, hold })),
+    held, lower, lowerParams, trunk: { lumbarBase, t12, dir: trunkDir }, angles, loads, winging: 0 };
+}
+
 // ---------- entry point ------------------------------------------------------------------------------------------
-const SOLVERS = { 'Bar hold': solveBarHold, 'Overhead': solveOverhead, 'Push-up': solvePushUp };
+const SOLVERS = { 'Bar hold': solveBarHold, 'Overhead': solveOverhead, 'Push-up': solvePushUp, 'Goblet': solveGoblet };
 
 export function solveUpper(p) {
   const q = { ...U_DEFAULTS, ...p };
