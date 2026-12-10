@@ -26,8 +26,9 @@ class SynthTests(unittest.TestCase):
         lifted = synth.squat("side", heel_cm=2.5)
         self.assertLess(pose.at(lifted, 3.5)["lHeel"][1], pose.at(lifted, 0.5)["lHeel"][1])
 
-    def test_side_right_puts_nose_ahead(self):
+    def test_side_left_faces_image_left(self):
+        # Camera on the subject's left sees the subject facing image-left; "right" mirrors it.
         left = pose.at(synth.squat("side", side="left"), 0.5)
         right = pose.at(synth.squat("side", side="right"), 0.5)
-        self.assertGreater(left["nose"][0], left["lShoulder"][0])
-        self.assertLess(right["nose"][0], right["lShoulder"][0])
+        self.assertLess(left["nose"][0], left["lShoulder"][0])
+        self.assertGreater(right["nose"][0], right["lShoulder"][0])

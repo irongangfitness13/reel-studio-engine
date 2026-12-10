@@ -8,22 +8,24 @@ Body frame: x = the subject's left, y = up, z = the way the subject faces. Stand
 units of the height H: thigh 0.245, shank 0.246, ankle height 0.039, shoulder-to-hip 0.30,
 shoulder width 0.245, hip width 0.17, upper arm 0.186, forearm 0.146.
 
-View / yaw: the body is turned by phi = yaw_deg + (0 front, +90 side "left", -90 side "right")
+View / yaw: the body is turned by phi = yaw_deg + (0 front, -90 side "left", +90 side "right")
 about the vertical axis; image x is the turned x. So the front view shows the subject's left on the
-image's right, side="left" faces +x (nose ahead of the shoulders at larger x) and side="right"
-mirrors it. yaw_deg foreshortens widths by cos(yaw).
+image's right, side="left" (camera on the subject's left) faces image-left (nose x < shoulder x) and
+side="right" mirrors it. yaw_deg foreshortens widths by cos(yaw).
 """
 import math
 
-FOOT = 0.152                  # heel -> foot index, in H
+# Foot length (heel -> foot-index tip) in H, and the big-toe line: the foot-index x shifted this share
+# of the foot length toward the body midline. reel_engine.body reads must use the same definition.
+FOOT_LEN = 0.152
+TOE_LINE_SHIFT = 0.15
 ANKLE_H = 0.039
-HEEL_BACK = 0.045             # heel behind the ankle, in H (foot index is FOOT - HEEL_BACK ahead)
+HEEL_BACK = 0.045             # heel behind the ankle, in H (foot index is FOOT_LEN - HEEL_BACK ahead)
 THIGH, SHANK, UPPER, FORE = 0.245, 0.246, 0.186, 0.146
 TORSO, SHOULDER_HALF, HIP_HALF = 0.30, 0.1225, 0.085
 EAR_HALF, EAR_ABOVE_SHOULDER, EAR_ABOVE_HEAD_TOP = 0.025, 0.09, 0.08   # head top = ear + 1.6 * ear-to-ear
 PITCH = math.radians(3)
 GROUND = 0.92                 # feet sit at this fraction of the frame height
-KNEE_LINE = 0.25              # the big-toe line: foot index shifted this share of foot length inward
 
 
 def _add(*v):
@@ -56,21 +58,20 @@ def _body(H, phase, depth, knee_cm, trunk_deg, heel_cm):
     T = lambda x, a, b: _add(hipm, tuple(x * ex[i] + a * H * up[i] + b * H * fw[i] for i in range(3)))
     lm = {}
     # Feet: a rigid heel / ankle / foot-index triangle pivoting about the foot index, heel lifted.
-    toe_z = (FOOT - HEEL_BACK) * H
-    L, a_, b_ = FOOT * H, (FOOT - HEEL_BACK) * H, ANKLE_H * H
+    toe_z = (FOOT_LEN - HEEL_BACK) * H
+    L, a_, b_ = FOOT_LEN * H, (FOOT_LEN - HEEL_BACK) * H, ANKLE_H * H
     sin_al = min(0.99, (heel_cm / 100.0) * p / L)
     cos_al = math.sqrt(1 - sin_al ** 2)
     ankle_dz = -a_ * cos_al + b_ * sin_al
     ankle_dy = a_ * sin_al + b_ * cos_al
-    front_foot = L * math.sin(PITCH)               # heel -> foot index as the front camera sees it
     for s, c in ((1, "l"), (-1, "r")):
         x0 = s * HIP_HALF * H
         ankle = (x0, ankle_dy, toe_z + ankle_dz)
         hip = (x0, hip_y, hip_z)
         knee = list(_ik2(hip, ankle, THIGH * H, SHANK * H, (0, 0, 1)))
-        # Knee x: on the big-toe line at the bottom (foot index x, shifted inward 0.25 of the
-        # foot length), knee_cm further outside (+) / inside (-), all scaled by phase.
-        knee[0] = x0 + s * p * (-KNEE_LINE * front_foot + knee_cm / 100.0)
+        # Knee x: on the big-toe line at the bottom (foot index x, shifted TOE_LINE_SHIFT of the
+        # foot length toward the midline), knee_cm further outside (+) / inside (-), scaled by phase.
+        knee[0] = x0 + s * p * (-TOE_LINE_SHIFT * L + knee_cm / 100.0)
         lm[c + "Hip"], lm[c + "Knee"], lm[c + "Ankle"] = hip, tuple(knee), ankle
         lm[c + "Heel"] = (x0, heel_cm / 100.0 * p, toe_z - L * cos_al)
         lm[c + "Foot"] = (x0, 0.0, toe_z)
@@ -103,7 +104,7 @@ def _phi(view, yaw_deg, side):
         raise ValueError("view must be 'front' or 'side'")
     if side not in ("left", "right"):
         raise ValueError("side must be 'left' or 'right'")
-    base = 0 if view == "front" else (90 if side == "left" else -90)
+    base = 0 if view == "front" else (-90 if side == "left" else 90)
     return base + yaw_deg
 
 
