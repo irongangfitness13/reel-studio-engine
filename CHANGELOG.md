@@ -5,13 +5,17 @@
 - **Human Body Engineer, phase 1 (goblet squat).** See tools/body-engineer/README.md.
   - **`reel-engine review`:** tracks a set, finds the reps, fits the client (segment lengths, scale, camera angle),
     reads the card's measures, suggests a pattern and writes `fit.json` and `<video>.review.json` into a session folder;
-    `--render` / `--compose` write the review MP4 (skeleton, and the page's Ideal overlay).
+    `--render` / `--compose` write the review MP4 (skeleton, and the page's Ideal overlay; the Ideal under the
+    skeleton). `--compose` renders the session's existing review without reviewing again (`--no-review`, its default
+    when the review exists; `--review` forces one) on the overlay zip's layout and schedule; `--render` alone adds no
+    side pane; `--clean-reps` is 1 to 5; `-o` takes one video.
   - **The page** (`tools/body-engineer/`): the client's skeleton over the video, the fitted, camera-matched Ideal
     (overlay or beside), readouts with differences and tags, the replay rule, and two exports: the overlay frames
     (a zip with `manifest.json`, for `review --compose`) and Ideal-only alpha frames (for `alpha-clip`).
   - **Anatomy Studio:** the Goblet position, and fit-to-client (the figure takes the client's segment lengths) and
     external load; the Studio's frame export now takes its scene from `ctx` so other pages can reuse it.
   - **Pose:** hands (pinky, index, thumb) are in `pose.KEEP`; `pose.VERSION` is 3, so cached analyses are redone once.
+    `body_box` leaves them out, so existing reels keep their framing.
   - Every existing Anatomy Studio reading is unchanged (fixture tests).
 - **Anatomy Studio: Goblet (Upper region).** A squat holding a load at the chest: the load is drawn at the hands, the
   figure squats it with the Lower patterns, Foot and Hip & knee folders, and the panel reads the knee against the big-toe line.

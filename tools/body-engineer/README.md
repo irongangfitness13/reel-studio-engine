@@ -29,8 +29,9 @@ trunk and shin reads and the segment lengths.
 
 ```bash
 reel-engine review VIDEO... --exercise goblet-squat --session DIR \
-  [--view front|side|auto] [--height M] [--weight KG] [--load KG] [--clean-reps N] \
-  [--render] [--compose OVERLAY.zip] [-o OUT.mp4] [--layout over|beside] [--assets DIR] [--cache DIR]
+  [--view front|side|auto] [--height M] [--weight KG] [--load KG] [--clean-reps 1-5] \
+  [--render] [--compose OVERLAY.zip] [--review | --no-review] [-o OUT.mp4] [--layout over|beside] \
+  [--assets DIR] [--cache DIR]
 ```
 
 | Flag | What it does |
@@ -41,15 +42,19 @@ reel-engine review VIDEO... --exercise goblet-squat --session DIR \
 | `--view` | `front`, `side` or `auto` (from the camera angle the fit found). |
 | `--height`, `--weight` | The client's height in metres (default: the session's, else 1.78) and weight in kg. |
 | `--load` | The load in kg; it picks the Ideal's load. |
-| `--clean-reps` | Reps shown with nothing drawn on them first (default 3). |
-| `--render` | Write `<video>.review.mp4` into the session: the raw video with the skeleton (no Ideal). |
-| `--compose OVERLAY.zip` | The same, with the page's Ideal overlay laid on it. |
-| `-o, --output` | The output video (one video only). |
+| `--clean-reps` | Reps shown with nothing drawn on them first, 1 to 5 (default 3; other numbers are clamped). |
+| `--render` | Write `<video>.review.mp4` into the session: the raw video with the skeleton (no Ideal, no side pane). |
+| `--compose OVERLAY.zip` | The same, with the page's Ideal overlay laid on it, on the zip's schedule (see below). |
+| `--no-review` / `--review` | `--no-review` renders the session's existing `<video>.review.json` without reviewing the video again (so `--load`, `--clean-reps` and `--view` are not applied). It is the default with `--compose` when the review is already in the session, so the MP4 matches the overlay you exported; `--review` reviews first anyway. |
+| `-o, --output` | The output video (one video only; with several videos leave it out). |
 | `--layout` | `over` (the Ideal on the client) or `beside` (a pane to the right). Default: the zip's, else `beside` for landscape and `over` for portrait. |
 | `--assets`, `--cache` | As for `render`. |
 
 When there are enough reps (at least the clean reps plus 3) the skeleton and the Ideal come in after the clean reps.
-With fewer, the video plays raw, then replays the reps with the skeleton and the Ideal.
+With fewer, the video plays raw, then replays the reps with the skeleton and the Ideal. With `--compose`, the overlay
+zip's `schedule` (the page's clean reps and replay choice) is used when the zip has one, and the command says so when
+it differs from the review's; older zips without it use the review's. The Ideal is laid first and the skeleton on top,
+as on the page.
 
 ## The page
 
