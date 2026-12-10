@@ -45,11 +45,11 @@ test('defaultMode: beside for landscape, overlay for portrait and square', () =>
 
 test('export: the command renders the session\'s review (--no-review); the manifest carries the page\'s schedule', async () => {
   const { reviewCommand, manifestSchedule } = await import('../../tools/body-engineer/export.js');
-  const S = { mode: 'overlay', cleanReps: 4, review: { video: 'front.mov', size: [1080, 1920] },
+  const S = { mode: 'overlay', show: 'fault', cleanReps: 4, review: { video: 'front.mov', size: [1080, 1920] },
     schedule: { mode: 'replay', skeleton_in: null, ideal_in: null, replay: { from: 1.5, to: 9 } } };
   const cmd = reviewCommand(S);
   assert.match(cmd, /--compose front_overlay_1080x1920\.zip --no-review -o front\.review\.mp4$/);
-  assert.deepEqual(manifestSchedule(S), { mode: 'replay', skeleton_in: null, ideal_in: null, replay: { from: 1.5, to: 9 }, clean_reps: 4 });
+  assert.deepEqual(manifestSchedule(S), { mode: 'replay', skeleton_in: null, ideal_in: null, replay: { from: 1.5, to: 9 }, clean_reps: 4, show: 'fault' });
   S.schedule = { mode: 'live', skeleton_in: 12, ideal_in: 13, replay: null };
-  assert.deepEqual(manifestSchedule(S), { mode: 'live', skeleton_in: 12, ideal_in: 13, replay: null, clean_reps: 4 });
+  assert.deepEqual(manifestSchedule(S), { mode: 'live', skeleton_in: 12, ideal_in: 13, replay: null, clean_reps: 4, show: 'fault' });
 });

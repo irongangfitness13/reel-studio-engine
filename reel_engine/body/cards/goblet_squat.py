@@ -367,7 +367,8 @@ def studio_settings(pattern, summary, fit, load_kg):
 
     Stance, toe-out, depth and load are the client's for every pattern. The measured knee line and trunk
     lean only set a fault pattern's `knee` / `lean` (to show the client's degree of it); "Ideal" keeps its
-    preset's, so the Ideal does not mirror the client and the differences against it stay visible."""
+    preset's, so the Ideal does not mirror the client and the differences against it stay visible.
+    suggest.suggest calls it twice: for "Ideal" (the figure the page draws) and for the suggested fault pattern."""
     out = {"uPosition": STUDIO["uPosition"], "preset": pattern}
     fault = pattern != "Ideal"
     out.update(STUDIO_PRESETS[pattern])

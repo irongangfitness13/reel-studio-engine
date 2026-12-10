@@ -5,6 +5,7 @@ import GUI from 'lil-gui';
 import { solveUpper } from '../anatomy-studio/upper/model.js';
 import { footFolder, hipKneeFolder } from '../anatomy-studio/lower/region.js';
 import { presetsFor } from '../anatomy-studio/lower/model.js';
+import { pickStudio } from './review.js';
 import { upperReadoutRows, bar, row } from '../anatomy-studio/upper/rig.js';
 import { differences, idealReadsFrom } from './diff.js';
 
@@ -61,7 +62,7 @@ export function createPanel(el, api) {
   const touch = () => { if (ideal()) ideal().setStudio({}); ui.cache = null; api.changed(); };
   const refresh = () => ui.gui && ui.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   const clientDepth = () => {
-    const st = S.review && S.review.suggestion && S.review.suggestion.studio;
+    const st = pickStudio(S.review && S.review.suggestion, 'ideal');
     return (st && st.uDepthMax) ?? STUDIO_DEPTH;
   };
 
@@ -87,6 +88,7 @@ export function createPanel(el, api) {
   function sync() {
     $('#p-clean').value = String(S.cleanReps);
     $('#p-mode').value = S.mode;
+    if ($('#p-show')) $('#p-show').value = S.show;
     $('#p-replay').value = S.replayMode || 'auto';
     $('#p-xo').disabled = $('#p-xi').disabled = !S.ideal;
     $('#p-cmd').value = S.review ? api.command() : '';
@@ -108,8 +110,10 @@ export function createPanel(el, api) {
     }
     const names = presetsFor('Squat');
     $('#p-sug').innerHTML = `<h2>Suggestion</h2><div class="p-sugline">${esc(sug.pattern)}</div>
-      <label class="p-row">Ideal pattern <select id="p-pattern">${names.map((n) => `<option${n === sug.pattern ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
-    ui.pattern = sug.pattern;
+      <label class="p-row">Show <select id="p-show"><option value="ideal">Ideal</option><option value="fault">Their pattern</option></select></label>
+      <label class="p-row">Ideal pattern <select id="p-pattern">${names.map((n) => `<option${n === ideal().P.preset ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+    ui.pattern = ideal().P.preset;
+    $('#p-show').addEventListener('change', (e) => api.setShow(e.target.value));
     $('#p-pattern').addEventListener('change', (e) => setPattern(e.target.value));
 
     const P = ideal().P;

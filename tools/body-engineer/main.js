@@ -1,5 +1,5 @@
 // Body Engineer page: loads a session next to its video, draws the skeleton over it on the schedule, timeline strip.
-import { loadReview, pxPerM, defaultMode } from './review.js';
+import { loadReview, pxPerM, defaultMode, pickStudio } from './review.js';
 import { overlaySchedule } from './schedule.js';
 import { poseAt } from './pose.js';
 import { draw } from './skeleton.js';
@@ -14,9 +14,9 @@ const $ = (id) => document.getElementById(id);
 const video = $('video'), overlay = $('overlay'), tl = $('timeline'), drop = $('drop');
 
 export const S = { files: null, video: null, fit: null, review: null, pose: null, schedule: null, cleanReps: 3, px: null, t: 0, url: null,
-  ideal: null, mode: 'overlay', replayMode: 'auto', repIdx: null, looping: false, tf: null, tfT: null };
+  ideal: null, show: 'ideal', mode: 'overlay', replayMode: 'auto', repIdx: null, looping: false, tf: null, tfT: null };
 
-const panel = createPanel($('panel'), { S, setCleanReps: (n) => setCleanReps(n), setMode: (m) => setMode(m), setReplay: (m) => setReplay(m), changed: () => update(),
+const panel = createPanel($('panel'), { S, setCleanReps: (n) => setCleanReps(n), setMode: (m) => setMode(m), setShow: (s) => setShow(s), setReplay: (m) => setReplay(m), changed: () => update(),
   exportOverlay: () => exportOverlay(window.__engineer), exportIdeal: () => exportStudioFrames(window.__engineer), command: () => reviewCommand(S) });
 
 const repIndexAt = (t) => { const i = S.review.reps.findIndex((r) => t >= r.start && t < r.end); return i < 0 ? null : i; };
@@ -173,11 +173,11 @@ export async function load(files) {
   }
 }
 
-// The Ideal lives in #view; built per session from the suggested pattern's Studio sliders (null without one). On a
+// The Ideal lives in #view; built per session from the Ideal's Studio sliders (or the fault pattern's, per S.show) (null without one). On a
 // failure the half-built stage is removed and the current Ideal's fit put back (applyFit is module-wide), then it throws.
 function buildIdeal(fit, review, px, mode) {
   const view = $('view'), had = new Set(view.children);
-  const studio = review.suggestion && review.suggestion.studio;
+  const studio = pickStudio(review.suggestion, S.show);
   if (!studio) return null;
   try {
     const ideal = new Ideal(view, fit, studio, review.camera);
@@ -193,6 +193,14 @@ function buildIdeal(fit, review, px, mode) {
 export function setMode(mode) {
   S.mode = mode; panel.sync();
   if (S.ideal) S.ideal.setMode(mode);
+  update();
+}
+// Show: 'ideal' (the Ideal preset) or 'fault' (the client's suggested pattern). Swaps the figure's settings in place.
+export function setShow(show) {
+  S.show = show === 'fault' ? 'fault' : 'ideal';
+  const studio = S.ideal && pickStudio(S.review && S.review.suggestion, S.show);
+  if (studio) { S.ideal.studio = studio; S.ideal.setStudio(studio); }
+  panel.rebuild();
   update();
 }
 new ResizeObserver(() => { if (S.ideal) { S.ideal.resize(); update(); } }).observe($('view'));
@@ -237,4 +245,4 @@ window.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) load(e
 $('pick').addEventListener('change', (e) => { if (e.target.files.length) load(e.target.files); });
 $('reload').addEventListener('click', () => { drop.classList.remove('hidden'); });
 
-window.__engineer = { S, load, seek, setCleanReps, setMode, setReplay, update, exportOverlay: (o) => exportOverlay(window.__engineer, o), exportStudioFrames: (o) => exportStudioFrames(window.__engineer, o) };
+window.__engineer = { S, load, seek, setCleanReps, setMode, setShow, setReplay, update, exportOverlay: (o) => exportOverlay(window.__engineer, o), exportStudioFrames: (o) => exportStudioFrames(window.__engineer, o) };

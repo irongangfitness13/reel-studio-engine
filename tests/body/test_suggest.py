@@ -60,3 +60,14 @@ class SuggestTests(unittest.TestCase):
     def test_thresholds(self):
         self.assertEqual(card.THRESHOLDS["knee_vs_toe_line"], 1.5)
         self.assertEqual(card.THRESHOLDS["trunk_angle"], 5.0)
+
+    def test_ideal_and_fault_settings_are_split(self):
+        s, f = summary("front", knee_cm=-4)
+        out = suggest.suggest(card, s, f, load_kg=16)
+        self.assertEqual(out["pattern"], "Knees caving")
+        self.assertEqual(out["studio_ideal"]["preset"], "Ideal")
+        self.assertEqual(out["studio_ideal"]["knee"], card.STUDIO_PRESETS["Ideal"]["knee"])
+        self.assertEqual(out["studio_fault"]["preset"], "Knees caving")
+        self.assertLess(out["studio_fault"]["knee"], -0.5)
+        self.assertEqual(out["studio_ideal"]["uDepthMax"], out["studio_fault"]["uDepthMax"])   # the client's depth either way
+        self.assertEqual(out["studio"], out["studio_fault"])

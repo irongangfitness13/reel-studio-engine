@@ -37,7 +37,7 @@ export function overlayRange(S) {
 export function manifestSchedule(S) {
   const sch = S.schedule || {};
   return { mode: sch.mode, skeleton_in: sch.skeleton_in ?? null, ideal_in: sch.ideal_in ?? null,
-    replay: sch.replay ? { from: sch.replay.from, to: sch.replay.to } : null, clean_reps: S.cleanReps };
+    replay: sch.replay ? { from: sch.replay.from, to: sch.replay.to } : null, clean_reps: S.cleanReps, show: S.show };
 }
 
 // PNG size of the overlay frames in the page's current mode. `over`: the video's pixels. `beside`: the 3D pane at the

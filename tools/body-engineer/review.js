@@ -47,3 +47,10 @@ export const defaultMode = (review) => {
   const [w, h] = (review && review.size) || [0, 0];
   return w > h ? 'beside' : 'overlay';
 };
+
+// The Studio settings to build the figure from: the Ideal's by default, the client's fault pattern's on 'fault'.
+// Falls back to the phase-1 `studio` key for an unsplit suggestion; null without a suggestion.
+export function pickStudio(suggestion, show = 'ideal') {
+  if (!suggestion) return null;
+  return suggestion[show === 'fault' ? 'studio_fault' : 'studio_ideal'] || suggestion.studio || null;
+}
