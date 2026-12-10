@@ -31,18 +31,20 @@ export function draw(ctx, lm, size, readsNow, opts = {}) {
     ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, Math.round(width));
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
   };
-  const bone = (a, b) => { if (seen(lm, a) && seen(lm, b)) line(P(a), P(b), ACCENT, 6 * s); };
+  const lit = new Set(opts.highlight || []);        // segments the differences light: 'shin-left', 'foot-right', 'trunk'
+  const bone = (a, b, seg) => { if (seen(lm, a) && seen(lm, b)) line(P(a), P(b), lit.has(seg) ? PUNCH : ACCENT, 6 * s); };
 
   bone('lShoulder', 'rShoulder'); bone('lHip', 'rHip');
   for (const t of 'lr') {
-    for (const [a, b] of [[t + 'Hip', t + 'Knee'], [t + 'Knee', t + 'Ankle'], [t + 'Ankle', t + 'Heel'],
-      [t + 'Heel', t + 'Foot'], [t + 'Ankle', t + 'Foot'], [t + 'Shoulder', t + 'Elbow'], [t + 'Elbow', t + 'Wrist']]) bone(a, b);
+    const side = t === 'l' ? 'left' : 'right';
+    for (const [a, b, seg] of [[t + 'Hip', t + 'Knee'], [t + 'Knee', t + 'Ankle', `shin-${side}`], [t + 'Ankle', t + 'Heel', `foot-${side}`],
+      [t + 'Heel', t + 'Foot', `foot-${side}`], [t + 'Ankle', t + 'Foot', `foot-${side}`], [t + 'Shoulder', t + 'Elbow'], [t + 'Elbow', t + 'Wrist']]) bone(a, b, seg);
   }
   const hp = [(P('lHip')[0] + P('rHip')[0]) / 2, (P('lHip')[1] + P('rHip')[1]) / 2];
   let sh = null;
   if (['lShoulder', 'rShoulder', 'lHip', 'rHip'].every((k) => seen(lm, k))) {
     sh = [(P('lShoulder')[0] + P('rShoulder')[0]) / 2, (P('lShoulder')[1] + P('rShoulder')[1]) / 2];
-    line(hp, sh, ACCENT, 6 * s);
+    line(hp, sh, lit.has('trunk') ? PUNCH : ACCENT, 6 * s);
   }
   const midX = hp[0];
 

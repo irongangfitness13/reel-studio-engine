@@ -19,7 +19,22 @@
   #bottom { grid-column:1 / span 2; grid-row:2; background:var(--panel); border-top:1px solid var(--line); display:flex; flex-direction:column; min-width:0; }
   #bar { display:flex; align-items:center; gap:12px; padding:6px 12px 0; color:var(--muted); font-size:12px; }
   #bar b { color:var(--text); font-variant-numeric:tabular-nums; }
-  #bar input { width:44px; background:#111214; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:1px 4px; }
+  #panel h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:14px 0 6px; }
+  #panel select { background:#111214; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:2px 4px; }
+  .p-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:2px 0; }
+  .p-warn { background:rgba(168,35,35,.18); border:1px solid var(--punch); border-radius:6px; padding:5px 8px; margin-bottom:6px; font-size:12px; }
+  .p-sugline { font-weight:600; color:var(--accent); margin-bottom:4px; }
+  .p-note { color:var(--muted); font-size:12px; }
+  #p-gui { margin:10px 0; } #p-gui .lil-gui.root { width:100%; --background-color:#111214; --widget-color:#2c2d31; --font-size:11px; }
+  .p-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  .p-table th { text-align:left; font-weight:500; color:var(--muted); font-size:11px; padding:2px 4px; }
+  .p-table td { padding:3px 4px; border-top:1px solid var(--line); }
+  .p-table tr.bad td { color:#f0968f; font-weight:600; }
+  .chip { display:inline-block; font-size:10px; padding:0 6px; border-radius:9px; background:#2c2d31; color:var(--muted); font-weight:400; }
+  #panel .row { display:flex; justify-content:space-between; gap:8px; padding:1px 0; }
+  #panel .row b { font-weight:600; font-variant-numeric:tabular-nums; }
+  #panel .bar { height:6px; background:#2c2d31; border-radius:3px; margin:2px 0 7px; overflow:hidden; }
+  #panel .bar i { display:block; height:100%; background:var(--accent); border-radius:3px; } #panel .bar i.hot { background:var(--punch); }
   #timeline { flex:1; width:100%; min-height:0; cursor:pointer; display:block; touch-action:none; }
   #drop { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
     background:rgba(17,18,20,.94); color:var(--muted); text-align:center; }
@@ -48,9 +63,7 @@
   <div id="view"></div>
   <div id="panel"></div>
   <div id="bottom">
-    <div id="bar"><span>Time <b id="tnow">0.0</b> s</span><span id="info"></span>
-      <span style="margin-left:auto">View <select id="mode"><option value="overlay">Overlay</option><option value="beside">Beside</option></select></span>
-      <span>Clean reps <input id="clean" type="number" min="0" step="1" value="3"></span></div>
+    <div id="bar"><span>Time <b id="tnow">0.0</b> s</span><span id="info"></span></div>
     <canvas id="timeline"></canvas>
   </div>
   <div id="drop">

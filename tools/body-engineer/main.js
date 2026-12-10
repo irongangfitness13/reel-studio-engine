@@ -6,17 +6,21 @@ import { draw } from './skeleton.js';
 import { phaseAt } from './phase.js';
 import { Ideal } from './ideal.js';
 import { similarity, applyTo, smoothT } from './align.js';
+import { createPanel } from './panel.js';
 
 const FADE = 0.5;
 const $ = (id) => document.getElementById(id);
 const video = $('video'), overlay = $('overlay'), tl = $('timeline'), drop = $('drop');
 
 export const S = { files: null, video: null, fit: null, review: null, pose: null, schedule: null, cleanReps: 3, px: null, t: 0, url: null,
-  ideal: null, mode: 'overlay', looping: false, tf: null, tfT: null };
+  ideal: null, mode: 'overlay', replayMode: 'auto', repIdx: null, looping: false, tf: null, tfT: null };
 
+const panel = createPanel($('panel'), { S, setCleanReps: (n) => setCleanReps(n), setMode: (m) => setMode(m), setReplay: (m) => setReplay(m), changed: () => update() });
+
+const repIndexAt = (t) => { const i = S.review.reps.findIndex((r) => t >= r.start && t < r.end); return i < 0 ? null : i; };
 const repAt = (t) => {
-  const i = S.review.reps.findIndex((r) => t >= r.start && t < r.end);
-  return i < 0 ? null : { rep: S.review.reps[i], reads: S.review.reads.per_rep[i] || {} };
+  const i = repIndexAt(t);
+  return i == null ? null : { rep: S.review.reps[i], reads: S.review.reads.per_rep[i] || {} };
 };
 
 // 0..1 opacity of the skeleton at time t under the schedule.
@@ -67,7 +71,7 @@ function drawOverlay() {
   const alpha = skeletonAlpha(S.t);
   if (alpha <= 0) return;
   draw(ctx, lm, [overlay.width, overlay.height], cur ? cur.reads : {},
-    { alpha, thresholds: S.review.thresholds || {}, height_m: S.fit && S.fit.height_m, pxPerM: S.px });
+    { alpha, thresholds: S.review.thresholds || {}, height_m: S.fit && S.fit.height_m, pxPerM: S.px, highlight: S.lit });
 }
 
 function drawTimeline() {
@@ -103,7 +107,8 @@ function drawTimeline() {
 export function update() {
   S.t = video.currentTime || 0;
   $('tnow').textContent = S.t.toFixed(1);
-  if (S.ideal && S.review) { S.ideal.update(phaseNow(S.t)); S.ideal.render(); }
+  if (S.review) { S.repIdx = repIndexAt(S.t); S.lit = panel.update(); }
+  if (S.ideal && S.review) { S.ideal.update(phaseNow(S.t)); S.ideal.highlight(S.lit); S.ideal.render(); }
   drawOverlay();
   drawTimeline();
 }
@@ -116,11 +121,19 @@ export function seek(t) {
   update();
 }
 
+const rebuildSchedule = () => {
+  const mode = { auto: 'auto', always: 'replay', never: 'live' }[S.replayMode] || 'auto';
+  S.schedule = overlaySchedule(S.review.reps, S.cleanReps, S.review.duration, mode);
+};
 export function setCleanReps(n) {
-  S.cleanReps = n;
-  $('clean').value = n;
-  S.schedule = overlaySchedule(S.review.reps, n, S.review.duration);
+  S.cleanReps = Math.max(1, Math.min(5, n | 0));
+  rebuildSchedule(); panel.sync();
   update();
+}
+export function setReplay(mode) {
+  S.replayMode = mode; S.looping = false;
+  if (S.review) rebuildSchedule();
+  panel.sync(); update();
 }
 
 export async function load(files) {
@@ -130,13 +143,14 @@ export async function load(files) {
     if (S.url) URL.revokeObjectURL(S.url);
     Object.assign(S, { files, video: got.video, fit: got.fit, review: got.review, pose: got.pose });
     S.px = pxPerM(got.review, got.fit);
-    S.cleanReps = got.review.clean_reps ?? 3;
-    S.schedule = overlaySchedule(got.review.reps, S.cleanReps, got.review.duration);
+    S.cleanReps = Math.max(1, Math.min(5, got.review.clean_reps ?? 3));
+    S.replayMode = 'auto'; S.lit = [];
+    rebuildSchedule();
     makeIdeal();
+    panel.rebuild();
     const [w, h] = got.review.size;
     overlay.width = w; overlay.height = h;           // canvas in the video's own pixels, scaled with it by CSS
     if (got.video) { S.url = URL.createObjectURL(got.video); video.src = S.url; }
-    $('clean').value = S.cleanReps;
     $('info').textContent = `${got.review.exercise || ''} · ${got.review.view || ''} · ${got.review.reps.length} reps`;
     err.textContent = '';
     drop.classList.add('hidden'); $('reload').hidden = false;
@@ -160,12 +174,11 @@ function makeIdeal() {
   S.tf = null;
 }
 export function setMode(mode) {
-  S.mode = mode; $('mode').value = mode;
+  S.mode = mode; panel.sync();
   if (S.ideal) S.ideal.setMode(mode);
   update();
 }
 new ResizeObserver(() => { if (S.ideal) { S.ideal.resize(); update(); } }).observe($('view'));
-$('mode').addEventListener('change', (e) => setMode(e.target.value));
 
 // Replay mode simulates the replay: after the raw pass, loop the replayed stretch (skeleton + Ideal) while playing.
 video.addEventListener('ended', () => {
@@ -194,7 +207,6 @@ tl.addEventListener('pointerdown', (e) => { dragging = true; tl.setPointerCaptur
 tl.addEventListener('pointermove', (e) => { if (dragging) seekFromEvent(e); });
 tl.addEventListener('pointerup', () => { dragging = false; });
 window.addEventListener('resize', update);
-$('clean').addEventListener('change', (e) => { if (S.review) setCleanReps(Math.max(0, parseInt(e.target.value, 10) || 0)); });
 
 // drop zone + file input
 for (const ev of ['dragenter', 'dragover']) window.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); });
@@ -203,4 +215,4 @@ window.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) load(e
 $('pick').addEventListener('change', (e) => { if (e.target.files.length) load(e.target.files); });
 $('reload').addEventListener('click', () => { drop.classList.remove('hidden'); });
 
-window.__engineer = { S, load, seek, setCleanReps, setMode, update };
+window.__engineer = { S, load, seek, setCleanReps, setMode, setReplay, update };
