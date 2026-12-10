@@ -25,11 +25,22 @@ test('a taller client lengthens the legs and arms, and reset restores', () => {
   const P = { ...lower.DEFAULTS, ...lower.PRESETS.Ideal, depth: 0.65 }, S = lower.solve(P);
   const standing = lower.solve({ ...lower.DEFAULTS, ...lower.PRESETS.Ideal, depth: 0 });
   assert.ok(standing.pelvis.y > 1.0, 'a 1.96 m body stands with its hips above 1 m');
-  // (lower.solve has no `loads` in the module; check the muscle state, which reads the re-measured REST, instead)
+  // Every leg load is finite, and so is the muscle state (which reads the re-measured REST).
+  for (const leg of S.legs) for (const v of Object.values(leg.loads)) assert.ok(Number.isFinite(v));
   for (const m of lower.muscleState(P, S)) assert.ok(Number.isFinite(m.len) && Number.isFinite(m.act));
+  // the femur-anchored gmax point (L1 - .12 along the thigh) follows the fitted L1, through musclePoints too
+  const gmax = lower.MUSCLES.find(m => m.id === 'gmax'), leg = S.legs[0];
+  assert.ok(Math.abs(gmax.pts[2][2] - (0.50 - 0.12)) < 1e-12);
+  const gPt = lower.musclePoints(gmax, S, leg)[2];
+  assert.ok(Math.abs(gPt.distanceTo(leg.knee) - Math.hypot(0.045, 0.50 - 0.12, 0.02)) < 1e-9);
+  // single-leg stance: the pelvis stands higher on the longer leg
+  const stanceP = { ...lower.DEFAULTS, ...lower.PRESETS.Ideal, exercise: lower.STANCE, depth: 0 };
+  const tallY = lower.solve(stanceP).pelvis.y;
   const US = solveUpper({ ...U_DEFAULTS, uPhase: 0.5 });
   for (const v of Object.values(US.angles)) assert.ok(Number.isFinite(v));
   resetFit();
+  assert.ok(tallY > lower.solve(stanceP).pelvis.y, 'single-leg stance pelvis is higher on the tall body');
+  assert.equal(gmax.pts[2][2], 0.245 * 1.78 - 0.12);
   assert.equal(lower.L1, 0.245 * 1.78); assert.deepEqual(currentFit(), STANDARD);
   for (const { params, S: S0 } of fixture.cases) assert.deepEqual(viaJson(lower.solve(params)), S0);
 });

@@ -31,7 +31,9 @@ export function setLowerLengths(v) {
 // under, and ADD_SPAN the degrees past it that read as a full outer-hip compression load.
 export const STANCE = 'Single-leg stance';
 export const EXERCISES = ['Squat', 'Single-leg squat', STANCE];
-const SHIFT_MAX = 0.06, DROP_STANCE = 10, STANCE_BEND = 0.03, STANCE_SPAN = 0.869, ADD_REF = 12.5, ADD_SPAN = 6;
+const SHIFT_MAX = 0.06, DROP_STANCE = 10, STANCE_BEND = 0.03, ADD_REF = 12.5, ADD_SPAN = 6;
+// Standing hip-to-ankle span of the stance leg: 0.869 m on the standard body, scaling with the fitted leg.
+const stanceSpan = () => (L1 + L2) * (0.869 / (0.245 + 0.246) / 1.78);
 const PR_CONTROLLED = 0.3, LEAN_BLOCKED = 30, VARUS_MARGIN = 0.015, GMED_PULL_TWO = 0.025, GMED_PULL_SINGLE = 0.05;
 const REF_TWO = [[0, 0], [0.1, 0.018], [0.3, 0.033], [0.65, 0.045], [1, 0.048]];
 const REF_SINGLE = [[0, -0.02], [0.1, 0], [0.3, 0.016], [0.65, 0.028], [1, 0.025]];
@@ -160,10 +162,10 @@ export function solve(p) {
 
   let legs;
   const place = () => {
-    if (stanceEx) {                                    // stance: pelvis height so the standing leg spans STANCE_SPAN
+    if (stanceEx) {                                    // stance: pelvis height so the standing leg spans stanceSpan()
       const st = S.sides[0], off = V(st.ls * HIP_HALF, 0, 0).applyQuaternion(pelvisQ);
       const dx = pelvis.x + off.x - st.ankle.x, dz = pelvis.z + off.z - st.ankle.z;
-      pelvis.y = st.ankle.y - off.y + Math.sqrt(Math.max(0.5, STANCE_SPAN ** 2 - dx * dx - dz * dz));
+      pelvis.y = st.ankle.y - off.y + Math.sqrt(Math.max(0.5, stanceSpan() ** 2 - dx * dx - dz * dz));
     }
     legs = S.sides.map(s => {
       const hip = V(s.ls * HIP_HALF, 0, 0).applyQuaternion(pelvisQ).add(pelvis);
@@ -309,19 +311,19 @@ export function solve(p) {
 // frame: 'P' pelvis (origin between the hip centres), 'F' femur (origin knee centre), 'T' tibia (origin ankle
 // centre), 'Ft' foot (origin on the ground under the ankle), 'Pa' patella. [lat, y, z], lat > 0 lateral.
 export const MUSCLES = [
-  { id: 'gmax', name: 'Glute max', r: .022, pts: [['P', .05, .10, -.10], ['P', .12, -.01, -.09], ['F', .045, L1 - .12, -.02]] },
-  { id: 'gmed', name: 'Glute medius', r: .016, pts: [['P', .14, .12, -.01], ['F', .058, L1 - .035, -.008]] },
-  { id: 'tfl', name: 'TFL / IT band', r: .009, pts: [['P', .125, .085, .065], ['F', .055, L1 * .5, .005], ['T', .032, L2 - .03, .02]] },
-  { id: 'add', name: 'Adductors', r: .016, pts: [['P', .03, -.05, .02], ['F', -.022, L1 * .38, -.005]] },
-  { id: 'rf', name: 'Rectus femoris', r: .012, pts: [['P', .10, .05, .06], ['Pa', 0, 0, 0], ['T', 0, L2 - .07, .032]] },
-  { id: 'vl', name: 'Vastus lateralis', r: .014, pts: [['F', .042, L1 - .10, .012], ['Pa', .012, 0, 0], ['T', 0, L2 - .07, .032]] },
-  { id: 'vm', name: 'Vastus medialis', r: .014, pts: [['F', -.03, L1 * .42, .01], ['Pa', -.012, 0, 0], ['T', 0, L2 - .07, .032]] },
-  { id: 'bf', name: 'Biceps femoris', r: .011, pts: [['P', .065, -.065, -.055], ['F', .03, .04, -.04], ['T', .035, L2 - .055, -.03]] },
-  { id: 'st', name: 'Semitendinosus', r: .010, pts: [['P', .055, -.068, -.05], ['F', -.03, .04, -.04], ['T', -.03, L2 - .07, -.02]] },
-  { id: 'gas', name: 'Gastrocnemius', r: .014, pts: [['F', .0, .02, -.035], ['T', 0, L2 * .62, -.045], ['Ft', 0, .03, -.065]] },
-  { id: 'sol', name: 'Soleus', r: .012, pts: [['T', 0, L2 * .72, -.022], ['T', 0, L2 * .3, -.04], ['Ft', 0, .03, -.062]] },
-  { id: 'tp', name: 'Tibialis posterior', r: .007, pts: [['T', -.005, L2 * .62, -.015], ['T', -.022, .015, -.01], ['Ft', -.026, .035, .055]] },
-  { id: 'pl', name: 'Peroneus longus', r: .006, pts: [['T', .038, L2 * .78, 0], ['T', .032, .015, -.022], ['Ft', .03, .012, .02], ['Ft', -.02, .006, .10]] },
+  { id: 'gmax', name: 'Glute max', r: .022, get pts() { return [['P', .05, .10, -.10], ['P', .12, -.01, -.09], ['F', .045, L1 - .12, -.02]]; } },
+  { id: 'gmed', name: 'Glute medius', r: .016, get pts() { return [['P', .14, .12, -.01], ['F', .058, L1 - .035, -.008]]; } },
+  { id: 'tfl', name: 'TFL / IT band', r: .009, get pts() { return [['P', .125, .085, .065], ['F', .055, L1 * .5, .005], ['T', .032, L2 - .03, .02]]; } },
+  { id: 'add', name: 'Adductors', r: .016, get pts() { return [['P', .03, -.05, .02], ['F', -.022, L1 * .38, -.005]]; } },
+  { id: 'rf', name: 'Rectus femoris', r: .012, get pts() { return [['P', .10, .05, .06], ['Pa', 0, 0, 0], ['T', 0, L2 - .07, .032]]; } },
+  { id: 'vl', name: 'Vastus lateralis', r: .014, get pts() { return [['F', .042, L1 - .10, .012], ['Pa', .012, 0, 0], ['T', 0, L2 - .07, .032]]; } },
+  { id: 'vm', name: 'Vastus medialis', r: .014, get pts() { return [['F', -.03, L1 * .42, .01], ['Pa', -.012, 0, 0], ['T', 0, L2 - .07, .032]]; } },
+  { id: 'bf', name: 'Biceps femoris', r: .011, get pts() { return [['P', .065, -.065, -.055], ['F', .03, .04, -.04], ['T', .035, L2 - .055, -.03]]; } },
+  { id: 'st', name: 'Semitendinosus', r: .010, get pts() { return [['P', .055, -.068, -.05], ['F', -.03, .04, -.04], ['T', -.03, L2 - .07, -.02]]; } },
+  { id: 'gas', name: 'Gastrocnemius', r: .014, get pts() { return [['F', .0, .02, -.035], ['T', 0, L2 * .62, -.045], ['Ft', 0, .03, -.065]]; } },
+  { id: 'sol', name: 'Soleus', r: .012, get pts() { return [['T', 0, L2 * .72, -.022], ['T', 0, L2 * .3, -.04], ['Ft', 0, .03, -.062]]; } },
+  { id: 'tp', name: 'Tibialis posterior', r: .007, get pts() { return [['T', -.005, L2 * .62, -.015], ['T', -.022, .015, -.01], ['Ft', -.026, .035, .055]]; } },
+  { id: 'pl', name: 'Peroneus longus', r: .006, get pts() { return [['T', .038, L2 * .78, 0], ['T', .032, .015, -.022], ['Ft', .03, .012, .02], ['Ft', -.02, .006, .10]]; } },
 ];
 
 export function musclePoints(m, S, l) {
