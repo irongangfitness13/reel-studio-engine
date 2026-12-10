@@ -133,6 +133,7 @@ def run_review(videos, exercise, view, session, height_m=None, weight_kg=None, l
     height (1.78 for a new session); a given height or weight replaces the session's. Per video the
     review and pose files are written first, then fit.json, so a failure leaves fit.json as it was."""
     card = get_card(exercise)
+    clean_reps = max(1, min(5, int(clean_reps)))          # as the page's control (and the CLI's --clean-reps)
     session = Path(session)
     session.mkdir(parents=True, exist_ok=True)
     if pose_source is None:

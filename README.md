@@ -58,7 +58,7 @@ model for `pose` lines.
 | `reel-engine transcribe INPUT` | Prints word timings as JSON (`[{"w","s","e"}]`, in seconds), useful for timing overlays. |
 | `reel-engine reps INPUT [--in S --out S]` | Finds the bottom of each squat rep and prints JSON, used to place freeze frames. See [Finding reps](#finding-reps). |
 | `reel-engine alpha-clip FRAMES.zip -o OUT.mov [--loop N] [--fps 30]` | Turns transparent PNG frames (the [Anatomy Studio](tools/anatomy-studio/README.md) export, or any folder of PNGs) into a ProRes 4444 `.mov` or VP9 `.webm` that keeps the transparency, for a cutaway with `"alpha": true`. |
-| `reel-engine review VIDEO... --exercise goblet-squat --session DIR [--compose OVERLAY.zip -o OUT.mp4]` | Human Body Engineer: tracks the set, writes `fit.json` and `<video>.review.json` into the session folder, and with `--render` / `--compose` the review MP4 (skeleton, and the page's Ideal overlay). See [Body Engineer](#body-engineer). |
+| `reel-engine review VIDEO... --exercise goblet-squat --session DIR [--render \| --compose OVERLAY.zip [--no-review]] [-o OUT.mp4]` | Human Body Engineer: tracks the set, writes `fit.json` and `<video>.review.json` into the session folder, and with `--render` / `--compose` the review MP4 (skeleton, and the page's Ideal overlay). `--compose` renders the review already in the session (no second review) on the overlay zip's layout and schedule. See [Body Engineer](#body-engineer). |
 | `reel-engine doctor` | Checks the setup. Exits with 1 if anything is missing. |
 
 `render` options:

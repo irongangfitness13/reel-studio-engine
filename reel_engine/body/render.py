@@ -4,8 +4,10 @@
   replay  the raw video to replay["to"], then the replay["from"]..["to"] stretch again with the skeleton
           and the overlay from that stretch's first frame
 
-Layers are PNG sequences listed in ffconcat files (the Job.write_layer approach, copied, not imported),
-laid on the video with `overlay`; H.264, 30 fps, no audio.
+The schedule is the overlay zip's (manifest "schedule": the page's clean reps and replay choice) when it has
+one, else the review's. Layers are PNG sequences listed in ffconcat files (the Job.write_layer approach,
+copied, not imported), laid on the video with `overlay`, the Ideal first and the skeleton on top (as the page
+draws them); H.264, 30 fps, no audio.
 """
 import json
 import math
@@ -46,10 +48,47 @@ def read_overlay(zip_path, work_dir):
     return out
 
 
+def overlay_manifest(zip_path):
+    """A zip's manifest.json as a dict."""
+    with zipfile.ZipFile(zip_path) as z:
+        return json.loads(z.read("manifest.json"))
+
+
 def overlay_layout(zip_path):
     """The layout a zip's manifest names ("over" or "beside"), or None."""
-    with zipfile.ZipFile(zip_path) as z:
-        return json.loads(z.read("manifest.json")).get("layout")
+    return overlay_manifest(zip_path).get("layout")
+
+
+SCHEDULE_KEYS = ("mode", "skeleton_in", "ideal_in", "replay")
+
+
+def _same_schedule(a, b):
+    def norm(v):
+        if isinstance(v, dict):
+            return {k: norm(x) for k, x in v.items()}
+        return round(float(v), 3) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
+    return all(norm(a.get(k)) == norm(b.get(k)) for k in SCHEDULE_KEYS)
+
+
+def pick_schedule(review, manifest, log=print):
+    """The schedule to render: the overlay manifest's (the page's clean reps and replay choice) when it has
+    one, else the review's. Says so when the two differ."""
+    sch = review["schedule"]
+    m = (manifest or {}).get("schedule")
+    if not isinstance(m, dict):
+        return sch
+    if not _same_schedule(sch, m):
+        log(f"note: the overlay's schedule ({m.get('mode')}, clean reps {m.get('clean_reps', '?')}) differs from "
+            f"the review's ({sch.get('mode')}, clean reps {review.get('clean_reps', '?')}); using the overlay's")
+    return {k: m.get(k) for k in SCHEDULE_KEYS}
+
+
+def canvas_plan(layout, w, ow):
+    """(pane, ov_x): the width padded to the right of a `w`-wide video, and where the overlay PNGs (`ow`
+    wide, 0 = no overlay) are laid. Only `beside` with an overlay gets a pane."""
+    if layout != "beside" or not ow:
+        return 0, 0
+    return (ow - w, 0) if ow > w else (w // 2, w)
 
 
 def _write_layer(folder, items, total, size):
@@ -113,10 +152,11 @@ def _quote(args):
 
 def render_review(session, video, out, overlay_zip=None, layout=None, log=print):
     """Write the review MP4 for `video` from the session's <stem>.review.json / .pose.json (and fit.json
-    for the scale). `layout` None takes the overlay manifest's, else default_layout(w, h); `beside` pads
-    the canvas to the right by the pane width: the overlay PNG width minus the video width when the PNGs
-    are wider than the video (they are the whole canvas, placed at 0,0), else half the video width (the
-    PNGs are the pane, placed at x = video width). Returns `out`."""
+    for the scale). `layout` None takes the overlay manifest's, else default_layout(w, h); `beside` with an
+    overlay pads the canvas to the right by the pane width (see canvas_plan): the overlay PNG width minus the
+    video width when the PNGs are wider than the video (they are the whole canvas, placed at 0,0), else half
+    the video width (the PNGs are the pane, placed at x = video width). No overlay: no pane. The schedule is
+    the manifest's when it carries one (pick_schedule). Returns `out`."""
     session, video, out = Path(session), Path(video), Path(out)
     stem = video.stem
     review = json.loads((session / f"{stem}.review.json").read_text())
@@ -127,7 +167,8 @@ def render_review(session, video, out, overlay_zip=None, layout=None, log=print)
 
     info = media.probe(video)
     w, h, duration = info["width"], info["height"], info["duration"]
-    sch = review["schedule"]
+    manifest = overlay_manifest(overlay_zip) if overlay_zip else {}
+    sch = pick_schedule(review, manifest, log)
     work = session / ".work" / stem
     if work.exists():
         shutil.rmtree(work)
@@ -147,23 +188,17 @@ def render_review(session, video, out, overlay_zip=None, layout=None, log=print)
 
     ov_frames = read_overlay(overlay_zip, work / "overlay") if overlay_zip else []
     if layout is None:
-        layout = (overlay_layout(overlay_zip) if overlay_zip else None) or default_layout(w, h)
+        layout = manifest.get("layout") or default_layout(w, h)
     ow = oh = 0
     if ov_frames:
         with Image.open(ov_frames[0]["png"]) as im:
             ow, oh = im.size
-    pane, ov_x = 0, 0
-    if layout == "beside":
-        pane = ow - w if ow > w else w // 2
-        ov_x = 0 if ow > w else w
+    pane, ov_x = canvas_plan(layout, w, ow)
+    log(f"layout {layout}{f', pane {pane} px' if pane else ''}")
     cw, ch = w + pane, h
     cw, ch = cw + cw % 2, ch + ch % 2
 
-    layers = []                                  # (listing, size, x, y)
-    if skeleton_out is not None:
-        items = _skeleton_frames(work, review, data, fit_info, (w, h), skeleton_out, total, src_of)
-        if items:
-            layers.append((_write_layer(work / "skeleton_layer", items, total, (w, h)), (w, h), 0, 0))
+    layers = []                                  # (listing, size, x, y), bottom first: the Ideal, then the skeleton
     if ov_frames:
         # replay: the overlay's first frame lands on the stretch's first frame; live: its own start times
         shift = r_to - ov_frames[0]["start"] if replay else 0.0
@@ -175,6 +210,10 @@ def render_review(session, video, out, overlay_zip=None, layout=None, log=print)
             items = []                           # live with no reps: nothing to show the Ideal against
         if items:
             layers.append((_write_layer(work / "overlay_layer", items, total, (ow, oh)), (ow, oh), ov_x, 0))
+    if skeleton_out is not None:
+        items = _skeleton_frames(work, review, data, fit_info, (w, h), skeleton_out, total, src_of)
+        if items:
+            layers.append((_write_layer(work / "skeleton_layer", items, total, (w, h)), (w, h), 0, 0))
 
     args = ["-y", "-hide_banner", "-loglevel", "error"]
     graph = []
