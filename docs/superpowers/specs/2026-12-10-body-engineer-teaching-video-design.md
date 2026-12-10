@@ -47,7 +47,9 @@ The coach's words: the idea is teaching and outlining issues; going through it t
 - A verdict that names a knee or a foot as the cause. The headline is a driver; the distal read is what it did.
 - A video that races. Every freeze is long enough to read its line; the verdict card stays 8 s.
 - Metric units anywhere a client looks.
-- An inferred read shown as a bare number. The pelvis sagittal tilt in particular is tagged inferred on screen.
+- Confidence words on the finished video. "Measured", "inferred" and "eye" stay in the review JSON and the page
+  for the coach; the client's video gives the information plainly and the coach sorts out what it means. This is
+  the coach's call and overrides the parent spec's tagging rule for this output only.
 
 ## Constraints
 
@@ -144,8 +146,8 @@ Side view reads (sagittal), measured per sample, judged over the whole rep, wors
 - `rib_tilt` (measured): angle between the upper trunk line (ear → shoulder) and the lower trunk line
   (shoulder → hip). Positive when the ribs tip forward of the trunk line, negative when flared back.
 - `pelvis_tilt` (inferred, weak): the trunk line against the thigh at the hip, with the projected trunk length
-  shortening past the Ideal's at the same depth as the tuck signal. Shown with the inferred tag; never a freeze on
-  its own.
+  shortening past the Ideal's at the same depth as the tuck signal. Tagged inferred in the JSON and the page;
+  never a freeze on its own.
 - Existing: `hip_below_knee`, `shin_angle`, `trunk_minus_shin`, `heel_lift`, `knee_travel`, `bottom_tuck`.
 
 Front view reads (lateral and twist):
@@ -171,8 +173,8 @@ Thresholds are bands around the client's own Ideal as today, set in the card and
 COM over midfoot 2 in, rib tilt 8°, pelvis tilt 10° (inferred), lateral tilts 4°, twists 15° of yaw equivalent.
 
 Cue block per pattern: `headline` (the driver line), `cost` (where the load goes), `fix` (two cues), `freeze` (the
-one-line freeze text with a `{value}` slot for the worst read in inches or degrees; an inferred read's value is
-followed by the word "inferred" as today's readouts do, and a 0..1 read is worded without a number). The builder
+one-line freeze text with a `{value}` slot for the worst read in inches or degrees; no confidence word on the
+video, and a 0..1 read is worded without a number). The builder
 drafts every block in the coach's voice, marked draft in the card; the coach approves the first set before any
 client sees them. Units: the card stores metric reads; the cue
 formatter converts to inches, feet and pounds, rounded as a coach would say them (nearest half inch, whole degree).
@@ -215,7 +217,7 @@ New command: `reel-engine lesson VIDEO --session DIR --overlay ZIP [--name "Josh
   one the distances in inches would rest on a guessed scale, so the command refuses with a message naming the
   review flag to re-run with.
 - The skeleton PNGs come from `draw.skeleton` as today, with readouts in inches and degrees through the cue
-  formatter.
+  formatter and without the measured / inferred / eye words (an option on `draw.skeleton`; the page keeps them).
 - Output: `<stem>.lesson.mp4` beside the review MP4, plus `<stem>.lesson.json` (the spec).
 
 ### 5. Tests
@@ -247,6 +249,7 @@ New command: `reel-engine lesson VIDEO --session DIR --overlay ZIP [--name "Josh
 - Judge over the whole rep, flag the worst moment.
 - Background adjusted so it does not drown out the person.
 - US units for everything a client sees.
+- No "inferred" or "measured" on the finished video: the information plainly, the coach interprets.
 - Approach A now, headless (C) after.
 
 ## Calls made by the designer (correct if wrong)
