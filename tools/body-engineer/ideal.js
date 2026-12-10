@@ -48,6 +48,8 @@ export class Ideal {
   setStudio(partial) { Object.assign(this.P, partial); this.ghostKey = null; }
   setFit(fitJson) { this.fitJson = fitJson; this.fit = fitFromJson(fitJson); applyFit(this.fit); this.ghostKey = null; this.frame(); }
   setCamera(camera) { this.camera = camera || { yaw_deg: 0 }; this.frame(); }
+  // the ghost line lies along the camera's right vector, so it is never edge-on
+  _orientGhost() { this.ghost.rotation.y = ((this.camera && this.camera.yaw_deg) || 0) * Math.PI / 180; }
   // The client's scale for beside mode: px per metre in the video's pixels and the video's pixel height.
   setScale(pxPerM, videoH) { this.pxPerM = pxPerM; this.videoH = videoH; if (this.mode === 'beside') this.frame(); }
   setMode(mode) { this.mode = mode; this._resolveMode(); this.frame(); }
@@ -95,11 +97,13 @@ export class Ideal {
 
   // The hip height the Studio's own Ideal (depth 0.85) reaches, as a thin line; shown when the client's depth is shallower.
   _ghost() {
-    const key = JSON.stringify([this.P, this.fit]);
+    const { uPhase, uDepthMax, ...rest } = this.P;
+    const key = JSON.stringify([rest, this.fit]);
     if (key !== this.ghostKey) {
       const US = solveUpper({ ...this.P, uPhase: 1, uDepthMax: STUDIO_DEPTH });
       this.ghostY = US.lower.pelvis.y; this.ghostZ = US.lower.pelvis.z; this.ghostKey = key;
     }
+    this._orientGhost();
     this.ghost.position.set(0, this.ghostY, this.ghostZ);
     this.ghost.visible = this.P.uDepthMax < STUDIO_DEPTH - GHOST_TOL;
   }
@@ -122,6 +126,16 @@ export class Ideal {
   render() {
     if (this.mode === 'beside') this.stage.controls.update();
     this.stage.renderer.render(this.stage.scene, this.stage.camera);
+  }
+
+  dispose() {
+    const { renderer, scene, controls } = this.stage;
+    controls.dispose();
+    scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !Array.isArray(o.material)) o.material.dispose?.(); });
+    this.rig.legs && this.rig.legs.clear();
+    renderer.dispose();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
   }
 
   // Same camera, transparent frames for a given list of phases (for export); returns canvases' data URLs.
