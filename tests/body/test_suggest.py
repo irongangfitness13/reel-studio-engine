@@ -43,6 +43,10 @@ class SuggestTests(unittest.TestCase):
         self.assertAlmostEqual(suggest.suggest(card, s, f, load_kg=16)["studio"]["uLoad"], 0.2)
         self.assertEqual(suggest.suggest(card, s, f, load_kg=80)["studio"]["uLoad"], 0.6)
 
+    def test_lean_falls_back_to_preset_without_side_view(self):
+        s, f = summary("front")
+        self.assertEqual(card.studio_settings("Weight on the toes", s, f, None)["lean"], -6)
+
     def test_thresholds(self):
         self.assertEqual(card.THRESHOLDS["knee_vs_toe_line"], 1.5)
         self.assertEqual(card.THRESHOLDS["trunk_angle"], 5.0)
