@@ -3,6 +3,8 @@
 ## 1.12.0 (unreleased)
 
 - Human Body Engineer phase 1 (goblet squat): see tools/body-engineer/README.md.
+- **Anatomy Studio: Goblet (Upper region).** A squat holding a load at the chest: the load is drawn at the hands, the
+  figure squats it with the Lower patterns, Foot and Hip & knee folders, and the panel reads the knee against the big-toe line.
 
 ## 1.11.0 (2026-12-07)
 
