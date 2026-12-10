@@ -4,7 +4,8 @@
 
 - **Human Body Engineer, phase 1 (goblet squat).** See tools/body-engineer/README.md.
   - **`reel-engine review`:** tracks a set, finds the reps, fits the client (segment lengths, scale, camera angle),
-    reads the card's measures, suggests a pattern and writes `fit.json` and `<video>.review.json` into a session folder;
+    reads the card's measures, suggests a pattern (a fault pattern shows the client's measured knee and lean, the
+    Ideal keeps its preset's) and writes `fit.json` and `<video>.review.json` into a session folder;
     `--render` / `--compose` write the review MP4 (skeleton, and the page's Ideal overlay; the Ideal under the
     skeleton). `--compose` renders the session's existing review without reviewing again (`--no-review`, its default
     when the review exists; `--review` forces one) on the overlay zip's layout and schedule; `--render` alone adds no

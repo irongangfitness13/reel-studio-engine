@@ -345,13 +345,18 @@ def _clamp(x, lo, hi):
 
 
 def studio_settings(pattern, summary, fit, load_kg):
-    """Flat dict of the Studio's Lower settings that reproduce `pattern` for this client and set."""
+    """Flat dict of the Studio's Lower settings that reproduce `pattern` for this client and set.
+
+    Stance, toe-out, depth and load are the client's for every pattern. The measured knee line and trunk
+    lean only set a fault pattern's `knee` / `lean` (to show the client's degree of it); "Ideal" keeps its
+    preset's, so the Ideal does not mirror the client and the differences against it stay visible."""
     out = {"uPosition": STUDIO["uPosition"], "preset": pattern}
+    fault = pattern != "Ideal"
     out.update(STUDIO_PRESETS[pattern])
     out["stance"] = fit.get("stance_half_m") or 0.12
     out["toeOut"] = fit.get("toe_out_deg") or 15
     knees = _vals(summary, "knee_vs_toe_line", "mean")
-    if knees:
+    if knees and fault:
         out["knee"] = _clamp(sum(knees) / len(knees) / 5.0, -1.0, 1.0)
     seg = fit.get("segments_m") or {}
     leg = (seg.get("thigh") + seg.get("shank")) / STANDARD_LEG if seg.get("thigh") and seg.get("shank") else 1.0
@@ -360,7 +365,8 @@ def studio_settings(pattern, summary, fit, load_kg):
     weight = fit.get("weight_kg")
     out["uLoad"] = min(0.6, load_kg / weight) if load_kg and weight else 0
     trunk = _vals(summary, "trunk_angle", "mean")
-    out["lean"] = _clamp(trunk[0] - (8 + 38 * out["uDepthMax"]), -15, 25) if trunk else out["lean"]
+    if trunk and fault:
+        out["lean"] = _clamp(trunk[0] - (8 + 38 * out["uDepthMax"]), -15, 25)
     keys = ("uPosition", "preset", "stance", "toeOut", "pronation", "gluteMed", "knee", "heel", "big", "little",
             "lean", "hipShift", "hipDrop", "uDepthMax", "uLoad")
     return {k: (round(float(out[k]), 3) if k != "uPosition" and k != "preset" else out[k]) for k in keys}
