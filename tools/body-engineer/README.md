@@ -1,0 +1,135 @@
+# Body Engineer
+
+A page that puts a client's goblet squat next to a fitted, camera-matched Ideal and says where they differ. The
+engine reads the video (`reel-engine review`), the page shows the result, and two exports carry it into a review video
+or a reel.
+
+It is a teaching tool, not a measurement. Every number is read off a phone video of one set; a read tagged
+**inferred** (for example foot pronation) is an inference from the picture, not something the camera saw.
+
+## Who uses it
+
+- **Coach (Josh):** reads a client's set, sees what the Ideal does differently, picks the pattern that fits, and
+  exports the review video or a cutaway.
+- **Client:** gets the review video (the raw set, then the skeleton and the Ideal over it) and the cues.
+
+## How to film
+
+The card asks for one set:
+
+- **Front:** "Film from the front, phone at hip height, whole body in frame including the feet. Wear something that
+  shows the knees. One set."
+- **Side:** "Film from the side, phone at hip height, whole body in frame including the feet. Either side is fine.
+  One set."
+
+Both views of the same client can go in one session; the front view gives the stance and knee reads, the side view the
+trunk and shin reads and the segment lengths.
+
+## The command line
+
+```bash
+reel-engine review VIDEO... --exercise goblet-squat --session DIR \
+  [--view front|side|auto] [--height M] [--weight KG] [--load KG] [--clean-reps N] \
+  [--render] [--compose OVERLAY.zip] [-o OUT.mp4] [--layout over|beside] [--assets DIR] [--cache DIR]
+```
+
+| Flag | What it does |
+|---|---|
+| `VIDEO...` | One or more clips of the set. Pose is tracked once per clip and cached. |
+| `--exercise` | The card: `goblet-squat`. |
+| `--session DIR` | The session folder: `fit.json` and one `<video>.review.json` per clip are written here, with `<video>.pose.json`. Running again with another clip adds it to the same `fit.json`. |
+| `--view` | `front`, `side` or `auto` (from the camera angle the fit found). |
+| `--height`, `--weight` | The client's height in metres (default: the session's, else 1.78) and weight in kg. |
+| `--load` | The load in kg; it picks the Ideal's load. |
+| `--clean-reps` | Reps shown with nothing drawn on them first (default 3). |
+| `--render` | Write `<video>.review.mp4` into the session: the raw video with the skeleton (no Ideal). |
+| `--compose OVERLAY.zip` | The same, with the page's Ideal overlay laid on it. |
+| `-o, --output` | The output video (one video only). |
+| `--layout` | `over` (the Ideal on the client) or `beside` (a pane to the right). Default: the zip's, else `beside` for landscape and `over` for portrait. |
+| `--assets`, `--cache` | As for `render`. |
+
+When there are enough reps (at least the clean reps plus 3) the skeleton and the Ideal come in after the clean reps.
+With fewer, the video plays raw, then replays the reps with the skeleton and the Ideal.
+
+## The page
+
+Serve the `tools` folder and open the page (it needs a connection the first time to load Three.js and lil-gui):
+
+```bash
+python3 -m http.server 8792 --bind 127.0.0.1 --directory tools
+```
+
+Go to <http://127.0.0.1:8792/body-engineer/> and drop four files on it: the video, `<video>.review.json`,
+`<video>.pose.json` and `fit.json`, in any order.
+
+- **Left:** the video with the skeleton (bones, joints, the big-toe line and the key reads). **Right:** the Ideal,
+  the Studio's Goblet figure sized to the client's own segment lengths and seen from the client's camera, driven by
+  the client's rep phase.
+- **Timeline:** the reps, the holds, the cursor (click or drag to seek) and the dashed line where the skeleton comes in.
+- **Clean reps:** how many reps play with nothing drawn on them (1 to 5).
+- **Ideal: Overlay or Beside.** Overlay draws the Ideal over the client at 55 % opacity, lined up on the pelvis and the
+  shoulder midpoint. Beside shows the Ideal in its own pane at the client's scale, which you can orbit.
+- **Replay: Auto, Always, Never.** The replay rule: *Auto* plays live (skeleton and Ideal after the clean reps) when
+  the set has at least clean reps + 3 reps, else raw then replay; *Always* forces the replay; *Never* forces live
+  (when there are more reps than the clean reps).
+- **Suggestion and Ideal pattern:** the pattern the rules suggest from the reads, and a list to switch it.
+- **The Ideal's sliders:** load, depth reached, and the Studio's Foot and Hip & knee folders. *Ankle blocked* gives the
+  Ideal a stiff ankle (more trunk lean, weight toward the toes); *Limited depth* keeps the Ideal at the client's
+  depth (untick to see the Studio's full depth, shown as a thin line when the client is shallower).
+- **Readouts:** the client's reads for the rep under the cursor (the set's mean otherwise), the Ideal's reads at its
+  bottom and the difference. A row that differs by more than the card's threshold turns red, and the part of the
+  Ideal's body it concerns lights up.
+- **Tags:** `measured` (read straight off the pose) or `inferred` (an inference; treat it as a prompt to look).
+
+## Exports
+
+Both are buttons in the panel.
+
+- **Export overlay frames (.zip):** transparent PNGs of the Ideal, one per video frame (30 fps), from the Ideal's
+  entrance to the end of the video (or the replayed stretch), plus `manifest.json`
+  `{ "fps": 30, "start": <seconds of the first frame>, "layout": "over" | "beside", "frames": ["frame_0000.png", ...] }`.
+  The skeleton is not in it: the engine draws that itself. The page's current mode decides the layout: **over** frames
+  are the video's size with the figure placed by the same alignment, smoothing and 55 % opacity as the page; **beside**
+  frames are the 3D pane at the video's height and half its width (what the engine pads the canvas by). The file is
+  named `<stem>_overlay_<W>x<H>.zip`; the panel shows the command to run next in a box:
+
+  ```bash
+  reel-engine review <video> --exercise goblet-squat --session <dir> --compose <stem>_overlay_<W>x<H>.zip -o <stem>.review.mp4
+  ```
+
+- **Export Ideal only (alpha frames):** the Studio's frame export of the fitted Goblet Ideal over one rep to the
+  client's depth, framed to fit, 1080x1920 (9:16), transparent, as `frame_0000.png`... in `<stem>_ideal_1080x1920.zip`.
+  It is reel material: turn it into a cutaway clip and put it in a reel with `"alpha": true`:
+
+  ```bash
+  reel-engine alpha-clip bobby_ideal_1080x1920.zip -o ideal.mov --loop 4
+  ```
+  ```json
+  { "cutaways": [ { "source": "ideal.mov", "at": 3.0, "duration": 3.0, "alpha": true } ] }
+  ```
+
+  (See the engine README's Cutaways section for the other cutaway fields.)
+
+## Files
+
+`fit.json` (schema 1), written by `review`, one per session:
+
+| Key | Meaning |
+|---|---|
+| `schema` | 1 |
+| `height_m`, `weight_kg` | the client |
+| `segments_m` | `thigh`, `shank`, `torso`, `upper_arm`, `forearm`, in metres |
+| `stance_half_m`, `toe_out_deg` | half the stance width and the toe-out angle |
+| `sources` | which video each of the above came from (`front` or `side`) |
+| `px_per_m` | `{ "<video stem>": pixels per metre }` in that video's own pixels |
+| `videos` | the stems in the session |
+| `cameras` | `{ "<stem>": { view, yaw_deg, warnings } }` |
+| `parts` | which stem gave the lengths and the stance |
+
+`<stem>.review.json` (schema 1), one per video: `video`, `exercise`, `view`, `fps`, `duration`, `size` `[w, h]`,
+`camera` `{ view, yaw_deg, warnings }`, `load` `{ kg, kind }`, `clean_reps`, `reps` (`index`, `start`, `end`, `hold`
+`[from, to]`), `reads` `{ per_rep: [...], summary }` (each read has a `value`, a `unit` and a `tag`), `suggestion`
+`{ pattern, ranked, studio }` (`studio` is the Ideal's Studio settings), `schedule` `{ skeleton_in, ideal_in, replay,
+mode }`, `thresholds`, `warnings`.
+
+`<stem>.pose.json`: the tracked landmarks at the pose fps (hands included, `pose.KEEP`, version 3).
