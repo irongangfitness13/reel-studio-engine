@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0 (unreleased)
+
+- Human Body Engineer phase 1 (goblet squat): see tools/body-engineer/README.md.
+
 ## 1.11.0 (2026-12-07)
 
 - **Anatomy Studio: Single-leg stance (Lower region).** Built for Week 6 of the tracker (Locked Doors: Seated Hip
