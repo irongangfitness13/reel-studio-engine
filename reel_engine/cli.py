@@ -5,6 +5,8 @@
   reel-engine voice list | add NAME --voice-id ID | say NAME "line" -o out.wav   # voiceover voices
   reel-engine transcribe INPUT.mp4                # word timings as JSON (for writing overlays)
   reel-engine reps INPUT.mov [--in S --out S]     # bottom of each squat rep as JSON (for freezes)
+  reel-engine review VIDEO... --exercise goblet-squat --session DIR [--view front|side|auto] [--height M] [--weight KG] [--load KG]
+                                                  # Human Body Engineer: fit.json + <video>.review.json per video
   reel-engine alpha-clip FRAMES.zip -o OUT.mov    # transparent PNG frames (Anatomy Studio) -> alpha cutaway clip
   reel-engine doctor                              # check ffmpeg, encoders, models, fonts
 """
@@ -97,6 +99,21 @@ def cmd_reps(a):
     found = reps.find_reps(data, a.start, a.end)
     print(json.dumps({"source": str(src), "range": [a.start, a.end], "fps": data["fps"],
                       "reps": found}, indent=1))
+
+
+def cmd_review(a):
+    from .body import review
+    log = lambda *x: print(*x, file=sys.stderr, flush=True)
+    out = review.run_review([Path(v) for v in a.videos], a.exercise, a.view, Path(a.session), height_m=a.height,
+                            weight_kg=a.weight, load_kg=a.load, clean_reps=a.clean_reps,
+                            pose_source=review.default_pose_source(a.assets, a.cache, log), log=log)
+    if a.render or a.compose:
+        from .body.render_review import render_review      # Task 8 provides render_review
+        if a.layout is None:
+            shape = media.probe(a.videos[0])
+            a.layout = "beside" if shape["width"] > shape["height"] else "over"
+        render_review(out, a)
+    print(json.dumps({"fit": str(out["fit"]), "reviews": [str(r) for r in out["reviews"]]}, indent=1))
 
 
 def cmd_alpha_clip(a):
@@ -214,6 +231,22 @@ def main(argv=None):
     rp.add_argument("--assets", default=default_assets())
     rp.add_argument("--cache", help="cache folder (shared with render)")
     rp.set_defaults(fn=cmd_reps)
+    rv = sub.add_parser("review", help="Human Body Engineer: review videos of a set into a session folder (JSON)")
+    rv.add_argument("videos", nargs="+")
+    rv.add_argument("--exercise", required=True, help="exercise card, e.g. goblet-squat")
+    rv.add_argument("--view", choices=("front", "side", "auto"), default="auto")
+    rv.add_argument("--session", required=True, help="session folder (fit.json and reviews are written here)")
+    rv.add_argument("--height", type=float, default=None, help="client height in metres (default: the session's, else 1.78)")
+    rv.add_argument("--weight", type=float, default=None, help="client weight in kg")
+    rv.add_argument("--load", type=float, default=None, help="load in kg")
+    rv.add_argument("--clean-reps", type=int, default=3, help="reps shown without the overlay first")
+    rv.add_argument("--render", action="store_true", help="render the overlay frames")
+    rv.add_argument("--compose", metavar="OVERLAY.zip", help="compose the overlay onto the video")
+    rv.add_argument("-o", "--output", help="output video (--compose)")
+    rv.add_argument("--layout", choices=("over", "beside"), default=None, help="default: beside for landscape, over for portrait")
+    rv.add_argument("--assets", default=default_assets())
+    rv.add_argument("--cache", help="cache folder (shared with render)")
+    rv.set_defaults(fn=cmd_review)
     ac = sub.add_parser("alpha-clip", help="PNG frames with transparency (.zip or folder) -> ProRes 4444 .mov / VP9 .webm")
     ac.add_argument("frames", help="the Anatomy Studio export (.zip) or a folder of PNGs")
     ac.add_argument("-o", "--output", required=True, help="clip to write: .mov (ProRes 4444) or .webm (VP9 with alpha)")
