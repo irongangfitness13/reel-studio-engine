@@ -127,7 +127,8 @@ const rebuildSchedule = () => {
 };
 export function setCleanReps(n) {
   S.cleanReps = Math.max(1, Math.min(5, n | 0));
-  rebuildSchedule(); panel.sync();
+  if (S.review) rebuildSchedule();
+  panel.sync();
   update();
 }
 export function setReplay(mode) {

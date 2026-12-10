@@ -47,9 +47,16 @@ export function createPanel(el, api) {
   };
 
   // "Ankle blocked": on the Ideal only, a stiff ankle: the trunk leans more and the weight shifts toward the toes.
+  // The deltas actually applied (after the clamp) are kept, so unticking subtracts exactly them and keeps other edits.
   function applyAnkle() {
-    const P = ideal().P;
+    const P = ideal().P, was = { lean: P.lean, big: P.big, little: P.little };
     ideal().setStudio({ lean: P.lean + ANKLE_BLOCKED.lean, big: clamp01(P.big + ANKLE_BLOCKED.big), little: clamp01(P.little + ANKLE_BLOCKED.little) });
+    ui.ankleDelta = { lean: P.lean - was.lean, big: P.big - was.big, little: P.little - was.little };
+  }
+  function removeAnkle() {
+    const P = ideal().P, d = ui.ankleDelta || { lean: 0, big: 0, little: 0 };
+    ideal().setStudio({ lean: P.lean - d.lean, big: P.big - d.big, little: P.little - d.little });
+    ui.ankleDelta = null;
   }
   function setPattern(name) {
     ui.pattern = name;
@@ -70,8 +77,8 @@ export function createPanel(el, api) {
     $('#p-gui').textContent = '';
     ui.ankle = false; ui.limited = true; ui.cache = null; ui.diffs = [];
     const rv = S.review;
-    const warns = [...(rv.warnings || []), ...((rv.camera && rv.camera.warnings) || [])]
-      .map((w) => (typeof w === 'string' ? w : w.message || w.text || JSON.stringify(w)));
+    const warns = [...new Set([...(rv.warnings || []), ...((rv.camera && rv.camera.warnings) || [])]
+      .map((w) => (typeof w === 'string' ? w : w.message || w.text || JSON.stringify(w))))];   // top-level is a superset of the camera's
     $('#p-warn').innerHTML = warns.map((w) => `<div class="p-warn">${esc(w)}</div>`).join('');
     const sug = rv.suggestion;
     if (!ideal() || !sug) {
@@ -92,7 +99,7 @@ export function createPanel(el, api) {
     footFolder(gui, P, touch);
     hipKneeFolder(gui, P, touch);
     const rs = gui.addFolder('Restrictions');
-    rs.add(ui, 'ankle').name('Ankle blocked').onChange((on) => { if (on) applyAnkle(); else ideal().setPattern(ui.pattern); refresh(); touch(); });
+    rs.add(ui, 'ankle').name('Ankle blocked').onChange((on) => { if (on) applyAnkle(); else removeAnkle(); refresh(); touch(); });
     rs.add(ui, 'limited').name('Limited depth').onChange((on) => { ideal().setStudio({ uDepthMax: on ? clientDepth() : STUDIO_DEPTH }); refresh(); touch(); });
     sync();
     render(true);
