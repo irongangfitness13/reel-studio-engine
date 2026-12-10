@@ -210,6 +210,11 @@ const tick = () => {
   if (S.review && (!video.paused || S.t !== video.currentTime)) update(); requestAnimationFrame(tick); };
 requestAnimationFrame(tick);
 video.addEventListener('seeked', update);
+video.addEventListener('error', () => {           // a format this browser can't play (HEVC .mov in some browsers)
+  if (!S.video || !video.getAttribute('src')) return;
+  $('err').textContent = `This browser cannot decode ${S.video.name}. Convert it to H.264 MP4, or try Safari.`;
+  drop.classList.remove('hidden');
+});
 video.addEventListener('loadedmetadata', update);
 
 // timeline click / drag to seek

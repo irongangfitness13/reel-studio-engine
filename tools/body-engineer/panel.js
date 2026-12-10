@@ -140,10 +140,10 @@ export function createPanel(el, api) {
     const rows = [];
     const add = (id, side, r, g) => {
       if (!r || r.value == null) return;
-      const unit = r.unit ? ` ${r.unit}` : '', tag = r.tag || 'measured';
+      const unit = r.unit ? ` ${esc(r.unit)}` : '', tag = r.tag || 'measured';
       const d = g && diffs.find((x) => x.read === id && x.side === side);
       const over = d ? true : (!g && th[id] != null && Math.abs(r.value) > th[id]);
-      rows.push(`<tr class="${over ? 'bad' : ''}"><td>${label(id)}${side ? ` · ${side}` : ''}${tag !== 'measured' ? ` <span class="chip">${esc(tag)}</span>` : ''}</td>
+      rows.push(`<tr class="${over ? 'bad' : ''}"><td>${esc(label(id))}${side ? ` · ${side}` : ''}${tag !== 'measured' ? ` <span class="chip">${esc(tag)}</span>` : ''}</td>
         <td>${fmt(r.value)}${unit}</td><td>${g ? `${fmt(g.value)}${unit}` : '—'}</td><td>${g ? signed(r.value - g.value) : ''}</td></tr>`);
     };
     for (const [id, r] of Object.entries(reads)) {
