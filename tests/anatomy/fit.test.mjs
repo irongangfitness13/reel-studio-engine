@@ -6,7 +6,9 @@ import { roundAll } from './serialize.mjs';
 import { STANDARD, fitFromJson, applyFit, resetFit, currentFit } from '../../tools/anatomy-studio/core/fit.js';
 import * as lower from '../../tools/anatomy-studio/lower/model.js';
 import { UA } from '../../tools/anatomy-studio/upper/skeleton.js';
+import * as upper from '../../tools/anatomy-studio/upper/model.js';
 import { solveUpper, U_DEFAULTS } from '../../tools/anatomy-studio/upper/model.js';
+import { SHARED_DEFAULTS } from '../../tools/anatomy-studio/core/state.js';
 
 const viaJson = v => JSON.parse(JSON.stringify(roundAll(v)));
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/lower-solve-1.10.json', import.meta.url), 'utf8'));
@@ -48,4 +50,44 @@ test('a taller client lengthens the legs and arms, and reset restores', () => {
 test('missing segments fall back to the standard body scaled by height', () => {
   const f = fitFromJson({ height_m: 1.60 });
   assert.ok(Math.abs(f.thigh - 0.245 * 1.60) < 1e-9); assert.ok(Math.abs(f.forearm - 0.146 * 1.60) < 1e-9);
+});
+
+// Pelvis -> shoulder midpoint (the gleno-humeral centres): the segment the Body Engineer aligns the Ideal on.
+const trunkLen = (phase, pos = 'Goblet') => {
+  const US = solveUpper({ ...SHARED_DEFAULTS, ...lower.DEFAULTS, ...U_DEFAULTS, uPosition: pos, uPhase: phase });
+  const [a, b] = US.sides.map(s => s.arm.shoulder);
+  return { len: a.clone().add(b).multiplyScalar(0.5).distanceTo(US.lower.pelvis), US };
+};
+
+test('the torso fits the trunk: the solved shoulders move with it, in proportion, and reset restores', () => {
+  resetFit();
+  assert.equal(upper.LUMBAR, upper.LUMBAR0);
+  const std = trunkLen(0);
+  assert.ok(Math.abs(std.len - upper.TRUNK0) < 0.001, `TRUNK0 ${upper.TRUNK0} is the standard standing length ${std.len}`);
+  for (const k of [0.9, 1.12]) {
+    applyFit({ ...STANDARD, torso: STANDARD.torso * k });
+    for (const pos of ['Goblet', 'Bar hold']) {
+      for (const ph of [0, 0.5, 1]) {
+        const base = (resetFit(), trunkLen(ph, pos).len);
+        applyFit({ ...STANDARD, torso: STANDARD.torso * k });
+        const fitted = trunkLen(ph, pos);
+        // standing: in proportion to within half a percent; squatting the trunk tips and the shoulders sit off its
+        // line, so within 2 %
+        const tol = ph === 0 ? 0.005 : 0.02;
+        assert.ok(Math.abs(fitted.len / base - k) < tol, `${pos} phase ${ph}: ${fitted.len / base} vs ${k}`);
+        for (const v of Object.values(fitted.US.angles)) assert.ok(Number.isFinite(v));
+      }
+    }
+    // only the trunk: the pelvis and the legs stand where they did
+    const shoulderY = trunkLen(0).US.sides[0].arm.shoulder.y;
+    resetFit();
+    const std0 = trunkLen(0).US;
+    assert.equal(trunkLen(0).US.lower.pelvis.y, std0.lower.pelvis.y);
+    assert.ok(k > 1 ? shoulderY > std0.sides[0].arm.shoulder.y : shoulderY < std0.sides[0].arm.shoulder.y);
+  }
+  // a fit.json torso goes the same way, and resetFit puts the standard trunk back
+  applyFit(fitFromJson({ height_m: 1.70, segments_m: { torso: 0.48 } }));
+  assert.ok(upper.LUMBAR < upper.LUMBAR0);
+  resetFit();
+  assert.equal(upper.LUMBAR, upper.LUMBAR0); assert.deepEqual(currentFit(), STANDARD);
 });

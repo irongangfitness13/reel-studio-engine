@@ -13,7 +13,8 @@
   - **The page** (`tools/body-engineer/`): the client's skeleton over the video, the fitted, camera-matched Ideal
     (overlay or beside), readouts with differences and tags, the replay rule, and two exports: the overlay frames
     (a zip with `manifest.json`, for `review --compose`) and Ideal-only alpha frames (for `alpha-clip`).
-  - **Anatomy Studio:** the Goblet position, and fit-to-client (the figure takes the client's segment lengths) and
+  - **Anatomy Studio:** the Goblet position, and fit-to-client (the figure takes the client's segment lengths, the
+    torso through the lumbar segment, so the Ideal's pelvis-to-shoulder line is fitted too) and
     external load; the Studio's frame export now takes its scene from `ctx` so other pages can reuse it.
   - **Pose:** hands (pinky, index, thumb) are in `pose.KEEP`; `pose.VERSION` is 3, so cached analyses are redone once.
     `body_box` leaves them out, so existing reels keep their framing.
