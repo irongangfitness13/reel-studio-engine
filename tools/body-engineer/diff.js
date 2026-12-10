@@ -43,3 +43,6 @@ export function differences(thresholds, clientReads, idealReads) {
   }
   return out;
 }
+
+// The key under which the Ideal's highlight is up to date: the lit segments (any order) and the solve counter.
+export const highlightKey = (lit, solveN) => `${[...lit].sort().join()}|${solveN}`;

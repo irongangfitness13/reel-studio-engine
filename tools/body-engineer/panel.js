@@ -75,7 +75,7 @@ export function createPanel(el, api) {
   function rebuild() {
     if (ui.gui) { ui.gui.destroy(); ui.gui = null; }
     $('#p-gui').textContent = '';
-    ui.ankle = false; ui.limited = true; ui.cache = null; ui.diffs = [];
+    ui.ankle = false; ui.ankleDelta = null; ui.limited = true; ui.cache = null; ui.diffs = [];
     const rv = S.review;
     const warns = [...new Set([...(rv.warnings || []), ...((rv.camera && rv.camera.warnings) || [])]
       .map((w) => (typeof w === 'string' ? w : w.message || w.text || JSON.stringify(w))))];   // top-level is a superset of the camera's

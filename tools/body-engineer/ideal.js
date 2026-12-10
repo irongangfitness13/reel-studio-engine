@@ -10,6 +10,7 @@ import { U_DEFAULTS, solveUpper } from '../anatomy-studio/upper/model.js';
 import { FOOT_PTS } from '../anatomy-studio/lower/model.js';
 import { UpperRig } from '../anatomy-studio/upper/rig.js';
 import { cameraFromFit, frameBox } from './camera.js';
+import { highlightKey } from './diff.js';
 
 const STUDIO_DEPTH = 0.85, GHOST_TOL = 0.05;
 const PATTERN_SLIDERS = ['pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean', 'hipShift', 'hipDrop'];
@@ -44,9 +45,9 @@ export class Ideal {
     if (name === this.studio.preset) { for (const k of PATTERN_SLIDERS) if (this.studio[k] !== undefined) this.P[k] = this.studio[k]; }
     else if (PRESETS[name]) Object.assign(this.P, PRESETS[name]);
     this.P.preset = name;
-    this.ghostKey = null;
+    this.ghostKey = null; this._dirty = true;
   }
-  setStudio(partial) { Object.assign(this.P, partial); this.ghostKey = null; }
+  setStudio(partial) { Object.assign(this.P, partial); this.ghostKey = null; this._dirty = true; }
   setFit(fitJson) { this.fitJson = fitJson; this.fit = fitFromJson(fitJson); applyFit(this.fit); this.ghostKey = null; this.frame(); }
   setCamera(camera) { this.camera = camera || { yaw_deg: 0 }; this.frame(); }
   // the ghost line lies along the camera's right vector, so it is never edge-on
@@ -69,6 +70,7 @@ export class Ideal {
 
   // ---- camera: the client's angle, framed on the whole movement; beside mode then sets the client's pixels per metre
   frame() {
+    this._dirty = true;                       // the rig is re-solved below (and at the end for the current phase)
     const { camera } = this.stage;
     const [pos, target] = cameraFromFit(this.camera, this.fit.height);
     camera.position.copy(pos); camera.lookAt(target); camera.updateMatrixWorld();
@@ -90,7 +92,8 @@ export class Ideal {
 
   // ---- phase: 0 standing .. 1 at the client's own depth (uDepthMax)
   update(phase) {
-    this.phase = phase; this._solveN = (this._solveN || 0) + 1;
+    if (phase === this.phase && !this._dirty && this.US) return;     // same phase, same settings: the solve stands
+    this.phase = phase; this._dirty = false; this._solveN = (this._solveN || 0) + 1;
     this._solve(phase);
     this.US = this.rig.US;
     this._ghost();
@@ -114,9 +117,10 @@ export class Ideal {
   // changed: each lit mesh gets a cached emissive clone, restored on the next call.
   highlight(segments) {
     const root = this.rig.root, lit = new Set(segments || []);
-    // Nothing to do when nothing is lit and nothing is tinted, or when neither the list nor the solve has moved
-    // (update() rebuilds the pooled bones, which drops the tint, so a moved solve re-tints).
-    const key = `${[...lit].sort().join()}|${this._solveN || 0}`;
+    // Skipped when nothing is lit and nothing is tinted, or when the segment list and the solve are the same as
+    // last time. update() re-solves (which rebuilds the pooled bones and drops the tint) only when the phase or
+    // the settings changed, so a steady frame keeps its tint and costs nothing here.
+    const key = highlightKey(lit, this._solveN || 0);
     if (!lit.size && !this._hlOn) return;
     if (key === this._hlKey) return;
     this._hlKey = key; this._hlOn = false;
