@@ -9,7 +9,8 @@ import { DEFAULTS as LOWER_DEFAULTS, PRESETS } from '../anatomy-studio/lower/mod
 import { U_DEFAULTS, solveUpper } from '../anatomy-studio/upper/model.js';
 import { FOOT_PTS } from '../anatomy-studio/lower/model.js';
 import { UpperRig } from '../anatomy-studio/upper/rig.js';
-import { cameraFromFit, frameBox } from './camera.js';
+import { fitCamera } from '../anatomy-studio/core/export.js';
+import { cameraFromFit } from './camera.js';
 import { highlightKey } from './diff.js';
 
 const STUDIO_DEPTH = 0.85, GHOST_TOL = 0.05;
@@ -77,7 +78,7 @@ export class Ideal {
     const box = new THREE.Box3(), phase = this.phase;
     for (const ph of [0, 0.5, 1]) { this._solve(ph); box.expandByObject(this.rig.root); }
     this._solve(phase);
-    frameBox(camera, box, 0.06);
+    fitCamera(camera, box, 0.06);
     if (this.mode === 'beside' && this.pxPerM && this.videoH) {
       // figure height in pane px = fitHeight * (paneH / (2 d tan(fov/2))); the client's is fitHeight * pxPerM * paneH / videoH
       const c = box.getCenter(new THREE.Vector3()), dir = camera.getWorldDirection(new THREE.Vector3());
