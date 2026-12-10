@@ -1,0 +1,143 @@
+"""The Body Engineer skeleton: bones, joints, the big-toe line and the card's key reads as labels,
+drawn with Pillow onto a transparent RGBA frame (the pose.py approach)."""
+import os
+from functools import lru_cache
+from pathlib import Path
+
+from PIL import ImageDraw, ImageFont
+
+from ..text import _font, hex_rgba
+from . import geometry as g
+from .cards.goblet_squat import FOOT_LEN, TOE_LINE_SHIFT
+
+ACCENT = "#D4B896"
+REFERENCE = "#FFFFFF"
+PUNCH = "#A82323"
+DEFAULT_HEIGHT_M = 1.78
+
+CORE = ("lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle")
+SIDES = (("left", "l"), ("right", "r"))
+# read id -> (landmark the label sits next to, per side?) ; trunk_angle sits at the shoulder midpoint
+LABEL_AT = {"knee_vs_toe_line": "Knee", "pronation": "Ankle", "heel_lift": "Heel"}
+
+
+def label_text(read_id, value, unit, tag):
+    """"-3.2 cm" for a measured read; "0.4 (inferred)" for any other tag. One decimal; unit when non-empty."""
+    text = f"{value:.1f}" + (f" {unit}" if unit else "")
+    return text if tag == "measured" else f"{text} ({tag})"
+
+
+@lru_cache(maxsize=1)
+def default_font_path():
+    """The brand font (pose.py's pattern), or None when there is no brand folder or font."""
+    try:
+        from ..brand import Brand
+        assets = Path(os.environ.get("REEL_ENGINE_ASSETS") or Path.cwd() / "assets")
+        brand = Brand(assets / "brand" / "iron-gang")
+        return str(brand.font_path(brand.get("fonts", [{}])[0].get("family", "")))
+    except Exception:
+        return None
+
+
+def _load_font(path, size):
+    path = path or default_font_path()
+    if path and Path(path).exists():
+        try:
+            return _font(path, size)
+        except OSError:
+            pass
+    try:
+        return ImageFont.load_default(size=max(1, round(size)))
+    except TypeError:               # old Pillow: fixed-size default font
+        return ImageFont.load_default()
+
+
+def _seen(lm, name):
+    q = (lm or {}).get(name)
+    return bool(q) and q[2] >= g.VISIBLE
+
+
+def skeleton(img, lm, px_per_m, reads_now, opts):
+    """Draw the skeleton for landmarks `lm` (pose.at output, normalised) on RGBA `img`; reads_now is
+    {read_id: Read or {"left": Read, "right": Read}} for the current rep. Returns False and draws nothing
+    when a hip, knee or ankle is not seen. opts: alpha (0..1, multiplies every colour), font (path),
+    thresholds ({read_id: threshold}: a read beyond it is drawn in the punch colour), height_m (for the
+    foot length behind the toe line, default 1.78)."""
+    if not lm or not all(_seen(lm, k) for k in CORE):
+        return False
+    opts = opts or {}
+    alpha = max(0.0, min(1.0, float(opts.get("alpha", 1.0))))
+    thresholds = opts.get("thresholds") or {}
+    W, H = img.size
+    s = min(W, H) / 1080
+    d = ImageDraw.Draw(img)
+    font = _load_font(opts.get("font"), 40 * s)
+    col = lambda c: hex_rgba(c, alpha)
+    P = lambda n: (lm[n][0] * W, lm[n][1] * H)
+
+    def bone(a, b):
+        if _seen(lm, a) and _seen(lm, b):
+            d.line([P(a), P(b)], fill=col(ACCENT), width=max(1, round(6 * s)))
+
+    for a, b in (("lShoulder", "rShoulder"), ("lHip", "rHip")):
+        bone(a, b)
+    for t in "lr":
+        for a, b in ((t + "Hip", t + "Knee"), (t + "Knee", t + "Ankle"), (t + "Ankle", t + "Heel"),
+                     (t + "Heel", t + "Foot"), (t + "Ankle", t + "Foot"),
+                     (t + "Shoulder", t + "Elbow"), (t + "Elbow", t + "Wrist")):
+            bone(a, b)
+    if all(_seen(lm, k) for k in ("lShoulder", "rShoulder", "lHip", "rHip")):
+        sh = ((P("lShoulder")[0] + P("rShoulder")[0]) / 2, (P("lShoulder")[1] + P("rShoulder")[1]) / 2)
+        hp = ((P("lHip")[0] + P("rHip")[0]) / 2, (P("lHip")[1] + P("rHip")[1]) / 2)
+        d.line([hp, sh], fill=col(ACCENT), width=max(1, round(6 * s)))
+    else:
+        sh = None
+
+    # big-toe line: from the foot index, shifted toward the body midline, straight up to the knee's height
+    if "knee_vs_toe_line" in reads_now and px_per_m:
+        mid_x = (P("lHip")[0] + P("rHip")[0]) / 2
+        shift = TOE_LINE_SHIFT * FOOT_LEN * float(opts.get("height_m") or DEFAULT_HEIGHT_M) * px_per_m
+        for t in "lr":
+            if _seen(lm, t + "Foot"):
+                fx, fy = P(t + "Foot")
+                out = 1.0 if fx >= mid_x else -1.0
+                x = fx - out * shift
+                top = P(t + "Knee")[1] - 40 * s
+                d.line([(x, fy), (x, top)], fill=col(REFERENCE), width=max(1, round(3 * s)))
+
+    for name in lm:
+        if _seen(lm, name) and name in ("lShoulder", "rShoulder", "lElbow", "rElbow", "lWrist", "rWrist", "lHip", "rHip",
+                                        "lKnee", "rKnee", "lAnkle", "rAnkle", "lHeel", "rHeel", "lFoot", "rFoot"):
+            x, y = P(name)
+            r = 7 * s
+            d.ellipse((x - r, y - r, x + r, y + r), fill=col(ACCENT))
+
+    def put(x, y, text, punched, right_side):
+        color = PUNCH if punched else REFERENCE
+        anchor = "lm" if right_side else "rm"
+        d.text((x, y), text, font=font, anchor=anchor, fill=col(color), stroke_width=max(1, round(2 * s)), stroke_fill=(0, 0, 0, round(255 * alpha)))
+
+    mid_x = (P("lHip")[0] + P("rHip")[0]) / 2
+    for rid, part in LABEL_AT.items():
+        item = reads_now.get(rid)
+        if not item:
+            continue
+        for k, (side, t) in enumerate(SIDES):
+            r = item.get(side) if "left" in item or "right" in item else None
+            if not r or r.get("value") is None or not _seen(lm, t + part):
+                continue
+            x, y = P(t + part)
+            away = 1.0 if x >= mid_x else -1.0
+            text = label_text(rid, r["value"], r.get("unit", ""), r.get("tag", "measured"))
+            if r.get("tag", "measured") != "measured":
+                text = f"{rid.replace('_', ' ')} {text}"
+            thr = thresholds.get(rid)
+            put(x + away * 22 * s, y + k * 46 * s * (abs(x - mid_x) < 60 * s), text, thr is not None and abs(r["value"]) > thr, away > 0)
+    r = reads_now.get("trunk_angle")
+    if r and sh and "value" in r and r["value"] is not None:
+        text = label_text("trunk_angle", r["value"], r.get("unit", ""), r.get("tag", "measured"))
+        if r.get("tag", "measured") != "measured":
+            text = f"trunk angle {text}"
+        thr = thresholds.get("trunk_angle")
+        put(sh[0] + 30 * s, sh[1] - 40 * s, text, thr is not None and abs(r["value"]) > thr, True)
+    return True
