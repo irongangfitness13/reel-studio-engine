@@ -93,7 +93,7 @@ background dim filling the bars. Target 45 to 60 s. The structure, in order:
    when a read is past its threshold.
 4. **Slow reps** (the last 1 to 2 reps, at half speed): same overlay. When the set is short (5 reps: 2 clean, 2 at
    speed, 1 slow) the slow rep is the set's worst rep for the headline driver, replayed from the source.
-5. **Freezes** (up to two, 3 s each): on the frame where a flagged driver read is at its worst (`worst_t` from the
+5. **Freezes** (two by default, `--freezes N` for more or fewer, 3 s each): on the frame where a flagged driver read is at its worst (`worst_t` from the
    card), the video holds, the segment glows, and one line of text in the coach's voice appears above the body,
    e.g. "Centre of mass is 11 in ahead of midfoot. Knees and low back carry what the hips should." Freezes land
    inside the slow reps when the worst frame is there, else inside the overlaid reps; never in the clean reps.
@@ -114,7 +114,8 @@ source reps:
 So a set of 5 or fewer plays 6 reps and a set of 6 or more plays 8. Reps past the sixth are not shown at speed
 (the last one still serves as the second slow rep). `--slow 1|2` overrides the slow count only.
 
-Freezes land in the slow stretch, at the worst sample of the top two flagged driver reads that fall inside it; a
+Freezes land in the slow stretch, at the worst sample of the top N flagged driver reads that fall inside it (N is
+2 by default; `--freezes N` raises or lowers it, and there is no cap beyond the number of flagged reads); a
 flagged read whose worst sample is outside the slow stretch gets no freeze.
 
 **Who owns the structure.** The engine does. `reel-engine lesson` runs in two stages: `--plan` writes
@@ -194,7 +195,7 @@ In the page (`tools/body-engineer`):
 
 ### 4. The engine: `reel-engine lesson`
 
-New command: `reel-engine lesson VIDEO --session DIR --overlay ZIP [--name "Josh"] [--slow 1|2] [-o OUT]`.
+New command: `reel-engine lesson VIDEO --session DIR --overlay ZIP [--name "Josh"] [--slow 1|2] [--freezes N] [-o OUT]`.
 
 - `reel_engine/body/lesson.py` builds a reel spec (the same JSON the `render` command takes) from the review JSON,
   the rep times, the card's cue block and the overlay manifest: clips for the clean, overlaid and slow stretches
@@ -222,8 +223,8 @@ New command: `reel-engine lesson VIDEO --session DIR --overlay ZIP [--name "Josh
 - Card: driver reads on the synthetic squat (`tests/body/synth.py` gains an ear and a rib/pelvis tilt knob) and on
   the two real fixtures; the fixture test asserts the side headline is the COM driver and the front headline is a
   pelvis or rib pattern, with their worst times inside a rep.
-- Lesson: the spec builder on the fixtures (clip count and order, slow clips at 0.5, two freezes at most, every
-  freeze inside an overlaid or slow clip, verdict card 8 s, total 45 to 60 s); the cue formatter (metric in, inches
+- Lesson: the spec builder on the fixtures (clip count and order, slow clips at 0.5, two freezes by default and N with the option, every
+  freeze inside the slow stretch, verdict card 8 s, total 45 to 60 s); the cue formatter (metric in, inches
   and degrees out, rounding); the image-sequence layer and mask dim on a 1 s synthetic clip.
 - Page: Node tests for the depth-follow mapping, the dropout hold, and the ideal/fault split.
 - E2E (opt in, as today): the lesson rendered on the coach's footage.
@@ -252,7 +253,7 @@ New command: `reel-engine lesson VIDEO --session DIR --overlay ZIP [--name "Josh
 
 - Trunk fractions 0.55 / 0.20 / 0.375 from the coach's description; tune on footage.
 - Pelvis sagittal tilt is the weakest read and never triggers a freeze alone.
-- Two freezes at most, 3 s each; the verdict card 8 s; half speed for the slow reps.
+- Two freezes by default, no cap (`--freezes N`), 3 s each; the verdict card 8 s; half speed for the slow reps.
 - The slow rep is always the worst rep for the headline driver, replayed after the at-speed reps, plus the last
   rep when the set has 6 or more; freezes land only in the slow stretch.
 - Clean 2 or 3, at speed 3 (replaying from rep 1 when the set is short), slow 1 or 2: 6 or 8 reps shown.
