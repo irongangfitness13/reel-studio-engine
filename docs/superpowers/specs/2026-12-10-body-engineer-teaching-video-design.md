@@ -102,15 +102,20 @@ background dim filling the bars. Target 45 to 60 s. The structure, in order:
 7. **End card**: the brand's, as the reels.
 
 Timing rule of thumb for a 5-rep, 36 s set: 25 s of reps after cuts, plus 4 s for the half-speed rep, 6 s of
-freezes, 2 s title, 8 s verdict, 1.5 s end card: about 47 s. The 45 to 60 s is the target for a 5-rep set, not a
-rule the builder pads or trims to: a 3-rep set makes a shorter video, and nothing repeats to fill time.
+freezes, 2 s title, 8 s verdict, 1.5 s end card: about 47 s.
 
-**Which reps go where.** Clean reps: the first 2 (3 when the set has 6 or more). At speed with the overlay: the
-rest. Slow: the worst rep for the headline driver, always, replayed from the source after the at-speed reps even
-when it was one of the clean reps or one already shown at speed; with `--slow 2` the last rep follows it. So a
-5-rep set plays 6 reps (2 clean, 3 at speed, the worst again slow) and a 3-rep set plays 4 (1 clean, 2 at speed,
-the worst slow). Freezes land in the slow stretch, at the worst sample of the top two flagged driver reads that
-fall inside it; a flagged read whose worst sample is outside the slow stretch gets no freeze.
+**Which reps go where.** The video always plays 6 to 8 reps, whatever the set held (the coach's rule). With n
+source reps:
+- Clean: the first 2 when n is 5 or fewer, else the first 3.
+- At speed with the overlay: 3, taken from the reps after the clean ones in order; when the source runs out the
+  count continues from rep 1 again, so those are replays. A 3-rep set plays 1, 2 clean then 3, 1, 2 at speed.
+- Slow: the worst rep for the headline driver, always, replayed from the source after the at-speed reps even when
+  it was already shown; when n is 6 or more the last rep follows it as a second slow rep.
+So a set of 5 or fewer plays 6 reps and a set of 6 or more plays 8. Reps past the sixth are not shown at speed
+(the last one still serves as the second slow rep). `--slow 1|2` overrides the slow count only.
+
+Freezes land in the slow stretch, at the worst sample of the top two flagged driver reads that fall inside it; a
+flagged read whose worst sample is outside the slow stretch gets no freeze.
 
 **Who owns the structure.** The engine does. `reel-engine lesson` runs in two stages: `--plan` writes
 `<stem>.lesson.json` (the stretches, the slow and freeze times, glow on or off per stretch, and the reel spec); the
@@ -233,6 +238,7 @@ New command: `reel-engine lesson VIDEO --session DIR --overlay ZIP [--name "Josh
 ## Decisions made with the coach
 
 - Structure: own reps clean, own reps with the overlay at speed, then one or two slowed down with the overlay.
+- Always 6 to 8 reps on screen; a shorter set replays reps to reach it.
 - Length 45 to 60 s; the video pauses on the moments that matter with a brief line of text.
 - Analysis lens: rib cage, pelvis, centre of mass drive movement; distal faults are their consequences.
 - Centre of mass is the belly button, estimated halfway between the bottom of the rib cage and the top of the pelvis.
@@ -248,7 +254,8 @@ New command: `reel-engine lesson VIDEO --session DIR --overlay ZIP [--name "Josh
 - Pelvis sagittal tilt is the weakest read and never triggers a freeze alone.
 - Two freezes at most, 3 s each; the verdict card 8 s; half speed for the slow reps.
 - The slow rep is always the worst rep for the headline driver, replayed after the at-speed reps, plus the last
-  rep with `--slow 2`; freezes land only in the slow stretch.
+  rep when the set has 6 or more; freezes land only in the slow stretch.
+- Clean 2 or 3, at speed 3 (replaying from rep 1 when the set is short), slow 1 or 2: 6 or 8 reps shown.
 - The engine owns the lesson structure; the page exports to a plan the engine wrote (two-stage command).
 - Ideal frames at 30 fps, 60 per source second on slow stretches; skeleton landmarks interpolated to match.
 - Masks from a separate pass over the used stretches only, cached beside the pose cache.
