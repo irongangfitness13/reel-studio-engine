@@ -19,6 +19,7 @@ KEEP = {"nose": 0, "lEar": 7, "rEar": 8, "lShoulder": 11, "rShoulder": 12, "lElb
         "lWrist": 15, "rWrist": 16, "lHip": 23, "rHip": 24, "lKnee": 25, "rKnee": 26, "lAnkle": 27,
         "rAnkle": 28, "lHeel": 29, "rHeel": 30, "lFoot": 31, "rFoot": 32,
         "lPinky": 17, "rPinky": 18, "lIndex": 19, "rIndex": 20, "lThumb": 21, "rThumb": 22}
+HAND_KEYS = ("lPinky", "rPinky", "lIndex", "rIndex", "lThumb", "rThumb")   # Body Engineer only: not framing
 LINES = ("shoulders", "hips", "spine", "legs", "setup", "head", "plumb", "toe_plumb")
 VERSION = 3          # bump when KEEP changes, so cached analyses are redone
 
@@ -95,7 +96,8 @@ def body_box(lm, aspect=None):
     areas. None if the body isn't visible enough."""
     if not lm:
         return None
-    vis = {k: v for k, v in lm.items() if v and v[2] > 0.5}
+    # the hand landmarks (added for the Body Engineer) stay out, so reels keep the framing they had before them
+    vis = {k: v for k, v in lm.items() if v and v[2] > 0.5 and k not in HAND_KEYS}
     if len(vis) < 6:
         return None
     xs, ys = [v[0] for v in vis.values()], [v[1] for v in vis.values()]
