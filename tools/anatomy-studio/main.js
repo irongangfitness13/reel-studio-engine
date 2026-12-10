@@ -73,7 +73,7 @@ addEventListener('resize', () => resize(innerWidth, innerHeight));
 
 // ---------- export ------------------------------------------------------------------------------------
 async function exportFrames(opts) {
-  const out = await runExport({ P, region, update, rigs: [rigA, rigB], ground, camera, repPhase }, opts);
+  const out = await runExport({ P, region, update, rigs: [rigA, rigB], ground, camera, scene, repPhase }, opts);
   dirty = true;
   return out;
 }
