@@ -197,7 +197,13 @@ export const BAR_RADIUS = 0.014;                               // a 28 mm power 
 // Bar centre in rib-cage local coordinates: high bar on the upper trapezius at the top of the shoulder blades,
 // low bar 5 cm lower and 2.5 cm further back (across the spine of the scapula and the rear deltoids).
 const BAR_AT = { 'High bar': V(0, 0.165, -0.115), 'Low bar': V(0, 0.115, -0.14) };
-export const LUMBAR = 0.17;                                    // lumbar base (on the pelvis) -> T12, along the trunk
+export const LUMBAR0 = 0.17;                                   // lumbar base (on the pelvis) -> T12, along the trunk
+// The trunk's one fitted length: a live `let` so core/fit.js can fit the trunk to a client (setLumbar); the standard
+// body keeps LUMBAR0. TRUNK0 is the standard body's standing pelvis -> shoulder-midpoint distance (the gleno-humeral
+// centres; Goblet and Bar hold, phase 0), which a change in LUMBAR moves almost one for one.
+export let LUMBAR = LUMBAR0;
+export const TRUNK0 = 0.4642;
+export function setLumbar(v) { LUMBAR = v; }
 export const LUMBAR_BASE = V(0, 0.11, -0.075);                 // in the pelvis frame (as the Phase 1 context spine)
 const MIDFOOT = [0, 0, 0.05];                                  // foot frame: between the heel and the ball
 const IDEAL_POLE = V(0.25, -1, -0.3);                          // rib-cage local (left side): down, slightly back and out
