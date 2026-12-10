@@ -34,15 +34,9 @@ export function trunkAnchor(pelvis, shoulder, k) {
 }
 
 // The overlay's transform: the Ideal's canvas onto the video at a known scale s (video px per metre over canvas px
-// per metre), its pelvis (aFrom) on the client's (aTo), turned by the angle between the two trunk segments when both
-// are long enough on screen (minFrom / minTo px) to give a direction: a trunk leaning toward the camera projects
-// short, and a similarity fitted to it would scale the whole figure by the two leans' difference.
-export function overlayTransform(aFrom, bFrom, aTo, bTo, s, minFrom = 0, minTo = 0) {
-  const fx = bFrom.x - aFrom.x, fy = bFrom.y - aFrom.y, tx_ = bTo.x - aTo.x, ty_ = bTo.y - aTo.y;
-  const theta = (Math.hypot(fx, fy) >= minFrom && Math.hypot(tx_, ty_) >= minTo)
-    ? Math.atan2(ty_, tx_) - Math.atan2(fy, fx) : 0;
-  const c = Math.cos(theta), sn = Math.sin(theta);
-  return { s, theta,
-    tx: aTo.x - s * (c * aFrom.x - sn * aFrom.y),
-    ty: aTo.y - s * (sn * aFrom.x + c * aFrom.y) };
+// per metre) with its pelvis (aFrom) on the client's (aTo). Not turned: a similarity on the trunk would scale the
+// figure by the two leans' difference (a trunk leaning toward the camera projects short) and turning with the trunk
+// would hide the lean difference the overlay is there to show.
+export function overlayTransform(aFrom, aTo, s) {
+  return { s, theta: 0, tx: aTo.x - s * aFrom.x, ty: aTo.y - s * aFrom.y };
 }

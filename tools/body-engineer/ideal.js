@@ -181,12 +181,12 @@ export class Ideal {
   // Where the pose's shoulder midpoint falls on this figure (see align.js trunkAnchor): the overlay aligns on this.
   alignShoulderPx() { return this.project(trunkAnchor(this.US.lower.pelvis, this._shoulderMid(), STANDARD.torso / TRUNK0)); }
   // The overlay's canvas -> video transform (align.js overlayTransform): the client's scale (videoPxPerM over the
-  // canvas's), the pelvis on the client's pelvis, turned with the trunk when both trunks show at least 30 % of their
-  // length on screen. Without a scale (no px_per_m for this video) it falls back to the trunk similarity.
+  // canvas's), the pelvis on the client's pelvis, not turned. Without a scale (no px_per_m for this video) it
+  // falls back to the trunk similarity.
   overlayTransform(pelvis, shoulder, videoPxPerM) {
-    const ip = this.pelvisPx(), is = this.alignShoulderPx(), cpm = this.canvasPxPerM();
-    if (!(videoPxPerM > 0) || !(cpm > 0)) return similarity(ip, is, pelvis, shoulder);
-    return overlayTransform(ip, is, pelvis, shoulder, videoPxPerM / cpm, 0.3 * this.fit.torso * cpm, 0.3 * this.fit.torso * videoPxPerM);
+    const ip = this.pelvisPx(), cpm = this.canvasPxPerM();
+    if (!(videoPxPerM > 0) || !(cpm > 0)) return similarity(ip, this.alignShoulderPx(), pelvis, shoulder);
+    return overlayTransform(ip, pelvis, videoPxPerM / cpm);
   }
   size() { const s = this.stage.renderer.getSize(new THREE.Vector2()); return { w: s.x, h: s.y }; }
   get canvas() { return this.stage.renderer.domElement; }

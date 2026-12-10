@@ -27,8 +27,8 @@
     every front clip "oblique"), with the front view under 35°; side reads built on a knee or ankle midpoint take the
     seen side when the far leg hides behind the near one (they came back empty before); the hips vote on the yaw too
     (arms held at the chest narrow the shoulder landmarks) and the page renders a named front or side view square-on;
-    the overlay is drawn at the client's scale (the fit's px per metre) with the pelvis on the pelvis, turned with the
-    trunk, instead of a similarity on the trunk line, which a lean toward the camera foreshortens (it scaled the
+    the overlay is drawn at the client's scale (the fit's px per metre) with the pelvis on the pelvis, not turned (a
+    trunk-lean difference stays visible), instead of a similarity on the trunk line, which a lean toward the camera foreshortens (it scaled the
     figure about 2x at the bottom of a front-view squat).
 - **Anatomy Studio: Goblet (Upper region).** A squat holding a load at the chest: the load is drawn at the hands, the
   figure squats it with the Lower patterns, Foot and Hip & knee folders, and the panel reads the knee against the big-toe line.

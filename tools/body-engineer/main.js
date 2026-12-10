@@ -50,7 +50,7 @@ const mid = (lm, a, b, W, H) => (lm && lm[a] && lm[b]
   ? { x: ((lm[a][0] + lm[b][0]) / 2) * W, y: ((lm[a][1] + lm[b][1]) / 2) * H } : null);
 
 // Overlay mode: the Ideal's 3D canvas drawn onto the video canvas at the client's scale (px_per_m), its pelvis on
-// the client's, turned with the trunk (ideal.overlayTransform), alpha .55, smoothed (exponential .4) over the
+// the client's, not turned (ideal.overlayTransform), alpha .55, smoothed (exponential .4) over the
 // frames; reset on a jump in time.
 function drawIdealOverlay(ctx, lm) {
   const ideal = S.ideal, W = overlay.width, H = overlay.height;

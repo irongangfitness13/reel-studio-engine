@@ -18,15 +18,10 @@ test('trunkAnchor stretches the pelvis -> shoulder segment by k, so the figure a
   assert.deepEqual(b, shoulder);
 });
 
-test('overlayTransform keeps the given scale, anchors the pelvis, and turns only when both trunks are long enough', () => {
+test('overlayTransform keeps the given scale, anchors the pelvis and never turns', () => {
   // Ideal trunk 20 px (foreshortened), client trunk 200 px: a similarity would scale by 10; the overlay keeps s = 2.
-  const T = overlayTransform({ x: 50, y: 100 }, { x: 50, y: 80 }, { x: 500, y: 900 }, { x: 500, y: 700 }, 2, 40, 100);
+  const T = overlayTransform({ x: 50, y: 100 }, { x: 500, y: 900 }, 2);
   assert.equal(T.s, 2); assert.equal(T.theta, 0);
   assert.equal(T.tx, 500 - 2 * 50); assert.equal(T.ty, 900 - 2 * 100);
-  // both long enough: the angle between them is used (client trunk tilted 90 deg from the Ideal's)
-  const U = overlayTransform({ x: 50, y: 100 }, { x: 50, y: 0 }, { x: 500, y: 900 }, { x: 700, y: 900 }, 2, 40, 100);
-  assert.ok(Math.abs(U.theta - Math.PI / 2) < 1e-9);
-  const p = { x: 50 + 0, y: 100 - 100 };   // the Ideal's shoulder maps onto the client's
-  const c = Math.cos(U.theta), sn = Math.sin(U.theta);
-  assert.ok(Math.abs(U.tx + U.s * (c * p.x - sn * p.y) - 700) < 1e-6 && Math.abs(U.ty + U.s * (sn * p.x + c * p.y) - 900) < 1e-6);
+  assert.deepEqual({ x: T.s * 50 + T.tx, y: T.s * 100 + T.ty }, { x: 500, y: 900 });
 });

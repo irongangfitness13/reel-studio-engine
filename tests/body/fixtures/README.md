@@ -1,6 +1,7 @@
 # Body Engineer review fixtures
 
-Real-footage regression files go here: `goblet-front.review.json` and `goblet-side.review.json`.
+Real-footage regression files: `goblet-front.review.json` and `goblet-side.review.json`, from Josh's goblet
+sets of 2026-12-10 (1.88 m, 86.2 kg, 11.3 kg bell; 4K 60 fps clips downscaled to 1080p 30 fps for the run).
 `test_fixture_reviews_still_validate` (tests/body/test_review.py) loads every `goblet-*.review.json`
 in this folder and skips when there are none.
 
