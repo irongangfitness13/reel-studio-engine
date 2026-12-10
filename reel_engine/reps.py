@@ -9,16 +9,90 @@ For each rep:
   depth       hip drop for this rep relative to the deepest rep in the range (0..1)
   confidence  0..1: hip visibility x how clearly the rep stands out x whether it is complete
 """
+import math
 import statistics
 
 
-def _series(data):
-    """Mean hip height per sample (y grows downward), visibility, gaps interpolated."""
+def _pt(fr, *names):
+    pts = [fr.get(n) for n in names]
+    return pts if all(pts) else None
+
+
+def _vis(pts):
+    return min(p[2] for p in pts)
+
+
+def _angle(a, b, c):
+    """Angle at b in degrees between b->a and b->c."""
+    v1, v2 = (a[0] - b[0], a[1] - b[1]), (c[0] - b[0], c[1] - b[1])
+    n = math.hypot(*v1) * math.hypot(*v2)
+    if n == 0:
+        return None
+    return math.degrees(math.acos(max(-1.0, min(1.0, (v1[0] * v2[0] + v1[1] * v2[1]) / n))))
+
+
+def _hip_height(fr):
+    p = _pt(fr, "lHip", "rHip")
+    return ((p[0][1] + p[1][1]) / 2, _vis(p)) if p else None
+
+
+def _wrist_height(fr):
+    p = _pt(fr, "lWrist", "rWrist")
+    return ((p[0][1] + p[1][1]) / 2, _vis(p)) if p else None
+
+
+def _mean_angle(fr, joints):
+    """Negated mean of the angle at the middle joint over both sides (so the rep's bottom is the largest)."""
+    angs, vis = [], []
+    for side in "lr":
+        p = _pt(fr, *(side + j for j in joints))
+        a = _angle(*p) if p else None
+        if a is None:
+            return None
+        angs.append(a); vis.append(_vis(p))
+    return -sum(angs) / 2, min(vis)
+
+
+def _knee_angle(fr):
+    return _mean_angle(fr, ("Hip", "Knee", "Ankle"))
+
+
+def _elbow_angle(fr):
+    return _mean_angle(fr, ("Shoulder", "Elbow", "Wrist"))
+
+
+def _shoulder_hip_distance(fr):
+    p = _pt(fr, "lShoulder", "rShoulder", "lHip", "rHip")
+    if not p:
+        return None
+    sx, sy = (p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2
+    hx, hy = (p[2][0] + p[3][0]) / 2, (p[2][1] + p[3][1]) / 2
+    return -math.hypot(sx - hx, sy - hy), _vis(p)
+
+
+def _wrist_x(fr):
+    l, r = fr.get("lWrist"), fr.get("rWrist")
+    if not l and not r:
+        return None
+    w = l if (not r or (l and l[2] >= r[2])) else r
+    return w[0], w[2]
+
+
+# name -> signal function (frame -> (value, visibility) | None); the value grows toward the rep's turn point.
+SIGNALS = {"hip_height": _hip_height, "wrist_height": _wrist_height, "knee_angle": _knee_angle,
+           "elbow_angle": _elbow_angle, "shoulder_hip_distance": _shoulder_hip_distance, "wrist_x": _wrist_x}
+# Smallest 10th-90th percentile swing that counts as movement: 2 % of the frame, or 15 degrees.
+MIN_AMPLITUDE = {"knee_angle": 15.0, "elbow_angle": 15.0}
+DEFAULT_MIN_AMPLITUDE = 0.02
+
+
+def _series(data, signal):
+    """Signal value per sample (hip height: y grows downward), visibility, gaps interpolated."""
     ys, vis = [], []
     for fr in data["frames"]:
-        if fr and fr.get("lHip") and fr.get("rHip"):
-            ys.append((fr["lHip"][1] + fr["rHip"][1]) / 2)
-            vis.append(min(fr["lHip"][2], fr["rHip"][2]))
+        r = signal(fr) if fr else None
+        if r:
+            ys.append(r[0]); vis.append(r[1])
         else:
             ys.append(None); vis.append(0.0)
     known = [i for i, y in enumerate(ys) if y is not None]
@@ -42,11 +116,13 @@ def _smooth(ys):
     return [sum(med[max(0, i - 1):i + 2]) / len(med[max(0, i - 1):i + 2]) for i in range(len(med))]
 
 
-def find_reps(data, a=None, b=None):
+def find_reps(data, a=None, b=None, signal="hip_height"):
     """Reps across the whole analysis (so levels are judged on every rep), then only those whose
-    bottom falls inside [a, b] are returned."""
+    bottom falls inside [a, b] are returned. `signal` names an entry of SIGNALS."""
+    if signal not in SIGNALS:
+        raise ValueError(f"unknown rep signal {signal!r}; choose from {', '.join(SIGNALS)}")
     fps, t0 = data["fps"], data["start"]
-    ys, vis = _series(data)
+    ys, vis = _series(data, SIGNALS[signal])
     if ys is None:
         return []
     s = _smooth(ys)
@@ -58,7 +134,7 @@ def find_reps(data, a=None, b=None):
     ranked = sorted(seen)
     stand, deep = ranked[int(len(ranked) * 0.10)], ranked[int(len(ranked) * 0.90)]
     amp = deep - stand
-    if amp < 0.02:                      # less than 2 % of the frame height: no squat movement
+    if amp < MIN_AMPLITUDE.get(signal, DEFAULT_MIN_AMPLITUDE):    # no rep movement (2 % of the frame; 15 degrees)
         return []
     mid = stand + 0.5 * amp
     runs, start = [], None
@@ -110,3 +186,15 @@ def find_reps(data, a=None, b=None):
     for k, r in enumerate(reps):
         r["index"] = k + 1
     return reps
+
+
+def phase_at(rep, t):
+    """0 at rep start, rising linearly to 1 at hold[0], 1 through the hold, falling to 0 at end; 0 outside."""
+    h0, h1 = rep["hold"][0], rep["hold"][1]
+    if t <= rep["start"] or t >= rep["end"]:
+        return 0.0
+    if t < h0:
+        return (t - rep["start"]) / (h0 - rep["start"]) if h0 > rep["start"] else 1.0
+    if t <= h1:
+        return 1.0
+    return (rep["end"] - t) / (rep["end"] - h1) if rep["end"] > h1 else 1.0
