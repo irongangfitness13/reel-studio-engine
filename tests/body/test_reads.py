@@ -84,6 +84,23 @@ class SignTests(unittest.TestCase):
                   "load_over_midfoot", "hip_drop", "bottom_tuck"):
             self.assertAlmostEqual(L[0][k]["value"], R_[0][k]["value"], delta=0.5, msg=k)
 
+    def test_side_reads_survive_a_hidden_far_leg(self):
+        # From the side the far knee, ankle and foot sit behind the near leg (visibility under 0.5 in real footage);
+        # the pair lines up, so the near side alone gives the read. Per-side reads of the hidden side stay None.
+        d = synth.squat("side", side="left")
+        for i, fr in enumerate(d["frames"]):
+            if d["start"] + i / d["fps"] < 1.5:        # the standing window keeps its feet (the fit needs them)
+                continue
+            for k in ("rKnee", "rAnkle", "rHeel", "rFoot"):
+                x, y, _ = fr[k]; fr[k] = (x, y, 0.3)
+        f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        hidden = card.reads_side(d, f, r, SIZE); full, _ = side(side="left")
+        for k in ("shin_angle", "hip_below_knee", "knee_travel", "load_over_midfoot", "trunk_minus_shin"):
+            self.assertIsNotNone(hidden[0][k]["value"], k)
+            self.assertAlmostEqual(hidden[0][k]["value"], full[0][k]["value"], delta=1.0, msg=k)
+        self.assertIsNone(hidden[0]["heel_lift"]["right"]["value"])
+        self.assertIsNotNone(hidden[0]["heel_lift"]["left"]["value"])
+
     def test_front_set_reads_and_pronation(self):
         per_rep, _ = front()
         b = per_rep[0]

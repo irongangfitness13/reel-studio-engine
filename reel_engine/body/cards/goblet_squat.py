@@ -77,10 +77,12 @@ SIDES = (("left", "l"), ("right", "r"))
 
 
 class Ctx:
-    """What a read needs for one rep: bottom (hold-averaged) and standing landmarks, scale, frame."""
+    """What a read needs for one rep: bottom (hold-averaged) and standing landmarks, scale, frame.
+    `overlap` (a side view): the left/right pairs line up, so a midpoint takes whichever of the two is seen
+    (the far knee, ankle and foot usually hide behind the near leg)."""
 
-    def __init__(self, data, fit, rep, found_reps, size):
-        self.data, self.fit, self.rep, self.size = data, fit, rep, size
+    def __init__(self, data, fit, rep, found_reps, size, overlap=False):
+        self.data, self.fit, self.rep, self.size, self.overlap = data, fit, rep, size, overlap
         self.W, self.H = size
         self.ppm = fit["px_per_m"]
         self.b = R.hold_mean(data, rep)
@@ -91,8 +93,16 @@ class Ctx:
         return q[0] * self.W, q[1] * self.H
 
     def mid_xy(self, lm, a, b):
-        (ax, ay), (bx, by) = self.xy(lm, a), self.xy(lm, b)
-        return (ax + bx) / 2, (ay + by) / 2
+        pts = []
+        for name in (a, b):
+            try:
+                pts.append(self.xy(lm, name))
+            except R.Missing:
+                if not self.overlap:
+                    raise
+        if not pts:
+            raise R.Missing(f"{a}/{b}")
+        return sum(x for x, _ in pts) / len(pts), sum(y for _, y in pts) / len(pts)
 
     def out(self, lm, s):
         """+1 / -1: which image side is away from the body midline for leg s (from the hips)."""
@@ -101,7 +111,15 @@ class Ctx:
 
     def toward_toes(self):
         """+1 if the feet point to image +x, else -1, from heel -> foot index while standing."""
-        d = sum(self.xy(self.s, s + "Foot")[0] - self.xy(self.s, s + "Heel")[0] for s in "lr")
+        d, seen = 0.0, 0
+        for s in "lr":
+            try:
+                d += self.xy(self.s, s + "Foot")[0] - self.xy(self.s, s + "Heel")[0]; seen += 1
+            except R.Missing:
+                if not self.overlap:
+                    raise
+        if not seen:
+            raise R.Missing("feet")
         return 1.0 if d >= 0 else -1.0
 
 
@@ -234,7 +252,7 @@ def _one(spec, fn, c, *args):
 def _reads(view, fns, data, fit, found_reps, size):
     out = []
     for rep in found_reps:
-        c = Ctx(data, fit, rep, found_reps, size)
+        c = Ctx(data, fit, rep, found_reps, size, overlap=(view == "side"))
         row = {}
         for spec in VIEWS[view]["reads"]:
             fn = fns[spec["id"]]
