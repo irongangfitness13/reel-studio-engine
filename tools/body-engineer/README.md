@@ -67,7 +67,8 @@ python3 -m http.server 8792 --bind 127.0.0.1 --directory tools
 Go to <http://127.0.0.1:8792/body-engineer/> and drop four files on it: the video, `<video>.review.json`,
 `<video>.pose.json` and `fit.json`, in any order. One video's session at a time: the pose and the video are picked by
 the review's video name, and the page says what is wrong (and keeps the session it had) when the pose or `fit.json` is
-missing, a file belongs to another video, or several reviews are dropped. Without a video the skeleton plays on black.
+missing, a file belongs to another video, or several reviews are dropped. Without a video the skeleton plays on black;
+a video the browser cannot decode (HEVC in some browsers) is named in the drop zone.
 
 - **Left:** the video with the skeleton (bones, joints, the big-toe line and the key reads). **Right:** the Ideal,
   the Studio's Goblet figure sized to the client's own segment lengths and seen from the client's camera, driven by
