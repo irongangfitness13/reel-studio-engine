@@ -108,11 +108,16 @@ def cmd_review(a):
                             weight_kg=a.weight, load_kg=a.load, clean_reps=a.clean_reps,
                             pose_source=review.default_pose_source(a.assets, a.cache, log), log=log)
     if a.render or a.compose:
-        from .body.render_review import render_review      # Task 8 provides render_review
-        if a.layout is None:
-            shape = media.probe(a.videos[0])
-            a.layout = "beside" if shape["width"] > shape["height"] else "over"
-        render_review(out, a)
+        from .body import render       # Task 8 provides render.render_review
+        for video, review_json in zip(a.videos, out["reviews"]):
+            video = Path(video)
+            layout = a.layout
+            if layout is None:
+                shape = media.probe(video)
+                layout = "beside" if shape["width"] > shape["height"] else "over"
+            out_path = Path(a.output) if a.output and len(a.videos) == 1 else Path(a.session) / f"{video.stem}.review.mp4"
+            written = render.render_review(Path(a.session), video, out_path, overlay_zip=a.compose, layout=layout, log=log)
+            print(f"wrote {written}", file=sys.stderr)
     print(json.dumps({"fit": str(out["fit"]), "reviews": [str(r) for r in out["reviews"]]}, indent=1))
 
 
