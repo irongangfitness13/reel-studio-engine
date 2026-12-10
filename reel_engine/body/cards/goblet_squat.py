@@ -1,6 +1,7 @@
-"""Goblet squat card: constants, the reads for the front and side views, and their summary.
+"""Goblet squat card: constants, the reads for the front and side views, their summary, the pattern
+rules and the Studio settings.
 
-Rules are added in a later task. Each read is a small function in FRONT_READS / SIDE_READS keyed by
+Each read is a small function in FRONT_READS / SIDE_READS keyed by
 the id of its ReadSpec in VIEWS (checked at import). A read function takes a Ctx (and "l" / "r" for
 per_side reads) and returns a number, raising reads.Missing when a landmark is not seen (value None).
 Landmark x is image x; "left" is the subject's left (image-right in a front view).
@@ -277,3 +278,89 @@ def summarise(per_rep):
         out[rid] = ({name: _stats(rid, [row[name] for row in rows]) for name, _ in SIDES} if spec["per_side"]
                     else _stats(rid, rows))
     return out
+
+
+# ---- pattern rules and Studio settings ---------------------------------------------------------
+
+# The difference bands, same units as the reads: a change smaller than this is not a real change.
+THRESHOLDS = {"knee_vs_toe_line": 1.5, "trunk_angle": 5.0, "load_over_midfoot": 4.0, "heel_lift": 1.0,
+              "pelvis_drop": 4.0, "lateral_shift": 4.0}
+
+# Copied from tools/anatomy-studio/lower/model.js PRESETS (Python does not read JS); keep in step.
+STUDIO_PRESETS = {
+    "Ideal":              {"pronation": 0.3, "gluteMed": 0,   "knee": 0,    "heel": 0.42, "big": 0.42, "little": 0.16, "lean": 0, "hipShift": 0, "hipDrop": 0},
+    "Knees caving":       {"pronation": 0.8, "gluteMed": 0.2, "knee": -0.3, "heel": 0.25, "big": 0.50, "little": 0.10, "lean": 0, "hipShift": 0, "hipDrop": 0},
+    "Knees shoved out":   {"pronation": 0,   "gluteMed": 0,   "knee": 0.8,  "heel": 0.45, "big": 0.30, "little": 0.25, "lean": 0, "hipShift": 0, "hipDrop": 0},
+    "Weight on the toes": {"pronation": 0.2, "gluteMed": 0,   "knee": 0.1,  "heel": 0.08, "big": 0.55, "little": 0.37, "lean": -6, "hipShift": 0, "hipDrop": 0},
+    "Weak glute medius":  {"pronation": 0.2, "gluteMed": 0.9, "knee": 0,    "heel": 0.40, "big": 0.40, "little": 0.20, "lean": 0, "hipShift": 0, "hipDrop": 0},
+}
+
+
+def _vals(summary, rid, key):
+    """The `key` stat of read `rid` (both sides for a per-side read), None values dropped."""
+    r = summary.get(rid)
+    if r is None:
+        return []
+    rows = [r["left"], r["right"]] if "left" in r else [r]
+    return [row[key] for row in rows if row.get(key) is not None]
+
+
+def _scaled(x, start, full):
+    """0 below `start`, then x / full, capped at 1."""
+    return min(1.0, x / full) if x >= start else 0.0
+
+
+def _caving(s):
+    v = _vals(s, "knee_vs_toe_line", "worst")
+    return _scaled(-min(v), 1.5, 5.0) if v else 0.0
+
+
+def _shoved(s):
+    v = _vals(s, "knee_vs_toe_line", "worst")
+    return _scaled(max(v), 3.0, 8.0) if v else 0.0
+
+
+def _on_toes(s):
+    heel, load = _vals(s, "heel_lift", "worst"), _vals(s, "load_over_midfoot", "mean")
+    return max(_scaled(max(heel), 1.0, 3.0) if heel else 0.0, _scaled(max(load), 6.0, 12.0) if load else 0.0)
+
+
+def _glute(s):
+    drop, shift = _vals(s, "pelvis_drop", "worst"), _vals(s, "lateral_shift", "worst")
+    return max(_scaled(max(map(abs, drop)), 4.0, 10.0) if drop else 0.0,
+               _scaled(max(map(abs, shift)), 4.0, 10.0) if shift else 0.0)
+
+
+# (pattern, fn(summary) -> 0..1); a rule whose reads are absent (the other view) scores 0. "Ideal" is
+# not here: suggest.rank scores it 1 - the best of these.
+RULES = [("Knees caving", _caving), ("Knees shoved out", _shoved),
+         ("Weight on the toes", _on_toes), ("Weak glute medius", _glute)]
+
+STANDARD_LEG = 0.491 * 1.78      # thigh + shank of the Studio's standard figure (height 1.78 m), metres
+STUDIO_DEPTH_HIP_DROP = 0.47     # hip drop (m) of the standard figure at full depth
+
+
+def _clamp(x, lo, hi):
+    return max(lo, min(hi, x))
+
+
+def studio_settings(pattern, summary, fit, load_kg):
+    """Flat dict of the Studio's Lower settings that reproduce `pattern` for this client and set."""
+    out = {"uPosition": STUDIO["uPosition"], "preset": pattern}
+    out.update(STUDIO_PRESETS[pattern])
+    out["stance"] = fit.get("stance_half_m") or 0.12
+    out["toeOut"] = fit.get("toe_out_deg") or 15
+    knees = _vals(summary, "knee_vs_toe_line", "mean")
+    if knees:
+        out["knee"] = _clamp(sum(knees) / len(knees) / 5.0, -1.0, 1.0)
+    seg = fit.get("segments_m") or {}
+    leg = (seg.get("thigh") + seg.get("shank")) / STANDARD_LEG if seg.get("thigh") and seg.get("shank") else 1.0
+    drop = _vals(summary, "hip_drop", "mean")
+    out["uDepthMax"] = _clamp(drop[0] / (STUDIO_DEPTH_HIP_DROP * leg), 0.0, 1.0) if drop else 0.85
+    weight = fit.get("weight_kg")
+    out["uLoad"] = min(0.6, load_kg / weight) if load_kg and weight else 0
+    trunk = _vals(summary, "trunk_angle", "mean")
+    out["lean"] = _clamp(trunk[0] - (8 + 38 * out["uDepthMax"]), -15, 25) if trunk else 0
+    keys = ("uPosition", "preset", "stance", "toeOut", "pronation", "gluteMed", "knee", "heel", "big", "little",
+            "lean", "hipShift", "hipDrop", "uDepthMax", "uLoad")
+    return {k: (round(float(out[k]), 3) if k != "uPosition" and k != "preset" else out[k]) for k in keys}
