@@ -2,11 +2,12 @@
 // Hosts its own stage in `viewEl` (needs a real size from CSS). Browser only (WebGL); camera.js and align.js are the
 // pure parts.
 import * as THREE from 'three';
-import { createStage } from '../anatomy-studio/core/stage.js';
+import { createStage, MAT } from '../anatomy-studio/core/stage.js';
 import { applyFit, fitFromJson } from '../anatomy-studio/core/fit.js';
 import { SHARED_DEFAULTS } from '../anatomy-studio/core/state.js';
 import { DEFAULTS as LOWER_DEFAULTS, PRESETS } from '../anatomy-studio/lower/model.js';
 import { U_DEFAULTS, solveUpper } from '../anatomy-studio/upper/model.js';
+import { FOOT_PTS } from '../anatomy-studio/lower/model.js';
 import { UpperRig } from '../anatomy-studio/upper/rig.js';
 import { cameraFromFit, frameBox } from './camera.js';
 
@@ -108,6 +109,43 @@ export class Ideal {
     this.ghost.visible = this.P.uDepthMax < STUDIO_DEPTH - GHOST_TOL;
   }
 
+  // Light the named segments ('shin-left', 'foot-right', 'trunk', ...) on the bones, emissive in the punch colour.
+  // Bones are matched by distance to the segment's line in the current solve; the shared bone materials are never
+  // changed: each lit mesh gets a cached emissive clone, restored on the next call.
+  highlight(segments) {
+    const root = this.rig.root, lit = new Set(segments || []);
+    root.traverse((m) => {
+      if (m.userData.hlOrig && m.material === m.userData.hlMat) m.material = m.userData.hlOrig;
+      delete m.userData.hlOrig; delete m.userData.hlMat;
+    });
+    if (!lit.size || !this.US) return;
+    const L = this.US.lower, V3 = THREE.Vector3;
+    const lines = [];
+    ['left', 'right'].forEach((side, i) => {
+      const leg = L.legs[i], f = L.sides[i];
+      if (lit.has(`shin-${side}`)) lines.push([leg.knee, leg.ankle, 0.07]);
+      if (lit.has(`foot-${side}`)) lines.push([leg.ankle, f.toWorld(FOOT_PTS.bigToeTip), 0.06]);
+    });
+    if (lit.has('trunk')) {
+      const [a, b] = this.US.sides.map(s => s.arm.shoulder);
+      lines.push([L.pelvis, a.clone().add(b).multiplyScalar(0.5), 0.13]);
+    }
+    const seg = new THREE.Line3(), q = new V3(), p = new V3(), bones = new Set([MAT.bone, MAT.boneDim, MAT.upper]);
+    this._hl = this._hl || new Map();
+    root.traverse((m) => {
+      if (!m.isMesh || !m.visible || !bones.has(m.material)) return;
+      m.getWorldPosition(p);
+      for (const [a, b, r] of lines) {
+        seg.set(a, b); seg.closestPointToPoint(p, true, q);
+        if (q.distanceTo(p) > r) continue;
+        let h = this._hl.get(m.material);
+        if (!h) { h = m.material.clone(); h.emissive.set(0xA82323); h.emissiveIntensity = 0.9; this._hl.set(m.material, h); }
+        m.userData.hlOrig = m.material; m.userData.hlMat = h; m.material = h;
+        return;
+      }
+    });
+  }
+
   // Pixels in the 3D canvas (CSS pixels, y down).
   project(p) {
     const { camera, renderer } = this.stage;
@@ -133,6 +171,7 @@ export class Ideal {
     controls.dispose();
     scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !Array.isArray(o.material)) o.material.dispose?.(); });
     this.rig.legs && this.rig.legs.clear();
+    if (this._hl) for (const h of this._hl.values()) h.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     renderer.domElement.remove();
