@@ -77,7 +77,9 @@ Go to <http://127.0.0.1:8792/body-engineer/> and drop four files on it: the vide
 - **Replay: Auto, Always, Never.** The replay rule: *Auto* plays live (skeleton and Ideal after the clean reps) when
   the set has at least clean reps + 3 reps, else raw then replay; *Always* forces the replay; *Never* forces live
   (when there are more reps than the clean reps).
-- **Suggestion and Ideal pattern:** the pattern the rules suggest from the reads, and a list to switch it.
+- **Suggestion and Ideal pattern:** the pattern the rules suggest from the reads, and a list to switch it. A fault
+  pattern takes the client's measured knee line and trunk lean (to show how far they go); *Ideal* keeps its preset's,
+  so the Ideal never copies the client's knee or lean and those differences stay visible.
 - **The Ideal's sliders:** load, depth reached, and the Studio's Foot and Hip & knee folders. *Ankle blocked* gives the
   Ideal a stiff ankle (more trunk lean, weight toward the toes); *Limited depth* keeps the Ideal at the client's
   depth (untick to see the Studio's full depth, shown as a thin line when the client is shallower).

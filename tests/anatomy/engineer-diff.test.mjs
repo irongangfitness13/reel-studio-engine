@@ -24,3 +24,14 @@ test('highlightKey: same lit set and solve match in any order; either changing c
   assert.notEqual(highlightKey(['trunk'], 3), highlightKey(['trunk'], 4));
   assert.notEqual(highlightKey(['trunk'], 3), highlightKey([], 3));
 });
+test('an Ideal suggestion for a leaning client keeps the preset lean, so the trunk lights', () => {
+  // review.suggestion.studio for "Ideal" (reel_engine/body/cards/goblet_squat.py studio_settings): the preset's lean, not the client's
+  const studio = { uPosition: 'Goblet', preset: 'Ideal', ...PRESETS.Ideal, uDepthMax: 0.7 };
+  assert.equal(studio.lean, PRESETS.Ideal.lean);
+  const idealNow = idealReadsFrom(solveUpper({ ...U_DEFAULTS, ...DEFAULTS, ...studio, uPhase: 1 }));
+  const client = { trunk_angle: { value: idealNow.trunk_angle.value + 15 } };
+  assert.deepEqual(differences(TH, client, idealNow).map(x => x.segment), ['trunk']);
+  // the old behaviour (lean copied from the client) cancelled it out
+  const mirrored = idealReadsFrom(solveUpper({ ...U_DEFAULTS, ...DEFAULTS, ...studio, lean: 15, uPhase: 1 }));
+  assert.ok(Math.abs(client.trunk_angle.value - mirrored.trunk_angle.value) < Math.abs(client.trunk_angle.value - idealNow.trunk_angle.value));
+});

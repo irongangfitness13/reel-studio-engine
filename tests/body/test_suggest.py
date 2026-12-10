@@ -20,7 +20,7 @@ class SuggestTests(unittest.TestCase):
         self.assertEqual(out["pattern"], "Ideal")
         self.assertEqual(out["ranked"][0][0], "Ideal")
         self.assertEqual(out["studio"]["uPosition"], "Goblet")
-        self.assertAlmostEqual(out["studio"]["knee"], 0, delta=0.2)
+        self.assertEqual(out["studio"]["knee"], card.STUDIO_PRESETS["Ideal"]["knee"])   # the preset's, not measured
 
     def test_caving(self):
         s, f = summary("front", knee_cm=-4)
@@ -46,6 +46,16 @@ class SuggestTests(unittest.TestCase):
     def test_lean_falls_back_to_preset_without_side_view(self):
         s, f = summary("front")
         self.assertEqual(card.studio_settings("Weight on the toes", s, f, None)["lean"], -6)
+
+    def test_ideal_keeps_its_preset_knee_and_lean_for_a_leaning_client(self):
+        s, f = summary("side", trunk_deg=55)
+        self.assertGreater(card.studio_settings("Weight on the toes", s, f, None)["lean"], 5)   # a fault shows the degree
+        ideal = card.studio_settings("Ideal", s, f, None)
+        self.assertEqual(ideal["lean"], card.STUDIO_PRESETS["Ideal"]["lean"])
+        self.assertEqual(ideal["knee"], card.STUDIO_PRESETS["Ideal"]["knee"])
+        caving, _ = summary("front", knee_cm=-4)
+        self.assertEqual(card.studio_settings("Ideal", caving, f, None)["knee"], card.STUDIO_PRESETS["Ideal"]["knee"])
+        self.assertLess(card.studio_settings("Knees caving", caving, f, None)["knee"], -0.5)
 
     def test_thresholds(self):
         self.assertEqual(card.THRESHOLDS["knee_vs_toe_line"], 1.5)

@@ -41,7 +41,8 @@ export class Ideal {
 
   // ---- settings
   setPattern(name) {
-    // The suggested pattern keeps the client's measured sliders; any other pattern takes its preset's sliders.
+    // The suggested pattern keeps its review sliders (a fault pattern's are the client's measured degree; Ideal's are
+    // its preset's); any other pattern takes its preset's sliders.
     // Stance, toe-out, depth and load are the client's either way.
     if (name === this.studio.preset) { for (const k of PATTERN_SLIDERS) if (this.studio[k] !== undefined) this.P[k] = this.studio[k]; }
     else if (PRESETS[name]) Object.assign(this.P, PRESETS[name]);
