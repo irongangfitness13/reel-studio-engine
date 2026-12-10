@@ -11,8 +11,11 @@
     when the review exists; `--review` forces one) on the overlay zip's layout and schedule; `--render` alone adds no
     side pane; `--clean-reps` is 1 to 5; `-o` takes one video.
   - **The page** (`tools/body-engineer/`): the client's skeleton over the video, the fitted, camera-matched Ideal
-    (overlay or beside), readouts with differences and tags, the replay rule, and two exports: the overlay frames
-    (a zip with `manifest.json`, for `review --compose`) and Ideal-only alpha frames (for `alpha-clip`).
+    (overlay or beside; beside to start for landscape video), readouts with differences and tags, the replay rule
+    (the overlay on the replayed pass only), and two exports: the overlay frames (a zip with `manifest.json`, carrying
+    the page's schedule, for `review --compose --no-review`) and Ideal-only alpha frames (for `alpha-clip`). The loader
+    pairs the files by the review's video name and refuses a missing pose or fit.json, another video's files or
+    several reviews.
   - **Anatomy Studio:** the Goblet position, and fit-to-client (the figure takes the client's segment lengths, the
     torso through the lumbar segment, so the Ideal's pelvis-to-shoulder line is fitted too) and
     external load; the Studio's frame export now takes its scene from `ctx` so other pages can reuse it.
