@@ -71,7 +71,8 @@ const onBack = (lat, y, out) => ['T', lat, y, -(depth(lat, y) + out)];
 const onFront = (lat, y, out) => ['T', lat, y, depth(lat, y) + out];
 const spinous = y => ['T', 0, y, -SPINOUS];
 
-const UH = UA.upperArm, UF = UA.forearm;
+// The arm-length attachments read UA at access time (a getter per muscle), so a fitted body moves them.
+const UH = () => UA.upperArm, UF = () => UA.forearm;
 export const U_MUSCLES = [
   // Occiput / ligamentum nuchae -> over the base of the neck -> lateral third of the clavicle.
   { id: 'uTrap', name: 'Upper trapezius', r: 0.012, pts: [['T', 0.015, 0.31, -0.085], ['T', 0.07, 0.215, -0.06], ['C', 0.125, 0.012, -0.006]] },
@@ -105,11 +106,11 @@ export const U_MUSCLES = [
   // head -> lesser tubercle.
   { id: 'subscap', name: 'Subscapularis', r: 0.012, pts: [['S', 0.115, -0.04, 0.004], ['S', 0.15, -0.012, 0.028], ['H', -0.006, -0.014, 0.022]] },
   // Long head: supraglenoid tubercle -> bicipital groove -> front of the arm -> radial tuberosity.
-  { id: 'biceps', name: 'Biceps', r: 0.010, pts: [['S', 0.13, 0.012, 0.004], ['H', 0.006, -0.03, 0.022], ['H', 0, -(UH - 0.05), 0.028], ['F', 0.008, -0.03, 0.012]] },
+  { id: 'biceps', name: 'Biceps', r: 0.010, get pts() { return [['S', 0.13, 0.012, 0.004], ['H', 0.006, -0.03, 0.022], ['H', 0, -(UH() - 0.05), 0.028], ['F', 0.008, -0.03, 0.012]]; } },
   // Long head: infraglenoid tubercle -> back of the arm -> olecranon.
-  { id: 'triceps', name: 'Triceps', r: 0.012, pts: [['S', 0.125, -0.035, 0], ['H', 0, -0.06, -0.026], ['H', 0, -(UH - 0.05), -0.028], ['F', 0, 0.015, -0.022]] },
+  { id: 'triceps', name: 'Triceps', r: 0.012, get pts() { return [['S', 0.125, -0.035, 0], ['H', 0, -0.06, -0.026], ['H', 0, -(UH() - 0.05), -0.028], ['F', 0, 0.015, -0.022]]; } },
   // Medial epicondyle -> front-inner forearm -> distal forearm (wrist flexors, pronator teres).
-  { id: 'flexPron', name: 'Wrist flexors / pronators', r: 0.009, pts: [['H', -0.035, -(UH - 0.006), 0.004], ['F', -0.016, -0.10, 0.016], ['F', -0.008, -(UF - 0.02), 0.012]] },
+  { id: 'flexPron', name: 'Wrist flexors / pronators', r: 0.009, get pts() { return [['H', -0.035, -(UH() - 0.006), 0.004], ['F', -0.016, -0.10, 0.016], ['F', -0.008, -(UF() - 0.02), 0.012]]; } },
 ];
 
 // ---------- points ------------------------------------------------------------------------------------------------
@@ -182,9 +183,10 @@ function restPose() {
   });
   return { T, sides, lower };
 }
-const REST_POSE = restPose();
-export const U_REST = new Map(REST_POSE.sides.flatMap(s =>
-  U_MUSCLES.map(m => [m.id + s.side, polyLen(musclePoints(m, REST_POSE, s))])));
+const restLengths = () => { const rp = restPose(); return rp.sides.flatMap(s => U_MUSCLES.map(m => [m.id + s.side, polyLen(musclePoints(m, rp, s))])); };
+export const U_REST = new Map(restLengths());
+// Re-measure the standing pose after a fit (core/fit.js; the lower body's refresh runs first). Same Map, same references.
+export function refreshUpperRest() { const e = restLengths(); U_REST.clear(); for (const [k, v] of e) U_REST.set(k, v); }
 
 // ---------- effort --------------------------------------------------------------------------------------------------
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
