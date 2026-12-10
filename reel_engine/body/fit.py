@@ -10,7 +10,7 @@ Landmarks are normalised, so pixels = x * width, y * height with size = (width_p
 px_per_m is pixels per metre on the image plane, from the standing span: heel/foot height up to the
 head top (geometry.head_top_y, the ear-based estimate pose.body_box uses), divided by height_m. A
 side view has no ear spread to measure, so the head top is also taken as a fixed share of the
-ear-to-foot span above the ears and the higher of the two is used.
+ear-to-foot span above the ears (one visible ear is enough; the nose if none) and the higher is used.
 
 Yaw: acos(shoulder width px / (0.245 * height_m * px_per_m)), clamped; 0 faces the camera, +90 the
 camera is on the subject's left (nose x < shoulder-mid x: faces image-left), -90 on the right.
@@ -26,7 +26,8 @@ from .. import pose, reps as reps_mod
 from . import geometry as g
 
 SHOULDER_WIDTH = 0.245       # shoulder width / height, standard proportions
-SIDE_HEAD_ABOVE_EAR = 0.075  # head top above the ears as a share of body height, when ears give no spread
+SIDE_HEAD_ABOVE_EAR = 0.075  # crown sits ~7.5 % of standing height above the ear line (same idea as pose.HEAD_ABOVE_EARS)
+HEAD_ABOVE_NOSE = 0.09       # same, measured from the nose when no ear is seen
 STABLE = 0.01                # standing: hip moves less than this share of the frame
 WINDOW_S = 1.0
 FRONT_BELOW, SIDE_ABOVE = 25.0, 65.0
@@ -109,13 +110,16 @@ def _px_per_m(lms, size, height_m):
             continue
         foot = sum(p[1] for p in feet) / len(feet) * H
         tops = []
-        top = g.head_top_y(lm, W / H)
+        top = g.head_top_y(lm, W / H)             # both ears: ear-width estimate
         if top is not None:
             tops.append(top * H)
-        ears = _seen(lm, "lEar", "rEar")
-        if ears:
-            ear = sum(p[1] for p in ears) / 2 * H
+        ears = [lm[k] for k in ("lEar", "rEar") if _seen(lm, k)]
+        if ears:                                   # one ear is enough for the ear line
+            ear = sum(p[1] for p in ears) / len(ears) * H
             tops.append(foot - (foot - ear) / (1 - SIDE_HEAD_ABOVE_EAR))
+        elif _seen(lm, "nose"):
+            nose = lm["nose"][1] * H
+            tops.append(foot - (foot - nose) / (1 - HEAD_ABOVE_NOSE))
         if tops and foot > min(tops):
             vals.append((foot - min(tops)) / height_m)
     return _median(vals)
@@ -131,7 +135,7 @@ def estimate_camera(data, window, size, height_m=1.78):
     widths = [math.dist(*(g.px(p, W, H) for p in sh)) for lm in lms if (sh := _seen(lm, "lShoulder", "rShoulder"))]
     if not scale or not widths:
         return {"view": "front", "yaw_deg": 0.0,
-                "warnings": ["Could not see the shoulders and feet clearly; assuming a front view."]}
+                "warnings": ["Could not see the feet, head and shoulders clearly; assuming a front view."]}
     ratio = _median(widths) / (SHOULDER_WIDTH * height_m * scale)
     yaw = math.degrees(math.acos(max(0.0, min(1.0, ratio))))
     offs = [lm["nose"][0] - g.midpoint(*sh)[0] for lm in lms
@@ -150,10 +154,10 @@ def estimate_fit(data, size, height_m=1.78, weight_kg=None, window=None, camera=
         window = standing_window(data, reps_mod.find_reps(data))
     lms = _frames(data, window)
     scale = _px_per_m(lms, size, height_m)
-    if not scale:
-        raise ValueError("cannot fit: the feet and head are not visible in the standing window")
     if camera is None:
         camera = estimate_camera(data, window, size, height_m)
+    if not scale:
+        raise ValueError("cannot fit: the feet and head are not visible in the standing window")
 
     def length(a, b, lm):
         return math.dist(g.px(lm[a], W, H), g.px(lm[b], W, H)) / scale
