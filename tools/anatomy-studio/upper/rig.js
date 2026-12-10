@@ -23,9 +23,9 @@
 */
 import * as THREE from 'three';
 import { V, clamp } from '../core/math.js';
-import { MAT, capsule, sphere } from '../core/scene.js';
+import { MAT, capsule, sphere } from '../core/stage.js';
 import { LowerRig } from '../lower/rig.js';
-import { L1, HIP_HALF } from '../lower/model.js';
+import { L1, HIP_HALF, FOOT_PTS } from '../lower/model.js';
 import { UA, spineAt } from './skeleton.js';
 import { solveUpper, SHORT_MAX } from './model.js';
 import { upperMuscleState, U_REST } from './muscles.js';
@@ -50,7 +50,11 @@ export const MATS = {
 // each pattern's headline load (peaks over the rep): bar hold Ideal lower back .310 < .33 < Limited ER wrist .353;
 // overhead Ideal .060 < .15 < Limited ER under the acromion .189; push-up Ideal front of the shoulder .255 < .30 <
 // Pinned front of the shoulder .337. The halo's opacity ramps up from the same threshold.
-export const GLOW_ON = { 'Bar hold': 0.33, 'Overhead': 0.15, 'Push-up': 0.30 };
+// Goblet: .33 as the bar hold. Its glowSpots are the upper-body ones (Ideal: lower back .30 at full depth under a .2 load,
+// the rest lower); the knee, hips and ankle glows are drawn by the legs' own rig (LowerRig, loads on), where Ideal's
+// knee and hips (.47-.71, a quad / hip-extensor demand scaled by the load) are not glow spots and Knees caving lights
+// the inner knee.
+export const GLOW_ON = { 'Bar hold': 0.33, 'Overhead': 0.15, 'Push-up': 0.30, 'Goblet': 0.33 };
 
 // The rib cage's own axes in world.
 const tDir = (T, x, y, z) => V(x, y, z).applyQuaternion(T.q).normalize();
@@ -113,7 +117,7 @@ export class UpperRig {
     if (US.lowerParams) {
       this.legs.root.visible = true;
       const lp = { ...US.lowerParams, noContext: true, bones: p.bones, muscles: p.muscles, ghost: p.ghost,
-        colorBy: p.colorBy, pressure: false, force: false, loads: false, toeLine: false, cutaway: false };
+        colorBy: p.colorBy, pressure: false, force: false, loads: !!(US.held && p.loads), toeLine: false, cutaway: false };
       const key = JSON.stringify(lp);
       if (key !== this.legsKey) { this.legs.update(lp); this.legsKey = key; }
     } else {
@@ -132,6 +136,14 @@ export class UpperRig {
     for (const s of US.sides) this.side(US, s, p);
     // ---- the bar (bar hold) or the floor contacts (push-up)
     if (US.bar) this.barMesh(US.bar);
+    // the Goblet's held load: one sphere kept on dyn (made on first use, so the other positions' meshes are unchanged);
+    // hidden and tiny after, since export framing measures hidden meshes
+    if (US.held && !this.dyn.held) { this.dyn.held = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), MATS.bar); this.dyn.add(this.dyn.held); }
+    const hm = this.dyn.held;
+    if (hm) {
+      hm.visible = !!US.held;
+      if (US.held) { hm.position.copy(US.held.centre); hm.scale.setScalar(US.held.radius); } else hm.scale.setScalar(1e-4);
+    }
     if (push) {
       for (const h of US.plank.hands) this.contact(h, 0.055);
       for (const f of US.plank.feet) this.contact(f, 0.035);
@@ -415,8 +427,8 @@ export function upperReadoutRows(US) {
   rows.push(['Shoulder joint elevation', `${fmt(A.ghElevation)}°`]);
   rows.push(['Blade upward rotation', `${fmt(A.upRot)}°`]);
   rows.push(['Blade forward / back', `${fmt(Math.abs(A.protraction))}° ${A.protraction < 0 ? 'pulled back' : 'forward'}`]);
-  rows.push(['Shoulder joint ER: needed · available', `${fmt(A.erNeed)}° · ${fmt(A.erAvail)}°`]);
-  if (A.erDeficit > 0.5) rows.push(['Shoulder joint ER short by', `${fmt(A.erDeficit)}°`]);
+  if (pos !== 'Goblet') rows.push(['Shoulder joint ER: needed · available', `${fmt(A.erNeed)}° · ${fmt(A.erAvail)}°`]);
+  if (pos !== 'Goblet' && A.erDeficit > 0.5) rows.push(['Shoulder joint ER short by', `${fmt(A.erDeficit)}°`]);
   rows.push(['Elbow bend', `${fmt(A.elbowFlex)}°`]);
   rows.push(['Wrist bent back', `${fmt(A.wristExt)}°`]);
   if (pos === 'Bar hold') {
@@ -429,6 +441,17 @@ export function upperReadoutRows(US) {
     const asked = US.bar.grip, got = US.bar.gripReached;
     rows.push(['Grip (hand from the middle)', Math.abs(got - asked) > 0.0005
       ? `${fmt(got * 100)} cm (asked ${fmt(asked * 100)}: too narrow to reach)` : `${fmt(asked * 100)} cm`]);
+  } else if (pos === 'Goblet') {
+    rows.push(['Trunk lean (from upright)', `${fmt(A.trunkLean)}°`]);
+    rows.push(['Hip flexion', `${fmt(A.hipFlex)}°`]);
+    rows.push(['Knee bend', `${fmt(A.kneeFlex)}°`]);
+    rows.push(['Ankle dorsiflexion', `${fmt(A.dorsi)}°`]);
+    rows.push(['Centre of mass (body + load) ahead of mid-foot', `${fmt(A.comFwd * 100, 1)} cm`]);
+    US.lower.legs.forEach((leg, i) => {
+      const f = US.lower.sides[i], d = (leg.knee.x - f.toWorld(FOOT_PTS.bigToeTip).x) * f.ls * 100;
+      rows.push([`Knee vs big-toe line, ${i === 0 ? 'left' : 'right'} (+ outside)`, `${d > 0 ? '+' : ''}${fmt(d, 1)} cm`]);
+    });
+    rows.push(['Load (× body weight)', fmt(US.lower.external.frac ?? 0, 2)]);
   } else if (pos === 'Overhead') {
     rows.push(['Upper back arch (thoracic)', `${fmt(A.thoracicExt)}°`]);
     rows.push(['Lower back arch (lumbar)', `${fmt(A.lumbarExt)}°`]);
@@ -448,12 +471,14 @@ export function renderUpperReadout(el, P, rigA, rigB) {
   const US = rigB.US, ms = rigB.ms, L = US.loads;
   const muscles = ms.filter(s => s.side === 1).map(s => ({ name: s.m.name, d: (s.len / U_REST.get(s.m.id + 1) - 1) * 100,
     act: s.act, weak: s.weak })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 7);
+  const gob = US.position === 'Goblet';
   el.innerHTML = `
     <h1>Anatomy Studio</h1>
     <div class="sub">${US.position} · ${P.compare ? 'right: your settings, left: ' + P.uCompareTo : P.uPreset} · left side</div>
     <h2>Joint angles</h2>
     ${upperReadoutRows(US).map(([l, v]) => row(l, v)).join('')}
     <h2>Load on the joint (relative)</h2>
+    ${gob ? `${bar('Knee', L.knee)}${bar('Hips', L.hips)}${bar('Inner knee (pulled in)', L.innerKnee)}${bar('Outer knee', L.outerKnee)}${bar('Hip abductors', L.hipAbd)}${bar('Ankle', L.ankle)}` : ''}
     ${bar('Inner elbow (pulled open)', L.innerElbow)}
     ${bar('Wrist', L.wrist)}
     ${bar('Front of the shoulder', L.frontShoulder)}

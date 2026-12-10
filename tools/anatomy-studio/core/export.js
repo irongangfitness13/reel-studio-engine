@@ -1,9 +1,9 @@
 // Export: transparent PNG frames in a zip, for `reel-engine alpha-clip` (DOM; JSZip is a global from the page).
 // Moved unchanged from the inline script; the globals it read (P, rigs, camera, ground, update, repDepth) come in
-// through `ctx = { P, region, update(phase|null), rigs: [rigA, rigB], ground, camera, repPhase(t) }`.
+// through `ctx = { P, region, update(phase|null), rigs: [rigA, rigB], ground, camera, scene, repPhase(t) }`
+// (the scene comes in through ctx so this module can be loaded by pages that have their own stage).
 import * as THREE from 'three';
 import { V } from './math.js';
-import { scene } from './scene.js';
 
 export function fitCamera(cam, box, margin) {
   // keep the view direction, aim at the box centre, then move in or out until the box fills the frame
@@ -20,7 +20,7 @@ export function fitCamera(cam, box, margin) {
   cam.position.copy(c).addScaledVector(dir, -dist); cam.lookAt(c); cam.updateMatrixWorld();
 }
 export async function exportFrames(ctx, opts = {}) {
-  const { P, region, update, rigs, ground, camera, repPhase } = ctx;
+  const { P, region, update, rigs, ground, camera, scene, repPhase } = ctx;
   const [W, H] = (opts.size || P.exportSize).split(' ')[0].split('x').map(Number);
   const fps = 30, rep = (opts.mode || P.exportMode).startsWith('One rep');
   const n = opts.frames || (rep ? Math.round(P.repSeconds * fps) : 2 * fps);

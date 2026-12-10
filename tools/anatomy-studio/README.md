@@ -7,6 +7,8 @@ in a hip extension, and watch what the bones, joints and muscles do, then export
 It is a single HTML page (Three.js). Nothing to install; it needs an internet connection the first time to load
 Three.js, lil-gui and JSZip from jsDelivr.
 
+The [Body Engineer](../body-engineer/README.md) page uses this Studio's Goblet figure (fitted to a client, camera-matched to their video).
+
 ## Open it
 
 Serve the folder and open it in Chrome or Safari:
@@ -94,6 +96,11 @@ Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the s
     (hand from the middle, .36 to .60 m) and *High bar* or *Low bar*.
   - *Overhead* is the arms going from down to overhead.
   - *Push-up* goes from the top to the bottom. Extra control: elbow flare (15 to 80°).
+  - *Goblet* is a squat holding a load at the chest in both hands (a sphere in front of the breastbone), so the
+    whole body squats it. Extra controls: *Load (× body weight)* (0 to 0.6) and *Depth reached* (0 to 1). The Lower
+    region's squat patterns (*Lower pattern*) and its *Foot* and *Hip & knee* folders apply, so Knees caving and the
+    others show on the goblet squat too. The panel gives trunk lean, hip, knee and ankle bend, and each knee against
+    the big-toe line.
 - **Shoulder sliders:** *Shoulder joint ER available* (external rotation in the joint itself), *Shoulder blade
   freedom*, and *Lat / pec minor stiffness*.
 - **Patterns:** each position offers the ones that tell its story. If you change position and your pattern isn't
@@ -141,7 +148,7 @@ The settings live in the page address (the part after `#`), so a bookmark or *Co
 **Accuracy:** proportions come from standard anthropometry (1.78 m adult), joint positions from inverse kinematics,
 the force line from a static balance (centre of mass over centre of pressure), and loads from where that line passes
 each joint. In the full body the lower-back arch follows from the rib flare and the pelvic tilt by a simple rule. In the upper body the shoulder is shared between the shoulder blade, the shoulder joint, the elbow and the
-wrist by simple rules, and the loads follow from how far each one is pushed. It shows cause and effect for teaching; it is not a measurement of any person.
+wrist by simple rules, and the loads follow from how far each one is pushed. It shows cause and effect for teaching; it is not a measurement of any person. A held load is a second mass in the balance; the body shifts back over the foot by the load's share of the total.
 
 ## Export a cutaway
 

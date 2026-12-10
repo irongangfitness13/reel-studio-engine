@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Body Engineer</title>
+<style>
+  :root { --bg:#111214; --panel:#1b1c1f; --line:#2c2d31; --text:#e9e6e0; --muted:#9a968e; --accent:#D4B896; --punch:#A82323; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font:13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow:hidden; }
+  #app { display:grid; height:100%; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 320px; grid-template-rows:minmax(0,1fr) 96px; }
+  #left { grid-column:1; grid-row:1; position:relative; background:#000; display:flex; align-items:center; justify-content:center; min-height:0; }
+  #stage { position:relative; max-width:100%; max-height:100%; display:flex; }
+  #stage video { display:block; max-width:100%; max-height:100%; }
+  #overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #view canvas { position:absolute; left:0; top:0; }
+  #view { overflow:hidden; grid-column:2; grid-row:1; position:relative; background:#111214; min-height:0; border-left:1px solid var(--line); }
+  #panel { grid-column:3; grid-row:1 / span 2; background:var(--panel); border-left:1px solid var(--line); overflow:auto; padding:12px 14px; }
+  #bottom { grid-column:1 / span 2; grid-row:2; background:var(--panel); border-top:1px solid var(--line); display:flex; flex-direction:column; min-width:0; }
+  #bar { display:flex; align-items:center; gap:12px; padding:6px 12px 0; color:var(--muted); font-size:12px; }
+  #bar b { color:var(--text); font-variant-numeric:tabular-nums; }
+  #panel h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:14px 0 6px; }
+  #panel select { background:#111214; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:2px 4px; }
+  .p-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:2px 0; }
+  .p-warn { background:rgba(168,35,35,.18); border:1px solid var(--punch); border-radius:6px; padding:5px 8px; margin-bottom:6px; font-size:12px; }
+  .p-sugline { font-weight:600; color:var(--accent); margin-bottom:4px; }
+  .p-note { color:var(--muted); font-size:12px; }
+  #p-gui { margin:10px 0; } #p-gui .lil-gui.root { width:100%; --background-color:#111214; --widget-color:#2c2d31; --font-size:11px; }
+  .p-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  .p-table th { text-align:left; font-weight:500; color:var(--muted); font-size:11px; padding:2px 4px; }
+  .p-table td { padding:3px 4px; border-top:1px solid var(--line); }
+  .p-table tr.bad td { color:#f0968f; font-weight:600; }
+  .chip { display:inline-block; font-size:10px; padding:0 6px; border-radius:9px; background:#2c2d31; color:var(--muted); font-weight:400; }
+  #panel .row { display:flex; justify-content:space-between; gap:8px; padding:1px 0; }
+  #panel .row b { font-weight:600; font-variant-numeric:tabular-nums; }
+  #panel .bar { height:6px; background:#2c2d31; border-radius:3px; margin:2px 0 7px; overflow:hidden; }
+  #panel .bar i { display:block; height:100%; background:var(--accent); border-radius:3px; } #panel .bar i.hot { background:var(--punch); }
+  #panel button { background:#2c2d31; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:4px 8px; margin:2px 0; width:100%; cursor:pointer; font:inherit; }
+  #panel button:disabled { opacity:.5; cursor:default; }
+  #p-cmd { width:100%; box-sizing:border-box; background:#111214; color:var(--text); border:1px solid var(--line); border-radius:4px; font:11px/1.4 ui-monospace, Menlo, monospace; resize:none; margin:4px 0 2px; }
+  #busy { position:absolute; inset:0; z-index:9; display:none; align-items:center; justify-content:center; background:rgba(17,18,20,.8); color:var(--text); font-size:16px; }
+  #timeline { flex:1; width:100%; min-height:0; cursor:pointer; display:block; touch-action:none; }
+  #drop { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+    background:rgba(17,18,20,.94); color:var(--muted); text-align:center; }
+  #drop.hidden { display:none; }
+  #drop.over { outline:2px dashed var(--accent); outline-offset:-12px; color:var(--text); }
+  #drop h1 { margin:0; font-size:18px; color:var(--text); letter-spacing:.02em; }
+  #drop label { color:var(--accent); cursor:pointer; text-decoration:underline; }
+  #drop p#err { color:#e0807a; margin:0; min-height:1.4em; }
+  #reload { position:absolute; right:10px; top:10px; z-index:4; font-size:11px; color:var(--muted); background:rgba(27,28,31,.9);
+    border:1px solid var(--line); border-radius:6px; padding:3px 8px; cursor:pointer; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.js"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <div id="left">
+    <div id="stage"><video id="video" controls playsinline muted></video><canvas id="overlay"></canvas></div>
+    <div id="reload" hidden>Load another session</div>
+  </div>
+  <div id="view"></div>
+  <div id="panel"></div>
+  <div id="bottom">
+    <div id="bar"><span>Time <b id="tnow">0.0</b> s</span><span id="info"></span></div>
+    <canvas id="timeline"></canvas>
+  </div>
+  <div id="busy">Rendering frames...</div>
+  <div id="drop">
+    <h1>Body Engineer</h1>
+    <div>Drop a session here: the video, <code>*.review.json</code>, <code>*.pose.json</code> and <code>fit.json</code></div>
+    <div>or <label for="pick">choose files</label><input id="pick" type="file" multiple hidden></div>
+    <p id="err"></p>
+  </div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
