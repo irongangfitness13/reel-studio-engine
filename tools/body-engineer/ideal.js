@@ -90,7 +90,7 @@ export class Ideal {
 
   // ---- phase: 0 standing .. 1 at the client's own depth (uDepthMax)
   update(phase) {
-    this.phase = phase;
+    this.phase = phase; this._solveN = (this._solveN || 0) + 1;
     this._solve(phase);
     this.US = this.rig.US;
     this._ghost();
@@ -114,6 +114,12 @@ export class Ideal {
   // changed: each lit mesh gets a cached emissive clone, restored on the next call.
   highlight(segments) {
     const root = this.rig.root, lit = new Set(segments || []);
+    // Nothing to do when nothing is lit and nothing is tinted, or when neither the list nor the solve has moved
+    // (update() rebuilds the pooled bones, which drops the tint, so a moved solve re-tints).
+    const key = `${[...lit].sort().join()}|${this._solveN || 0}`;
+    if (!lit.size && !this._hlOn) return;
+    if (key === this._hlKey) return;
+    this._hlKey = key; this._hlOn = false;
     root.traverse((m) => {
       if (m.userData.hlOrig && m.material === m.userData.hlMat) m.material = m.userData.hlOrig;
       delete m.userData.hlOrig; delete m.userData.hlMat;
@@ -140,7 +146,7 @@ export class Ideal {
         if (q.distanceTo(p) > r) continue;
         let h = this._hl.get(m.material);
         if (!h) { h = m.material.clone(); h.emissive.set(0xA82323); h.emissiveIntensity = 0.9; this._hl.set(m.material, h); }
-        m.userData.hlOrig = m.material; m.userData.hlMat = h; m.material = h;
+        m.userData.hlOrig = m.material; m.userData.hlMat = h; m.material = h; this._hlOn = true;
         return;
       }
     });
