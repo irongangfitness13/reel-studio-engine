@@ -1,0 +1,53 @@
+import json, tempfile, unittest
+from pathlib import Path
+from reel_engine.body import review
+from reel_engine import cli
+from tests.body import synth
+
+class ReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp()); self.session = self.tmp / "client-a"
+        self.front = self.tmp / "front.mov"; self.side = self.tmp / "side.mov"
+        self.front.write_bytes(b""); self.side.write_bytes(b"")
+        self.data = {"front.mov": synth.squat("front", knee_cm=-3), "side.mov": synth.squat("side")}
+        self.src = lambda p: self.data[Path(p).name]
+
+    def test_writes_fit_and_review(self):
+        out = review.run_review([self.front], "goblet-squat", "front", self.session, height_m=1.75, weight_kg=80,
+                                load_kg=16, pose_source=self.src, log=lambda *a: None)
+        fit = json.loads(out["fit"].read_text()); rv = json.loads(out["reviews"][0].read_text())
+        self.assertEqual(fit["schema"], 1); self.assertEqual(fit["height_m"], 1.75); self.assertEqual(fit["videos"], ["front"])
+        self.assertEqual(rv["video"], "front.mov"); self.assertEqual(rv["view"], "front"); self.assertEqual(rv["clean_reps"], 3)
+        self.assertEqual(rv["suggestion"]["pattern"], "Knees caving")
+        self.assertEqual(len(rv["reps"]), 5); self.assertEqual(len(rv["reads"]["per_rep"]), 5)
+        self.assertEqual(rv["load"], {"kg": 16, "kind": "goblet"})
+        self.assertAlmostEqual(rv["suggestion"]["studio"]["uLoad"], 0.2)
+        self.assertIn("skeleton_in", rv["schedule"])
+        self.assertEqual(rv["thresholds"]["knee_vs_toe_line"], 1.5)
+        pose_file = json.loads((self.session / "front.pose.json").read_text())
+        self.assertEqual(pose_file["fps"], 15); self.assertEqual(len(pose_file["frames"]), len(self.data["front.mov"]["frames"]))
+
+    def test_second_video_merges_the_fit(self):
+        review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=self.src, log=lambda *a: None)
+        review.run_review([self.side], "goblet-squat", "auto", self.session, pose_source=self.src, log=lambda *a: None)
+        fit = json.loads((self.session / "fit.json").read_text())
+        self.assertEqual(fit["videos"], ["front", "side"]); self.assertEqual(fit["sources"]["thigh"], "side")
+        rv = json.loads((self.session / "side.review.json").read_text())
+        self.assertEqual(rv["view"], "side")
+
+    def test_review_json_carries_camera_warnings(self):
+        self.data["front.mov"] = synth.squat("front", yaw_deg=40)
+        out = review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=self.src, log=lambda *a: None)
+        rv = json.loads(out["reviews"][0].read_text())
+        self.assertTrue(rv["camera"]["warnings"]); self.assertTrue(any("front" in w for w in rv["warnings"]))
+
+    def test_cli_parses_review(self):
+        called = {}
+        cli_run = review.run_review
+        try:
+            review.run_review = lambda *a, **k: called.update(k) or {"fit": None, "reviews": []}
+            cli.main(["review", str(self.front), "--exercise", "goblet-squat", "--session", str(self.session),
+                      "--weight", "80", "--load", "16", "--clean-reps", "4"])
+        finally:
+            review.run_review = cli_run
+        self.assertEqual(called["weight_kg"], 80.0); self.assertEqual(called["load_kg"], 16.0); self.assertEqual(called["clean_reps"], 4)
