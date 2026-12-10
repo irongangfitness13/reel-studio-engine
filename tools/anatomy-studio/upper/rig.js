@@ -23,7 +23,7 @@
 */
 import * as THREE from 'three';
 import { V, clamp } from '../core/math.js';
-import { MAT, capsule, sphere } from '../core/scene.js';
+import { MAT, capsule, sphere } from '../core/stage.js';
 import { LowerRig } from '../lower/rig.js';
 import { L1, HIP_HALF, FOOT_PTS } from '../lower/model.js';
 import { UA, spineAt } from './skeleton.js';

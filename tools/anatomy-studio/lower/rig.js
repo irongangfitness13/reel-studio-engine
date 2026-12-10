@@ -2,7 +2,7 @@
 // Moved unchanged from the inline script; only the globals it read (scene, P, rigA, rigB) now come in as arguments.
 import * as THREE from 'three';
 import { V, clamp, DEG } from '../core/math.js';
-import { MAT, capsule, sphere } from '../core/scene.js';
+import { MAT, capsule, sphere } from '../core/stage.js';
 import { solve, muscleState, FOOT_PTS, L1, L2, ANKLE_H, REST } from './model.js';
 
 export class LowerRig {
