@@ -1,5 +1,5 @@
 // Body Engineer page: loads a session next to its video, draws the skeleton over it on the schedule, timeline strip.
-import { loadReview, pxPerM } from './review.js';
+import { loadReview, pxPerM, defaultMode } from './review.js';
 import { overlaySchedule } from './schedule.js';
 import { poseAt } from './pose.js';
 import { draw } from './skeleton.js';
@@ -25,20 +25,24 @@ const repAt = (t) => {
   return i == null ? null : { rep: S.review.reps[i], reads: S.review.reads.per_rep[i] || {} };
 };
 
+// Replay: the overlay belongs to the replayed pass only. While the video plays that is the loop after the raw pass
+// (S.looping); paused, scrubbing the stretch shows it too. The page previews what the review MP4 does.
+const inReplay = (sch, t) => !!sch.replay && (S.looping || video.paused) && t >= sch.replay.from && t <= sch.replay.to;
+
 // 0..1 opacity of the skeleton at time t under the schedule.
 function skeletonAlpha(t) {
   const sch = S.schedule;
   if (!sch) return 0;
-  if (sch.mode === 'replay') return sch.replay && t >= sch.replay.from && t <= sch.replay.to ? 1 : 0;
+  if (sch.mode === 'replay') return inReplay(sch, t) ? 1 : 0;
   if (sch.skeleton_in == null || t < sch.skeleton_in) return 0;
   return Math.min(1, (t - sch.skeleton_in) / FADE);
 }
 
-// Is the Ideal on screen at t? Live: from ideal_in on. Replay: through the replayed stretch only.
+// Is the Ideal on screen at t? Live: from ideal_in on. Replay: through the replayed stretch only, on the replay pass.
 function idealVisible(t) {
   const sch = S.schedule;
   if (!sch) return false;
-  if (sch.mode === 'replay') return !!sch.replay && t >= sch.replay.from && t <= sch.replay.to;
+  if (sch.mode === 'replay') return inReplay(sch, t);
   return sch.ideal_in != null && t >= sch.ideal_in;
 }
 const phaseNow = (t) => { const rep = S.review.reps.find((r) => t >= r.start && t < r.end); return rep ? phaseAt(rep, t) : 0; };
@@ -143,17 +147,21 @@ export async function load(files) {
   const err = $('err');
   try {
     const got = await loadReview(files);
+    const px = pxPerM(got.review, got.fit), mode = defaultMode(got.review);
+    const ideal = buildIdeal(got.fit, got.review, px, mode);   // throws before S changes: a failed load keeps the last session
+    if (S.ideal) S.ideal.dispose();
     if (S.url) URL.revokeObjectURL(S.url);
-    Object.assign(S, { files, video: got.video, fit: got.fit, review: got.review, pose: got.pose });
-    S.px = pxPerM(got.review, got.fit);
+    S.url = null;
+    Object.assign(S, { files, video: got.video, fit: got.fit, review: got.review, pose: got.pose, px, mode, ideal,
+      tf: null, looping: false });
     S.cleanReps = Math.max(1, Math.min(5, got.review.clean_reps ?? 3));
     S.replayMode = 'auto'; S.lit = [];
     rebuildSchedule();
-    makeIdeal();
     panel.rebuild();
     const [w, h] = got.review.size;
     overlay.width = w; overlay.height = h;           // canvas in the video's own pixels, scaled with it by CSS
     if (got.video) { S.url = URL.createObjectURL(got.video); video.src = S.url; }
+    else { video.removeAttribute('src'); video.load(); }   // no stale picture under the new skeleton
     $('info').textContent = `${got.review.exercise || ''} · ${got.review.view || ''} · ${got.review.reps.length} reps`;
     err.textContent = '';
     drop.classList.add('hidden'); $('reload').hidden = false;
@@ -164,17 +172,22 @@ export async function load(files) {
   }
 }
 
-// The Ideal lives in #view; (re)built per session from the suggested pattern's Studio sliders.
-function makeIdeal() {
-  const view = $('view');
-  if (S.ideal) S.ideal.dispose();
-  S.ideal = null; view.textContent = '';
-  const studio = S.review.suggestion && S.review.suggestion.studio;
-  if (!studio) return;
-  S.ideal = new Ideal(view, S.fit, studio, S.review.camera);
-  S.ideal.setScale(S.px, S.review.size[1]);
-  S.ideal.setMode(S.mode);
-  S.tf = null;
+// The Ideal lives in #view; built per session from the suggested pattern's Studio sliders (null without one). On a
+// failure the half-built stage is removed and the current Ideal's fit put back (applyFit is module-wide), then it throws.
+function buildIdeal(fit, review, px, mode) {
+  const view = $('view'), had = new Set(view.children);
+  const studio = review.suggestion && review.suggestion.studio;
+  if (!studio) return null;
+  try {
+    const ideal = new Ideal(view, fit, studio, review.camera);
+    ideal.setScale(px, review.size[1]);
+    ideal.setMode(mode);
+    return ideal;
+  } catch (e) {
+    for (const c of [...view.children]) if (!had.has(c)) c.remove();
+    if (S.ideal) S.ideal.setFit(S.ideal.fitJson);
+    throw new Error(`The Ideal could not be built: ${e.message}`);
+  }
 }
 export function setMode(mode) {
   S.mode = mode; panel.sync();

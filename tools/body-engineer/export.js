@@ -33,6 +33,13 @@ export function overlayRange(S) {
   return null;
 }
 
+// The page's schedule for the manifest: the engine renders on it (its clean reps and replay choice), not the review's.
+export function manifestSchedule(S) {
+  const sch = S.schedule || {};
+  return { mode: sch.mode, skeleton_in: sch.skeleton_in ?? null, ideal_in: sch.ideal_in ?? null,
+    replay: sch.replay ? { from: sch.replay.from, to: sch.replay.to } : null, clean_reps: S.cleanReps };
+}
+
 // PNG size of the overlay frames in the page's current mode. `over`: the video's pixels. `beside`: the 3D pane at the
 // video's height and half its width (the engine pads the canvas by half the video's width when the PNGs are not wider
 // than the video, and lays them at x = video width).
@@ -42,10 +49,11 @@ export function overlaySize(S) {
 }
 export const overlayName = (S) => { const { w, h } = overlaySize(S); return `${stemOf(S)}_overlay_${w}x${h}.zip`; };
 
-// The command line to run next (shown in the panel).
+// The command line to run next (shown in the panel): render the session's review as it is (--no-review), on the
+// overlay's layout and schedule.
 export function reviewCommand(S) {
   const video = (S.review && S.review.video) || '<video>';
-  return `reel-engine review ${video} --exercise goblet-squat --session <session-folder> --compose ${overlayName(S)} -o ${stemOf(S)}.review.mp4`;
+  return `reel-engine review ${video} --exercise goblet-squat --session <session-folder> --compose ${overlayName(S)} --no-review -o ${stemOf(S)}.review.mp4`;
 }
 
 const middle = (lm, a, b, W, H) => (lm && lm[a] && lm[b] ? { x: ((lm[a][0] + lm[b][0]) / 2) * W, y: ((lm[a][1] + lm[b][1]) / 2) * H } : null);
@@ -96,7 +104,7 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
     ideal._dirty = true; ideal._hlKey = null; ideal.update(wasPhase);
     S.tf = null; busy(false);
   }
-  const manifest = { fps, start: from, layout, frames };
+  const manifest = { fps, start: from, layout, frames, schedule: manifestSchedule(S) };
   entries.unshift({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest)) });
   const bytes = zipStore(entries), name = overlayName(S);
   const blob = save ? download(bytes, name) : new Blob([bytes], { type: 'application/zip' });

@@ -65,7 +65,9 @@ python3 -m http.server 8792 --bind 127.0.0.1 --directory tools
 ```
 
 Go to <http://127.0.0.1:8792/body-engineer/> and drop four files on it: the video, `<video>.review.json`,
-`<video>.pose.json` and `fit.json`, in any order.
+`<video>.pose.json` and `fit.json`, in any order. One video's session at a time: the pose and the video are picked by
+the review's video name, and the page says what is wrong (and keeps the session it had) when the pose or `fit.json` is
+missing, a file belongs to another video, or several reviews are dropped. Without a video the skeleton plays on black.
 
 - **Left:** the video with the skeleton (bones, joints, the big-toe line and the key reads). **Right:** the Ideal,
   the Studio's Goblet figure sized to the client's own segment lengths and seen from the client's camera, driven by
@@ -73,10 +75,12 @@ Go to <http://127.0.0.1:8792/body-engineer/> and drop four files on it: the vide
 - **Timeline:** the reps, the holds, the cursor (click or drag to seek) and the dashed line where the skeleton comes in.
 - **Clean reps:** how many reps play with nothing drawn on them (1 to 5).
 - **Ideal: Overlay or Beside.** Overlay draws the Ideal over the client at 55 % opacity, lined up on the pelvis and the
-  shoulder midpoint. Beside shows the Ideal in its own pane at the client's scale, which you can orbit.
+  shoulder midpoint. Beside shows the Ideal in its own pane at the client's scale, which you can orbit. A session
+  opens in Beside for landscape video and Overlay for portrait, as the review MP4's default layout.
 - **Replay: Auto, Always, Never.** The replay rule: *Auto* plays live (skeleton and Ideal after the clean reps) when
   the set has at least clean reps + 3 reps, else raw then replay; *Always* forces the replay; *Never* forces live
-  (when there are more reps than the clean reps).
+  (when there are more reps than the clean reps). In replay the skeleton and the Ideal show on the replayed pass only
+  (the loop after the raw pass), as in the MP4; paused, scrubbing the replayed stretch shows them too.
 - **Suggestion and Ideal pattern:** the pattern the rules suggest from the reads, and a list to switch it. A fault
   pattern takes the client's measured knee line and trunk lean (to show how far they go); *Ideal* keeps its preset's,
   so the Ideal never copies the client's knee or lean and those differences stay visible.
@@ -94,14 +98,16 @@ Both are buttons in the panel.
 
 - **Export overlay frames (.zip):** transparent PNGs of the Ideal, one per video frame (30 fps), from the Ideal's
   entrance to the end of the video (or the replayed stretch), plus `manifest.json`
-  `{ "fps": 30, "start": <seconds of the first frame>, "layout": "over" | "beside", "frames": ["frame_0000.png", ...] }`.
+  `{ "fps": 30, "start": <seconds of the first frame>, "layout": "over" | "beside", "frames": ["frame_0000.png", ...],
+  "schedule": { "mode", "skeleton_in", "ideal_in", "replay", "clean_reps" } }`. The schedule is the page's (its clean
+  reps and replay choice); the engine renders on it.
   The skeleton is not in it: the engine draws that itself. The page's current mode decides the layout: **over** frames
   are the video's size with the figure placed by the same alignment, smoothing and 55 % opacity as the page; **beside**
   frames are the 3D pane at the video's height and half its width (what the engine pads the canvas by). The file is
   named `<stem>_overlay_<W>x<H>.zip`; the panel shows the command to run next in a box:
 
   ```bash
-  reel-engine review <video> --exercise goblet-squat --session <dir> --compose <stem>_overlay_<W>x<H>.zip -o <stem>.review.mp4
+  reel-engine review <video> --exercise goblet-squat --session <dir> --compose <stem>_overlay_<W>x<H>.zip --no-review -o <stem>.review.mp4
   ```
 
 - **Export Ideal only (alpha frames):** the Studio's frame export of the fitted Goblet Ideal over one rep to the
