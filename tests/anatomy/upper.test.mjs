@@ -32,7 +32,7 @@ function lineSeg(p0, u, a, b) {
 
 test('defaults and patterns', () => {
   assert.deepEqual(U_DEFAULTS, { uPosition: 'Bar hold', uPhase: 0.6, uPreset: 'Ideal', uCompareTo: 'Ideal', uER: 90,
-    uBlade: 1, uLat: 0, uGrip: 0.40, uBar: 'High bar', uFlare: 45 });
+    uBlade: 1, uLat: 0, uGrip: 0.40, uBar: 'High bar', uFlare: 45, uLoad: 0.2, uDepthMax: 0.85 });
   assert.equal(Object.keys(U_PRESETS)[0], 'Ideal', 'Ideal first (state.js falls back to it)');
   assert.deepEqual(U_PRESETS.Ideal, { uER: 90, uBlade: 1, uLat: 0, uFlare: 45 });
   for (const [name, v] of Object.entries(U_PRESETS)) {
