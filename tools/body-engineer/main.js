@@ -7,6 +7,7 @@ import { phaseAt } from './phase.js';
 import { Ideal } from './ideal.js';
 import { similarity, applyTo, smoothT } from './align.js';
 import { createPanel } from './panel.js';
+import { exportOverlay, exportStudioFrames, reviewCommand } from './export.js';
 
 const FADE = 0.5;
 const $ = (id) => document.getElementById(id);
@@ -15,7 +16,8 @@ const video = $('video'), overlay = $('overlay'), tl = $('timeline'), drop = $('
 export const S = { files: null, video: null, fit: null, review: null, pose: null, schedule: null, cleanReps: 3, px: null, t: 0, url: null,
   ideal: null, mode: 'overlay', replayMode: 'auto', repIdx: null, looping: false, tf: null, tfT: null };
 
-const panel = createPanel($('panel'), { S, setCleanReps: (n) => setCleanReps(n), setMode: (m) => setMode(m), setReplay: (m) => setReplay(m), changed: () => update() });
+const panel = createPanel($('panel'), { S, setCleanReps: (n) => setCleanReps(n), setMode: (m) => setMode(m), setReplay: (m) => setReplay(m), changed: () => update(),
+  exportOverlay: () => exportOverlay(window.__engineer), exportIdeal: () => exportStudioFrames(window.__engineer), command: () => reviewCommand(S) });
 
 const repIndexAt = (t) => { const i = S.review.reps.findIndex((r) => t >= r.start && t < r.end); return i < 0 ? null : i; };
 const repAt = (t) => {
@@ -216,4 +218,4 @@ window.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) load(e
 $('pick').addEventListener('change', (e) => { if (e.target.files.length) load(e.target.files); });
 $('reload').addEventListener('click', () => { drop.classList.remove('hidden'); });
 
-window.__engineer = { S, load, seek, setCleanReps, setMode, setReplay, update };
+window.__engineer = { S, load, seek, setCleanReps, setMode, setReplay, update, exportOverlay: (o) => exportOverlay(window.__engineer, o), exportStudioFrames: (o) => exportStudioFrames(window.__engineer, o) };

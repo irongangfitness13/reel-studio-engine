@@ -58,6 +58,7 @@ model for `pose` lines.
 | `reel-engine transcribe INPUT` | Prints word timings as JSON (`[{"w","s","e"}]`, in seconds), useful for timing overlays. |
 | `reel-engine reps INPUT [--in S --out S]` | Finds the bottom of each squat rep and prints JSON, used to place freeze frames. See [Finding reps](#finding-reps). |
 | `reel-engine alpha-clip FRAMES.zip -o OUT.mov [--loop N] [--fps 30]` | Turns transparent PNG frames (the [Anatomy Studio](tools/anatomy-studio/README.md) export, or any folder of PNGs) into a ProRes 4444 `.mov` or VP9 `.webm` that keeps the transparency, for a cutaway with `"alpha": true`. |
+| `reel-engine review VIDEO... --exercise goblet-squat --session DIR [--compose OVERLAY.zip -o OUT.mp4]` | Human Body Engineer: tracks the set, writes `fit.json` and `<video>.review.json` into the session folder, and with `--render` / `--compose` the review MP4 (skeleton, and the page's Ideal overlay). See [Body Engineer](#body-engineer). |
 | `reel-engine doctor` | Checks the setup. Exits with 1 if anything is missing. |
 
 `render` options:
@@ -702,6 +703,15 @@ REEL_ENGINE_E2E=1 python -m unittest tests.test_parody_e2e tests.test_voiceover_
 Same math as the web app: the frame/crop, color matrix, caption chunking (3 words / 18
 characters, breaks at pauses and sentence ends), overlay motion and the −14 LUFS loudness target.
 
+## Body Engineer
+
+`reel-engine review` reads a phone video of a goblet squat set (reps, the client's own segment lengths and scale, the
+reads that matter, a suggested pattern) and writes a session folder. The Body Engineer page in
+[tools/body-engineer](tools/body-engineer/README.md) opens that session next to the video, draws the skeleton and a fitted,
+camera-matched Ideal over it, and exports the overlay frames that `review --compose` lays on the video, and Ideal-only
+alpha frames for a reel (`alpha-clip`, `"alpha": true`). It is a teaching tool, not a measurement. How to film, every flag,
+the page's controls and the file formats are in the tool's README.
+
 ## Not included (web app only)
 
 - Interactive preview, dragging text into place, and the timeline UI. The spec replaces these.
@@ -724,6 +734,6 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.10.0** adds a Full-body region (hip extension) to Anatomy Studio, moves the squat's foot model to the big-toe ball
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.12.0** adds the Human Body Engineer (`reel-engine review` and the page in `tools/body-engineer`) and a Goblet position in Anatomy Studio. 1.11.0 added a single-leg stance. 1.10.0 adds a Full-body region (hip extension) to Anatomy Studio, moves the squat's foot model to the big-toe ball
 and inside heel, and adds a weekly build task. 1.9.0 added the upper body (shoulder blades, shoulder rotation and
 the elbow in a bar hold, overhead reach and push-up). 1.8.0 added Anatomy Studio itself and `reel-engine alpha-clip`.

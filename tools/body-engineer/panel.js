@@ -17,7 +17,7 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const fmt = (v) => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
 const signed = (v) => `${v > 0.05 ? '+' : ''}${fmt(v)}`;
 
-// api: { S, setCleanReps(n), setMode(m), setReplay(m), changed() }  (changed: the Ideal's settings moved, redraw)
+// api: { S, setCleanReps(n), setMode(m), setReplay(m), changed(), exportOverlay(), exportIdeal(), command() }  (changed: the Ideal's settings moved, redraw)
 export function createPanel(el, api) {
   const S = api.S;
   const ui = { gui: null, pattern: null, ankle: false, limited: true, cache: null, diffs: [] };
@@ -31,12 +31,31 @@ export function createPanel(el, api) {
       <label class="p-row">Ideal <select id="p-mode"><option value="overlay">Overlay</option><option value="beside">Beside</option></select></label>
       <label class="p-row">Replay <select id="p-replay"><option value="auto">Auto</option><option value="always">Always</option><option value="never">Never</option></select></label>
     </div>
+    <div class="p-sec">
+      <h2>Export</h2>
+      <button id="p-xo" type="button">Export overlay frames (.zip)</button>
+      <button id="p-xi" type="button">Export Ideal only (alpha frames)</button>
+      <div class="p-note" id="p-xmsg">Then run:</div>
+      <textarea id="p-cmd" rows="4" readonly spellcheck="false"></textarea>
+      <button id="p-copy" type="button">Copy command</button>
+    </div>
     <div id="p-reads"></div>
     <div id="p-why"></div>`;
   const $ = (id) => el.querySelector(id);
   $('#p-clean').addEventListener('change', (e) => api.setCleanReps(parseInt(e.target.value, 10)));
   $('#p-mode').addEventListener('change', (e) => api.setMode(e.target.value));
   $('#p-replay').addEventListener('change', (e) => api.setReplay(e.target.value));
+  const runExport = async (fn, label) => {
+    const msg = $('#p-xmsg'), btns = [$('#p-xo'), $('#p-xi')];
+    btns.forEach((b) => { b.disabled = true; });
+    msg.textContent = `${label}...`;
+    try { const r = await fn(); msg.textContent = `${r.name}: ${r.frames} frames. Then run:`; }
+    catch (e) { msg.textContent = `Export failed: ${e.message}`; }
+    btns.forEach((b) => { b.disabled = !S.ideal; });
+  };
+  $('#p-xo').addEventListener('click', () => runExport(api.exportOverlay, 'Rendering the overlay'));
+  $('#p-xi').addEventListener('click', () => runExport(api.exportIdeal, 'Rendering the Ideal'));
+  $('#p-copy').addEventListener('click', () => { $('#p-cmd').select(); navigator.clipboard && navigator.clipboard.writeText($('#p-cmd').value); });
 
   const ideal = () => S.ideal;
   const touch = () => { if (ideal()) ideal().setStudio({}); ui.cache = null; api.changed(); };
@@ -69,6 +88,8 @@ export function createPanel(el, api) {
     $('#p-clean').value = String(S.cleanReps);
     $('#p-mode').value = S.mode;
     $('#p-replay').value = S.replayMode || 'auto';
+    $('#p-xo').disabled = $('#p-xi').disabled = !S.ideal;
+    $('#p-cmd').value = S.review ? api.command() : '';
   }
 
   // A new session: warnings, the suggestion with its pattern list, the Ideal's sliders.

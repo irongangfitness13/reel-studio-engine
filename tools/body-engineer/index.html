@@ -35,6 +35,10 @@
   #panel .row b { font-weight:600; font-variant-numeric:tabular-nums; }
   #panel .bar { height:6px; background:#2c2d31; border-radius:3px; margin:2px 0 7px; overflow:hidden; }
   #panel .bar i { display:block; height:100%; background:var(--accent); border-radius:3px; } #panel .bar i.hot { background:var(--punch); }
+  #panel button { background:#2c2d31; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:4px 8px; margin:2px 0; width:100%; cursor:pointer; font:inherit; }
+  #panel button:disabled { opacity:.5; cursor:default; }
+  #p-cmd { width:100%; box-sizing:border-box; background:#111214; color:var(--text); border:1px solid var(--line); border-radius:4px; font:11px/1.4 ui-monospace, Menlo, monospace; resize:none; margin:4px 0 2px; }
+  #busy { position:absolute; inset:0; z-index:9; display:none; align-items:center; justify-content:center; background:rgba(17,18,20,.8); color:var(--text); font-size:16px; }
   #timeline { flex:1; width:100%; min-height:0; cursor:pointer; display:block; touch-action:none; }
   #drop { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
     background:rgba(17,18,20,.94); color:var(--muted); text-align:center; }
@@ -66,6 +70,7 @@
     <div id="bar"><span>Time <b id="tnow">0.0</b> s</span><span id="info"></span></div>
     <canvas id="timeline"></canvas>
   </div>
+  <div id="busy">Rendering frames...</div>
   <div id="drop">
     <h1>Body Engineer</h1>
     <div>Drop a session here: the video, <code>*.review.json</code>, <code>*.pose.json</code> and <code>fit.json</code></div>

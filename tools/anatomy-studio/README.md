@@ -7,6 +7,8 @@ in a hip extension, and watch what the bones, joints and muscles do, then export
 It is a single HTML page (Three.js). Nothing to install; it needs an internet connection the first time to load
 Three.js, lil-gui and JSZip from jsDelivr.
 
+The [Body Engineer](../body-engineer/README.md) page uses this Studio's Goblet figure (fitted to a client, camera-matched to their video).
+
 ## Open it
 
 Serve the folder and open it in Chrome or Safari:
