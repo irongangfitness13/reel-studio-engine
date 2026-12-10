@@ -26,6 +26,18 @@ class SynthTests(unittest.TestCase):
         lifted = synth.squat("side", heel_cm=2.5)
         self.assertLess(pose.at(lifted, 3.5)["lHeel"][1], pose.at(lifted, 0.5)["lHeel"][1])
 
+    def test_knee_sits_on_the_big_toe_line(self):
+        W, ppm, H = 1080, 600, 1.78
+        for cm in (0.0, 3.0, -3.0):
+            lm = pose.at(synth.squat("front", knee_cm=cm, px_per_m=ppm, height_m=H), 3.5)   # bottom of rep 1
+            mid = (lm["lHip"][0] + lm["rHip"][0]) / 2
+            for c in "lr":
+                foot = lm[c + "Foot"][0]
+                out = 1 if foot > mid else -1                      # away from the body midline
+                line = foot - out * synth.TOE_LINE_SHIFT * synth.FOOT_LEN * H * ppm / W
+                outside_cm = out * (lm[c + "Knee"][0] - line) * W / ppm * 100
+                self.assertAlmostEqual(outside_cm, cm, delta=0.3, msg=f"{c} knee_cm={cm}")
+
     def test_side_left_faces_image_left(self):
         # Camera on the subject's left sees the subject facing image-left; "right" mirrors it.
         left = pose.at(synth.squat("side", side="left"), 0.5)
