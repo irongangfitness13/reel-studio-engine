@@ -78,6 +78,13 @@ class ReviewTests(unittest.TestCase):
             review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=boom, log=lambda *a: None)
         self.assertIn("front.mov", str(cm.exception)); self.assertFalse((self.session / "fit.json").exists())
 
+    def test_hip_levels_are_written(self):
+        d = synth.squat("front")
+        out = review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=lambda p: d, log=lambda *a: None)
+        rv = json.loads(out["reviews"][0].read_text()); lv = rv["hip_levels"]
+        self.assertLess(lv["standing_y"], lv["deepest_y"])
+        self.assertAlmostEqual(lv["deepest_y"] - lv["standing_y"], 0.40 * 0.85 * 1.78 * 600 / 1920, delta=0.01)   # synth drop in frame units
+
     def test_no_reps(self):
         d = synth.squat("front"); d["frames"] = d["frames"][:30]
         out = review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=lambda p: d, log=lambda *a: None)

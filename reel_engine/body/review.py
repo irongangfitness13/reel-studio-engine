@@ -121,6 +121,7 @@ def _review_one(video, data, size, card, exercise, view, fit_path, height, weigh
            "camera": {"view": f["camera"]["view"], "yaw_deg": f["camera"]["yaw_deg"],
                       "warnings": list(f["camera"]["warnings"]) + extra},
            "load": {"kg": load_kg, "kind": card.LOAD["kind"]}, "clean_reps": clean_reps, "reps": found,
+           "hip_levels": reps_mod.hip_levels(data, found, window),
            "reads": {"per_rep": per_rep, "summary": summary}, "suggestion": suggestion,
            "schedule": schedule.overlay_schedule(found, clean_reps, duration),
            "thresholds": card.THRESHOLDS, "warnings": warnings}

@@ -3,7 +3,7 @@ import { loadReview, pxPerM, defaultMode, pickStudio } from './review.js';
 import { overlaySchedule } from './schedule.js';
 import { poseAt } from './pose.js';
 import { draw } from './skeleton.js';
-import { phaseAt } from './phase.js';
+import { phaseAt, depthPhase } from './phase.js';
 import { Ideal } from './ideal.js';
 import { applyTo, smoothT } from './align.js';
 import { createPanel } from './panel.js';
@@ -45,7 +45,11 @@ function idealVisible(t) {
   if (sch.mode === 'replay') return inReplay(sch, t);
   return sch.ideal_in != null && t >= sch.ideal_in;
 }
-const phaseNow = (t) => { const rep = S.review.reps.find((r) => t >= r.start && t < r.end); return rep ? phaseAt(rep, t) : 0; };
+const phaseNow = (t) => {
+  const d = depthPhase(poseAt(S.pose, t), S.review.hip_levels);
+  if (d != null) return d;
+  const rep = S.review.reps.find((r) => t >= r.start && t < r.end); return rep ? phaseAt(rep, t) : 0;
+};
 const mid = (lm, a, b, W, H) => (lm && lm[a] && lm[b]
   ? { x: ((lm[a][0] + lm[b][0]) / 2) * W, y: ((lm[a][1] + lm[b][1]) / 2) * H } : null);
 

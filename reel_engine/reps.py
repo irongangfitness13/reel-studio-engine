@@ -12,6 +12,8 @@ For each rep:
 import math
 import statistics
 
+from . import pose
+
 
 def _pt(fr, *names):
     pts = [fr.get(n) for n in names]
@@ -198,3 +200,21 @@ def phase_at(rep, t):
     if t <= h1:
         return 1.0
     return (rep["end"] - t) / (rep["end"] - h1) if rep["end"] > h1 else 1.0
+
+
+def _hip_y(data, t):
+    """Normalised image y of the hip midpoint at source time t; None when a hip is unseen (visibility < 0.5)."""
+    lm = pose.at(data, t)
+    if not lm or "lHip" not in lm or "rHip" not in lm or min(lm["lHip"][2], lm["rHip"][2]) < 0.5:
+        return None
+    return (lm["lHip"][1] + lm["rHip"][1]) / 2
+
+
+def hip_levels(data, found_reps, window):
+    """The hip heights the page maps the client's depth onto: {"standing_y": median hip y over the standing
+    window, "deepest_y": the largest hip y at any rep's `lowest`} (normalised image y; 0.0 when unseen)."""
+    t0, t1 = window
+    n = max(1, int(round((t1 - t0) * data["fps"])))
+    ys = [y for y in (_hip_y(data, t0 + (t1 - t0) * k / n) for k in range(n + 1)) if y is not None]
+    deep = [y for y in (_hip_y(data, r["lowest"]) for r in found_reps) if y is not None]
+    return {"standing_y": statistics.median(ys) if ys else 0.0, "deepest_y": max(deep) if deep else 0.0}

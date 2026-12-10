@@ -5,7 +5,7 @@
 //                      reel material for `reel-engine alpha-clip`.
 import { exportFrames as studioExport } from '../anatomy-studio/core/export.js';
 import { poseAt } from './pose.js';
-import { phaseAt } from './phase.js';
+import { phaseAt, depthPhase } from './phase.js';
 import { applyTo, smoothT } from './align.js';
 import { zipStore } from './zip.js';
 
@@ -69,7 +69,11 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
   const { layout, w: PW, h: PH } = overlaySize(S);
   const n = Math.max(1, Math.floor((to - from) * fps + 1e-9));
   const reps = S.review.reps, [VW, VH] = S.review.size;
-  const phaseAtT = (t) => { const r = reps.find((x) => t >= x.start && t < x.end); return r ? phaseAt(r, t) : 0; };
+  const phaseAtT = (t) => {
+    const d = depthPhase(poseAt(S.pose, t), S.review.hip_levels);
+    if (d != null) return d;
+    const r = reps.find((x) => t >= x.start && t < x.end); return r ? phaseAt(r, t) : 0;
+  };
   const out = document.createElement('canvas'); out.width = PW; out.height = PH;
   const ctx = out.getContext('2d');
   const dpr = ideal.stage.renderer.getPixelRatio(), wasPhase = ideal.phase;
