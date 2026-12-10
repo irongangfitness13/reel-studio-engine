@@ -237,9 +237,11 @@ git commit -m "Body Engineer: package, card registry and the goblet squat card h
   shoulder-to-hip 0.30 H, shoulder width 0.245 H, hip width 0.17 H, upper arm 0.186 H, forearm 0.146 H. Reps are a raised
   cosine on hip height with a hip drop of 0.40 H x depth (`depth=0.85` default), 3 s each, after `lead_in_s` of standing.
   Front view: `knee_cm` moves both knees that many cm outside (+) or inside (-) the big-toe line at the bottom, scaled by
-  phase. Side view: `trunk_deg` sets the trunk angle from vertical at the bottom (default: the Studio-like 8 + 38·depth),
-  `heel_cm` lifts the heel at the bottom; `side="right"` puts the camera on the subject's right (nose ahead of the
-  shoulders toward -x in the frame). `yaw_deg` turns the body (0 = facing camera; foreshortens widths by cos). `walk_in`
+  phase; the big-toe line is the foot-index x shifted `TOE_LINE_SHIFT = 0.15` foot lengths toward the body midline, with
+  a 3D foot of `FOOT_LEN = 0.152` × height (module constants; `reel_engine.body` reads share the definition). Side view: `trunk_deg` sets the trunk angle from vertical at the bottom (default: the Studio-like 8 + 38·depth),
+  `heel_cm` lifts the heel at the bottom; `side="left"` puts the camera on the subject's left, so the subject faces
+  image-left (nose x < shoulder x); `side="right"` is the mirror (a camera on the subject's left sees them facing
+  image-left; the Studio camera at +x does the same). `yaw_deg` turns the body (0 = facing camera; foreshortens widths by cos). `walk_in`
   prefixes 1.5 s of the figure translating in from the frame edge. Also `synth.standing_frame(view, ...)`.
   The hands follow the wrists at the chest (goblet) for both views.
 
@@ -275,11 +277,12 @@ class SynthTests(unittest.TestCase):
         lifted = synth.squat("side", heel_cm=2.5)
         self.assertLess(pose.at(lifted, 3.5)["lHeel"][1], pose.at(lifted, 0.5)["lHeel"][1])
 
-    def test_side_right_puts_nose_ahead(self):
+    def test_side_left_faces_image_left(self):
+        # a camera on the subject's left sees them facing image-left
         left = pose.at(synth.squat("side", side="left"), 0.5)
         right = pose.at(synth.squat("side", side="right"), 0.5)
-        self.assertGreater(left["nose"][0], left["lShoulder"][0])
-        self.assertLess(right["nose"][0], right["lShoulder"][0])
+        self.assertLess(left["nose"][0], left["lShoulder"][0])
+        self.assertGreater(right["nose"][0], right["lShoulder"][0])
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -409,7 +412,8 @@ git commit -m "Reps: detection by named signal, phase_at; hip height stays the d
   1.0 s of the data when there are no reps) in which the hip height varies by less than 1 % of the frame;
   `fit.estimate_camera(data, window, size) -> {"view": "front"|"side"|"oblique", "yaw_deg": float, "warnings": [str]}`
   where yaw is signed (0 facing the camera, +90 camera on the subject's left, -90 on their right; decided from which way
-  the nose sits relative to the shoulder midpoint in a side view), `view` is `"front"` when |yaw| < 25, `"side"` when
+  the nose sits relative to the shoulder midpoint in a side view: nose x < shoulder-mid x means the subject faces
+  image-left, so the camera is on their left, +yaw), `view` is `"front"` when |yaw| < 25, `"side"` when
   |yaw| > 65, else `"oblique"`;
   `fit.estimate_fit(data, size, height_m=1.78, weight_kg=None, window=None, camera=None) -> dict` with keys
   `px_per_m`, `segments_m` (`thigh`, `shank`, `torso`, `upper_arm`, `forearm`), `stance_half_m`, `toe_out_deg` (front only;
@@ -517,7 +521,8 @@ git commit -m "Body Engineer: fit the client's scale, segments, stance and camer
   (`worst` = the value furthest from 0 for signed reads, the max for unsigned; `trend` = last-rep value minus first-rep
   value). Definitions (cm are converted with `fit["px_per_m"]`):
   - `knee_vs_toe_line` (cm, signed, per side): knee x minus the big-toe line x at the bottom; the big-toe line is the
-    foot-index landmark shifted 0.25 foot lengths toward the body's midline (the `pose.py` toe_plumb convention);
+    foot-index landmark shifted 0.15 foot lengths toward the body's midline, with foot length = 0.152 ×
+    `fit["height_m"]` (the 2D foot is foreshortened in a front view; same constants as `tests/body/synth.py`);
     positive = the knee is further from the midline than the line (outside), negative = inside. Mirror-safe by
     definition.
   - `pelvis_drop` (deg): the hip line's tilt from horizontal at the bottom, positive when the subject's left hip is lower.
