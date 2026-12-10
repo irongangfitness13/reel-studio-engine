@@ -10,6 +10,7 @@
 */
 import * as THREE from 'three';
 import { V, clamp, DEG, rotY, orth, HEIGHT } from '../core/math.js';
+import { externalForce, combinedCom } from '../core/force.js';
 
 // Segment lengths: live `let` bindings so core/fit.js can fit the body to a client (setLowerLengths); defaults are the standard body.
 export let L1 = 0.245 * HEIGHT, L2 = 0.246 * HEIGHT, ANKLE_H = 0.039 * HEIGHT, HIP_HALF = 0.085;
@@ -209,7 +210,15 @@ export function solve(p) {
                        .multiplyScalar(1 / legs.length / 0.8);
     const com = trunkCom.multiplyScalar(0.62).add(legCom.multiplyScalar(0.38));
     S.com = com;
-    return com;
+    // a held load: its point rides the trunk (from the lumbar base `pelvis`), so it moves as the balance iterates; the
+    // ground force passes through the combined centre of mass (== `com` for frac 0; no load: S.comTotal is not set)
+    const ex = p.external;
+    if (!ex) return com;
+    const fwdT = orth(V(0, 0, 1), trunkDir);                                    // trunk-perpendicular, sagittal, toward the toes
+    const point = pelvis.clone().add(trunkDir.clone().multiplyScalar(ex.alongTrunk)).add(fwdT.multiplyScalar(ex.forward));
+    S.external = { point, frac: ex.frac };
+    S.comTotal = combinedCom(com, [externalForce({ point, frac: ex.frac })]);
+    return S.comTotal;
   };
   for (let it = 0; it < 6; it++) {
     const com = place();
@@ -250,7 +259,7 @@ export function solve(p) {
     if (!l.stance) continue;
     // Quasi-static: the total force passes through the centre of mass. Each foot's own force keeps the
     // front-to-back lean toward it, but on two feet only a little of the inward tilt (the feet share it).
-    const toCom = S.com.clone().sub(l.cop);
+    const toCom = (S.comTotal || S.com).clone().sub(l.cop);
     if (!single) toCom.x *= 0.25;
     const dir = toCom.normalize();
     l.grfDir = dir; l.grf = share;
