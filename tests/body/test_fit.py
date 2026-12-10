@@ -33,6 +33,18 @@ class FitTests(unittest.TestCase):
         self.assertEqual(len(w), 1); self.assertIn("front", w[0]); self.assertIn("40°", w[0])
         self.assertEqual(fit.view_check(fit.estimate_camera(synth.squat("front"), (0.5, 1.5), SIZE), "front"), [])
 
+    def test_front_view_tolerates_narrow_shoulders_and_a_small_turn(self):
+        # Pose landmarks sit at the shoulder joints (about 0.20 of height apart); a client 10 % narrower than that,
+        # or turned 20 degrees, is still a front view and gets no warning.
+        cam = fit.estimate_camera(synth.squat("front", yaw_deg=20), (0.5, 1.5), SIZE)
+        self.assertEqual(cam["view"], "front"); self.assertEqual(fit.view_check(cam, "front"), [])
+        narrow = synth.squat("front")
+        for fr in narrow["frames"]:
+            for k in ("lShoulder", "rShoulder"):
+                x, y, v = fr[k]; fr[k] = (0.5 + (x - 0.5) * 0.9, y, v)
+        cam = fit.estimate_camera(narrow, (0.5, 1.5), SIZE)
+        self.assertEqual(cam["view"], "front"); self.assertLess(abs(cam["yaw_deg"]), fit.FRONT_BELOW)
+
     def test_fit_uses_standing_frames_before_rep_one(self):
         d = synth.squat("front", walk_in=True, lead_in_s=2.0)
         found = reps.find_reps(d)

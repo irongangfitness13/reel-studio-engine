@@ -12,7 +12,7 @@ head top (geometry.head_top_y, the ear-based estimate pose.body_box uses), divid
 side view has no ear spread to measure, so the head top is also taken as a fixed share of the
 ear-to-foot span above the ears (one visible ear is enough; the nose if none) and the higher is used.
 
-Yaw: acos(shoulder width px / (0.245 * height_m * px_per_m)), clamped; 0 faces the camera, +90 the
+Yaw: acos(shoulder width px / (0.20 * height_m * px_per_m)), clamped; 0 faces the camera, +90 the
 camera is on the subject's left (nose x < shoulder-mid x: faces image-left), -90 on the right.
 Segments are medians over the window of pixel distances / px_per_m, both sides averaged; they are
 true lengths only where the segment is square to the camera (sagittal ones from the side), which
@@ -25,12 +25,13 @@ import statistics
 from .. import pose, reps as reps_mod
 from . import geometry as g
 
-SHOULDER_WIDTH = 0.245       # shoulder width / height, standard proportions
+SHOULDER_WIDTH = 0.20        # shoulder-joint width / height: the pose landmarks sit at the joints, inside the
+                             # acromions (0.245 is the acromion-to-acromion figure; a 1.88 m client measured 0.201)
 SIDE_HEAD_ABOVE_EAR = 0.075  # crown sits ~7.5 % of standing height above the ear line (same idea as pose.HEAD_ABOVE_EARS)
 HEAD_ABOVE_NOSE = 0.09       # same, measured from the nose when no ear is seen
 STABLE = 0.01                # standing: hip moves less than this share of the frame
 WINDOW_S = 1.0
-FRONT_BELOW, SIDE_ABOVE = 25.0, 65.0
+FRONT_BELOW, SIDE_ABOVE = 35.0, 65.0   # front under 35: shoulder widths vary ~10 % between people (26 deg at 0.9)
 SEGMENTS = {"thigh": (("lHip", "lKnee"), ("rHip", "rKnee")),
             "shank": (("lKnee", "lAnkle"), ("rKnee", "rAnkle")),
             "upper_arm": (("lShoulder", "lElbow"), ("rShoulder", "rElbow")),
@@ -127,7 +128,7 @@ def _px_per_m(lms, size, height_m):
 
 def estimate_camera(data, window, size, height_m=1.78):
     """Where the camera stands, from the shoulder width over `window` against its expected width
-    (0.245 * height_m * px_per_m, the scale from the same window). Yaw is signed as the module
+    (SHOULDER_WIDTH * height_m * px_per_m, the scale from the same window). Yaw is signed as the module
     docstring says; view is "front" under 25 degrees, "side" over 65, else "oblique"."""
     W, H = size
     lms = _frames(data, window)
