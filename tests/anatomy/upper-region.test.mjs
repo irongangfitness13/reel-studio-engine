@@ -297,3 +297,37 @@ test('readout rows: plain words, the rulings\' labels, reached grip and "well sh
   assert.match(push['Shoulder blade lifting off the ribs'], /%$/);
   assert.match(rows(base({ uPosition: 'Push-up', uPhase: 1 }))['Elbow flare (seen from above)'], /^\d+°$/);
 });
+
+// A recording stand-in for lil-gui: folders keep their title, controllers chain.
+function fakeGui() {
+  const folders = [];
+  const ctl = () => { const c = { name: () => c, onChange: () => c, show: () => c, hide: () => c, options: () => c, updateDisplay() {} }; return c; };
+  const make = title => { const f = { title, add: ctl, addFolder: t => make(t), show() {}, hide() {}, controllersRecursive: () => [] }; return f; };
+  const gui = make('root');
+  gui.addFolder = t => { const f = make(t); folders.push(f); return f; };
+  gui.controllersRecursive = () => [];
+  gui.folders = folders;
+  return gui;
+}
+
+test('Goblet: GUI folders, sanitize ranges, export name, cameras fit the load', () => {
+  const P = { ...SHARED_DEFAULTS, ...lower.DEFAULTS, ...U_DEFAULTS, region: 'Upper', uPosition: 'Goblet', uLoad: 2, uDepthMax: -1 };
+  upper.sanitize(P);
+  assert.equal(P.uLoad, 0.6); assert.equal(P.uDepthMax, 0);
+  assert.equal(upper.exportName({ ...P, uPreset: 'Ideal', preset: 'Knees caving' }, 1080, 1920), 'anatomy_goblet_knees-caving_1080x1920.zip');
+  const cams = upper.cams({ ...P, uLoad: 0.3, uDepthMax: 0.85 });
+  assert.ok(cams.Front && cams.Side && cams['45°']);
+  const gui = fakeGui(); const { folders } = upper.buildGui(gui, { ...P, uLoad: 0.2, uDepthMax: 0.85 }, () => {}, { onPlay() {}, onPosition() {} });
+  assert.ok(folders.some(f => f.title === 'Load'));
+  assert.ok(folders.some(f => f.title === 'Foot') && folders.some(f => f.title === 'Hip & knee'));
+});
+
+test('Goblet rig draws the held load and the readout names the knee line', () => {
+  const rig = upper.makeRig(scene);
+  rig.update({ ...SHARED_DEFAULTS, ...lower.DEFAULTS, ...U_DEFAULTS, uPosition: 'Goblet', uPhase: 1, uLoad: 0.25 });
+  assert.ok(rig.root.children.length > 0);
+  assert.ok(rig.dyn.held, 'a held-load mesh exists');
+  const el = { innerHTML: '' };
+  upper.renderReadout(el, { ...SHARED_DEFAULTS, ...lower.DEFAULTS, ...U_DEFAULTS, uPosition: 'Goblet', uPhase: 1 }, rig, rig, 'Front');
+  assert.match(el.innerHTML, /big-toe line/); assert.match(el.innerHTML, /Load/);
+});

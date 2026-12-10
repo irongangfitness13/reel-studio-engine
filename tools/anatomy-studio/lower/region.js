@@ -17,6 +17,28 @@ const CAMS = {
 // Folders in order: Exercise, Foot, Hip & knee, View. Returns { folders, view }: `view` receives the shared Camera
 // control (appended by main.js). Since 1.11 the Pattern list follows the movement (Single-leg stance offers its own
 // three), the two stance sliders show only for the stance, and Depth reads 'Lift the other leg' there.
+// The Foot and Hip & knee folders, shared with the Upper region's Goblet (which squats the same body).
+export function footFolder(gui, P, touch) {
+  const ff = gui.addFolder('Foot');
+  ff.add(P, 'heel', 0, 1, .01).name('Pressure: inside heel').onChange(touch);
+  ff.add(P, 'big', 0, 1, .01).name('Pressure: big-toe ball').onChange(touch);
+  ff.add(P, 'little', 0, 1, .01).name('Pressure: little-toe side').onChange(touch);
+  ff.add(P, 'pronation', 0, 1, .01).name('Pronation (arch lowering)').onChange(touch);
+  ff.add(P, 'stance', .06, .25, .005).name('Stance (half width, m)').onChange(touch);
+  ff.add(P, 'toeOut', 0, 35, 1).name('Toe-out (°)').onChange(touch);
+  return ff;
+}
+// Returns the folder; `stanceCtls` (on it) holds the two stance-only controls, which the Lower region shows for Single-leg stance.
+export function hipKneeFolder(gui, P, touch) {
+  const hk = gui.addFolder('Hip & knee');
+  hk.add(P, 'knee', -1, 1, .01).name('Knee vs big-toe line (in ↔ out)').onChange(touch);
+  hk.add(P, 'gluteMed', 0, 1, .01).name('Glute med weakness').onChange(touch);
+  hk.add(P, 'lean', -15, 25, 1).name('Extra trunk lean (°)').onChange(touch);
+  hk.stanceCtls = [hk.add(P, 'hipShift', 0, 1, .01).name('Standing hip shifts out').onChange(touch),
+    hk.add(P, 'hipDrop', 0, 1, .01).name('Other hip drops').onChange(touch)];
+  return hk;
+}
+
 const depthName = P => P.exercise === STANCE ? 'Lift the other leg' : 'Depth';
 function buildGui(gui, P, touch, hooks) {
   const refresh = () => gui.controllersRecursive().forEach(c => c.updateDisplay());
@@ -34,19 +56,9 @@ function buildGui(gui, P, touch, hooks) {
   fx.add(P, 'playing').name('Play the rep').onChange(v => hooks.onPlay(v));
   fx.add(P, 'repSeconds', 1.5, 8, .5).name('Rep length (s)');
   patternCtl = fx.add(P, 'preset', presetsFor(P.exercise)).name('Pattern').onChange(v => { Object.assign(P, PRESETS[v]); refresh(); touch(); });
-  const ff = gui.addFolder('Foot');
-  ff.add(P, 'heel', 0, 1, .01).name('Pressure: inside heel').onChange(touch);
-  ff.add(P, 'big', 0, 1, .01).name('Pressure: big-toe ball').onChange(touch);
-  ff.add(P, 'little', 0, 1, .01).name('Pressure: little-toe side').onChange(touch);
-  ff.add(P, 'pronation', 0, 1, .01).name('Pronation (arch lowering)').onChange(touch);
-  ff.add(P, 'stance', .06, .25, .005).name('Stance (half width, m)').onChange(touch);
-  ff.add(P, 'toeOut', 0, 35, 1).name('Toe-out (°)').onChange(touch);
-  const hk = gui.addFolder('Hip & knee');
-  hk.add(P, 'knee', -1, 1, .01).name('Knee vs big-toe line (in ↔ out)').onChange(touch);
-  hk.add(P, 'gluteMed', 0, 1, .01).name('Glute med weakness').onChange(touch);
-  hk.add(P, 'lean', -15, 25, 1).name('Extra trunk lean (°)').onChange(touch);
-  stanceCtls = [hk.add(P, 'hipShift', 0, 1, .01).name('Standing hip shifts out').onChange(touch),
-    hk.add(P, 'hipDrop', 0, 1, .01).name('Other hip drops').onChange(touch)];
+  const ff = footFolder(gui, P, touch);
+  const hk = hipKneeFolder(gui, P, touch);
+  stanceCtls = hk.stanceCtls;
   showStance();
   const vw = gui.addFolder('View');
   vw.add(P, 'colorBy', ['Activity', 'Length']).name('Muscle colour').onChange(touch);
