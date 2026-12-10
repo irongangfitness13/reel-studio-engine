@@ -1,0 +1,48 @@
+# tests/body/test_suggest.py
+import unittest
+from reel_engine import reps
+from reel_engine.body import fit, suggest
+from reel_engine.body.cards import get_card
+from tests.body import synth
+
+SIZE = (1080, 1920)
+card = get_card("goblet-squat")
+
+def summary(view, **kw):
+    d = synth.squat(view, **kw); f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+    per_rep = (card.reads_front if view == "front" else card.reads_side)(d, f, r, SIZE)
+    return card.summarise(per_rep), f
+
+class SuggestTests(unittest.TestCase):
+    def test_ideal(self):
+        s, f = summary("front")
+        out = suggest.suggest(card, s, f, load_kg=16)
+        self.assertEqual(out["pattern"], "Ideal")
+        self.assertEqual(out["ranked"][0][0], "Ideal")
+        self.assertEqual(out["studio"]["uPosition"], "Goblet")
+        self.assertAlmostEqual(out["studio"]["knee"], 0, delta=0.2)
+
+    def test_caving(self):
+        s, f = summary("front", knee_cm=-4)
+        out = suggest.suggest(card, s, f)
+        self.assertEqual(out["pattern"], "Knees caving")
+        self.assertLess(out["studio"]["knee"], -0.5)
+        self.assertEqual(out["studio"]["uLoad"], 0)
+
+    def test_weight_on_toes_from_side(self):
+        s, f = summary("side", heel_cm=2.5, trunk_deg=55)
+        out = suggest.suggest(card, s, f, load_kg=20)
+        self.assertEqual(out["pattern"], "Weight on the toes")
+        self.assertGreater(out["studio"]["lean"], 5)
+        self.assertGreater(out["studio"]["uDepthMax"], 0.5)
+        self.assertEqual(out["studio"]["uLoad"], 0)      # no weight_kg in this fit
+
+    def test_load_fraction(self):
+        s, f = summary("front")
+        f["weight_kg"] = 80
+        self.assertAlmostEqual(suggest.suggest(card, s, f, load_kg=16)["studio"]["uLoad"], 0.2)
+        self.assertEqual(suggest.suggest(card, s, f, load_kg=80)["studio"]["uLoad"], 0.6)
+
+    def test_thresholds(self):
+        self.assertEqual(card.THRESHOLDS["knee_vs_toe_line"], 1.5)
+        self.assertEqual(card.THRESHOLDS["trunk_angle"], 5.0)
