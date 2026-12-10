@@ -46,7 +46,7 @@ function drawIdealOverlay(ctx, lm) {
   const pelvis = mid(lm, 'lHip', 'rHip', W, H), shoulder = mid(lm, 'lShoulder', 'rShoulder', W, H);
   if (!pelvis || !shoulder) return;
   let T = similarity(ideal.pelvisPx(), ideal.shoulderPx(), pelvis, shoulder);
-  if (!S.tf || S.tfT == null || Math.abs(S.t - S.tfT) > 0.3) S.tf = null;
+  if (video.paused || !S.tf || S.tfT == null || Math.abs(S.t - S.tfT) > 0.3) S.tf = null;   // smooth playback only; stills land exactly
   T = S.tf = smoothT(S.tf, T, 0.4);
   const { w, h } = ideal.size();
   ctx.save(); applyTo(ctx, T); ctx.globalAlpha = 0.55;
@@ -150,6 +150,7 @@ export async function load(files) {
 // The Ideal lives in #view; (re)built per session from the suggested pattern's Studio sliders.
 function makeIdeal() {
   const view = $('view');
+  if (S.ideal) S.ideal.dispose();
   S.ideal = null; view.textContent = '';
   const studio = S.review.suggestion && S.review.suggestion.studio;
   if (!studio) return;
