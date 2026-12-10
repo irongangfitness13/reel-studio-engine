@@ -123,12 +123,19 @@ def _lateral_shift(c):
     return R.cm(c.mid_xy(c.b, "lHip", "rHip")[0] - c.mid_xy(c.b, "lAnkle", "rAnkle")[0], c.ppm)
 
 
+def _fit_value(c, key):
+    v = c.fit[key]
+    if v is None:
+        raise R.Missing(key)
+    return v
+
+
 def _stance_half(c):
-    return c.fit["stance_half_m"]
+    return _fit_value(c, "stance_half_m")
 
 
 def _toe_out(c):
-    return c.fit["toe_out_deg"]
+    return _fit_value(c, "toe_out_deg")
 
 
 def _medial_ankle(c, lm, s):
@@ -215,7 +222,7 @@ for _view, _fns in (("front", FRONT_READS), ("side", SIDE_READS)):
 def _one(spec, fn, c, *args):
     try:
         v = fn(c, *args)
-    except (R.Missing, KeyError):
+    except R.Missing:
         v = None
     if v is not None and (math.isnan(v) or math.isinf(v)):
         v = None
