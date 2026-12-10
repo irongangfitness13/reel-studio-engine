@@ -11,7 +11,12 @@
 import * as THREE from 'three';
 import { V, clamp, DEG, rotY, orth, HEIGHT } from '../core/math.js';
 
-export const L1 = 0.245 * HEIGHT, L2 = 0.246 * HEIGHT, ANKLE_H = 0.039 * HEIGHT, HIP_HALF = 0.085;
+// Segment lengths: live `let` bindings so core/fit.js can fit the body to a client (setLowerLengths); defaults are the standard body.
+export let L1 = 0.245 * HEIGHT, L2 = 0.246 * HEIGHT, ANKLE_H = 0.039 * HEIGHT, HIP_HALF = 0.085;
+export function setLowerLengths(v) {
+  ({ L1, L2, ANKLE_H, HIP_HALF } = v);
+  refreshLowerRest();   // NEUTRAL / REST were measured on the old lengths
+}
 // Builder's numbers for the 1.10 foot model: pronation up to PR_CONTROLLED is the controlled kind (knee stays over the
 // big toe); LEAN_BLOCKED (deg at full depth) is the extra trunk lean when the knees are shoved out and the ankle is
 // blocked; GMED_PULL (m at full weakness) is how far weak hip abductors let the knee drift in, two feet / one (on two
@@ -366,3 +371,9 @@ export function muscleState(p, S) {
 
 export const NEUTRAL = solve({ ...DEFAULTS, ...PRESETS['Ideal'], depth: 0, knee: 0, exercise: 'Squat' });
 export const REST = new Map(muscleState({ ...DEFAULTS, depth: 0 }, NEUTRAL).map(s => [s.m.id + s.l.ls, s.len]));
+// Re-measure the standing pose after a fit (same objects, so importers keep their references).
+function refreshLowerRest() {
+  Object.assign(NEUTRAL, solve({ ...DEFAULTS, ...PRESETS['Ideal'], depth: 0, knee: 0, exercise: 'Squat' }));
+  REST.clear();
+  for (const s of muscleState({ ...DEFAULTS, depth: 0 }, NEUTRAL)) REST.set(s.m.id + s.l.ls, s.len);
+}
