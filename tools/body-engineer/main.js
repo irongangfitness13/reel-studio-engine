@@ -3,12 +3,16 @@ import { loadReview, pxPerM } from './review.js';
 import { overlaySchedule } from './schedule.js';
 import { poseAt } from './pose.js';
 import { draw } from './skeleton.js';
+import { phaseAt } from './phase.js';
+import { Ideal } from './ideal.js';
+import { similarity, applyTo, smoothT } from './align.js';
 
 const FADE = 0.5;
 const $ = (id) => document.getElementById(id);
 const video = $('video'), overlay = $('overlay'), tl = $('timeline'), drop = $('drop');
 
-export const S = { files: null, video: null, fit: null, review: null, pose: null, schedule: null, cleanReps: 3, px: null, t: 0, url: null };
+export const S = { files: null, video: null, fit: null, review: null, pose: null, schedule: null, cleanReps: 3, px: null, t: 0, url: null,
+  ideal: null, mode: 'overlay', looping: false, tf: null, tfT: null };
 
 const repAt = (t) => {
   const i = S.review.reps.findIndex((r) => t >= r.start && t < r.end);
@@ -24,13 +28,44 @@ function skeletonAlpha(t) {
   return Math.min(1, (t - sch.skeleton_in) / FADE);
 }
 
+// Is the Ideal on screen at t? Live: from ideal_in on. Replay: through the replayed stretch only.
+function idealVisible(t) {
+  const sch = S.schedule;
+  if (!sch) return false;
+  if (sch.mode === 'replay') return !!sch.replay && t >= sch.replay.from && t <= sch.replay.to;
+  return sch.ideal_in != null && t >= sch.ideal_in;
+}
+const phaseNow = (t) => { const rep = S.review.reps.find((r) => t >= r.start && t < r.end); return rep ? phaseAt(rep, t) : 0; };
+const mid = (lm, a, b, W, H) => (lm && lm[a] && lm[b]
+  ? { x: ((lm[a][0] + lm[b][0]) / 2) * W, y: ((lm[a][1] + lm[b][1]) / 2) * H } : null);
+
+// Overlay mode: the Ideal's 3D canvas drawn onto the video canvas through the similarity that puts its pelvis and
+// shoulder midpoint on the client's, alpha .55, smoothed (exponential .4) over the frames; reset on a jump in time.
+function drawIdealOverlay(ctx, lm) {
+  const ideal = S.ideal, W = overlay.width, H = overlay.height;
+  const pelvis = mid(lm, 'lHip', 'rHip', W, H), shoulder = mid(lm, 'lShoulder', 'rShoulder', W, H);
+  if (!pelvis || !shoulder) return;
+  let T = similarity(ideal.pelvisPx(), ideal.shoulderPx(), pelvis, shoulder);
+  if (!S.tf || S.tfT == null || Math.abs(S.t - S.tfT) > 0.3) S.tf = null;
+  T = S.tf = smoothT(S.tf, T, 0.4);
+  const { w, h } = ideal.size();
+  ctx.save(); applyTo(ctx, T); ctx.globalAlpha = 0.55;
+  ctx.drawImage(ideal.canvas, 0, 0, w, h);
+  ctx.restore();
+}
+
 function drawOverlay() {
   const ctx = overlay.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, overlay.width, overlay.height);
   if (!S.review) return;
+  const lm = poseAt(S.pose, S.t), cur = repAt(S.t);
+  if (S.ideal && S.mode === 'overlay') {
+    if (idealVisible(S.t)) drawIdealOverlay(ctx, lm); else S.tf = null;
+    S.tfT = S.t;
+  }
   const alpha = skeletonAlpha(S.t);
   if (alpha <= 0) return;
-  const lm = poseAt(S.pose, S.t), cur = repAt(S.t);
   draw(ctx, lm, [overlay.width, overlay.height], cur ? cur.reads : {},
     { alpha, thresholds: S.review.thresholds || {}, height_m: S.fit && S.fit.height_m, pxPerM: S.px });
 }
@@ -68,11 +103,13 @@ function drawTimeline() {
 export function update() {
   S.t = video.currentTime || 0;
   $('tnow').textContent = S.t.toFixed(1);
+  if (S.ideal && S.review) { S.ideal.update(phaseNow(S.t)); S.ideal.render(); }
   drawOverlay();
   drawTimeline();
 }
 
 export function seek(t) {
+  S.looping = false;                        // the user took over: no more replay loop until the next raw pass ends
   const dur = S.review ? S.review.duration : (video.duration || 0);
   video.currentTime = Math.max(0, Math.min(dur, t));
   S.t = video.currentTime;
@@ -95,6 +132,7 @@ export async function load(files) {
     S.px = pxPerM(got.review, got.fit);
     S.cleanReps = got.review.clean_reps ?? 3;
     S.schedule = overlaySchedule(got.review.reps, S.cleanReps, got.review.duration);
+    makeIdeal();
     const [w, h] = got.review.size;
     overlay.width = w; overlay.height = h;           // canvas in the video's own pixels, scaled with it by CSS
     if (got.video) { S.url = URL.createObjectURL(got.video); video.src = S.url; }
@@ -109,8 +147,37 @@ export async function load(files) {
   }
 }
 
+// The Ideal lives in #view; (re)built per session from the suggested pattern's Studio sliders.
+function makeIdeal() {
+  const view = $('view');
+  S.ideal = null; view.textContent = '';
+  const studio = S.review.suggestion && S.review.suggestion.studio;
+  if (!studio) return;
+  S.ideal = new Ideal(view, S.fit, studio, S.review.camera);
+  S.ideal.setScale(S.px, S.review.size[1]);
+  S.ideal.setMode(S.mode);
+  S.tf = null;
+}
+export function setMode(mode) {
+  S.mode = mode; $('mode').value = mode;
+  if (S.ideal) S.ideal.setMode(mode);
+  update();
+}
+new ResizeObserver(() => { if (S.ideal) { S.ideal.resize(); update(); } }).observe($('view'));
+$('mode').addEventListener('change', (e) => setMode(e.target.value));
+
+// Replay mode simulates the replay: after the raw pass, loop the replayed stretch (skeleton + Ideal) while playing.
+video.addEventListener('ended', () => {
+  const rp = S.schedule && S.schedule.mode === 'replay' && S.schedule.replay;
+  if (!rp) return;
+  S.looping = true; video.currentTime = rp.from; video.play().catch(() => {});
+});
+
 // frame loop: the video drives time
-const tick = () => { if (S.review && (!video.paused || S.t !== video.currentTime)) update(); requestAnimationFrame(tick); };
+const tick = () => {
+  const rp = S.schedule && S.schedule.replay;
+  if (S.looping && rp && !video.paused && video.currentTime >= rp.to) video.currentTime = rp.from;
+  if (S.review && (!video.paused || S.t !== video.currentTime)) update(); requestAnimationFrame(tick); };
 requestAnimationFrame(tick);
 video.addEventListener('seeked', update);
 video.addEventListener('loadedmetadata', update);
@@ -135,4 +202,4 @@ window.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) load(e
 $('pick').addEventListener('change', (e) => { if (e.target.files.length) load(e.target.files); });
 $('reload').addEventListener('click', () => { drop.classList.remove('hidden'); });
 
-window.__engineer = { S, load, seek, setCleanReps, update };
+window.__engineer = { S, load, seek, setCleanReps, setMode, update };
