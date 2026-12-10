@@ -45,6 +45,18 @@ class FitTests(unittest.TestCase):
         cam = fit.estimate_camera(narrow, (0.5, 1.5), SIZE)
         self.assertEqual(cam["view"], "front"); self.assertLess(abs(cam["yaw_deg"]), fit.FRONT_BELOW)
 
+    def test_goblet_hold_does_not_turn_a_front_view(self):
+        # Arms held at the chest pull the shoulder landmarks in (a 1.88 m client went from 0.204 to 0.166 of height);
+        # the hips still vote, and the more frontal reading wins.
+        held = synth.squat("front")
+        for fr in held["frames"]:
+            for k in ("lShoulder", "rShoulder"):
+                x, y, v = fr[k]; fr[k] = (0.5 + (x - 0.5) * 0.8, y, v)
+        cam = fit.estimate_camera(held, (0.5, 1.5), SIZE)
+        self.assertEqual(cam["view"], "front"); self.assertLess(abs(cam["yaw_deg"]), 12)
+        turned = fit.estimate_camera(synth.squat("front", yaw_deg=45), (0.5, 1.5), SIZE)
+        self.assertEqual(turned["view"], "oblique"); self.assertAlmostEqual(abs(turned["yaw_deg"]), 45, delta=6)
+
     def test_fit_uses_standing_frames_before_rep_one(self):
         d = synth.squat("front", walk_in=True, lead_in_s=2.0)
         found = reps.find_reps(d)

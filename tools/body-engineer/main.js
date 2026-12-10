@@ -5,7 +5,7 @@ import { poseAt } from './pose.js';
 import { draw } from './skeleton.js';
 import { phaseAt } from './phase.js';
 import { Ideal } from './ideal.js';
-import { similarity, applyTo, smoothT } from './align.js';
+import { applyTo, smoothT } from './align.js';
 import { createPanel } from './panel.js';
 import { exportOverlay, exportStudioFrames, reviewCommand } from './export.js';
 
@@ -49,13 +49,14 @@ const phaseNow = (t) => { const rep = S.review.reps.find((r) => t >= r.start && 
 const mid = (lm, a, b, W, H) => (lm && lm[a] && lm[b]
   ? { x: ((lm[a][0] + lm[b][0]) / 2) * W, y: ((lm[a][1] + lm[b][1]) / 2) * H } : null);
 
-// Overlay mode: the Ideal's 3D canvas drawn onto the video canvas through the similarity that puts its pelvis and
-// shoulder midpoint on the client's, alpha .55, smoothed (exponential .4) over the frames; reset on a jump in time.
+// Overlay mode: the Ideal's 3D canvas drawn onto the video canvas at the client's scale (px_per_m), its pelvis on
+// the client's, turned with the trunk (ideal.overlayTransform), alpha .55, smoothed (exponential .4) over the
+// frames; reset on a jump in time.
 function drawIdealOverlay(ctx, lm) {
   const ideal = S.ideal, W = overlay.width, H = overlay.height;
   const pelvis = mid(lm, 'lHip', 'rHip', W, H), shoulder = mid(lm, 'lShoulder', 'rShoulder', W, H);
   if (!pelvis || !shoulder) return;
-  let T = similarity(ideal.pelvisPx(), ideal.shoulderPx(), pelvis, shoulder);
+  let T = ideal.overlayTransform(pelvis, shoulder, S.px);
   if (video.paused || !S.tf || S.tfT == null || Math.abs(S.t - S.tfT) > 0.3) S.tf = null;   // smooth playback only; stills land exactly
   T = S.tf = smoothT(S.tf, T, 0.4);
   const { w, h } = ideal.size();

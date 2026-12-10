@@ -3,14 +3,16 @@
 // pure parts.
 import * as THREE from 'three';
 import { createStage, MAT } from '../anatomy-studio/core/stage.js';
-import { applyFit, fitFromJson } from '../anatomy-studio/core/fit.js';
+import { applyFit, fitFromJson, STANDARD } from '../anatomy-studio/core/fit.js';
+import { TRUNK0 } from '../anatomy-studio/upper/model.js';
+import { trunkAnchor, overlayTransform, similarity } from './align.js';
 import { SHARED_DEFAULTS } from '../anatomy-studio/core/state.js';
 import { DEFAULTS as LOWER_DEFAULTS, PRESETS } from '../anatomy-studio/lower/model.js';
 import { U_DEFAULTS, solveUpper } from '../anatomy-studio/upper/model.js';
 import { FOOT_PTS } from '../anatomy-studio/lower/model.js';
 import { UpperRig } from '../anatomy-studio/upper/rig.js';
 import { fitCamera } from '../anatomy-studio/core/export.js';
-import { cameraFromFit } from './camera.js';
+import { cameraFromFit, renderYaw } from './camera.js';
 import { highlightKey } from './diff.js';
 
 const STUDIO_DEPTH = 0.85, GHOST_TOL = 0.05;
@@ -53,7 +55,7 @@ export class Ideal {
   setFit(fitJson) { this.fitJson = fitJson; this.fit = fitFromJson(fitJson); applyFit(this.fit); this.ghostKey = null; this.frame(); }
   setCamera(camera) { this.camera = camera || { yaw_deg: 0 }; this.frame(); }
   // the ghost line lies along the camera's right vector, so it is never edge-on
-  _orientGhost() { this.ghost.rotation.y = ((this.camera && this.camera.yaw_deg) || 0) * Math.PI / 180; }
+  _orientGhost() { this.ghost.rotation.y = renderYaw(this.camera) * Math.PI / 180; }
   // The client's scale for beside mode: px per metre in the video's pixels and the video's pixel height.
   setScale(pxPerM, videoH) { this.pxPerM = pxPerM; this.videoH = videoH; if (this.mode === 'beside') this.frame(); }
   setMode(mode) { this.mode = mode; this._resolveMode(); this.frame(); }
@@ -166,9 +168,25 @@ export class Ideal {
   }
   pelvisPx() { return this.project(this.US.lower.pelvis); }
   // Midpoint of the two gleno-humeral joint centres.
-  shoulderPx() {
+  shoulderPx() { return this.project(this._shoulderMid()); }
+  _shoulderMid() {
     const [a, b] = this.US.sides.map(s => s.arm.shoulder);
-    return this.project(a.clone().add(b).multiplyScalar(0.5));
+    return a.clone().add(b).multiplyScalar(0.5);
+  }
+  // Canvas pixels per metre at the pelvis (a perspective camera: measured there), the overlay's scale reference.
+  canvasPxPerM() {
+    const p = this.US.lower.pelvis, a = this.project(p), b = this.project(new THREE.Vector3(p.x, p.y + 0.5, p.z));
+    return Math.hypot(b.x - a.x, b.y - a.y) * 2;
+  }
+  // Where the pose's shoulder midpoint falls on this figure (see align.js trunkAnchor): the overlay aligns on this.
+  alignShoulderPx() { return this.project(trunkAnchor(this.US.lower.pelvis, this._shoulderMid(), STANDARD.torso / TRUNK0)); }
+  // The overlay's canvas -> video transform (align.js overlayTransform): the client's scale (videoPxPerM over the
+  // canvas's), the pelvis on the client's pelvis, turned with the trunk when both trunks show at least 30 % of their
+  // length on screen. Without a scale (no px_per_m for this video) it falls back to the trunk similarity.
+  overlayTransform(pelvis, shoulder, videoPxPerM) {
+    const ip = this.pelvisPx(), is = this.alignShoulderPx(), cpm = this.canvasPxPerM();
+    if (!(videoPxPerM > 0) || !(cpm > 0)) return similarity(ip, is, pelvis, shoulder);
+    return overlayTransform(ip, is, pelvis, shoulder, videoPxPerM / cpm, 0.3 * this.fit.torso * cpm, 0.3 * this.fit.torso * videoPxPerM);
   }
   size() { const s = this.stage.renderer.getSize(new THREE.Vector2()); return { w: s.x, h: s.y }; }
   get canvas() { return this.stage.renderer.domElement; }

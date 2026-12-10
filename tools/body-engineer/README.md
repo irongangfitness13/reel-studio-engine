@@ -75,8 +75,8 @@ a video the browser cannot decode (HEVC in some browsers) is named in the drop z
   the client's rep phase.
 - **Timeline:** the reps, the holds, the cursor (click or drag to seek) and the dashed line where the skeleton comes in.
 - **Clean reps:** how many reps play with nothing drawn on them (1 to 5).
-- **Ideal: Overlay or Beside.** Overlay draws the Ideal over the client at 55 % opacity, lined up on the pelvis and the
-  shoulder midpoint. Beside shows the Ideal in its own pane at the client's scale, which you can orbit. A session
+- **Ideal: Overlay or Beside.** Overlay draws the Ideal over the client at 55 % opacity, at the client's scale
+  (the fit's px per metre), its pelvis on the client's, turned with the trunk. Beside shows the Ideal in its own pane at the client's scale, which you can orbit. A session
   opens in Beside for landscape video and Overlay for portrait, as the review MP4's default layout.
 - **Replay: Auto, Always, Never.** The replay rule: *Auto* plays live (skeleton and Ideal after the clean reps) when
   the set has at least clean reps + 3 reps, else raw then replay; *Always* forces the replay; *Never* forces live

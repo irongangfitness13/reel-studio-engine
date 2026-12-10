@@ -12,7 +12,8 @@ head top (geometry.head_top_y, the ear-based estimate pose.body_box uses), divid
 side view has no ear spread to measure, so the head top is also taken as a fixed share of the
 ear-to-foot span above the ears (one visible ear is enough; the nose if none) and the higher is used.
 
-Yaw: acos(shoulder width px / (0.20 * height_m * px_per_m)), clamped; 0 faces the camera, +90 the
+Yaw: acos(width px / (expected width * height_m * px_per_m)) for the shoulders (0.20 of height) and the
+hips (0.115), the more frontal of the two; 0 faces the camera, +90 the
 camera is on the subject's left (nose x < shoulder-mid x: faces image-left), -90 on the right.
 Segments are medians over the window of pixel distances / px_per_m, both sides averaged; they are
 true lengths only where the segment is square to the camera (sagittal ones from the side), which
@@ -31,6 +32,7 @@ SIDE_HEAD_ABOVE_EAR = 0.075  # crown sits ~7.5 % of standing height above the ea
 HEAD_ABOVE_NOSE = 0.09       # same, measured from the nose when no ear is seen
 STABLE = 0.01                # standing: hip moves less than this share of the frame
 WINDOW_S = 1.0
+HIP_WIDTH = 0.115            # hip-joint landmark width / height (the same client measured 0.109-0.115)
 FRONT_BELOW, SIDE_ABOVE = 35.0, 65.0   # front under 35: shoulder widths vary ~10 % between people (26 deg at 0.9)
 SEGMENTS = {"thigh": (("lHip", "lKnee"), ("rHip", "rKnee")),
             "shank": (("lKnee", "lAnkle"), ("rKnee", "rAnkle")),
@@ -127,18 +129,24 @@ def _px_per_m(lms, size, height_m):
 
 
 def estimate_camera(data, window, size, height_m=1.78):
-    """Where the camera stands, from the shoulder width over `window` against its expected width
-    (SHOULDER_WIDTH * height_m * px_per_m, the scale from the same window). Yaw is signed as the module
-    docstring says; view is "front" under 25 degrees, "side" over 65, else "oblique"."""
+    """Where the camera stands, from the shoulder and hip widths over `window` against their expected widths
+    (SHOULDER_WIDTH / HIP_WIDTH * height_m * px_per_m, the scale from the same window). Each pair votes a yaw
+    and the more frontal one wins: a turn only ever narrows a width, while arms held at the chest (a goblet
+    hold) narrow the shoulder landmarks on their own. Yaw is signed as the module docstring says; view is
+    "front" under FRONT_BELOW degrees, "side" over SIDE_ABOVE, else "oblique"."""
     W, H = size
     lms = _frames(data, window)
     scale = _px_per_m(lms, size, height_m)
-    widths = [math.dist(*(g.px(p, W, H) for p in sh)) for lm in lms if (sh := _seen(lm, "lShoulder", "rShoulder"))]
-    if not scale or not widths:
+    yaws = []
+    for a, b, expected in (("lShoulder", "rShoulder", SHOULDER_WIDTH), ("lHip", "rHip", HIP_WIDTH)):
+        widths = [math.dist(*(g.px(p, W, H) for p in pr)) for lm in lms if (pr := _seen(lm, a, b))]
+        if scale and widths:
+            ratio = _median(widths) / (expected * height_m * scale)
+            yaws.append(math.degrees(math.acos(max(0.0, min(1.0, ratio)))))
+    if not yaws:
         return {"view": "front", "yaw_deg": 0.0,
                 "warnings": ["Could not see the feet, head and shoulders clearly; assuming a front view."]}
-    ratio = _median(widths) / (SHOULDER_WIDTH * height_m * scale)
-    yaw = math.degrees(math.acos(max(0.0, min(1.0, ratio))))
+    yaw = min(yaws)
     offs = [lm["nose"][0] - g.midpoint(*sh)[0] for lm in lms
             if (sh := _seen(lm, "lShoulder", "rShoulder")) and _seen(lm, "nose")]
     nose = _median(offs)

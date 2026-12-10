@@ -6,7 +6,7 @@
 import { exportFrames as studioExport } from '../anatomy-studio/core/export.js';
 import { poseAt } from './pose.js';
 import { phaseAt } from './phase.js';
-import { similarity, applyTo, smoothT } from './align.js';
+import { applyTo, smoothT } from './align.js';
 import { zipStore } from './zip.js';
 
 const $ = (id) => document.getElementById(id);
@@ -91,7 +91,7 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
       else {
         const lm = poseAt(S.pose, t), pelvis = middle(lm, 'lHip', 'rHip', VW, VH), shoulder = middle(lm, 'lShoulder', 'rShoulder', VW, VH);
         if (pelvis && shoulder) {               // the page's own transform, smoothed over the frames as in playback
-          tf = smoothT(tf, similarity(ideal.pelvisPx(), ideal.shoulderPx(), pelvis, shoulder), 0.4);
+          tf = smoothT(tf, ideal.overlayTransform(pelvis, shoulder, S.px), 0.4);
           const sz = ideal.size();
           ctx.save(); applyTo(ctx, tf); ctx.globalAlpha = 0.55; ctx.drawImage(ideal.canvas, 0, 0, sz.w, sz.h); ctx.restore();
         } else tf = null;

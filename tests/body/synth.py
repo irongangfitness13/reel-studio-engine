@@ -6,7 +6,7 @@ frame coordinates (x right, y DOWN, 0..1), visibility 1.0, no None frames.
 
 Body frame: x = the subject's left, y = up, z = the way the subject faces. Standard proportions in
 units of the height H: thigh 0.245, shank 0.246, ankle height 0.039, shoulder-to-hip 0.30,
-shoulder width 0.20 (at the joints, as the pose landmarks), hip width 0.17, upper arm 0.186, forearm 0.146.
+shoulder width 0.20 and hip-landmark width 0.115 (as the pose landmarks), feet under hip joints 0.17 apart, upper arm 0.186, forearm 0.146.
 
 View / yaw: the body is turned by phi = yaw_deg + (0 front, -90 side "left", +90 side "right")
 about the vertical axis; image x is the turned x. So the front view shows the subject's left on the
@@ -23,6 +23,7 @@ ANKLE_H = 0.039
 HEEL_BACK = 0.045             # heel behind the ankle, in H (foot index is FOOT_LEN - HEEL_BACK ahead)
 THIGH, SHANK, UPPER, FORE = 0.245, 0.246, 0.186, 0.146
 TORSO, SHOULDER_HALF, HIP_HALF = 0.30, 0.10, 0.085
+HIP_LM_HALF = 0.0575          # the hip landmarks sit well inside the hip joints the feet stand under
 EAR_HALF, EAR_ABOVE_SHOULDER, EAR_ABOVE_HEAD_TOP = 0.025, 0.09, 0.08   # head top = ear + 1.6 * ear-to-ear
 PITCH = math.radians(3)
 GROUND = 0.92                 # feet sit at this fraction of the frame height
@@ -67,7 +68,7 @@ def _body(H, phase, depth, knee_cm, trunk_deg, heel_cm):
     for s, c in ((1, "l"), (-1, "r")):
         x0 = s * HIP_HALF * H
         ankle = (x0, ankle_dy, toe_z + ankle_dz)
-        hip = (x0, hip_y, hip_z)
+        hip = (s * HIP_LM_HALF * H, hip_y, hip_z)
         knee = list(_ik2(hip, ankle, THIGH * H, SHANK * H, (0, 0, 1)))
         # Knee x: on the big-toe line at the bottom (foot index x, shifted TOE_LINE_SHIFT of the
         # foot length toward the midline), knee_cm further outside (+) / inside (-), scaled by phase.
