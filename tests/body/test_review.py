@@ -84,3 +84,25 @@ class ReviewTests(unittest.TestCase):
         rv = json.loads(out["reviews"][0].read_text())
         self.assertEqual(rv["reps"], []); self.assertIn("Fewer than 2 reps found", rv["warnings"])
         self.assertEqual(rv["schedule"]["mode"], "live"); self.assertIsNone(rv["schedule"]["skeleton_in"])
+
+
+class FixtureReviewTests(unittest.TestCase):
+    FIXTURES = Path(__file__).parent / "fixtures"
+    KEYS = ("schema", "video", "exercise", "view", "fps", "duration", "size", "camera", "load", "clean_reps",
+            "reps", "reads", "suggestion", "schedule", "thresholds", "warnings")
+
+    def test_fixture_reviews_still_validate(self):
+        from reel_engine.body.cards import goblet_squat
+        files = sorted(self.FIXTURES.glob("goblet-*.review.json"))
+        if not files:
+            self.skipTest("no goblet-*.review.json in tests/body/fixtures/ yet (needs real footage; see its README.md)")
+        for f in files:
+            with self.subTest(fixture=f.name):
+                rv = json.loads(f.read_text())
+                self.assertEqual(rv.get("schema"), 1)
+                for k in self.KEYS:
+                    self.assertIn(k, rv)
+                self.assertEqual(rv["exercise"], "goblet-squat")
+                self.assertIn(rv["view"], ("front", "side"))
+                self.assertIn(rv["suggestion"]["pattern"], goblet_squat.PATTERNS)
+                self.assertEqual(len(rv["reads"]["per_rep"]), len(rv["reps"]))
