@@ -360,7 +360,7 @@ def studio_settings(pattern, summary, fit, load_kg):
     weight = fit.get("weight_kg")
     out["uLoad"] = min(0.6, load_kg / weight) if load_kg and weight else 0
     trunk = _vals(summary, "trunk_angle", "mean")
-    out["lean"] = _clamp(trunk[0] - (8 + 38 * out["uDepthMax"]), -15, 25) if trunk else 0
+    out["lean"] = _clamp(trunk[0] - (8 + 38 * out["uDepthMax"]), -15, 25) if trunk else out["lean"]
     keys = ("uPosition", "preset", "stance", "toeOut", "pronation", "gluteMed", "knee", "heel", "big", "little",
             "lean", "hipShift", "hipDrop", "uDepthMax", "uLoad")
     return {k: (round(float(out[k]), 3) if k != "uPosition" and k != "preset" else out[k]) for k in keys}
