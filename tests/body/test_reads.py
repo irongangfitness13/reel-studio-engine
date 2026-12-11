@@ -25,8 +25,56 @@ class ReadTests(unittest.TestCase):
         k = per_rep[0]["knee_vs_toe_line"]
         self.assertAlmostEqual(k["left"]["value"], 0, delta=1.0); self.assertEqual(k["left"]["unit"], "cm")
         self.assertEqual(k["left"]["tag"], "measured")
-        self.assertAlmostEqual(per_rep[0]["pelvis_drop"]["value"], 0, delta=1.0)
+        self.assertAlmostEqual(per_rep[0]["pelvis_lateral_tilt"]["value"], 0, delta=1.0)
         self.assertAlmostEqual(per_rep[0]["lateral_shift"]["value"], 0, delta=1.0)
+
+    def test_front_driver_reads(self):
+        base, _ = front()
+        for rid in ("pelvis_lateral_tilt", "rib_lateral_tilt", "rib_twist", "hip_twist"):
+            self.assertAlmostEqual(base[1][rid]["value"], 0, delta=2, msg=rid)
+        self.assertNotIn("pelvis_drop", base[1])
+        t, _ = front(twist_deg=20)
+        self.assertAlmostEqual(t[1]["rib_twist"]["value"], 20, delta=3); self.assertAlmostEqual(t[1]["hip_twist"]["value"], 0, delta=3)
+        h, _ = front(hip_twist_deg=20)
+        self.assertAlmostEqual(h[1]["hip_twist"]["value"], 20, delta=3); self.assertAlmostEqual(h[1]["rib_twist"]["value"], -20, delta=3)
+        y, _ = front(yaw_deg=18, hip_twist_deg=0)
+        self.assertAlmostEqual(y[1]["hip_twist"]["value"], 0, delta=3)        # the camera's yaw cancels against standing
+        self.assertEqual(t[1]["rib_twist"]["tag"], "inferred")
+        self.assertEqual(t[1]["rib_lateral_tilt"]["tag"], "measured")
+
+    def test_rib_lateral_tilt_sign_and_size(self):
+        from reel_engine.body.cards import goblet_squat as gs
+        c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
+        c.xy = lambda lm, n: gs.Ctx.xy(c, lm, n)
+        flat = {"lShoulder": (0.6, 0.30, 1.0, 0.0), "rShoulder": (0.4, 0.30, 1.0, 0.0)}
+        tilt = {"lShoulder": (0.6, 0.33, 1.0, 0.0), "rShoulder": (0.4, 0.30, 1.0, 0.0)}   # left shoulder lower
+        c.s = flat
+        self.assertAlmostEqual(gs._rib_lateral_tilt(c, tilt), math.degrees(math.atan2(30, 200)), delta=0.01)
+        self.assertAlmostEqual(gs._rib_lateral_tilt(c, flat), 0, delta=1e-9)
+
+    def test_twist_reads_need_depth(self):
+        from reel_engine.body.cards import goblet_squat as gs
+        from reel_engine.body import reads as R
+        c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
+        c.xy = lambda lm, n: gs.Ctx.xy(c, lm, n)
+        lm3 = {k: (x, 0.5, 1.0) for k, x in (("lShoulder", .6), ("rShoulder", .4), ("lHip", .58), ("rHip", .42),
+                                             ("lKnee", .58), ("rKnee", .42), ("lAnkle", .58), ("rAnkle", .42))}
+        c.s = lm3
+        for fn in (gs._rib_twist, gs._hip_twist):
+            with self.assertRaises(R.Missing):
+                fn(c, lm3)
+        for fn in (gs.FRONT_READS["rib_twist"], gs.FRONT_READS["hip_twist"]):
+            self.assertIsNone(gs._number(fn, c, lm3))
+
+    def test_hold_mean_carries_depth_only_when_every_sample_has_it(self):
+        from reel_engine.body import reads as R
+        rep = {"hold": (0.0, 1.0 / 15)}
+        mk = lambda q: {"fps": 15, "start": 0.0, "frames": [{k: q for k in R.pose.KEEP}] * 4}
+        self.assertEqual(len(R.hold_mean(mk((0.5, 0.5, 1.0, -0.2)), rep)["lHip"]), 4)
+        self.assertAlmostEqual(R.hold_mean(mk((0.5, 0.5, 1.0, -0.2)), rep)["lHip"][3], -0.2)
+        self.assertEqual(len(R.hold_mean(mk((0.5, 0.5, 1.0)), rep)["lHip"]), 3)
+        mixed = mk((0.5, 0.5, 1.0, -0.2)); mixed["frames"][1] = {k: (0.5, 0.5, 1.0) for k in R.pose.KEEP}
+        self.assertEqual(len(R.hold_mean(mixed, rep)["lHip"]), 3)
 
     def test_knee_cave_is_negative_and_sized(self):
         per_rep, _ = front(knee_cm=-3)
@@ -79,8 +127,8 @@ class ReadTests(unittest.TestCase):
         s = card.summarise(per_rep)
         self.assertAlmostEqual(s["knee_vs_toe_line"]["left"]["mean"], -3, delta=0.8)
         self.assertLessEqual(s["knee_vs_toe_line"]["left"]["worst"], s["knee_vs_toe_line"]["left"]["mean"] + 1e-9)
-        self.assertEqual(s["pelvis_drop"]["tag"], "measured")
-        self.assertIn("trend", s["pelvis_drop"])
+        self.assertEqual(s["pelvis_lateral_tilt"]["tag"], "measured")
+        self.assertIn("trend", s["pelvis_lateral_tilt"])
 
 
 def _mutated(view, change, **kw):
@@ -164,7 +212,7 @@ class SignTests(unittest.TestCase):
         b = _mutated("front", _shift(["lWrist", "rWrist"], dx=0.03))
         self.assertGreater(b["load_drift"]["value"], 3)
         b = _mutated("front", _shift(["lHip"], dy=0.02))
-        self.assertGreater(b["pelvis_drop"]["value"], 0)       # left hip lower
+        self.assertGreater(b["pelvis_lateral_tilt"]["value"], 0)       # left hip lower
 
     def test_only_missing_landmarks_become_none(self):
         spec = {"id": "x", "unit": "cm", "tag": "measured"}

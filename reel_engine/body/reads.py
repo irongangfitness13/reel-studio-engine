@@ -36,13 +36,18 @@ def hold_times(data, rep):
 
 
 def hold_mean(data, rep):
-    """Landmarks averaged over the bottom hold: {name: (x, y, v)} (names seen in any frame)."""
+    """Landmarks averaged over the bottom hold: {name: (x, y, v[, z])} (names seen in any frame).
+    z is carried only when every contributing sample has one (as pose.at does)."""
     acc = {}
     for t in hold_times(data, rep):
         for k, q in (pose.at(data, t) or {}).items():
-            a = acc.setdefault(k, [0.0, 0.0, 0.0, 0])
-            a[0] += q[0]; a[1] += q[1]; a[2] += q[2]; a[3] += 1
-    return {k: (a[0] / a[3], a[1] / a[3], a[2] / a[3]) for k, a in acc.items()}
+            a = acc.setdefault(k, [0.0, 0.0, 0.0, 0.0, 0, True])
+            a[0] += q[0]; a[1] += q[1]; a[2] += q[2]; a[4] += 1
+            if len(q) > 3:
+                a[3] += q[3]
+            else:
+                a[5] = False
+    return {k: (a[0] / a[4], a[1] / a[4], a[2] / a[4]) + ((a[3] / a[4],) if a[5] else ()) for k, a in acc.items()}
 
 
 def standing(data, found_reps):

@@ -22,13 +22,15 @@ class CardTests(unittest.TestCase):
         card = get_card("goblet-squat")
         front = {r["id"] for r in card.VIEWS["front"]["reads"]}
         side = {r["id"] for r in card.VIEWS["side"]["reads"]}
-        self.assertEqual(front, {"knee_vs_toe_line", "pelvis_drop", "lateral_shift", "stance_half", "toe_out",
+        self.assertEqual(front, {"knee_vs_toe_line", "pelvis_lateral_tilt", "rib_lateral_tilt", "rib_twist", "hip_twist", "lateral_shift", "stance_half", "toe_out",
                                  "pronation", "load_drift"})
         self.assertEqual(side, {"com_over_midfoot", "rib_tilt", "pelvis_tilt", "hip_drop", "hip_below_knee", "trunk_angle", "shin_angle", "trunk_minus_shin",
                                 "load_over_midfoot", "heel_lift", "knee_travel", "bottom_tuck"})
         tags = {r["id"]: r["tag"] for v in card.VIEWS.values() for r in v["reads"]}
         self.assertEqual(tags["pronation"], "inferred"); self.assertEqual(tags["knee_travel"], "inferred")
         self.assertEqual(tags["bottom_tuck"], "inferred");
+        self.assertEqual(tags["rib_twist"], "inferred"); self.assertEqual(tags["hip_twist"], "inferred")
+        self.assertEqual(tags["rib_lateral_tilt"], "measured"); self.assertEqual(tags["pelvis_lateral_tilt"], "measured")
         self.assertEqual(tags["pelvis_tilt"], "inferred"); self.assertEqual(tags["rib_tilt"], "measured")
         self.assertEqual(tags["com_over_midfoot"], "measured"); self.assertEqual(tags["knee_vs_toe_line"], "measured")
         per_side = {r["id"] for v in card.VIEWS.values() for r in v["reads"] if r["per_side"]}

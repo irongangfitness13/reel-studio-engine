@@ -32,8 +32,11 @@ VIEWS = {
     "front": {
         "film": _FRONT_FILM,
         "reads": [
+            _read("pelvis_lateral_tilt", "Pelvis lateral tilt", "deg", "measured"),
+            _read("rib_lateral_tilt", "Rib lateral tilt", "deg", "measured"),
+            _read("rib_twist", "Rib twist", "deg", "inferred"),
+            _read("hip_twist", "Hip twist", "deg", "inferred"),
             _read("knee_vs_toe_line", "Knee vs toe line", "cm", "measured", per_side=True),
-            _read("pelvis_drop", "Pelvis drop", "deg", "measured"),
             _read("lateral_shift", "Lateral shift", "cm", "measured"),
             _read("stance_half", "Stance half-width", "m", "measured"),
             _read("toe_out", "Toe out", "deg", "measured"),
@@ -153,9 +156,49 @@ def _knee_vs_toe_line(c, lm, s):
     return R.cm((c.xy(lm, s + "Knee")[0] - _toe_line_x(c, lm, s)) * c.out(lm, s), c.ppm)
 
 
-def _pelvis_drop(c, lm):
-    (lx, ly), (rx, ry) = c.xy(lm, "lHip"), c.xy(lm, "rHip")
-    return math.degrees(math.atan2(ly - ry, abs(lx - rx)))     # left lower (larger y) = positive
+def _line_tilt(c, lm, a, b):
+    """Angle of the a -> b line off level, degrees; left lower (larger y) = positive."""
+    (lx, ly), (rx, ry) = c.xy(lm, a), c.xy(lm, b)
+    return math.degrees(math.atan2(ly - ry, abs(lx - rx)))
+
+
+def _pelvis_lateral_tilt(c, lm):
+    """Hip line off level, relative to standing."""
+    return _line_tilt(c, lm, "lHip", "rHip") - _line_tilt(c, c.s, "lHip", "rHip")
+
+
+def _rib_lateral_tilt(c, lm):
+    """Shoulder line off level, relative to standing."""
+    return _line_tilt(c, lm, "lShoulder", "rShoulder") - _line_tilt(c, c.s, "lShoulder", "rShoulder")
+
+
+def _yaw(lm, a, b):
+    """Turn of the a (left) -> b (right) line about the vertical, degrees, from image x and landmark depth z
+    (+ = the subject's left point nearer the camera). Missing when either landmark has no z."""
+    (xl, _, _, *zl), (xr, _, _, *zr) = R.pt(lm, a), R.pt(lm, b)
+    if not zl or not zr:
+        raise R.Missing("z")
+    return math.degrees(math.atan2(-(zl[0] - zr[0]), xl - xr))
+
+
+def _rib_twist(c, lm):
+    """Inferred: shoulders' yaw minus hips' yaw, relative to standing (the camera's own yaw cancels)."""
+    rel = lambda m: _yaw(m, "lShoulder", "rShoulder") - _yaw(m, "lHip", "rHip")
+    return rel(lm) - rel(c.s)
+
+
+def _knee_yaw(lm):
+    try:
+        return _yaw(lm, "lKnee", "rKnee")
+    except R.Missing as e:
+        if str(e) == "z":
+            raise
+        return _yaw(lm, "lAnkle", "rAnkle")      # a knee unseen: the feet
+
+
+def _hip_twist(c, lm):
+    """Inferred: the knees' yaw (the feet's if a knee is unseen), relative to standing."""
+    return _knee_yaw(lm) - _knee_yaw(c.s)
 
 
 def _lateral_shift(c, lm):
@@ -279,7 +322,8 @@ def _bottom_tuck(c, lm):
     return max(0.0, min(1.0, (late - middle) / TUCK_FULL_DEG_S))
 
 
-FRONT_READS = {"knee_vs_toe_line": _knee_vs_toe_line, "pelvis_drop": _pelvis_drop, "lateral_shift": _lateral_shift,
+FRONT_READS = {"pelvis_lateral_tilt": _pelvis_lateral_tilt, "rib_lateral_tilt": _rib_lateral_tilt, "rib_twist": _rib_twist,
+               "hip_twist": _hip_twist, "knee_vs_toe_line": _knee_vs_toe_line, "lateral_shift": _lateral_shift,
                "stance_half": _stance_half, "toe_out": _toe_out, "pronation": _pronation, "load_drift": _load_drift}
 SIDE_READS = {"com_over_midfoot": _com_over_midfoot, "rib_tilt": _rib_tilt, "pelvis_tilt": _pelvis_tilt,
               "hip_drop": _hip_drop, "hip_below_knee": _hip_below_knee, "trunk_angle": _trunk_angle,
@@ -385,7 +429,8 @@ def summarise(per_rep):
 
 # The difference bands, same units as the reads: a change smaller than this is not a real change.
 THRESHOLDS = {"knee_vs_toe_line": 1.5, "trunk_angle": 5.0, "load_over_midfoot": 4.0, "heel_lift": 1.0,
-              "pelvis_drop": 4.0, "lateral_shift": 4.0, "com_over_midfoot": 5.08, "rib_tilt": 8.0, "pelvis_tilt": 10.0}
+              "pelvis_lateral_tilt": 4.0, "rib_lateral_tilt": 4.0, "rib_twist": 15.0, "hip_twist": 15.0,
+              "lateral_shift": 4.0, "com_over_midfoot": 5.08, "rib_tilt": 8.0, "pelvis_tilt": 10.0}
 
 # Copied from tools/anatomy-studio/lower/model.js PRESETS (Python does not read JS); keep in step.
 STUDIO_PRESETS = {
@@ -427,7 +472,7 @@ def _on_toes(s):
 
 
 def _glute(s):
-    drop, shift = _vals(s, "pelvis_drop", "worst"), _vals(s, "lateral_shift", "worst")
+    drop, shift = _vals(s, "pelvis_lateral_tilt", "worst"), _vals(s, "lateral_shift", "worst")
     return max(_scaled(max(map(abs, drop)), 4.0, 10.0) if drop else 0.0,
                _scaled(max(map(abs, shift)), 4.0, 10.0) if shift else 0.0)
 
