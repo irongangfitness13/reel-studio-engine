@@ -26,10 +26,10 @@ export function smoothT(prev, next, factor = 0.4) {
 }
 
 // Hold the last transform through a short landmark dropout: `state` is { tf, t } or null; a fresh `tf` replaces it,
-// a missing one keeps `state` while the gap is within maxGap seconds, then lets go (null).
+// a missing one keeps `state` while the gap is under maxGap seconds, then lets go (null).
 export function holdTransform(state, tf, t, maxGap = 0.5) {
   if (tf) return { tf, t };
-  return state && t - state.t <= maxGap ? state : null;
+  return state && t - state.t < maxGap ? state : null;
 }
 
 // The point on the Ideal that answers the pose's shoulder midpoint: the pose puts its shoulder landmarks higher than

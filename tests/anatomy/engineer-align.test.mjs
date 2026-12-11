@@ -31,6 +31,7 @@ test('holdTransform holds the last transform through a gap under 0.5 s', () => {
   let st = holdTransform(null, T, 10.0);
   assert.deepEqual(st, { tf: T, t: 10.0 });
   assert.deepEqual(holdTransform(st, null, 10.4), st);           // dropout, held
+  assert.equal(holdTransform(st, null, 10.5), null);              // exactly 0.5 s: under, not up to
   assert.equal(holdTransform(st, null, 10.6), null);              // gone too long
   assert.equal(holdTransform(null, null, 1), null);
 });
