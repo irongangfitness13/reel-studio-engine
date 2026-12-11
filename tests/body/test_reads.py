@@ -342,6 +342,51 @@ class ForwardWorstTests(unittest.TestCase):
             self.assertTrue(card.SMOOTH_S / 2 - 1e-6 <= out["worst_t"] <= 1.5 - card.SMOOTH_S / 2 + 1e-6, rid)
             self.assertLess(out["worst"], 12.5, rid)
 
+    def test_forward_worst_reads_keep_the_backward_extreme_too(self):
+        # 30 fps over a 1.5 s rep: the ribs tip 10 deg forward around 0.4 s and flare 14 deg back at the bottom
+        ts = [round(k / 30, 6) for k in range(46)]
+        rep_start, rep_end = 0.0, 1.5
+        c = types.SimpleNamespace(b="hold", rep={"start": rep_start, "end": rep_end, "hold": (0.7, 1.0)},
+                                  samples=lambda: [(t, t) for t in ts])
+        rib = lambda c, lm: -14.0 if lm == "hold" else (10.0 if 0.25 <= lm <= 0.55 else (-14.0 if 0.65 <= lm <= 1.05 else 0.0))
+        row = card._one({"id": "rib_tilt", "unit": "deg", "tag": "measured"}, rib, c)
+        self.assertAlmostEqual(row["worst"], 10.0, delta=1.5)
+        self.assertAlmostEqual(row["worst_back"], -14.0, delta=1.5)
+        for key in ("worst_t", "worst_back_t"):
+            self.assertTrue(rep_start < row[key] < rep_end, key)
+        self.assertTrue(0.25 <= row["worst_t"] <= 0.55); self.assertTrue(0.65 <= row["worst_back_t"] <= 1.05)
+        knee = card._one({"id": "knee_vs_toe_line", "unit": "cm", "tag": "measured"}, lambda c, lm, s: 1.0, c, "left")
+        self.assertNotIn("worst_back", knee); self.assertNotIn("worst_back_t", knee)
+        # the hold mean wins when it is lower than every smoothed sample
+        low = card._one({"id": "rib_tilt", "unit": "deg", "tag": "measured"},
+                        lambda c, lm: -20.0 if lm == "hold" else rib(c, lm), c)
+        self.assertEqual((low["worst_back"], low["worst_back_t"]), (-20.0, 0.7))
+        # a read that is never seen has no backward extreme either
+        none = card._one({"id": "rib_tilt", "unit": "deg", "tag": "measured"}, lambda c, lm: None, c)
+        self.assertEqual((none["worst_back"], none["worst_back_t"]), (None, None))
+
+    def test_backward_extreme_on_a_synth_set(self):
+        flared, r = side(rib_deg=-14)
+        for i, row in enumerate(flared[1:], 1):
+            self.assertAlmostEqual(row["rib_tilt"]["worst_back"], -14.0, delta=3)
+            self.assertTrue(r[i]["start"] < row["rib_tilt"]["worst_back_t"] < r[i]["end"])
+            self.assertIn("worst_back", row["com_over_midfoot"])
+            self.assertNotIn("worst_back", row["pelvis_tilt"])
+        knees, _ = front(knee_cm=-4)
+        self.assertNotIn("worst_back", knees[0]["knee_vs_toe_line"]["left"])
+
+    def test_summary_carries_the_lowest_backward_extreme(self):
+        row = lambda w, b: {"rib_tilt": {"value": w, "worst": w, "worst_t": 1.0, "worst_back": b, "worst_back_t": 2.0,
+                                         "unit": "deg", "tag": "measured"},
+                            "pelvis_tilt": {"value": 1.0, "worst": 1.0, "worst_t": 1.0, "unit": "deg", "tag": "inferred"}}
+        s = card.summarise([row(5.0, -3.0), row(8.0, -12.0), row(2.0, None)])
+        self.assertEqual((s["rib_tilt"]["worst_back"], s["rib_tilt"]["worst_back_t"], s["rib_tilt"]["worst_back_rep"]),
+                         (-12.0, 2.0, 2))
+        self.assertEqual(s["rib_tilt"]["worst"], 8.0)
+        self.assertNotIn("worst_back", s["pelvis_tilt"])
+        empty = card.summarise([row(5.0, None)])["rib_tilt"]
+        self.assertEqual((empty["worst_back"], empty["worst_back_t"], empty["worst_back_rep"]), (None, None, None))
+
     def test_summary_worst_rep_is_the_most_forward(self):
         row = lambda w: {"com_over_midfoot": {"value": w, "worst": w, "worst_t": 1.0, "unit": "cm", "tag": "inferred"}}
         s = card.summarise([row(-6.0), row(3.0)])["com_over_midfoot"]

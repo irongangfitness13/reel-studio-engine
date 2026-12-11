@@ -68,10 +68,12 @@ VIEWS = {
 
 # The patterns, in order. Each fault pattern but the two knee ones names a driver (the centre of mass, the rib
 # cage or the pelvis); the distal reads are its evidence.
-PATTERNS = ["Ideal", "Centre of mass drifts forward", "Rib cage tips forward", "Pelvis tucks at the bottom",
+PATTERNS = ["Ideal", "Centre of mass drifts forward", "Rib cage tips forward", "Rib cage flares back",
+            "Pelvis tucks at the bottom",
             "Pelvis drops to one side", "Rib cage leans or turns", "Knees caving", "Knees shoved out"]
 
 DRIVER = {"Ideal": None, "Centre of mass drifts forward": "com", "Rib cage tips forward": "ribs",
+          "Rib cage flares back": "ribs",
           "Pelvis tucks at the bottom": "pelvis", "Pelvis drops to one side": "pelvis",
           "Rib cage leans or turns": "ribs", "Knees caving": None, "Knees shoved out": None}
 
@@ -80,6 +82,7 @@ EVIDENCE = {
     "Ideal": [],
     "Centre of mass drifts forward": ["com_over_midfoot", "heel_lift", "shin_angle"],
     "Rib cage tips forward": ["rib_tilt", "trunk_minus_shin"],
+    "Rib cage flares back": ["rib_tilt"],
     "Pelvis tucks at the bottom": ["bottom_tuck"],
     "Pelvis drops to one side": ["pelvis_lateral_tilt", "lateral_shift", "knee_vs_toe_line", "hip_twist"],
     "Rib cage leans or turns": ["rib_lateral_tilt", "rib_twist", "load_drift"],
@@ -89,7 +92,8 @@ EVIDENCE = {
 
 # The Studio Lower preset that draws each pattern (the Studio has no rib or pelvis tilt presets: those draw Ideal).
 STUDIO_PRESET_OF = {"Ideal": "Ideal", "Centre of mass drifts forward": "Weight on the toes",
-                    "Rib cage tips forward": "Ideal", "Pelvis tucks at the bottom": "Ideal",
+                    "Rib cage tips forward": "Ideal", "Rib cage flares back": "Ideal",
+                    "Pelvis tucks at the bottom": "Ideal",
                     "Pelvis drops to one side": "Weak glute medius", "Rib cage leans or turns": "Ideal",
                     "Knees caving": "Knees caving", "Knees shoved out": "Knees shoved out"}
 
@@ -102,8 +106,16 @@ SEGMENT_OF = {**{r: "trunk" for r in DRIVER_READS}, "knee_vs_toe_line": "shin-{s
 
 # One-way reads: only a worst of this sign is a fault (a heel lower than standing is noise, not a lift).
 FAULT_SIGN = {"heel_lift": +1, "com_over_midfoot": +1, "rib_tilt": +1}
-# The knee line's fault direction under each knee headline (as _caving and _shoved read it).
-KNEE_SIGN = {"Knees caving": -1, "Knees shoved out": +1}
+# A read's fault direction under a pattern, where the pattern reads it one way only (as its rule does): the knee
+# line under each knee headline (_caving, _shoved), and rib_tilt backward under "Rib cage flares back".
+PATTERN_SIGN = {("Rib cage flares back", "rib_tilt"): -1,
+                ("Knees caving", "knee_vs_toe_line"): -1, ("Knees shoved out", "knee_vs_toe_line"): +1}
+# The knee line's sign under each knee headline (derived from PATTERN_SIGN; read by lesson._fault_way).
+KNEE_SIGN = {p: sign for (p, rid), sign in PATTERN_SIGN.items() if rid == "knee_vs_toe_line"}
+# A pattern's own difference band for a read, where it is not THRESHOLDS[read].
+PATTERN_THRESHOLDS = {("Rib cage flares back", "rib_tilt"): 6.0}
+# The per-rep (and summary) key a pattern reads for a read; "worst" when not listed.
+WORST_KEY_OF = {("Rib cage flares back", "rib_tilt"): "worst_back"}
 
 LOAD = {"kind": "goblet", "entry": "kg"}
 
@@ -119,6 +131,7 @@ TUCK_FULL_DEG_S = 20.0     # 20 deg/s extra hip-angle speed at the bottom reads 
 SMOOTH_S = 0.2             # a rep's worst is the extreme of the read's centred running mean over this many seconds
 UNSIGNED = {"pronation", "bottom_tuck"}   # 0..1 reads: worst = max
 FORWARD_WORST = {"com_over_midfoot", "rib_tilt"}   # directional: worst = the most forward (signed max), not the furthest from 0
+                                                    # (they also keep worst_back: the most backward, signed min)
 REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or set): they ignore `lm`
 YAW_COS_MIN = 0.2          # pelvis_tilt's yaw correction stops at a 78 deg turn (a front view is not a side view)
 # Judged in the hold only: the depth reads (standing is always their "worst") and heel_lift (the heel landmark
@@ -496,10 +509,12 @@ def _smoothed(series):
 def _one(spec, fn, c, *args):
     """{"value" (on the hold mean), "worst" and "worst_t" (over the whole rep, from the 0.2 s running mean; worst_t
     is the centre of the winning window), "unit", "tag", "at"}. The first and last SMOOTH_S / 2 of the rep are not
-    searched for the worst (their window would be one-sided, and the client stands there), unless nothing else is."""
+    searched for the worst (their window would be one-sided, and the client stands there), unless nothing else is.
+    A FORWARD_WORST read also gets "worst_back" and "worst_back_t": the signed minimum, found the same way."""
     rid = spec["id"]
     value = _number(fn, c, c.b, *args)
     worst, worst_t = value, None
+    back, back_t = None, None
     if rid == "bottom_tuck" and value is not None:
         worst_t = c.rep["hold"][0]
     elif rid not in REP_LEVEL:
@@ -521,8 +536,17 @@ def _one(spec, fn, c, *args):
                 worst, worst_t = v, t
         if value is not None and (worst is None or further(value, worst)):
             worst, worst_t = value, c.rep["hold"][0]     # the hold mean itself is the furthest
-    return {"value": value, "worst": worst, "worst_t": worst_t, "unit": spec["unit"], "tag": spec["tag"],
-            "at": "set" if rid in SET_READS else "bottom"}
+        if rid in FORWARD_WORST:
+            for t, v in smooth:
+                if back is None or v < back:
+                    back, back_t = v, t
+            if value is not None and (back is None or value < back):
+                back, back_t = value, c.rep["hold"][0]
+    out = {"value": value, "worst": worst, "worst_t": worst_t, "unit": spec["unit"], "tag": spec["tag"],
+           "at": "set" if rid in SET_READS else "bottom"}
+    if rid in FORWARD_WORST:
+        out["worst_back"], out["worst_back_t"] = back, back_t
+    return out
 
 
 def _reads(view, fns, data, fit, found_reps, size):
@@ -561,6 +585,12 @@ def _stats(read_id, reads):
         key = (lambda ir: ir[1]["worst"]) if read_id in UNSIGNED | FORWARD_WORST else (lambda ir: abs(ir[1]["worst"]))
         i, r = max(seen, key=key)
         out["worst"], out["worst_t"], out["worst_rep"] = r["worst"], r.get("worst_t"), i
+    if read_id in FORWARD_WORST:
+        out["worst_back"] = out["worst_back_t"] = out["worst_back_rep"] = None
+        back = [(i, r) for i, r in enumerate(reads, 1) if r.get("worst_back") is not None]
+        if back:
+            i, r = min(back, key=lambda ir: ir[1]["worst_back"])
+            out["worst_back"], out["worst_back_t"], out["worst_back_rep"] = r["worst_back"], r.get("worst_back_t"), i
     return out
 
 
@@ -568,7 +598,8 @@ def summarise(per_rep):
     """{read_id: {mean, worst, worst_t, worst_rep, trend, unit, tag}} (per side for per-side reads) over
     the reps' reads that are not None. mean and trend use the hold values (trend = last rep's minus the
     first's); worst = the rep's worst sample furthest from 0 (max for the unsigned 0..1 reads) over all
-    reps, worst_t its time and worst_rep that rep's 1-based index."""
+    reps, worst_t its time and worst_rep that rep's 1-based index. FORWARD_WORST reads also carry worst_back,
+    worst_back_t and worst_back_rep: the lowest per-rep worst_back (the most backward)."""
     specs = {r["id"]: r for v in VIEWS.values() for r in v["reads"]}
     out = {}
     for rid, spec in specs.items():
@@ -633,6 +664,13 @@ def _rib_tips(s):
     return _sc(max(v) if v else None, 8.0, 20.0)
 
 
+def _rib_flares(s):
+    """Backward only (PATTERN_SIGN): rib_tilt's most backward extreme per rep, so a rep that tips forward and
+    flares back at the bottom scores both patterns."""
+    v = _vals(s, "rib_tilt", "worst_back")
+    return _sc(-min(v) if v else None, 6.0, 15.0)
+
+
 def _pelvis_tucks(s):
     """bottom_tuck's worst only: pelvis_tilt is too sensitive to score on (see _pelvis_tilt); it stays a coach hint."""
     tuck = _vals(s, "bottom_tuck", "worst")
@@ -666,6 +704,7 @@ def _on_toes(s):
 # (pattern, fn(summary) -> 0..1); a rule whose reads are absent (the other view) or None scores 0. "Ideal" is
 # not here: suggest.rank scores it 1 - the best of these, and caps the knee patterns under a flagged driver.
 RULES = [("Centre of mass drifts forward", _com_forward), ("Rib cage tips forward", _rib_tips),
+         ("Rib cage flares back", _rib_flares),
          ("Pelvis tucks at the bottom", _pelvis_tucks), ("Pelvis drops to one side", _pelvis_drops),
          ("Rib cage leans or turns", _rib_leans), ("Knees caving", _caving), ("Knees shoved out", _shoved)]
 

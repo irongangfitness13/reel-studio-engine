@@ -30,6 +30,31 @@ class SuggestTests(unittest.TestCase):
         self.assertEqual(rule({"rib_tilt": {"mean": -15.0, "worst": -15.0}}), 0.0)
         self.assertGreater(rule({"rib_tilt": {"mean": 15.0, "worst": 15.0}}), 0.5)
 
+    def test_rib_flares_scores_the_backward_extreme_only(self):
+        rule = dict(card.RULES)["Rib cage flares back"]
+        self.assertEqual(card.PATTERN_SIGN[("Rib cage flares back", "rib_tilt")], -1)
+        self.assertEqual(rule({"rib_tilt": {"mean": 10.0, "worst": 10.0, "worst_back": 2.0}}), 0.0)   # forward only
+        self.assertEqual(rule({"rib_tilt": {"mean": -12.0, "worst": -5.0, "worst_back": -12.0}}), 0.8)   # 12/15
+        self.assertEqual(rule({"rib_tilt": {"mean": -5.0, "worst": -5.0, "worst_back": -5.0}}), 0.0)   # under 6 deg
+        self.assertEqual(rule({"rib_tilt": {"mean": None, "worst": None, "worst_back": None}}), 0.0)
+        self.assertEqual(rule({}), 0.0)
+
+    def test_flare_back_is_a_driver_pattern_with_a_cue(self):
+        self.assertEqual(card.DRIVER["Rib cage flares back"], "ribs")
+        self.assertEqual(card.EVIDENCE["Rib cage flares back"], ["rib_tilt"])
+        self.assertEqual(card.STUDIO_PRESET_OF["Rib cage flares back"], "Ideal")
+        self.assertEqual(card.PATTERNS.index("Rib cage flares back"), card.PATTERNS.index("Rib cage tips forward") + 1)
+        self.assertEqual([p for p, _ in card.RULES].index("Rib cage flares back"),
+                         [p for p, _ in card.RULES].index("Rib cage tips forward") + 1)
+        self.assertIn("{value}", card.CUES["Rib cage flares back"]["freeze"]["rib_tilt"])
+        self.assertTrue(card.CUES["Rib cage flares back"]["draft"])
+        self.assertEqual(card.PATTERN_THRESHOLDS[("Rib cage flares back", "rib_tilt")], 6.0)
+        self.assertEqual(card.WORST_KEY_OF[("Rib cage flares back", "rib_tilt")], "worst_back")
+        # the knee signs fold into PATTERN_SIGN; KNEE_SIGN stays as an alias keyed by headline
+        self.assertEqual(card.PATTERN_SIGN[("Knees caving", "knee_vs_toe_line")], -1)
+        self.assertEqual(card.PATTERN_SIGN[("Knees shoved out", "knee_vs_toe_line")], +1)
+        self.assertEqual(card.KNEE_SIGN, {"Knees caving": -1, "Knees shoved out": +1})
+
     def test_pelvis_tilt_alone_does_not_score_the_tuck(self):
         # pelvis_tilt is a coach hint, not evidence: the pattern scores on bottom_tuck only
         rule = dict(card.RULES)["Pelvis tucks at the bottom"]

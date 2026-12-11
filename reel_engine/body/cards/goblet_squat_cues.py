@@ -36,6 +36,16 @@ CUES = {
         },
         "draft": True,
     },
+    "Rib cage flares back": {
+        "headline": "Your rib cage flares back.",
+        "cost": "Your low back arches to hold the bell and the front of your trunk lets go.",
+        "fix": ["Breathe out and let the ribs drop down over the pelvis.",
+                "Hold the bell close to your chest so it pulls you tall, not back."],
+        "freeze": {
+            "rib_tilt": "Rib cage flares {value} back. Your low back is arching to hold the bell.",
+        },
+        "draft": True,
+    },
     "Pelvis tucks at the bottom": {
         "headline": "Your pelvis tucks at the bottom.",
         "cost": "Your low back rounds under the load right where it should hold still.",

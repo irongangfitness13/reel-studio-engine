@@ -39,7 +39,7 @@ class CardTests(unittest.TestCase):
 
     def test_patterns_name_a_driver_and_carry_cues(self):
         c = get_card("goblet-squat")
-        self.assertEqual(c.PATTERNS[:2], ["Ideal", "Centre of mass drifts forward"]); self.assertEqual(len(c.PATTERNS), 8)
+        self.assertEqual(c.PATTERNS[:2], ["Ideal", "Centre of mass drifts forward"]); self.assertEqual(len(c.PATTERNS), 9)
         for p in c.PATTERNS:
             self.assertIn(p, c.CUES); self.assertEqual(len(c.CUES[p]["fix"]), 2); self.assertTrue(c.CUES[p]["draft"])
             self.assertIn(c.STUDIO_PRESET_OF[p], c.STUDIO_PRESETS)
