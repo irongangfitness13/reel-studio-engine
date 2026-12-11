@@ -28,13 +28,14 @@ Intent: the front set is a near-tie (pelvis 0.463 vs knees 0.462); Josh wants bo
 
 - `suggest.rank` already orders patterns. When the runner-up is not Ideal and scores within **0.05** of the winner,
   the plan's verdict gains `also`: the runner-up's pattern and a line of copy.
+- The review document carries the runner-up as `suggestion["also"]` (None when there is none), so the page and
+  the plan agree.
 - Copy: a new per-pattern cue `also` in CUES, one short sentence in the second person naming the fault (draft; the
   cue rewrite sets the wording). Example shape: "Your knees also push out past the toe line."
 - Card layout: the `also` line is an `explanation`-style overlay at y 0.80 (`max_h` 0.10), below the two fix
   lines; nothing else moves. VERDICT_S becomes 11 s when `also` is present, 8 s otherwise; `total()` and the 60 s
   warning follow. Freezes are unchanged (they come from the headline's evidence; the front already freezes the knee
   line as freeze 2).
-- The page's lesson panel shows the `also` line under the verdict.
 
 ## 3. Cue copy in Josh's voice
 
