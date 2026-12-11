@@ -106,7 +106,7 @@ class FixtureReviewTests(unittest.TestCase):
         for f in files:
             with self.subTest(fixture=f.name):
                 rv = json.loads(f.read_text())
-                self.assertEqual(rv.get("schema"), 1)
+                self.assertIn(rv.get("schema"), (1, 2))   # schema 1 until Task 11 regenerates them
                 for k in self.KEYS:
                     self.assertIn(k, rv)
                 self.assertEqual(rv["exercise"], "goblet-squat")

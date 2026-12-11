@@ -17,7 +17,7 @@ export async function loadReview(files) {
     throw new Error(`Several reviews (${reviews.map((f) => base(f.name)).join(', ')}): drop one video's session at a time.`);
   }
   const review = await read(reviews[0]);
-  if (!review || review.schema !== 1) throw new Error('review.json schema 1 expected');
+  if (!review || ![1, 2].includes(review.schema)) throw new Error('review.json schema 1 or 2 expected');
   const stem = stemOf(review.video || base(reviews[0].name).replace(/\.review\.json$/i, ''));
   const poseName = `${stem}.pose.json`;
   const poseFile = list.find((f) => base(f.name).toLowerCase() === poseName.toLowerCase());

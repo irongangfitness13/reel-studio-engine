@@ -4,7 +4,7 @@ from reel_engine.body.cards import CARDS, get_card
 
 class CardTests(unittest.TestCase):
     def test_schema_version(self):
-        self.assertEqual(SCHEMA_VERSION, 1)
+        self.assertEqual(SCHEMA_VERSION, 2)
 
     def test_goblet_card_views(self):
         card = get_card("goblet-squat")

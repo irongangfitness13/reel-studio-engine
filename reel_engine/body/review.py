@@ -116,7 +116,7 @@ def _review_one(video, data, size, card, exercise, view, fit_path, height, weigh
     summary = card.summarise(per_rep)
     suggestion = suggest.suggest(card, summary, merged, load_kg)
     duration = len(data["frames"]) / data["fps"]
-    doc = {"schema": 1, "video": video.name, "exercise": exercise, "view": resolved, "fps": data["fps"],
+    doc = {"schema": 2, "video": video.name, "exercise": exercise, "view": resolved, "fps": data["fps"],
            "duration": duration, "size": list(size),
            "camera": {"view": f["camera"]["view"], "yaw_deg": f["camera"]["yaw_deg"],
                       "warnings": list(f["camera"]["warnings"]) + extra},

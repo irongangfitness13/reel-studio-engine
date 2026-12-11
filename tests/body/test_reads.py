@@ -1,4 +1,5 @@
 # tests/body/test_reads.py
+import types
 import unittest
 from reel_engine import reps
 from reel_engine.body import fit
@@ -42,6 +43,26 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(b["hip_drop"]["unit"], "m")
         self.assertEqual(b["knee_travel"]["tag"], "inferred"); self.assertEqual(b["bottom_tuck"]["tag"], "inferred")
         self.assertIsNone(per_rep[0].get("knee_vs_toe_line"))
+
+    def test_reads_carry_the_worst_sample_and_its_time(self):
+        per_rep, r = front(knee_cm=-3)
+        k = per_rep[1]["knee_vs_toe_line"]["left"]
+        self.assertIn("worst_t", k); self.assertLessEqual(r[1]["start"], k["worst_t"]); self.assertLessEqual(k["worst_t"], r[1]["end"])
+        self.assertLessEqual(abs(k["value"]), abs(k["worst"]) + 1e-9)
+        self.assertIsNone(per_rep[1]["stance_half"]["worst_t"])
+        s = card.summarise(per_rep)
+        self.assertEqual(s["knee_vs_toe_line"]["left"]["worst_rep"], per_rep.index(max(per_rep, key=lambda row: abs(row["knee_vs_toe_line"]["left"]["worst"]))) + 1)
+        self.assertIsNotNone(s["knee_vs_toe_line"]["left"]["worst_t"])
+
+    def test_unsigned_and_rep_level_worst(self):
+        per_rep, r = side()
+        tuck = per_rep[0]["bottom_tuck"]
+        if tuck["value"] is not None:
+            self.assertEqual(tuck["worst"], tuck["value"]); self.assertEqual(tuck["worst_t"], r[0]["hold"][0])
+        per_rep, _ = front()
+        p = per_rep[0]["pronation"]["left"]
+        if p["value"] is not None:
+            self.assertGreaterEqual(p["worst"], p["value"] - 1e-9)
 
     def test_summary(self):
         per_rep, _ = front(knee_cm=-3)
@@ -121,12 +142,13 @@ class SignTests(unittest.TestCase):
 
     def test_only_missing_landmarks_become_none(self):
         spec = {"id": "x", "unit": "cm", "tag": "measured"}
-        def bad(c): raise KeyError("typo")
+        ctx = types.SimpleNamespace(b={}, rep={"hold": (1.0, 1.0)}, samples=lambda: [(0.5, {}), (1.0, {})])
+        def bad(c, lm): raise KeyError("typo")
         with self.assertRaises(KeyError):
-            card._one(spec, bad, None)
-        def missing(c): raise card.R.Missing("lWrist")
-        r = card._one(spec, missing, None)
-        self.assertEqual((r["value"], r["unit"], r["tag"]), (None, "cm", "measured"))
+            card._one(spec, bad, ctx)
+        def missing(c, lm): raise card.R.Missing("lWrist")
+        r = card._one(spec, missing, ctx)
+        self.assertEqual((r["value"], r["worst"], r["worst_t"], r["unit"], r["tag"]), (None, None, None, "cm", "measured"))
         b = _mutated("front", _shift(["lWrist"], vis=0.1))
         self.assertIsNone(b["load_drift"]["value"]); self.assertEqual(b["load_drift"]["unit"], "cm")
 

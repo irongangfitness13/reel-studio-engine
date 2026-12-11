@@ -2,8 +2,10 @@
 rules and the Studio settings.
 
 Each read is a small function in FRONT_READS / SIDE_READS keyed by
-the id of its ReadSpec in VIEWS (checked at import). A read function takes a Ctx (and "l" / "r" for
-per_side reads) and returns a number, raising reads.Missing when a landmark is not seen (value None).
+the id of its ReadSpec in VIEWS (checked at import). A read function takes a Ctx, the landmark sample it
+reads (`lm`, a pose.at dict) and, for per_side reads, "l" / "r"; it returns a number, raising reads.Missing
+when a landmark is not seen (value None). `value` is the read on the hold mean (Ctx.b); `worst` is the read
+over every sample of the whole rep (Ctx.samples()), with the time it happened (`worst_t`).
 Landmark x is image x; "left" is the subject's left (image-right in a front view).
 """
 import math
@@ -72,6 +74,7 @@ FOOT_LEN = 0.152           # foot length / height
 PRONATION_FULL_CM = 2.0    # 2 cm of ankle drift toward the midline reads as 1
 TUCK_FULL_DEG_S = 20.0     # 20 deg/s extra hip-angle speed at the bottom reads as 1
 UNSIGNED = {"pronation", "bottom_tuck"}   # 0..1 reads: worst = max
+REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or set): they ignore `lm`
 
 SIDES = (("left", "l"), ("right", "r"))
 
@@ -87,6 +90,15 @@ class Ctx:
         self.ppm = fit["px_per_m"]
         self.b = R.hold_mean(data, rep)
         self.s = R.standing(data, found_reps)
+
+    def samples(self):
+        """(t, landmarks) for every pose sample across the whole rep (start..end, at the frame rate, plus the
+        hold's own frames), so a read can be judged at its worst moment and not only at the bottom."""
+        fps = self.data["fps"]
+        t0, t1 = self.rep["start"], self.rep["end"]
+        times = {round(t0 + k / fps, 6) for k in range(int((t1 - t0) * fps + 1e-9) + 1)}
+        times |= {round(t, 6) for t in R.hold_times(self.data, self.rep) if t0 <= t <= t1}
+        return [(t, pose.at(self.data, t) or {}) for t in sorted(times)]
 
     def xy(self, lm, name):
         q = R.pt(lm, name)
@@ -129,17 +141,17 @@ def _toe_line_x(c, lm, s):
     return c.xy(lm, s + "Foot")[0] - c.out(lm, s) * shift
 
 
-def _knee_vs_toe_line(c, s):
-    return R.cm((c.xy(c.b, s + "Knee")[0] - _toe_line_x(c, c.b, s)) * c.out(c.b, s), c.ppm)
+def _knee_vs_toe_line(c, lm, s):
+    return R.cm((c.xy(lm, s + "Knee")[0] - _toe_line_x(c, lm, s)) * c.out(lm, s), c.ppm)
 
 
-def _pelvis_drop(c):
-    (lx, ly), (rx, ry) = c.xy(c.b, "lHip"), c.xy(c.b, "rHip")
+def _pelvis_drop(c, lm):
+    (lx, ly), (rx, ry) = c.xy(lm, "lHip"), c.xy(lm, "rHip")
     return math.degrees(math.atan2(ly - ry, abs(lx - rx)))     # left lower (larger y) = positive
 
 
-def _lateral_shift(c):
-    return R.cm(c.mid_xy(c.b, "lHip", "rHip")[0] - c.mid_xy(c.b, "lAnkle", "rAnkle")[0], c.ppm)
+def _lateral_shift(c, lm):
+    return R.cm(c.mid_xy(lm, "lHip", "rHip")[0] - c.mid_xy(lm, "lAnkle", "rAnkle")[0], c.ppm)
 
 
 def _fit_value(c, key):
@@ -149,11 +161,11 @@ def _fit_value(c, key):
     return v
 
 
-def _stance_half(c):
+def _stance_half(c, lm):
     return _fit_value(c, "stance_half_m")
 
 
-def _toe_out(c):
+def _toe_out(c, lm):
     return _fit_value(c, "toe_out_deg")
 
 
@@ -163,49 +175,49 @@ def _medial_ankle(c, lm, s):
     return R.cm((knee_foot - c.xy(lm, s + "Ankle")[0]) * c.out(lm, s), c.ppm)
 
 
-def _pronation(c, s):
-    drift = _medial_ankle(c, c.b, s) - _medial_ankle(c, c.s, s)
+def _pronation(c, lm, s):
+    drift = _medial_ankle(c, lm, s) - _medial_ankle(c, c.s, s)
     return max(0.0, min(1.0, drift / PRONATION_FULL_CM))
 
 
-def _load_drift(c):
-    return R.cm(c.mid_xy(c.b, "lWrist", "rWrist")[0] - c.mid_xy(c.b, "lHip", "rHip")[0], c.ppm)
+def _load_drift(c, lm):
+    return R.cm(c.mid_xy(lm, "lWrist", "rWrist")[0] - c.mid_xy(lm, "lHip", "rHip")[0], c.ppm)
 
 
 # side view (both sides averaged: they overlap in a side view)
-def _hip_drop(c):
-    return R.cm(c.mid_xy(c.b, "lHip", "rHip")[1] - c.mid_xy(c.s, "lHip", "rHip")[1], c.ppm) / 100.0
+def _hip_drop(c, lm):
+    return R.cm(c.mid_xy(lm, "lHip", "rHip")[1] - c.mid_xy(c.s, "lHip", "rHip")[1], c.ppm) / 100.0
 
 
-def _hip_below_knee(c):
-    return R.cm(c.mid_xy(c.b, "lHip", "rHip")[1] - c.mid_xy(c.b, "lKnee", "rKnee")[1], c.ppm)
+def _hip_below_knee(c, lm):
+    return R.cm(c.mid_xy(lm, "lHip", "rHip")[1] - c.mid_xy(lm, "lKnee", "rKnee")[1], c.ppm)
 
 
-def _trunk_angle(c):
-    (sx, sy), (hx, hy) = c.mid_xy(c.b, "lShoulder", "rShoulder"), c.mid_xy(c.b, "lHip", "rHip")
+def _trunk_angle(c, lm):
+    (sx, sy), (hx, hy) = c.mid_xy(lm, "lShoulder", "rShoulder"), c.mid_xy(lm, "lHip", "rHip")
     return math.degrees(math.atan2((sx - hx) * c.toward_toes(), hy - sy))
 
 
-def _shin_angle(c):
-    (kx, ky), (ax, ay) = c.mid_xy(c.b, "lKnee", "rKnee"), c.mid_xy(c.b, "lAnkle", "rAnkle")
+def _shin_angle(c, lm):
+    (kx, ky), (ax, ay) = c.mid_xy(lm, "lKnee", "rKnee"), c.mid_xy(lm, "lAnkle", "rAnkle")
     return math.degrees(math.atan2((kx - ax) * c.toward_toes(), ay - ky))
 
 
-def _trunk_minus_shin(c):
-    return _trunk_angle(c) - _shin_angle(c)
+def _trunk_minus_shin(c, lm):
+    return _trunk_angle(c, lm) - _shin_angle(c, lm)
 
 
-def _load_over_midfoot(c):
-    foot = (c.mid_xy(c.b, "lHeel", "rHeel")[0] + c.mid_xy(c.b, "lFoot", "rFoot")[0]) / 2
-    return R.cm((c.mid_xy(c.b, "lWrist", "rWrist")[0] - foot) * c.toward_toes(), c.ppm)
+def _load_over_midfoot(c, lm):
+    foot = (c.mid_xy(lm, "lHeel", "rHeel")[0] + c.mid_xy(lm, "lFoot", "rFoot")[0]) / 2
+    return R.cm((c.mid_xy(lm, "lWrist", "rWrist")[0] - foot) * c.toward_toes(), c.ppm)
 
 
-def _heel_lift(c, s):
-    return R.cm(c.xy(c.s, s + "Heel")[1] - c.xy(c.b, s + "Heel")[1], c.ppm)
+def _heel_lift(c, lm, s):
+    return R.cm(c.xy(c.s, s + "Heel")[1] - c.xy(lm, s + "Heel")[1], c.ppm)
 
 
-def _knee_travel(c):
-    return R.cm((c.mid_xy(c.b, "lKnee", "rKnee")[0] - c.mid_xy(c.b, "lAnkle", "rAnkle")[0]) * c.toward_toes(), c.ppm)
+def _knee_travel(c, lm):
+    return R.cm((c.mid_xy(lm, "lKnee", "rKnee")[0] - c.mid_xy(lm, "lAnkle", "rAnkle")[0]) * c.toward_toes(), c.ppm)
 
 
 def _hip_angle(c, t):
@@ -215,7 +227,7 @@ def _hip_angle(c, t):
     return g.angle_deg(xy("lShoulder", "rShoulder"), xy("lHip", "rHip"), xy("lKnee", "rKnee"))
 
 
-def _bottom_tuck(c):
+def _bottom_tuck(c, lm):
     """Hip angle's speed over the last 15 % of the descent minus its speed mid-descent, 20 deg/s = 1."""
     t0, t1 = c.rep["start"], c.rep["hold"][0]
     if t1 <= t0:
@@ -238,15 +250,35 @@ for _view, _fns in (("front", FRONT_READS), ("side", SIDE_READS)):
     assert set(_fns) == {r["id"] for r in VIEWS[_view]["reads"]}, f"{_view} reads and ReadSpecs differ"
 
 
-def _one(spec, fn, c, *args):
+def _number(fn, c, lm, *args):
+    """fn's value rounded to 3 places; None if a landmark is missing or the result is not finite."""
     try:
-        v = fn(c, *args)
+        v = fn(c, lm, *args)
     except R.Missing:
-        v = None
-    if v is not None and (math.isnan(v) or math.isinf(v)):
-        v = None
-    return {"value": None if v is None else round(float(v), 3), "unit": spec["unit"], "tag": spec["tag"],
-            "at": "set" if spec["id"] in SET_READS else "bottom"}
+        return None
+    if v is None or math.isnan(v) or math.isinf(v):
+        return None
+    return round(float(v), 3)
+
+
+def _one(spec, fn, c, *args):
+    """{"value" (on the hold mean), "worst" and "worst_t" (over the whole rep), "unit", "tag", "at"}."""
+    rid = spec["id"]
+    value = _number(fn, c, c.b, *args)
+    worst, worst_t = value, None
+    if rid == "bottom_tuck" and value is not None:
+        worst_t = c.rep["hold"][0]
+    elif rid not in REP_LEVEL:
+        further = (lambda a, b: a > b) if rid in UNSIGNED else (lambda a, b: abs(a) > abs(b))
+        worst = None
+        for t, lm in c.samples():
+            v = _number(fn, c, lm, *args)
+            if v is not None and (worst is None or further(v, worst)):
+                worst, worst_t = v, t
+        if value is not None and (worst is None or further(value, worst)):
+            worst, worst_t = value, c.rep["hold"][0]     # the hold mean itself is the furthest
+    return {"value": value, "worst": worst, "worst_t": worst_t, "unit": spec["unit"], "tag": spec["tag"],
+            "at": "set" if rid in SET_READS else "bottom"}
 
 
 def _reads(view, fns, data, fit, found_reps, size):
@@ -275,18 +307,24 @@ def reads_side(data, fit, found_reps, size):
 def _stats(read_id, reads):
     vals = [r["value"] for r in reads if r["value"] is not None]
     ref = reads[0] if reads else {"unit": "", "tag": "measured"}
-    out = {"mean": None, "worst": None, "trend": None, "unit": ref["unit"], "tag": ref["tag"]}
+    out = {"mean": None, "worst": None, "worst_t": None, "worst_rep": None, "trend": None,
+           "unit": ref["unit"], "tag": ref["tag"]}
     if vals:
         out["mean"] = round(statistics.fmean(vals), 3)
-        out["worst"] = max(vals) if read_id in UNSIGNED else max(vals, key=abs)
         out["trend"] = round(vals[-1] - vals[0], 3)
+    seen = [(i, r) for i, r in enumerate(reads, 1) if r.get("worst") is not None]
+    if seen:
+        key = (lambda ir: ir[1]["worst"]) if read_id in UNSIGNED else (lambda ir: abs(ir[1]["worst"]))
+        i, r = max(seen, key=key)
+        out["worst"], out["worst_t"], out["worst_rep"] = r["worst"], r.get("worst_t"), i
     return out
 
 
 def summarise(per_rep):
-    """{read_id: {mean, worst, trend, unit, tag}} (per side for per-side reads) over the reps' values
-    that are not None. worst = the value furthest from 0 (max for the unsigned 0..1 reads); trend =
-    last rep's value minus the first's."""
+    """{read_id: {mean, worst, worst_t, worst_rep, trend, unit, tag}} (per side for per-side reads) over
+    the reps' reads that are not None. mean and trend use the hold values (trend = last rep's minus the
+    first's); worst = the rep's worst sample furthest from 0 (max for the unsigned 0..1 reads) over all
+    reps, worst_t its time and worst_rep that rep's 1-based index."""
     specs = {r["id"]: r for v in VIEWS.values() for r in v["reads"]}
     out = {}
     for rid, spec in specs.items():
