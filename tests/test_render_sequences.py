@@ -1,0 +1,95 @@
+"""Image-sequence layers placed by source time, and the blurred letterbox ("fit": "blur").
+
+    python -m unittest tests.test_render_sequences
+"""
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from reel_engine import media
+from reel_engine.render import Job, read_sequence
+
+try:
+    from .test_parody_e2e import ASSETS
+except ImportError:          # run by `unittest discover tests`
+    from test_parody_e2e import ASSETS
+
+SQ = (440, 860, 200)         # x, y, size of the coloured square in the sequence PNGs
+
+
+def square_png(path, rgb):
+    im = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    x, y, s = SQ
+    im.paste(Image.new("RGBA", (s, s), rgb + (255,)), (x, y))
+    im.save(path)
+
+
+class SequenceLayerTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.clip, self.landscape = self.dir / "grey.mp4", self.dir / "wide.mp4"
+        for out, src in ((self.clip, "color=c=0x808080:s=1080x1920:d=1"),
+                         (self.landscape, "color=c=0xC04040:s=1920x1080:d=1")):
+            subprocess.run([media.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", src + ":r=30",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out)], check=True)
+        self.seq = self.dir / "seq"
+        self.seq.mkdir()
+        square_png(self.seq / "red.png", (255, 0, 0))
+        square_png(self.seq / "blue.png", (0, 0, 255))
+        (self.seq / "manifest.json").write_text(json.dumps(
+            {"kind": "skeleton", "stretches": [{"from": 0.0, "fps": 2, "frames": ["red.png", "blue.png"]}]}))
+
+    def render(self, spec):
+        out = self.dir / "out.mp4"
+        Job(spec, None, out, ASSETS, log=lambda *a: None).run()
+        return out
+
+    def frame(self, out, t):
+        raw = subprocess.run([media.ffmpeg(), "-v", "error", "-ss", f"{t:.3f}", "-i", str(out), "-frames:v", "1",
+                              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], check=True, capture_output=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(1920, 1080, 3)
+
+    def pixel(self, out, t, x, y):
+        return [int(v) for v in self.frame(out, t)[y, x]]
+
+    def dominant(self, out, t):
+        x, y, s = SQ
+        m = self.frame(out, t)[y + 20:y + s - 20, x + 20:x + s - 20].reshape(-1, 3).mean(axis=0)
+        return ("red", "green", "blue")[int(np.argmax(m))]
+
+    def test_sequence_rides_speed_and_freezes(self):
+        spec = {"size": "1080x1920", "captions": False, "endcard": False,
+                "clips": [{"source": str(self.clip), "in": 0, "out": 1, "speed": 0.5, "muted": True, "freeze": [{"at": 0.5, "duration": 1}]}],
+                "sequences": [{"frames": str(self.seq), "z": "under"}]}
+        out = self.render(spec)
+        self.assertAlmostEqual(media.probe(out)["duration"], 3.0, delta=0.1)
+        self.assertEqual(self.dominant(out, 0.25), "red")         # out 0.25 s -> src 0.125 -> frame at 0.0
+        self.assertEqual(self.dominant(out, 1.5), "blue")         # inside the freeze at src 0.5
+        self.assertEqual(self.dominant(out, 2.9), "blue")         # src 0.95 -> held frame 0.5
+
+    def test_blur_letterbox_centres_a_landscape_source(self):
+        spec = {"size": "1080x1920", "captions": False, "endcard": False, "clips": [{"source": str(self.landscape), "in": 0, "out": 1, "fit": "blur", "muted": True}]}
+        out = self.render(spec); px = self.pixel(out, 0.5, 540, 960); bar = self.pixel(out, 0.5, 540, 100)
+        self.assertGreater(px[0], 150); self.assertLess(bar[0], px[0] * 0.6)
+
+    def test_read_sequence_from_a_zip_holds_each_frame_one_step(self):
+        z = self.dir / "seq.zip"
+        with zipfile.ZipFile(z, "w") as f:
+            for name in ("manifest.json", "red.png", "blue.png"):
+                f.write(self.seq / name, name)
+        (self.dir / "work").mkdir()
+        frames = read_sequence(z, self.dir / "work")
+        self.assertEqual([(t, p.name, s) for t, p, s in frames], [(0.0, "red.png", 0.5), (0.5, "blue.png", 0.5)])
+        self.assertTrue(all(p.exists() for _, p, _ in frames))
+
+
+if __name__ == "__main__":
+    unittest.main()

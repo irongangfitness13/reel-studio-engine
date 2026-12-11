@@ -7,6 +7,7 @@ pose layer, text overlays (fade/slide), caption layer, watermark, end card, loud
 H.264/AAC.
 """
 import hashlib
+import bisect
 import json
 import re
 import math
@@ -16,6 +17,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import zipfile
 from functools import lru_cache
 from pathlib import Path
 
@@ -75,12 +77,19 @@ def parse_size(v):
     return w - w % 2, h - h % 2
 
 
-def frame_rect(clip, sw, sh, W, H):
-    """Where the source frame sits in the W x H output: (dx, dy, dw, dh) and the ffmpeg filter."""
-    if clip.get("fit") == "fit":
+def frame_rect(clip, sw, sh, W, H, tag="fb"):
+    """Where the source frame sits in the W x H output: (dx, dy, dw, dh) and the ffmpeg filter.
+    "fit": "blur" is "fit" over the source scaled to fill, blurred and darkened to 50 %: a labelled
+    sub-graph (statements joined by ";", labels from tag), so each use needs its own tag."""
+    if clip.get("fit") in ("fit", "blur"):
         s = min(W / sw, H / sh)
-        return ((W - sw * s) / 2, (H - sh * s) / 2, sw * s, sh * s), \
-            f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black"
+        rect = ((W - sw * s) / 2, (H - sh * s) / 2, sw * s, sh * s)
+        inside = f"scale={W}:{H}:force_original_aspect_ratio=decrease"
+        if clip["fit"] == "fit":
+            return rect, inside + f",pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black"
+        return rect, (f"split=2[{tag}a][{tag}b];[{tag}a]scale={W}:{H}:force_original_aspect_ratio=increase,"
+                      f"crop={W}:{H},gblur=sigma=40,colorchannelmixer=rr=0.5:gg=0.5:bb=0.5[{tag}c];"
+                      f"[{tag}b]{inside}[{tag}d];[{tag}c][{tag}d]overlay=(W-w)/2:(H-h)/2")
     zoom = max(1.0, float(clip.get("zoom", 1)))
     fx = min(1.0, max(0.0, float(clip.get("focus_x", 0.5))))
     fy = min(1.0, max(0.0, float(clip.get("focus_y", 0.5))))
@@ -90,6 +99,25 @@ def frame_rect(clip, sw, sh, W, H):
     w2, h2 = max(W, round(sw * s / 2) * 2), max(H, round(sh * s / 2) * 2)
     cx, cy = round((w2 - W) * fx), round((h2 - H) * fy)
     return (-cx, -cy, w2, h2), f"scale={w2}:{h2},crop={W}:{H}:{cx}:{cy}"
+
+
+def read_sequence(path, work):
+    """An exported image sequence (a folder or zip holding manifest.json) -> [(t, png, step)] sorted by t:
+    frame i of a stretch is at from + i / fps source seconds and step = 1 / fps. A zip is extracted into work."""
+    path = Path(path)
+    if path.is_file():
+        folder = Path(tempfile.mkdtemp(prefix="seq-", dir=work))
+        with zipfile.ZipFile(path) as z:
+            z.extractall(folder)
+    else:
+        folder = path
+    try:
+        m = json.loads((folder / "manifest.json").read_text())
+        out = [(float(st["from"]) + i / float(st["fps"]), folder / f, 1 / float(st["fps"]))
+               for st in m["stretches"] for i, f in enumerate(st["frames"])]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise SpecError(f"sequence {path}: needs manifest.json with stretches of from, fps, frames ({e})")
+    return sorted(out, key=lambda x: x[0])
 
 
 def _window(zoom, fx, fy, sw, sh, W, H):
@@ -316,7 +344,7 @@ class Job:
                 self.log(f"  {where}: levelled: the picture leaned {abs(m['tilt']):.1f} deg "
                          f"{'clockwise' if m['tilt'] > 0 else 'counter-clockwise'}")
         # 3. centre the person (only when the spec doesn't frame the clip itself)
-        if fix["center"] and not spec.get("auto_frame") and spec.get("fit") != "fit" \
+        if fix["center"] and not spec.get("auto_frame") and spec.get("fit") not in ("fit", "blur") \
                 and spec.get("focus_x") is None and spec.get("focus_y") is None:
             self.center(c)
 
@@ -1704,12 +1732,12 @@ class Job:
                          f"so the source isn't upscaled more than 1.5x")
             m = min(fx.max_zoom(base, steps, step), allowed)          # render the frame m x larger
             Wm, Hm = round(W * m / 2) * 2, round(H * m / 2) * 2
-            _, frame = frame_rect(view, info["width"], info["height"], Wm, Hm)
+            _, frame = frame_rect(view, info["width"], info["height"], Wm, Hm, f"bl{i}")
             shake_on = (shake or {}).get("on", "clip")
             zp = fx.zoompan(W, H, base, steps, step, shake,
                             None if shake_on == "clip" else self.seg_cues(sg, clip, "fx_words"), sp)
         else:
-            _, frame = frame_rect(view, info["width"], info["height"], W, H)
+            _, frame = frame_rect(view, info["width"], info["height"], W, H, f"bl{i}")
         fl = ""
         if flash:
             cues = self.seg_cues(sg, clip, flash.get("on", "clip"))
@@ -2033,6 +2061,8 @@ class Job:
                                  ("estimated (not generated yet)" if ln["estimated"] else "generated"),
                                  **({"held_clip_seconds": ln["hold"]} if ln.get("hold") else {})}
                                 for ln in self.vo_lines]
+        if getattr(self, "sequence_info", None):
+            out["sequences"] = self.sequence_info
         if getattr(self, "cutaway_list", None):
             out["cutaways"] = [{"at": round(cw["t0"], 3), "duration": round(cw["dur"], 3), "source": cw["src"].name,
                                 "in": cw["in"], "mode": cw["mode"], "box": cw["box"], "alpha": cw["alpha"],
@@ -2077,6 +2107,63 @@ class Job:
         listing = folder / "layer.ffconcat"
         listing.write_text("\n".join(lines) + "\n")
         return listing
+
+    def sequence_listing(self, work, k, seq):
+        """An image-sequence layer ("sequences" entry k) -> an ffconcat of one full-frame PNG per output frame
+        (1 / FPS each, repeats merged). Each output frame shows the sequence frame held at its source time
+        (the segment's a for a freeze, a + seg_src for play): frame i is a hold over [t_i, t_i + step), not a
+        nearest-frame pick; blank before a stretch's first frame, from its last frame + step on, and in split
+        segments. PNGs are in source pixels, scaled and offset to the segment's frame_rect."""
+        if not isinstance(seq, dict) or not seq.get("frames") or seq.get("z") not in ("under", "over"):
+            raise SpecError(f'sequence {k + 1}: {{"frames": "<zip or folder>", "z": "under" | "over"}}')
+        p = Path(seq["frames"])
+        frames = read_sequence(p if p.is_absolute() else self.spec_dir / p, work)
+        times = [t for t, _, _ in frames]
+        folder = work / f"seq{k:02d}"
+        folder.mkdir()
+        blank = folder / "blank.png"
+        Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0)).save(blank)
+        made, shown, entries = {}, 0, []                 # entries: [png, frame count]
+        for n in range(max(1, round(self.main_dur * FPS))):
+            t = n / FPS
+            sg = next((g for g in reversed(self.segs) if g["start"] <= t + 1e-9), self.segs[0])
+            png = blank
+            if sg["kind"] != "split":
+                src = sg["a"] + (self.seg_src(sg, t - sg["start"]) if sg["kind"] == "play" else 0) + 1e-6
+                j = bisect.bisect_right(times, src) - 1
+                if j >= 0 and src < frames[j][0] + frames[j][2]:
+                    clip = self.clips[sg["clip"]]
+                    rect, _ = frame_rect(self.seg_view(sg), clip["info"]["width"], clip["info"]["height"], self.W, self.H)
+                    key = (str(frames[j][1]), tuple(round(v) for v in rect))
+                    if key not in made:
+                        dx, dy, dw, dh = key[1]
+                        im = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0))
+                        with Image.open(frames[j][1]) as f:
+                            im.paste(f.convert("RGBA").resize((dw, dh)), (dx, dy))
+                        made[key] = folder / f"f{len(made):05d}.png"
+                        im.save(made[key], compress_level=1)
+                    png = made[key]
+                    shown += 1
+            if entries and entries[-1][0] == png:
+                entries[-1][1] += 1
+            else:
+                entries.append([png, 1])
+        lines = ["ffconcat version 1.0"]
+        for png, c in entries:
+            lines += [f"file '{png.resolve()}'", f"duration {c / FPS:.4f}"]
+        lines.append(f"file '{entries[-1][0].resolve()}'")
+        listing = folder / "layer.ffconcat"
+        listing.write_text("\n".join(lines) + "\n")
+        self.sequence_info.append({"frames": str(seq["frames"]), "z": seq["z"], "sequence_frames": len(frames),
+                                   "output_frames_shown": shown})
+        return listing
+
+    def audible(self, events):
+        """Whether anything in the mix makes a sound (loudnorm turns pure digital silence into NaN)."""
+        if events or getattr(self, "vo_lines", None) or any(cw["volume"] > 0 for cw in getattr(self, "cutaway_list", [])):
+            return True
+        return any(c["info"]["has_audio"] and not c["spec"].get("muted") and float(c["spec"].get("volume", 1)) > 0
+                   for clip in self.clips for c in (clip["panes"] if clip.get("type") == "split" else [clip]))
 
     def overlay_list(self):
         ovs = []
@@ -2215,11 +2302,12 @@ class Job:
                 cur = f"s{i}e{k}"
             for j, p in enumerate(clip["panes"]):
                 x0, y0, pw, ph = p["box"]
-                _, frame = frame_rect(p["view"], p["info"]["width"], p["info"]["height"], pw, ph)
-                frame = geometry.pre_filter(p.get("turn", 0), p["view"].get("tilt") or 0) + frame
+                pre = geometry.pre_filter(p.get("turn", 0), p["view"].get("tilt") or 0)
                 grade = color.ffmpeg_filter(p["color"])
                 labels, audio = [], []
                 for m, g in enumerate(p["pieces"]):
+                    frame = pre + frame_rect(p["view"], p["info"]["width"], p["info"]["height"], pw, ph,
+                                             f"bl{i}p{j}k{m}")[1]
                     vi = piece(p["src"], p["info"], g["kind"], g["a"], g["dur"], frame, grade, f"s{i}p{j}k{m}")
                     labels.append(f"[s{i}p{j}k{m}]")
                     if p is clip["audio_pane"]:
@@ -2249,7 +2337,7 @@ class Job:
                 split(i, sg, clip)
                 continue
             c, info = clip["spec"], clip["info"]
-            _, frame = frame_rect(self.seg_view(sg), info["width"], info["height"], W, H)
+            _, frame = frame_rect(self.seg_view(sg), info["width"], info["height"], W, H, f"bl{i}")
             frame = geometry.pre_filter(clip.get("turn", 0), clip["view"].get("tilt") or 0) + frame
             grade = color.ffmpeg_filter(clip["color"])
             hype = c.get("hype")
@@ -2349,6 +2437,7 @@ class Job:
             cur = "wm"
 
         total = self.main_dur
+        sound = still is not None or self.audible(events)
         if self.spec.get("endcard", True) and self.brand.get("endcard") and still is None:
             card = self.brand.asset("endcard")
             info = media.probe(card)
@@ -2362,6 +2451,7 @@ class Job:
                 silence(info["duration"], "aend")
             graph.append(f"[{cur}][{am}][vend][aend]concat=n=2:v=1:a=1[vout][araw]")
             total += info["duration"]
+            sound = sound or info["has_audio"]
         else:
             graph.append(f"[{cur}]null[vout]")
             graph.append(f"[{am}]anull[araw]")
@@ -2378,7 +2468,7 @@ class Job:
                          f"measured_TP={loud['input_tp']}:measured_LRA={loud['input_lra']}:"
                          f"measured_thresh={loud['input_thresh']}:offset={loud['target_offset']}:linear=true,"
                          f"aresample=48000[aout]")
-        elif self.spec.get("loudnorm", True):
+        elif self.spec.get("loudnorm", True) and sound:
             graph.append("[araw]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
         else:
             graph.append("[araw]anull[aout]")
@@ -2419,6 +2509,10 @@ class Job:
             if pf:
                 layers.append((self.write_layer(work, "pose", pf), "under"))
                 named["lines"] = layers[-1]
+            self.sequence_info = []
+            if not cover_only:
+                for k, seq in enumerate(self.spec.get("sequences") or []):
+                    layers.append((self.sequence_listing(work, k, seq), seq["z"]))
             ovs = []
             for k, ov in enumerate(self.overlay_list()):
                 if ov.get("_cover"):
@@ -2468,17 +2562,18 @@ class Job:
             self.out.parent.mkdir(parents=True, exist_ok=True)
             (work / "command.txt").write_text(" ".join([media.ffmpeg(), *args]))
             self.log(f"  rendering {total:.1f} s…")
-            proc = subprocess.Popen([media.ffmpeg(), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            last = -10
-            for line in proc.stdout:
-                if line.startswith("out_time_us="):
-                    try:
-                        pct = int(int(line.split("=")[1]) / 1e6 / total * 100)
-                    except ValueError:
-                        continue
-                    if pct >= last + 10:
-                        self.log(f"  {min(pct, 100)}%"); last = pct
-            err = proc.stderr.read()
+            with subprocess.Popen([media.ffmpeg(), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True) as proc:
+                last = -10
+                for line in proc.stdout:
+                    if line.startswith("out_time_us="):
+                        try:
+                            pct = int(int(line.split("=")[1]) / 1e6 / total * 100)
+                        except ValueError:
+                            continue
+                        if pct >= last + 10:
+                            self.log(f"  {min(pct, 100)}%"); last = pct
+                err = proc.stderr.read()
             if proc.wait() != 0:
                 raise RuntimeError("ffmpeg failed:\n" + "\n".join(err.strip().splitlines()[-15:]))
             self.log(f"Done: {self.out} ({total:.1f} s)")
