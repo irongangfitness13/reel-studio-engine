@@ -1,5 +1,6 @@
 """Parody effects: every new spec field, without video (render.Job is built just far enough)."""
 import math
+import os
 import unittest
 from pathlib import Path
 
@@ -177,6 +178,41 @@ class SpecFields(unittest.TestCase):
         self.assertEqual(Job.seg_src(sg, 1.234), 1.234)
         sg.update(v0=2.0, k=0.0)
         self.assertAlmostEqual(Job.seg_out(sg, 3.0), 1.5)
+
+
+FONTED = Path(os.environ.get("REEL_ENGINE_ASSETS") or ASSETS)      # the brand fonts aren't in git
+
+
+@unittest.skipUnless((FONTED / "brand/iron-gang/fonts/BigShouldersDisplay-Black.ttf").exists(),
+                     "the brand fonts are missing (copy them from Engine Assets or set REEL_ENGINE_ASSETS)")
+class OverlayFit(unittest.TestCase):
+    """An overlay's "max_h": the block shrinks (0.05 steps, not below 0.6) until it fits that share of the frame."""
+
+    def job(self, **ov):
+        return Job({"size": "1080x1920", "brand": "brand/iron-gang",
+                    "overlays": [{"type": "title", "start": 0, "end": 2, **ov}]}, None, "out.mp4", FONTED)
+
+    def test_long_title_shrinks_to_fit(self):
+        text = "Your centre of mass drifts toward your toes."
+        j = self.job(text=text, y=0.19, max_h=0.20)
+        ov = j.overlay_list()[0]
+        style = j.ov_style(ov)
+        up, down = j.text.extent(text, style, 1.0)
+        self.assertGreater(up + down, 0.20 * j.H)                   # 4 lines at scale 1 don't fit
+        scale = j.ov_scale(ov, style)
+        self.assertLess(scale, 1.0)
+        up, down = j.text.extent(text, style, scale)
+        self.assertLessEqual(up + down, 0.20 * j.H)
+
+    def test_short_title_keeps_its_scale(self):
+        j = self.job(text="Your pelvis drops.", max_h=0.20)
+        ov = j.overlay_list()[0]
+        self.assertEqual(j.ov_scale(ov, j.ov_style(ov)), 1.0)
+
+    def test_bad_max_h(self):
+        for bad in (0, 2, "big"):
+            with self.assertRaises(SpecError):
+                self.job(text="x", max_h=bad).overlay_list()
 
 
 if __name__ == "__main__":

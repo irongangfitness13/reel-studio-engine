@@ -16,6 +16,9 @@
     on the reads that failed, a title and an 8 s verdict card (headline, cost, fix); 45 to 60 s. Every client-facing
     figure is in US units (inches, feet, pounds, whole degrees). The cue copy in `goblet_squat_cues.py` is a draft for
     the coach's approval.
+  - **Overlay `"max_h"`:** a text overlay's tallest block as a share of the frame height; the renderer shrinks its scale
+    (0.05 steps, not below 0.6) until it fits. The verdict headline uses it (y 0.19, max_h 0.20), so a long headline
+    stays below the logo and above the cost box.
 - **The goblet squat card reads the drivers.**
   - **New reads:** front view `rib_lateral_tilt`, `rib_twist`, `hip_twist`; side view `com_over_midfoot`, `rib_tilt`
     and `pelvis_tilt` (a coach-only hint no rule scores). `pelvis_drop` is now `pelvis_lateral_tilt`.

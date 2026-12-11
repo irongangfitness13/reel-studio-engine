@@ -245,7 +245,7 @@ def build(review, fit, video_path, opts, pose=None):
                          "anim": "fade", "y": _line_y(pose, f["t"])})
     v = out_time(st, freezes, last, clips[-1]["freeze"][-1]["at"])
     span = {"start": r3(v), "end": r3(v + VERDICT_S)}
-    overlays.append({"type": "title", "text": verdict["headline"], **span})
+    overlays.append({"type": "title", "text": verdict["headline"], "y": 0.19, "max_h": 0.20, **span})   # 0.09-0.29: below the logo, above the cost box
     if verdict["cost"]:
         overlays.append({"type": "headline", "text": verdict["cost"], "y": 0.40, **span})
     overlays += [{"type": "explanation", "text": verdict["fix"][0], "y": 0.56, **span},

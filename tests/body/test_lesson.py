@@ -40,6 +40,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(title["text"], "Josh · Goblet squat · Side view"); self.assertEqual((title["start"], title["end"]), (0, 2))
         verdict = [o for o in p["spec"]["overlays"] if abs(o["end"] - o["start"] - 8) < 1e-6]
         self.assertEqual(len(verdict), 4); self.assertEqual(p["verdict"]["headline"], verdict[0]["text"])   # 3 when the pattern's cost is ""
+        self.assertEqual((verdict[0]["y"], verdict[0]["max_h"]), (0.19, 0.20))   # ends above the cost box, starts below the logo
         self.assertTrue(43.5 <= lesson.total(p) <= 58.5)          # 45 to 60 s with the 1.5 s end card
         self.assertEqual(len(p["id"]), 12)
     def test_front_fixture_builds_a_45_to_60_s_lesson(self):

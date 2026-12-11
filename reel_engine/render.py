@@ -1503,7 +1503,7 @@ class Job:
             fixed = [kv for kv in ovs if kv[1].get("y") != "auto"]
             for k, ov in fixed:
                 style = self.ov_style(ov)
-                up, down = self.text.extent(ov.get("text", ""), style, float(ov.get("scale", 1)))
+                up, down = self.text.extent(ov.get("text", ""), style, self.ov_scale(ov, style))
                 t0 = max(0.0, float(ov.get("start", 0)))
                 t1 = min(self.main_dur, float(ov.get("end", self.main_dur)))
                 self.reserve(t0, t1, float(style.get("y", 0.5) if ov.get("y") is None else ov["y"]), up, down)
@@ -1519,7 +1519,7 @@ class Job:
                 lb["how"], lb["x"] = self.how, self.x
             for k, ov in [kv for kv in ovs if kv[1].get("y") == "auto"]:
                 style = self.ov_style(ov)
-                scale = float(ov.get("scale", 1))
+                scale = self.ov_scale(ov, style)
                 t0 = max(0.0, float(ov.get("start", 0)))
                 t1 = min(self.main_dur, float(ov.get("end", self.main_dur)))
                 up, down = self.text.extent(ov.get("text", ""), style, scale)
@@ -2235,6 +2235,9 @@ class Job:
                 raise SpecError("overlay x is the horizontal centre, 0..1")
             if o.get("anim", "slide") not in ("slide", "fade", "cut", "slam"):
                 raise SpecError('overlay anim is "slide", "fade", "cut" or "slam"')
+            mh = o.get("max_h")
+            if mh is not None and not (isinstance(mh, (int, float)) and not isinstance(mh, bool) and 0 < mh <= 1):
+                raise SpecError("overlay max_h is the tallest the block may be, a share of the frame height in (0, 1]")
         return ovs
 
     def ov_style(self, ov):
@@ -2246,6 +2249,16 @@ class Job:
         base.update(size=round(base.get("size", 150) * 1.3), lineHeight=0.9, caps=True,
                     stroke={"width": 7, "color": "#000000"}, shadow={"x": 10, "y": 10, "color": "#000000"})
         return base
+
+    def ov_scale(self, ov, style):
+        """An overlay's scale; with "max_h", shrunk in 0.05 steps (not below 0.6) until the block fits that
+        share of the frame height."""
+        scale = float(ov.get("scale", 1))
+        if ov.get("max_h") is not None:
+            limit = float(ov["max_h"]) * self.H
+            while scale > 0.6 and sum(self.text.extent(ov.get("text", ""), style, scale)) > limit:
+                scale = max(0.6, round(scale - 0.05, 2))
+        return scale
 
     def slam_frames(self, work, k, ov, style, y, scale):
         """An "anim": "slam" overlay: scales in from 130 % over 6 frames with a little shake, then holds.
@@ -2589,10 +2602,10 @@ class Job:
                 style = self.ov_style(ov)
                 if ov.get("anim") == "slam":
                     ovs.append((ov, self.slam_frames(work, k, ov, style, oy[k] if oy[k] is not None else
-                                                     float(style.get("y", 0.5)), float(ov.get("scale", 1)))))
+                                                     float(style.get("y", 0.5)), self.ov_scale(ov, style))))
                     continue
                 png = work / f"ov{k:03d}.png"
-                self.text.png(png, ov.get("text", ""), style, oy[k], float(ov.get("scale", 1)),
+                self.text.png(png, ov.get("text", ""), style, oy[k], self.ov_scale(ov, style),
                               None if ov.get("x") is None else float(ov["x"]) * self.W)
                 ovs.append((ov, png))
             for k, lb in enumerate(self.labels):      # split-pane labels, centred in their pane

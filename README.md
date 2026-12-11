@@ -206,6 +206,7 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
                                  //   or "auto" to place it clear of the body (see Text placement)
       "x": 0.5,                  // optional horizontal centre, 0 = left .. 1 = right (default: centred)
       "scale": 1.0,              // optional size multiplier
+      "max_h": 0.2,              // optional tallest block, share of frame height: shrinks (to 0.6x) until it fits
       "anim": "slide"            // "slide" (fade + 48 px rise, default) | "fade" | "cut" |
                                  //   "slam" (hard cut in, scales down from 130% with a short shake)
     },
