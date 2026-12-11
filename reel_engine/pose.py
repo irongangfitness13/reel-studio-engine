@@ -21,11 +21,11 @@ KEEP = {"nose": 0, "lEar": 7, "rEar": 8, "lShoulder": 11, "rShoulder": 12, "lElb
         "lPinky": 17, "rPinky": 18, "lIndex": 19, "rIndex": 20, "lThumb": 21, "rThumb": 22}
 HAND_KEYS = ("lPinky", "rPinky", "lIndex", "rIndex", "lThumb", "rThumb")   # Body Engineer only: not framing
 LINES = ("shoulders", "hips", "spine", "legs", "setup", "head", "plumb", "toe_plumb")
-VERSION = 3          # bump when KEEP changes, so cached analyses are redone
+VERSION = 4          # bump when KEEP or the stored tuple changes, so cached analyses are redone (4: landmark depth z)
 
 
 def analyze(path, model_path, start=0.0, end=None, turn=0):
-    """-> {"fps", "start", "frames": [ {name: (x, y, visibility)} | None ]} for [start, end]."""
+    """-> {"fps", "start", "frames": [ {name: (x, y, visibility, z)} | None ]} for [start, end]."""
     import mediapipe as mp
     from mediapipe.tasks.python import BaseOptions, vision
     opts = vision.PoseLandmarkerOptions(
@@ -39,7 +39,7 @@ def analyze(path, model_path, start=0.0, end=None, turn=0):
             r = lm.detect_for_video(img, round(i * 1000 / FPS) + 1)
             if r.pose_landmarks:
                 p = r.pose_landmarks[0]
-                frames.append({k: (p[i_].x, p[i_].y, p[i_].visibility if p[i_].visibility is not None else 1.0)
+                frames.append({k: (p[i_].x, p[i_].y, p[i_].visibility if p[i_].visibility is not None else 1.0, p[i_].z)
                                for k, i_ in KEEP.items()})
             else:
                 frames.append(None)
@@ -56,15 +56,20 @@ def at(data, t):
     pick = lambda i: data["frames"][max(0, min(n - 1, i))]
     out = {}
     for k in KEEP:
-        x = y = v = w = 0.0
+        x = y = v = w = z = 0.0
+        has_z = True
         for i, wt in ((i0 - 1, 0.25), (i0, 1 - (f - i0)), (i0 + 1, f - i0), (i0 + 2, 0.25)):
             fr = pick(i)
             if not fr:
                 continue
             q = fr[k]
             x += q[0] * wt; y += q[1] * wt; v += q[2] * wt; w += wt
+            if len(q) > 3:
+                z += q[3] * wt
+            else:
+                has_z = False
         if w > 0:
-            out[k] = (x / w, y / w, v / w)
+            out[k] = (x / w, y / w, v / w, z / w) if has_z else (x / w, y / w, v / w)
     return out or None
 
 

@@ -14,13 +14,14 @@ export function poseAt(data, t) {
   const out = {};
   let any = false;
   for (const k of KEEP) {
-    let x = 0, y = 0, v = 0, w = 0;
+    let x = 0, y = 0, v = 0, w = 0, z = 0, hasZ = true;
     for (const [i, wt] of taps) {
       const fr = pick(i);
       if (!fr || !fr[k]) continue;
       x += fr[k][0] * wt; y += fr[k][1] * wt; v += fr[k][2] * wt; w += wt;
+      if (fr[k].length > 3) z += fr[k][3] * wt; else hasZ = false;
     }
-    if (w > 0) { out[k] = [x / w, y / w, v / w]; any = true; }
+    if (w > 0) { out[k] = hasZ ? [x / w, y / w, v / w, z / w] : [x / w, y / w, v / w]; any = true; }
   }
   return any ? out : null;
 }

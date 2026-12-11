@@ -41,7 +41,7 @@ class FitTests(unittest.TestCase):
         narrow = synth.squat("front")
         for fr in narrow["frames"]:
             for k in ("lShoulder", "rShoulder"):
-                x, y, v = fr[k]; fr[k] = (0.5 + (x - 0.5) * 0.9, y, v)
+                x, y, v, *z = fr[k]; fr[k] = (0.5 + (x - 0.5) * 0.9, y, v, *z)
         cam = fit.estimate_camera(narrow, (0.5, 1.5), SIZE)
         self.assertEqual(cam["view"], "front"); self.assertLess(abs(cam["yaw_deg"]), fit.FRONT_BELOW)
 
@@ -51,7 +51,7 @@ class FitTests(unittest.TestCase):
         held = synth.squat("front")
         for fr in held["frames"]:
             for k in ("lShoulder", "rShoulder"):
-                x, y, v = fr[k]; fr[k] = (0.5 + (x - 0.5) * 0.8, y, v)
+                x, y, v, *z = fr[k]; fr[k] = (0.5 + (x - 0.5) * 0.8, y, v, *z)
         cam = fit.estimate_camera(held, (0.5, 1.5), SIZE)
         self.assertEqual(cam["view"], "front"); self.assertLess(abs(cam["yaw_deg"]), 12)
         turned = fit.estimate_camera(synth.squat("front", yaw_deg=45), (0.5, 1.5), SIZE)
@@ -81,7 +81,7 @@ def _mutate(d, fn):
     return d
 
 def _vis(fr, names, v):
-    return {k: ((x, y, v) if k in names else (x, y, vv)) for k, (x, y, vv) in fr.items()}
+    return {k: ((x, y, v, *z) if k in names else (x, y, vv, *z)) for k, (x, y, vv, *z) in fr.items()}
 
 class RobustnessTests(unittest.TestCase):
     def test_side_fit_with_one_ear_hidden(self):

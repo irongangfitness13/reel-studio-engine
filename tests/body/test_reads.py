@@ -95,8 +95,8 @@ def _mutated(view, change, **kw):
 def _shift(names, dx=0.0, dy=0.0, vis=None):
     def change(fr):
         for n in names:
-            x, y, v = fr[n]
-            fr[n] = (x + dx, y + dy, v if vis is None else vis)
+            x, y, v, *z = fr[n]
+            fr[n] = (x + dx, y + dy, v if vis is None else vis, *z)
     return change
 
 
@@ -122,7 +122,7 @@ class SignTests(unittest.TestCase):
             if d["start"] + i / d["fps"] < 1.5:        # the standing window keeps its feet (the fit needs them)
                 continue
             for k in ("rKnee", "rAnkle", "rHeel", "rFoot"):
-                x, y, _ = fr[k]; fr[k] = (x, y, 0.3)
+                x, y, _, *z = fr[k]; fr[k] = (x, y, 0.3, *z)
         f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
         hidden = card.reads_side(d, f, r, SIZE); full, _ = side(side="left")
         for k in ("shin_angle", "hip_below_knee", "knee_travel", "load_over_midfoot", "trunk_minus_shin"):

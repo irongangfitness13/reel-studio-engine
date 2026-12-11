@@ -47,12 +47,30 @@ def _ik2(a, b, l1, l2, pole):
     return tuple(a[i] + u[i] * along + perp[i] / n * h for i in range(3))
 
 
-def _body(H, phase, depth, knee_cm, trunk_deg, heel_cm):
-    """Landmarks in the body frame (metres) at squat phase 0 (standing) .. 1 (bottom)."""
+def _rib(pt, pivot, deg):
+    """Turn a point forward (about the lateral axis through `pivot`) by deg: up becomes forward."""
+    if not deg:
+        return pt
+    a = math.radians(deg)
+    y, z = pt[1] - pivot[1], pt[2] - pivot[2]
+    return (pt[0], pivot[1] + y * math.cos(a) - z * math.sin(a), pivot[2] + y * math.sin(a) + z * math.cos(a))
+
+
+def _turn(pt, deg, pivot_z):
+    """Turn a body-frame point about the vertical through (0, *, pivot_z); positive = +x (the subject's left) moves forward."""
+    a = math.radians(deg)
+    x, y, z = pt[0], pt[1], pt[2] - pivot_z
+    return (x * math.cos(a) - z * math.sin(a), y, x * math.sin(a) + z * math.cos(a) + pivot_z)
+
+
+def _body(H, phase, depth, knee_cm, trunk_deg, heel_cm, rib_deg=0.0, tuck_cm=0.0, com_cm=0.0,
+          twist_deg=0.0, hip_twist_deg=0.0):
+    """Landmarks in the body frame (metres) at squat phase 0 (standing) .. 1 (bottom).
+    The extra knobs scale with the phase (0 standing, full at the bottom); see squat()."""
     p = phase
     drop = 0.40 * H * depth * p
     hip_y = (ANKLE_H + THIGH + SHANK) * H - drop
-    hip_z = -0.45 * drop                           # hips travel back as they drop
+    hip_z = -0.45 * drop + com_cm / 100.0 * p      # hips travel back as they drop; com_cm moves them (and all above) toward the toes
     th = math.radians(trunk_deg * p)
     ex, up, fw = (1, 0, 0), (0, math.cos(th), math.sin(th)), (0, -math.sin(th), math.cos(th))
     hipm = (0.0, hip_y, hip_z)
@@ -74,19 +92,35 @@ def _body(H, phase, depth, knee_cm, trunk_deg, heel_cm):
         # foot length toward the midline), knee_cm further outside (+) / inside (-), scaled by phase.
         # Overwritten after the IK on purpose: thigh/shank lengths drift by millimetres.
         knee[0] = x0 + s * p * (-TOE_LINE_SHIFT * L + knee_cm / 100.0)
+        if tuck_cm:                                # the landmark slides up the trunk line; the joint (and so the knee) stays
+            hip = _add(hip, tuple(tuck_cm / 100.0 * p * u for u in up))
         lm[c + "Hip"], lm[c + "Knee"], lm[c + "Ankle"] = hip, tuple(knee), ankle
         lm[c + "Heel"] = (x0, heel_cm / 100.0 * p, toe_z - L * cos_al)
         lm[c + "Foot"] = (x0, 0.0, toe_z)
         lm[c + "Shoulder"] = T(s * SHOULDER_HALF * H, TORSO, 0)
         lm[c + "Ear"] = T(s * EAR_HALF * H, TORSO + EAR_ABOVE_SHOULDER, 0)
+        lm[c + "Ear"] = _rib(lm[c + "Ear"], T(0, TORSO, 0), rib_deg * p)
         # Goblet hold: wrists 0.10 H in front of the sternum, hands cradled within 0.05 H of them.
         wr = T(s * 0.04 * H, TORSO - 0.08, 0.10)
         lm[c + "Wrist"] = wr
         for name, (dx, du, df) in (("Index", (-0.005, 0.045, 0.005)), ("Pinky", (0.010, 0.040, 0.0)),
                                    ("Thumb", (-0.015, 0.035, 0.010))):
             lm[c + name] = _add(wr, tuple(s * dx * H * ex[i] + du * H * up[i] + df * H * fw[i] for i in range(3)))
-        lm[c + "Elbow"] = _ik2(lm[c + "Shoulder"], wr, UPPER * H, FORE * H, (s * 0.3, -1.0, -0.1))
-    lm["nose"] = T(0, TORSO + EAR_ABOVE_SHOULDER - 0.015, 0.06)
+        lm[c + "Elbow"] = (s * 0.3, -1.0, -0.1)     # placeholder: the pole; the IK runs after any twist
+    lm["nose"] = _rib(T(0, TORSO + EAR_ABOVE_SHOULDER - 0.015, 0.06), T(0, TORSO, 0), rib_deg * p)
+    if twist_deg:                                  # shoulders, head and arms turn about the vertical through the hip midpoint
+        for k in lm:
+            if k[1:] in ("Shoulder", "Ear", "Wrist", "Index", "Pinky", "Thumb") or k == "nose":
+                lm[k] = _turn(lm[k], twist_deg * p, hip_z)
+    for c in "lr":
+        pole = lm[c + "Elbow"]
+        if twist_deg:
+            pole = _turn(pole, twist_deg * p, 0.0)
+        lm[c + "Elbow"] = _ik2(lm[c + "Shoulder"], lm[c + "Wrist"], UPPER * H, FORE * H, pole)
+    if hip_twist_deg:                              # hips, legs and feet turn the same way
+        for k in lm:
+            if k[1:] in ("Hip", "Knee", "Ankle", "Heel", "Foot"):
+                lm[k] = _turn(lm[k], hip_twist_deg * p, hip_z)
     return lm
 
 
@@ -97,7 +131,7 @@ def _frame(lm, phi, H, px_per_m, size, cx):
     for k, (x, y, z) in lm.items():
         xr, zr = x * c + z * s, -x * s + z * c                 # turn about the vertical axis
         ym = y * math.cos(PITCH) - zr * math.sin(PITCH)        # near points sit slightly lower
-        out[k] = ((cx * W + xr * px_per_m) / W, (GROUND * Hpx - ym * px_per_m) / Hpx, 1.0)
+        out[k] = ((cx * W + xr * px_per_m) / W, (GROUND * Hpx - ym * px_per_m) / Hpx, 1.0, -zr * px_per_m / W)   # z: nearer the camera = smaller
     return out
 
 
@@ -110,13 +144,15 @@ def _phi(view, yaw_deg, side):
     return base + yaw_deg
 
 
-def standing_frame(view, height_m=1.78, px_per_m=600, size=(1080, 1920), yaw_deg=0, side="left", cx=0.5):
-    """One standing frame {name: (x, y, 1.0)} for the view."""
-    return _frame(_body(height_m, 0.0, 0.85, 0.0, 0.0, 0.0), _phi(view, yaw_deg, side), height_m, px_per_m, size, cx)
+def standing_frame(view, height_m=1.78, px_per_m=600, size=(1080, 1920), yaw_deg=0, side="left", cx=0.5,
+                   rib_deg=0.0, tuck_cm=0.0, com_cm=0.0, twist_deg=0.0, hip_twist_deg=0.0):
+    """One standing frame {name: (x, y, 1.0, z)} for the view (the knobs scale with the phase, so they do nothing standing)."""
+    return _frame(_body(height_m, 0.0, 0.85, 0.0, 0.0, 0.0, rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg), _phi(view, yaw_deg, side), height_m, px_per_m, size, cx)
 
 
 def squat(view, reps=5, fps=15, height_m=1.78, px_per_m=600, size=(1080, 1920), knee_cm=0.0, trunk_deg=None,
-          heel_cm=0.0, lead_in_s=2.0, walk_in=False, yaw_deg=0, side="left", depth=0.85, rep_s=3.0):
+          heel_cm=0.0, lead_in_s=2.0, walk_in=False, yaw_deg=0, side="left", depth=0.85, rep_s=3.0,
+          rib_deg=0.0, tuck_cm=0.0, com_cm=0.0, twist_deg=0.0, hip_twist_deg=0.0):
     """Synthetic pose.analyze output: [walk-in 1.5 s] + lead_in_s standing + `reps` raised-cosine
     reps of rep_s seconds (hip drop 0.40 H x depth, bottom at mid-rep).
 
@@ -124,15 +160,24 @@ def squat(view, reps=5, fps=15, height_m=1.78, px_per_m=600, size=(1080, 1920), 
     trunk_deg: trunk lean from vertical toward the toes at the bottom (default 8 + 38 depth).
     heel_cm: the heels rise this much at the bottom. walk_in: the standing figure first slides in
     from the left frame edge (no gait). Times are phase-scaled raised cosines, so rep 1's bottom is
-    at (walk-in +) lead_in_s + rep_s / 2."""
+    at (walk-in +) lead_in_s + rep_s / 2.
+
+    Each knob below is 0 standing and full at the bottom (scaled by the rep phase):
+    rib_deg: the ears and nose turn forward about the shoulder midpoint by this many degrees.
+    tuck_cm: the hip landmarks slide up the trunk line by this much (the projected trunk shortens).
+    com_cm: hips and everything above move toward the toes by this much; the feet stay.
+    twist_deg: shoulders, ears, nose and arms turn about the vertical through the hip midpoint
+    (positive = the subject's left shoulder forward). hip_twist_deg: hips, legs and feet turn the
+    same way (positive = left knee forward). Frames carry (x, y, visibility, z)."""
     phi = _phi(view, yaw_deg, side)
     if trunk_deg is None:
         trunk_deg = 8 + 38 * depth
     H = height_m
+    knobs = (rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg)
     frames = []
     if walk_in:
         n = round(1.5 * fps)
-        lm = _body(H, 0.0, depth, knee_cm, trunk_deg, heel_cm)
+        lm = _body(H, 0.0, depth, knee_cm, trunk_deg, heel_cm, *knobs)
         for i in range(n):
             u = (i + 1) / n
             frames.append(_frame(lm, phi, H, px_per_m, size, 0.5 * (3 * u * u - 2 * u ** 3)))
@@ -140,7 +185,7 @@ def squat(view, reps=5, fps=15, height_m=1.78, px_per_m=600, size=(1080, 1920), 
     def at_phase(p):
         key = round(p, 9)
         if key not in cache:
-            cache[key] = _frame(_body(H, p, depth, knee_cm, trunk_deg, heel_cm), phi, H, px_per_m, size, 0.5)
+            cache[key] = _frame(_body(H, p, depth, knee_cm, trunk_deg, heel_cm, *knobs), phi, H, px_per_m, size, 0.5)
         return cache[key]
     for _ in range(round(lead_in_s * fps)):
         frames.append(at_phase(0.0))
