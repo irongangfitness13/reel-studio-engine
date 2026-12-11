@@ -1,7 +1,7 @@
 # Body Engineer lesson, round 2: Josh's answers on the first real lessons
 
 Date: 2026-12-11. Follows `2026-12-10-body-engineer-teaching-video-design.md` (binding where this is silent).
-Lands on `feature/body-engineer-lesson` (PR #9). Josh decided the four items below on 2026-12-11; the "how" is mine.
+Lands on `feature/body-engineer-lesson` (PR #9). Josh decided the four items below on 2026-12-11 and approved this design the same day; the "how" is mine.
 
 ## 1. A rib flare-back read and pattern (side view)
 
@@ -17,8 +17,8 @@ for it, so the side lesson headlines a centre-of-mass drift it cannot freeze on.
 - Direction is per pattern, as the knee line already is: `PATTERN_SIGN = {("Rib cage flares back", "rib_tilt"): −1}`
   generalises `KNEE_SIGN`; `_fault_way`, `pick_freezes` and `worst_rep` consult it, and under the flare-back headline
   they read `worst_back` instead of `worst`. "Rib cage tips forward" is unchanged.
-- Thresholds: Josh's call (see the open question). Default if he gives none: start 8°, full 20°, mirroring the
-  forward pattern.
+- Thresholds: **start 6°, full 15°** (Josh, 2026-12-11; on his set the 9–12° flare scores about 0.7 and headlines
+  the side lesson).
 - Fixtures regenerated; the fixture headline test asserts whatever the regenerated side fixture gives, with the
   driver values in the PR body.
 
