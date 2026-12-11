@@ -6,7 +6,7 @@
 import { exportFrames as studioExport } from '../anatomy-studio/core/export.js';
 import { poseAt } from './pose.js';
 import { phaseAt, depthPhase } from './phase.js';
-import { applyTo, smoothT } from './align.js';
+import { applyTo, smoothT, holdTransform } from './align.js';
 import { zipStore } from './zip.js';
 
 const $ = (id) => document.getElementById(id);
@@ -86,7 +86,7 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
       renderer.setClearColor(0x111214, 0);
       ideal.frame();
     }
-    let tf = null;
+    let tf = null, hold = null;
     for (let i = 0; i < n; i++) {
       const t = from + i / fps;
       ideal.update(phaseAtT(t)); ideal.render();
@@ -94,11 +94,14 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
       if (layout === 'beside') ctx.drawImage(ideal.canvas, 0, 0, PW, PH);
       else {
         const lm = poseAt(S.pose, t), pelvis = middle(lm, 'lHip', 'rHip', VW, VH), shoulder = middle(lm, 'lShoulder', 'rShoulder', VW, VH);
-        if (pelvis && shoulder) {               // the page's own transform, smoothed over the frames as in playback
-          tf = smoothT(tf, ideal.overlayTransform(pelvis, shoulder, S.px), 0.4);
+        let cur = null;
+        if (pelvis && shoulder) cur = tf = smoothT(tf, ideal.overlayTransform(pelvis, shoulder, S.px), 0.4);   // the page's own transform, smoothed over the frames as in playback
+        else tf = null;
+        hold = holdTransform(hold, cur, t);     // a dropped landmark keeps the last placement for half a second
+        if (hold) {
           const sz = ideal.size();
-          ctx.save(); applyTo(ctx, tf); ctx.globalAlpha = 0.55; ctx.drawImage(ideal.canvas, 0, 0, sz.w, sz.h); ctx.restore();
-        } else tf = null;
+          ctx.save(); applyTo(ctx, hold.tf); ctx.globalAlpha = 0.55; ctx.drawImage(ideal.canvas, 0, 0, sz.w, sz.h); ctx.restore();
+        }
       }
       const name = `frame_${pad4(i)}.png`;
       entries.push({ name, data: await blobBytes(await toBlob(out)) }); frames.push(name);
@@ -106,7 +109,7 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
   } finally {
     if (layout === 'beside') { ideal.stage.renderer.setPixelRatio(dpr); ideal._resolveMode(); ideal.resize(); }
     ideal._dirty = true; ideal._hlKey = null; ideal.update(wasPhase);
-    S.tf = null; busy(false);
+    S.tf = null; S.hold = null; busy(false);
   }
   const manifest = { fps, start: from, layout, frames, schedule: manifestSchedule(S) };
   entries.unshift({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest)) });

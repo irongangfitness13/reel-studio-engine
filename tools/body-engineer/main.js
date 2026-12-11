@@ -5,7 +5,7 @@ import { poseAt } from './pose.js';
 import { draw } from './skeleton.js';
 import { phaseAt, depthPhase } from './phase.js';
 import { Ideal } from './ideal.js';
-import { applyTo, smoothT } from './align.js';
+import { applyTo, smoothT, holdTransform } from './align.js';
 import { createPanel } from './panel.js';
 import { exportOverlay, exportStudioFrames, reviewCommand } from './export.js';
 
@@ -59,10 +59,12 @@ const mid = (lm, a, b, W, H) => (lm && lm[a] && lm[b]
 function drawIdealOverlay(ctx, lm) {
   const ideal = S.ideal, W = overlay.width, H = overlay.height;
   const pelvis = mid(lm, 'lHip', 'rHip', W, H), shoulder = mid(lm, 'lShoulder', 'rShoulder', W, H);
-  if (!pelvis || !shoulder) return;
-  let T = ideal.overlayTransform(pelvis, shoulder, S.px);
-  if (video.paused || !S.tf || S.tfT == null || Math.abs(S.t - S.tfT) > 0.3) S.tf = null;   // smooth playback only; stills land exactly
-  T = S.tf = smoothT(S.tf, T, 0.4);
+  if (video.paused || !S.tf || S.tfT == null || Math.abs(S.t - S.tfT) > 0.3) { S.tf = null; S.hold = null; }   // smooth playback only; stills land exactly
+  let T = null;
+  if (pelvis && shoulder) T = S.tf = smoothT(S.tf, ideal.overlayTransform(pelvis, shoulder, S.px), 0.4);
+  S.hold = holdTransform(S.hold, T, S.t);       // a dropped landmark keeps the last placement for half a second
+  if (!S.hold) return;
+  T = S.hold.tf;
   const { w, h } = ideal.size();
   ctx.save(); applyTo(ctx, T); ctx.globalAlpha = 0.55;
   ctx.drawImage(ideal.canvas, 0, 0, w, h);
@@ -76,7 +78,7 @@ function drawOverlay() {
   if (!S.review) return;
   const lm = poseAt(S.pose, S.t), cur = repAt(S.t);
   if (S.ideal && S.mode === 'overlay') {
-    if (idealVisible(S.t)) drawIdealOverlay(ctx, lm); else S.tf = null;
+    if (idealVisible(S.t)) drawIdealOverlay(ctx, lm); else { S.tf = null; S.hold = null; }
     S.tfT = S.t;
   }
   const alpha = skeletonAlpha(S.t);

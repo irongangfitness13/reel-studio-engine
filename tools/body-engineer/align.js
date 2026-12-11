@@ -25,6 +25,13 @@ export function smoothT(prev, next, factor = 0.4) {
     tx: prev.tx + (next.tx - prev.tx) * factor, ty: prev.ty + (next.ty - prev.ty) * factor };
 }
 
+// Hold the last transform through a short landmark dropout: `state` is { tf, t } or null; a fresh `tf` replaces it,
+// a missing one keeps `state` while the gap is within maxGap seconds, then lets go (null).
+export function holdTransform(state, tf, t, maxGap = 0.5) {
+  if (tf) return { tf, t };
+  return state && t - state.t <= maxGap ? state : null;
+}
+
 // The point on the Ideal that answers the pose's shoulder midpoint: the pose puts its shoulder landmarks higher than
 // the gleno-humeral joint centres (a standard body's hip-mid -> shoulder-mid is STANDARD.torso, 0.534 m; the
 // figure's pelvis -> joint-midpoint is TRUNK0, 0.464 m), so the alignment segment is stretched by k = torso / trunk

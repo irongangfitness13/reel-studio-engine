@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trunkAnchor, overlayTransform, similarity } from '../../tools/body-engineer/align.js';
+import { trunkAnchor, overlayTransform, similarity, holdTransform } from '../../tools/body-engineer/align.js';
 test('similarity maps the segment exactly', () => {
   const T = similarity({ x: 100, y: 500 }, { x: 100, y: 300 }, { x: 400, y: 900 }, { x: 440, y: 500 });
   const map = p => ({ x: T.s * (Math.cos(T.theta) * p.x - Math.sin(T.theta) * p.y) + T.tx,
@@ -24,4 +24,13 @@ test('overlayTransform keeps the given scale, anchors the pelvis and never turns
   assert.equal(T.s, 2); assert.equal(T.theta, 0);
   assert.equal(T.tx, 500 - 2 * 50); assert.equal(T.ty, 900 - 2 * 100);
   assert.deepEqual({ x: T.s * 50 + T.tx, y: T.s * 100 + T.ty }, { x: 500, y: 900 });
+});
+
+test('holdTransform holds the last transform through a gap under 0.5 s', () => {
+  const T = { s: 1, theta: 0, tx: 0, ty: 0 };
+  let st = holdTransform(null, T, 10.0);
+  assert.deepEqual(st, { tf: T, t: 10.0 });
+  assert.deepEqual(holdTransform(st, null, 10.4), st);           // dropout, held
+  assert.equal(holdTransform(st, null, 10.6), null);              // gone too long
+  assert.equal(holdTransform(null, null, 1), null);
 });
