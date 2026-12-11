@@ -1,5 +1,5 @@
 """Goblet squat card: constants, the reads for the front and side views, their summary, the pattern
-rules and the Studio settings.
+rules and the Studio settings. The coaching copy (CUES) lives in goblet_squat_cues.py.
 
 Each read is a small function in FRONT_READS / SIDE_READS keyed by
 the id of its ReadSpec in VIEWS (checked at import). A read function takes a Ctx, the landmark sample it
@@ -14,6 +14,7 @@ import statistics
 from ... import pose
 from .. import geometry as g
 from .. import reads as R
+from .goblet_squat_cues import CUES as _CUES
 
 ID = "goblet-squat"
 NAME = "Goblet squat"
@@ -48,7 +49,7 @@ VIEWS = {
     "side": {
         "film": _SIDE_FILM,
         "reads": [
-            _read("com_over_midfoot", "Centre of mass over midfoot", "cm", "measured"),
+            _read("com_over_midfoot", "Centre of mass over midfoot", "cm", "inferred"),
             _read("rib_tilt", "Rib tilt", "deg", "measured"),
             _read("pelvis_tilt", "Pelvis tilt", "deg", "inferred"),
             _read("hip_drop", "Hip drop", "m", "measured"),
@@ -65,8 +66,39 @@ VIEWS = {
     },
 }
 
-# The Studio's Lower preset names, in order.
-PATTERNS = ["Ideal", "Knees caving", "Knees shoved out", "Weight on the toes", "Weak glute medius"]
+# The patterns, in order. Each fault pattern but the two knee ones names a driver (the centre of mass, the rib
+# cage or the pelvis); the distal reads are its evidence.
+PATTERNS = ["Ideal", "Centre of mass drifts forward", "Rib cage tips forward", "Pelvis tucks at the bottom",
+            "Pelvis drops to one side", "Rib cage leans or turns", "Knees caving", "Knees shoved out"]
+
+DRIVER = {"Ideal": None, "Centre of mass drifts forward": "com", "Rib cage tips forward": "ribs",
+          "Pelvis tucks at the bottom": "pelvis", "Pelvis drops to one side": "pelvis",
+          "Rib cage leans or turns": "ribs", "Knees caving": None, "Knees shoved out": None}
+
+# The reads that show each pattern; the first is the primary read.
+EVIDENCE = {
+    "Ideal": [],
+    "Centre of mass drifts forward": ["com_over_midfoot", "heel_lift", "shin_angle"],
+    "Rib cage tips forward": ["rib_tilt", "trunk_minus_shin"],
+    "Pelvis tucks at the bottom": ["pelvis_tilt", "bottom_tuck"],
+    "Pelvis drops to one side": ["pelvis_lateral_tilt", "lateral_shift", "knee_vs_toe_line", "hip_twist"],
+    "Rib cage leans or turns": ["rib_lateral_tilt", "rib_twist", "load_drift"],
+    "Knees caving": ["knee_vs_toe_line"],
+    "Knees shoved out": ["knee_vs_toe_line"],
+}
+
+# The Studio Lower preset that draws each pattern (the Studio has no rib or pelvis tilt presets: those draw Ideal).
+STUDIO_PRESET_OF = {"Ideal": "Ideal", "Centre of mass drifts forward": "Weight on the toes",
+                    "Rib cage tips forward": "Ideal", "Pelvis tucks at the bottom": "Ideal",
+                    "Pelvis drops to one side": "Weak glute medius", "Rib cage leans or turns": "Ideal",
+                    "Knees caving": "Knees caving", "Knees shoved out": "Knees shoved out"}
+
+DRIVER_READS = {"com_over_midfoot", "rib_tilt", "pelvis_tilt", "rib_lateral_tilt", "pelvis_lateral_tilt",
+                "rib_twist", "hip_twist"}
+FREEZE_ALONE = DRIVER_READS - {"pelvis_tilt"}
+# The figure segment each read lights; "{side}" is filled with "left" / "right" for a per-side read.
+SEGMENT_OF = {**{r: "trunk" for r in DRIVER_READS}, "knee_vs_toe_line": "shin-{side}", "heel_lift": "foot-{side}",
+              "shin_angle": "shin-left", "trunk_angle": "trunk", "load_over_midfoot": "trunk"}
 
 LOAD = {"kind": "goblet", "entry": "kg"}
 
@@ -84,8 +116,16 @@ REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or
 HOLD_ONLY = {"hip_drop", "hip_below_knee"}   # depth reads: standing is always their "worst", so judge the hold only
 
 # Fractions of the way from the hip midpoint to the shoulder midpoint: the bottom of the rib cage, the top of
-# the pelvis and the belly button (the centre of mass).
+# the pelvis and the belly button.
 RIB_BOTTOM, PELVIS_TOP, BELLY = 0.55, 0.20, 0.375
+
+# Whole-body centre of mass (Winter / Dempster): (share of body mass, proximal, distal, COM fraction from the
+# proximal end). Limb rows are one side's share; both sides count. The head is a point (the ears).
+HEAD_MASS = 0.081
+TRUNK_SEG = (0.497, "Shoulder", "Hip", 0.50)          # shoulder mid -> hip mid
+LIMB_SEGS = ((0.028, "Shoulder", "Elbow", 0.436), (0.016, "Elbow", "Wrist", 0.430), (0.006, "Wrist", "Hand", 0.506),
+             (0.100, "Hip", "Knee", 0.433), (0.0465, "Knee", "Ankle", 0.433), (0.0145, "Ankle", "Foot", 0.50))
+HAND_LEN = 0.108                                      # hand length / height: the hand runs this far toward the index
 
 SIDES = (("left", "l"), ("right", "r"))
 
@@ -99,6 +139,8 @@ class Ctx:
         self.data, self.fit, self.rep, self.size, self.overlap = data, fit, rep, size, overlap
         self.W, self.H = size
         self.ppm = fit["px_per_m"]
+        self.height_m = fit.get("height_m") or 1.78
+        self.weight_kg, self.load_kg = fit.get("weight_kg"), fit.get("load_kg")   # review.py adds load_kg
         self.b = R.hold_mean(data, rep)
         self.s = R.standing(data, found_reps)
 
@@ -255,10 +297,59 @@ def trunk_point(c, lm, frac):
     return hx + frac * (sx - hx), hy + frac * (sy - hy)
 
 
+def _hand_end(c, lm, s):
+    """A hand-length from the wrist toward the index landmark, or the wrist when the index is not seen."""
+    wx, wy = c.xy(lm, s + "Wrist")
+    try:
+        ix, iy = c.xy(lm, s + "Index")
+    except R.Missing:
+        return wx, wy
+    d = math.hypot(ix - wx, iy - wy)
+    if d == 0:
+        return wx, wy
+    k = HAND_LEN * c.height_m * c.ppm / d
+    return wx + k * (ix - wx), wy + k * (iy - wy)
+
+
+def _limb_x(c, lm, prox, dist, frac):
+    """x of a limb segment's COM: the mean over the sides seen (a side view often hides the far limb)."""
+    xs = []
+    for s in "lr":
+        try:
+            a = c.xy(lm, s + prox)
+            b = _hand_end(c, lm, s) if dist == "Hand" else c.xy(lm, s + dist)
+        except R.Missing:
+            continue
+        xs.append(a[0] + frac * (b[0] - a[0]))
+    if not xs:
+        raise R.Missing(f"{prox}/{dist}")
+    return sum(xs) / len(xs)
+
+
+def _body_com_x(c, lm):
+    """Whole-body centre of mass x (image pixels) from the segment masses."""
+    try:
+        head = c.mid_xy(lm, "lEar", "rEar")[0]
+    except R.Missing:
+        head = c.xy(lm, "nose")[0]
+    m, prox, dist, frac = TRUNK_SEG
+    (sx, _), (hx, _) = c.mid_xy(lm, "l" + prox, "r" + prox), c.mid_xy(lm, "l" + dist, "r" + dist)
+    total, moment = HEAD_MASS + m, HEAD_MASS * head + m * (sx + frac * (hx - sx))
+    for m, prox, dist, frac in LIMB_SEGS:
+        total += 2 * m
+        moment += 2 * m * _limb_x(c, lm, prox, dist, frac)
+    return moment / total
+
+
 def _com_over_midfoot(c, lm):
-    """Belly button x minus the midfoot x (mean of the ankle and foot-index midpoints), + toward the toes."""
+    """Inferred: the whole-body centre of mass (segment masses, plus the load at the wrists when the body weight
+    and the load are known) x minus the midfoot x (mean of the ankle and foot-index midpoints), + toward the toes.
+    A body over its feet reads near 0."""
+    x = _body_com_x(c, lm)
+    if c.weight_kg and c.load_kg:
+        x = (c.weight_kg * x + c.load_kg * c.mid_xy(lm, "lWrist", "rWrist")[0]) / (c.weight_kg + c.load_kg)
     foot = (c.mid_xy(lm, "lAnkle", "rAnkle")[0] + c.mid_xy(lm, "lFoot", "rFoot")[0]) / 2
-    return R.cm((trunk_point(c, lm, BELLY)[0] - foot) * c.toward_toes(), c.ppm)
+    return R.cm((x - foot) * c.toward_toes(), c.ppm)
 
 
 def _lean(c, a, b):
@@ -447,6 +538,39 @@ def _scaled(x, start, full):
     return min(1.0, x / full) if x >= start else 0.0
 
 
+def _worst_abs(s, rid):
+    """The largest |worst| of read `rid` (either side), or None when the read is absent or None."""
+    v = _vals(s, rid, "worst")
+    return max(map(abs, v)) if v else None
+
+
+def _sc(x, start, full):
+    """_scaled for a read that may be missing (None scores 0)."""
+    return _scaled(x, start, full) if x is not None else 0.0
+
+
+def _com_forward(s):
+    com = _vals(s, "com_over_midfoot", "worst")
+    return max(_sc(max(com) if com else None, 5.08, 10.16), 0.5 * _on_toes(s))
+
+
+def _rib_tips(s):
+    return _sc(_worst_abs(s, "rib_tilt"), 8.0, 20.0)
+
+
+def _pelvis_tucks(s):
+    tilt, tuck = _vals(s, "pelvis_tilt", "worst"), _vals(s, "bottom_tuck", "worst")
+    return max(_sc(max(tilt) if tilt else None, 10.0, 25.0), min(1.0, max(tuck)) if tuck else 0.0)
+
+
+def _pelvis_drops(s):
+    return max(_sc(_worst_abs(s, "pelvis_lateral_tilt"), 4.0, 10.0), _sc(_worst_abs(s, "lateral_shift"), 4.0, 10.0))
+
+
+def _rib_leans(s):
+    return max(_sc(_worst_abs(s, "rib_lateral_tilt"), 4.0, 10.0), _sc(_worst_abs(s, "rib_twist"), 15.0, 30.0))
+
+
 def _caving(s):
     v = _vals(s, "knee_vs_toe_line", "worst")
     return _scaled(-min(v), 1.5, 5.0) if v else 0.0
@@ -462,16 +586,23 @@ def _on_toes(s):
     return max(_scaled(max(heel), 1.0, 3.0) if heel else 0.0, _scaled(max(load), 6.0, 12.0) if load else 0.0)
 
 
-def _glute(s):
-    drop, shift = _vals(s, "pelvis_lateral_tilt", "worst"), _vals(s, "lateral_shift", "worst")
-    return max(_scaled(max(map(abs, drop)), 4.0, 10.0) if drop else 0.0,
-               _scaled(max(map(abs, shift)), 4.0, 10.0) if shift else 0.0)
+# (pattern, fn(summary) -> 0..1); a rule whose reads are absent (the other view) or None scores 0. "Ideal" is
+# not here: suggest.rank scores it 1 - the best of these, and caps the knee patterns under a flagged driver.
+RULES = [("Centre of mass drifts forward", _com_forward), ("Rib cage tips forward", _rib_tips),
+         ("Pelvis tucks at the bottom", _pelvis_tucks), ("Pelvis drops to one side", _pelvis_drops),
+         ("Rib cage leans or turns", _rib_leans), ("Knees caving", _caving), ("Knees shoved out", _shoved)]
+
+CUES = _CUES
 
 
-# (pattern, fn(summary) -> 0..1); a rule whose reads are absent (the other view) scores 0. "Ideal" is
-# not here: suggest.rank scores it 1 - the best of these.
-RULES = [("Knees caving", _caving), ("Knees shoved out", _shoved),
-         ("Weight on the toes", _on_toes), ("Weak glute medius", _glute)]
+def freeze_line(read_id, pattern=None):
+    """The freeze line template for `read_id`: `pattern`'s (the headline pattern) first, then every pattern's in
+    PATTERNS order; None when no pattern has one."""
+    for p in ([pattern] if pattern in CUES else []) + PATTERNS:
+        line = CUES[p]["freeze"].get(read_id)
+        if line is not None:
+            return line
+    return None
 
 STANDARD_LEG = 0.491 * 1.78      # thigh + shank of the Studio's standard figure (height 1.78 m), metres
 STUDIO_DEPTH_HIP_DROP = 0.47     # hip drop (m) of the standard figure at full depth
@@ -487,10 +618,11 @@ def studio_settings(pattern, summary, fit, load_kg):
     Stance, toe-out, depth and load are the client's for every pattern. The measured knee line and trunk
     lean only set a fault pattern's `knee` / `lean` (to show the client's degree of it); "Ideal" keeps its
     preset's, so the Ideal does not mirror the client and the differences against it stay visible.
+    `preset` is the pattern's name; the sliders start from its Studio preset (STUDIO_PRESET_OF).
     suggest.suggest calls it twice: for "Ideal" (the figure the page draws) and for the suggested fault pattern."""
     out = {"uPosition": STUDIO["uPosition"], "preset": pattern}
     fault = pattern != "Ideal"
-    out.update(STUDIO_PRESETS[pattern])
+    out.update(STUDIO_PRESETS[STUDIO_PRESET_OF[pattern]])
     out["stance"] = fit.get("stance_half_m") or 0.12
     out["toeOut"] = fit.get("toe_out_deg") or 15
     knees = _vals(summary, "knee_vs_toe_line", "mean")

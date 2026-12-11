@@ -1,3 +1,4 @@
+import json
 import unittest
 from reel_engine.body import SCHEMA_VERSION
 from reel_engine.body.cards import CARDS, get_card
@@ -32,13 +33,33 @@ class CardTests(unittest.TestCase):
         self.assertEqual(tags["rib_twist"], "inferred"); self.assertEqual(tags["hip_twist"], "inferred")
         self.assertEqual(tags["rib_lateral_tilt"], "measured"); self.assertEqual(tags["pelvis_lateral_tilt"], "measured")
         self.assertEqual(tags["pelvis_tilt"], "inferred"); self.assertEqual(tags["rib_tilt"], "measured")
-        self.assertEqual(tags["com_over_midfoot"], "measured"); self.assertEqual(tags["knee_vs_toe_line"], "measured")
+        self.assertEqual(tags["com_over_midfoot"], "inferred"); self.assertEqual(tags["knee_vs_toe_line"], "measured")
         per_side = {r["id"] for v in card.VIEWS.values() for r in v["reads"] if r["per_side"]}
         self.assertEqual(per_side, {"knee_vs_toe_line", "pronation", "heel_lift"})
 
-    def test_patterns_are_the_studio_lower_presets(self):
-        self.assertEqual(get_card("goblet-squat").PATTERNS,
-                         ["Ideal", "Knees caving", "Knees shoved out", "Weight on the toes", "Weak glute medius"])
+    def test_patterns_name_a_driver_and_carry_cues(self):
+        c = get_card("goblet-squat")
+        self.assertEqual(c.PATTERNS[:2], ["Ideal", "Centre of mass drifts forward"]); self.assertEqual(len(c.PATTERNS), 8)
+        for p in c.PATTERNS:
+            self.assertIn(p, c.CUES); self.assertEqual(len(c.CUES[p]["fix"]), 2); self.assertTrue(c.CUES[p]["draft"])
+            self.assertIn(c.STUDIO_PRESET_OF[p], c.STUDIO_PRESETS)
+            for word in ("measured", "inferred", "eye"):
+                self.assertNotIn(word, json.dumps(c.CUES[p]).lower())
+        self.assertEqual(c.DRIVER["Knees caving"], None); self.assertEqual(c.DRIVER["Rib cage tips forward"], "ribs")
+        self.assertEqual(c.freeze_line("com_over_midfoot"), "Centre of mass is {value} ahead of midfoot. Knees and low back carry what the hips should.")
+
+    def test_every_evidence_read_that_freezes_has_a_line(self):
+        c = get_card("goblet-squat")
+        freezable = c.DRIVER_READS | {"knee_vs_toe_line", "heel_lift"}
+        for p in c.PATTERNS:
+            want = {r for r in c.EVIDENCE[p] if r in freezable}
+            self.assertEqual(set(c.CUES[p]["freeze"]), want, p)
+            for line in c.CUES[p]["freeze"].values():
+                self.assertIn("{value}", line)
+            self.assertNotIn("confirmed", json.dumps(c.CUES[p]).lower())
+        self.assertEqual(c.CUES["Ideal"]["cost"], ""); self.assertEqual(c.CUES["Ideal"]["freeze"], {})
+        self.assertIsNone(c.freeze_line("trunk_angle"))
+        self.assertIn("inside", c.freeze_line("knee_vs_toe_line", "Knees caving"))
         self.assertEqual(get_card("goblet-squat").STUDIO["uPosition"], "Goblet")
 
     def test_unknown_card(self):

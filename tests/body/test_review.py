@@ -111,5 +111,7 @@ class FixtureReviewTests(unittest.TestCase):
                     self.assertIn(k, rv)
                 self.assertEqual(rv["exercise"], "goblet-squat")
                 self.assertIn(rv["view"], ("front", "side"))
-                self.assertIn(rv["suggestion"]["pattern"], goblet_squat.PATTERNS)
+                # schema 1 names the Studio's presets; Task 11's schema 2 names the card's patterns
+                names = list(goblet_squat.STUDIO_PRESETS) if rv["schema"] == 1 else goblet_squat.PATTERNS
+                self.assertIn(rv["suggestion"]["pattern"], names)
                 self.assertEqual(len(rv["reads"]["per_rep"]), len(rv["reps"]))

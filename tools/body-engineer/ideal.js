@@ -14,6 +14,7 @@ import { UpperRig } from '../anatomy-studio/upper/rig.js';
 import { fitCamera } from '../anatomy-studio/core/export.js';
 import { cameraFromFit, renderYaw } from './camera.js';
 import { highlightKey } from './diff.js';
+import { presetSliders } from './review.js';
 
 const STUDIO_DEPTH = 0.85, GHOST_TOL = 0.05;
 const PATTERN_SLIDERS = ['pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean', 'hipShift', 'hipDrop'];
@@ -42,12 +43,14 @@ export class Ideal {
   }
 
   // ---- settings
-  setPattern(name) {
+  setPattern(name, presets) {
     // The suggested pattern keeps its review sliders (a fault pattern's are the client's measured degree; Ideal's are
-    // its preset's); any other pattern takes its preset's sliders.
+    // its preset's); any other pattern takes its Studio preset's sliders, through `presets` (the review's
+    // suggestion.presets: pattern -> Studio preset) with the Studio's own PRESETS[name] as the fallback.
     // Stance, toe-out, depth and load are the client's either way.
+    const sliders = presetSliders(name, presets, PRESETS);
     if (name === this.studio.preset) { for (const k of PATTERN_SLIDERS) if (this.studio[k] !== undefined) this.P[k] = this.studio[k]; }
-    else if (PRESETS[name]) Object.assign(this.P, PRESETS[name]);
+    else if (sliders) Object.assign(this.P, sliders);
     this.P.preset = name;
     this.ghostKey = null; this._dirty = true;
   }

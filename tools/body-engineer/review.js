@@ -49,6 +49,13 @@ export const defaultMode = (review) => {
 };
 
 // The Studio settings to build the figure from: the Ideal's by default, the client's fault pattern's on 'fault'.
+// The Studio sliders that draw pattern `name`: the review's map (suggestion.presets, pattern -> Studio preset name)
+// first, then `name` itself as a Studio preset (an old review names the Studio's presets); null if neither is in `table`.
+export function presetSliders(name, presets, table) {
+  const key = presets && Object.hasOwn(presets, name) ? presets[name] : name;
+  return table[key] || null;
+}
+
 // Falls back to the phase-1 `studio` key for an unsplit suggestion; null without a suggestion.
 export function pickStudio(suggestion, show = 'ideal') {
   if (!suggestion) return null;

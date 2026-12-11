@@ -1,7 +1,13 @@
-"""Rank the Studio's Lower patterns for a summary and pick the settings that reproduce the top one.
+"""Rank a card's patterns for a summary and pick the settings that reproduce the top one.
 
   rank(card, summary) -> [(pattern, score)]   score 0..1, highest first, "Ideal" first on ties
-  suggest(card, summary, fit, load_kg=None) -> {"pattern", "ranked", "studio_ideal", "studio_fault", "studio"}
+  suggest(card, summary, fit, load_kg=None) -> {"pattern", "ranked", "studio_ideal", "studio_fault", "studio",
+                                                "presets", "cue"}
+
+Drivers first: when any pattern with a driver (card.DRIVER) scores above 0, every driverless fault pattern (the
+knees) is capped just under the best driver score, so a knee read never outranks the driver behind it.
+`presets` is card.STUDIO_PRESET_OF (pattern -> the Studio preset that draws it); `cue` is the top pattern's
+card.CUES block without its "draft" flag.
 
 `studio_ideal` is the Ideal preset for this client (what the figure should model); `studio_fault` is the suggested
 pattern's settings (the client's fault). `studio` is the same dict as `studio_fault`: the phase-1 name, kept for old zips.
@@ -12,7 +18,13 @@ The scoring rules (card.RULES) and the settings (card.studio_settings) belong to
 
 def rank(card, summary):
     scores = {name: max(0.0, min(1.0, float(fn(summary)))) for name, fn in card.RULES}
-    scores["Ideal"] = 1.0 - max(scores.values(), default=0.0)
+    worst = max(scores.values(), default=0.0)
+    driver = max((v for n, v in scores.items() if card.DRIVER.get(n)), default=0.0)
+    if driver > 0:
+        for n in scores:
+            if not card.DRIVER.get(n):
+                scores[n] = min(scores[n], driver - 0.001)
+    scores["Ideal"] = 1.0 - worst
     names = ["Ideal"] + [n for n in scores if n != "Ideal"]      # Ideal first: the stable sort keeps it ahead on ties
     return sorted(((n, round(scores[n], 3)) for n in names), key=lambda r: -r[1])
 
@@ -22,4 +34,5 @@ def suggest(card, summary, fit, load_kg=None):
     pattern = ranked[0][0]
     fault = card.studio_settings(pattern, summary, fit, load_kg)
     return {"pattern": pattern, "ranked": ranked, "studio_ideal": card.studio_settings("Ideal", summary, fit, load_kg),
-            "studio_fault": fault, "studio": fault}
+            "studio_fault": fault, "studio": fault, "presets": dict(card.STUDIO_PRESET_OF),
+            "cue": {k: v for k, v in card.CUES[pattern].items() if k != "draft"}}

@@ -63,14 +63,47 @@ def _turn(pt, deg, pivot_z):
     return (x * math.cos(a) - z * math.sin(a), y, x * math.sin(a) + z * math.cos(a) + pivot_z)
 
 
+# Whole-body centre of mass, as the card's com_over_midfoot: (mass share, proximal, distal, COM fraction).
+HEAD_MASS, TRUNK_MASS, HAND_LEN = 0.081, 0.497, 0.108
+LIMB_SEGS = ((0.028, "Shoulder", "Elbow", 0.436), (0.016, "Elbow", "Wrist", 0.430), (0.006, "Wrist", "Hand", 0.506),
+             (0.100, "Hip", "Knee", 0.433), (0.0465, "Knee", "Ankle", 0.433), (0.0145, "Ankle", "Foot", 0.50))
+
+
+def _com_z(lm, H):
+    """Body-frame z of the whole-body centre of mass, and of the midfoot (mean of the ankle and foot-index z)."""
+    mid = lambda a: (lm["l" + a][2] + lm["r" + a][2]) / 2
+    def end(c, name):
+        if name != "Hand":
+            return lm[c + name][2]
+        w, i = lm[c + "Wrist"], lm[c + "Index"]
+        d = math.dist(w, i)
+        return w[2] + HAND_LEN * H / d * (i[2] - w[2]) if d else w[2]
+    z = HEAD_MASS * mid("Ear") + TRUNK_MASS * (mid("Shoulder") + mid("Hip")) / 2
+    for m, a, b, f in LIMB_SEGS:
+        for c in "lr":
+            z += m * (lm[c + a][2] + f * (end(c, b) - lm[c + a][2]))
+    return z, (mid("Ankle") + mid("Foot")) / 2
+
+
 def _body(H, phase, depth, knee_cm, trunk_deg, heel_cm, rib_deg=0.0, tuck_cm=0.0, com_cm=0.0,
           twist_deg=0.0, hip_twist_deg=0.0):
-    """Landmarks in the body frame (metres) at squat phase 0 (standing) .. 1 (bottom).
-    The extra knobs scale with the phase (0 standing, full at the bottom); see squat()."""
+    """Landmarks in the body frame (metres) at squat phase 0 (standing) .. 1 (bottom), balanced: the hips (and
+    everything above them) sit where the clean figure's whole-body centre of mass is over the midfoot. The extra
+    knobs then act on top of that, unbalanced (com_cm moves the hips toward the toes by that much); they scale
+    with the phase (0 standing, full at the bottom); see squat()."""
+    base = (H, phase, depth, knee_cm, trunk_deg, heel_cm)
+    shift = 0.0
+    for _ in range(4):                             # the knee IK follows the hips, so settle in a few passes
+        com, mid = _com_z(_pose(*base, 0.0, 0.0, 0.0, 0.0, 0.0, shift), H)
+        shift += mid - com
+    return _pose(*base, rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg, shift)
+
+
+def _pose(H, phase, depth, knee_cm, trunk_deg, heel_cm, rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg, shift):
     p = phase
     drop = 0.40 * H * depth * p
     hip_y = (ANKLE_H + THIGH + SHANK) * H - drop
-    hip_z = -0.45 * drop + com_cm / 100.0 * p      # hips travel back as they drop; com_cm moves them (and all above) toward the toes
+    hip_z = shift - 0.45 * drop + com_cm / 100.0 * p   # hips travel back as they drop; com_cm moves them (and all above) toward the toes
     th = math.radians(trunk_deg * p)
     ex, up, fw = (1, 0, 0), (0, math.cos(th), math.sin(th)), (0, -math.sin(th), math.cos(th))
     hipm = (0.0, hip_y, hip_z)

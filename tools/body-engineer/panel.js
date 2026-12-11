@@ -80,7 +80,7 @@ export function createPanel(el, api) {
   }
   function setPattern(name) {
     ui.pattern = name;
-    ideal().setPattern(name);
+    ideal().setPattern(name, S.review && S.review.suggestion && S.review.suggestion.presets);
     if (ui.ankle) applyAnkle();
     refresh(); touch();
   }
@@ -109,7 +109,7 @@ export function createPanel(el, api) {
       $('#p-sug').innerHTML = `<div class="p-note">${sug ? '' : 'No pattern suggested for this set.'}</div>`;
       sync(); render(true); return;
     }
-    const names = presetsFor('Squat');
+    const names = sug.presets ? Object.keys(sug.presets) : presetsFor('Squat');   // the card's patterns; an old review: the Studio's
     $('#p-sug').innerHTML = `<h2>Suggestion</h2><div class="p-sugline">${esc(sug.pattern)}</div>
       <label class="p-row">Show <select id="p-show"><option value="ideal">Ideal</option><option value="fault">Their pattern</option></select></label>
       <label class="p-row"><input type="checkbox" id="p-glow"> Glow at speed</label>

@@ -30,9 +30,9 @@ class SuggestTests(unittest.TestCase):
         self.assertEqual(out["studio"]["uLoad"], 0)
 
     def test_weight_on_toes_from_side(self):
-        s, f = summary("side", heel_cm=2.5, trunk_deg=55)
+        s, f = summary("side", heel_cm=2.5, trunk_deg=55, com_cm=8)   # drivers first: the heels alone are evidence, not the pattern
         out = suggest.suggest(card, s, f, load_kg=20)
-        self.assertEqual(out["pattern"], "Weight on the toes")
+        self.assertEqual(out["pattern"], "Centre of mass drifts forward")
         self.assertGreater(out["studio"]["lean"], 5)
         self.assertGreater(out["studio"]["uDepthMax"], 0.5)
         self.assertEqual(out["studio"]["uLoad"], 0)      # no weight_kg in this fit
@@ -45,11 +45,11 @@ class SuggestTests(unittest.TestCase):
 
     def test_lean_falls_back_to_preset_without_side_view(self):
         s, f = summary("front")
-        self.assertEqual(card.studio_settings("Weight on the toes", s, f, None)["lean"], -6)
+        self.assertEqual(card.studio_settings("Centre of mass drifts forward", s, f, None)["lean"], -6)
 
     def test_ideal_keeps_its_preset_knee_and_lean_for_a_leaning_client(self):
         s, f = summary("side", trunk_deg=55)
-        self.assertGreater(card.studio_settings("Weight on the toes", s, f, None)["lean"], 5)   # a fault shows the degree
+        self.assertGreater(card.studio_settings("Centre of mass drifts forward", s, f, None)["lean"], 5)   # a fault shows the degree
         ideal = card.studio_settings("Ideal", s, f, None)
         self.assertEqual(ideal["lean"], card.STUDIO_PRESETS["Ideal"]["lean"])
         self.assertEqual(ideal["knee"], card.STUDIO_PRESETS["Ideal"]["knee"])
@@ -71,3 +71,30 @@ class SuggestTests(unittest.TestCase):
         self.assertLess(out["studio_fault"]["knee"], -0.5)
         self.assertEqual(out["studio_ideal"]["uDepthMax"], out["studio_fault"]["uDepthMax"])   # the client's depth either way
         self.assertEqual(out["studio"], out["studio_fault"])
+
+    def test_com_drift_outranks_the_knees(self):
+        s, f = summary("side", com_cm=12, heel_cm=2.5)
+        out = suggest.suggest(card, s, f, load_kg=16)
+        self.assertEqual(out["pattern"], "Centre of mass drifts forward")
+        self.assertEqual(out["studio_fault"]["preset"], "Centre of mass drifts forward")
+        self.assertEqual(out["presets"]["Centre of mass drifts forward"], "Weight on the toes")
+        self.assertIn("{value}", out["cue"]["freeze"]["com_over_midfoot"]); self.assertNotIn("draft", out["cue"])
+
+    def test_knee_pattern_ranks_under_a_flagged_driver(self):
+        s, f = summary("front", knee_cm=+6, twist_deg=25)
+        ranked = dict(suggest.rank(card, s))
+        self.assertGreater(ranked["Rib cage leans or turns"], ranked["Knees shoved out"])
+        self.assertEqual(suggest.rank(card, summary("front", knee_cm=+6)[0])[0][0], "Knees shoved out")   # no driver flagged: the knees lead
+
+    def test_fault_settings_take_the_mapped_studio_preset(self):
+        s, f = summary("front")
+        out = card.studio_settings("Rib cage tips forward", s, f, None)
+        self.assertEqual(out["preset"], "Rib cage tips forward")
+        self.assertEqual(out["heel"], card.STUDIO_PRESETS["Ideal"]["heel"])
+
+    def test_rules_skip_none_reads(self):
+        s, _ = summary("front")
+        for rid in ("rib_twist", "hip_twist", "rib_lateral_tilt"):
+            s[rid] = {k: None for k in s[rid]} | {"unit": "deg", "tag": "inferred"}
+        scores = dict(suggest.rank(card, s))                       # no crash on None reads
+        self.assertEqual(scores["Rib cage leans or turns"], 0.0)

@@ -110,7 +110,7 @@ def _review_one(video, data, size, card, exercise, view, fit_path, height, weigh
                "sources": merged["sources"], "px_per_m": ppm, "videos": stems,
                "cameras": cams, "parts": {"length": length_stem, "stance": stance_stem}}
 
-    read_fit = dict(merged, px_per_m=f["px_per_m"])     # the scale is this video's own
+    read_fit = dict(merged, px_per_m=f["px_per_m"], load_kg=load_kg)   # this video's own scale; the load for the COM
     reads = card.reads_front if resolved == "front" else card.reads_side
     per_rep = reads(data, read_fit, found, size)
     summary = card.summarise(per_rep)

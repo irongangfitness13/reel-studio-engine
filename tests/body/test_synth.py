@@ -79,6 +79,12 @@ class SynthTests(unittest.TestCase):
         c = pose.at(synth.squat("side", tuck_cm=6), 3.5)
         self.assertLess(c["lHip"][1], a["lHip"][1])               # higher in the image (smaller y)
 
+    def test_clean_figure_is_balanced_over_midfoot(self):
+        for phase in (0.0, 0.5, 1.0):
+            lm = synth._body(1.78, phase, 0.85, 0.0, 8 + 38 * 0.85, 2.0)
+            com, mid = synth._com_z(lm, 1.78)
+            self.assertAlmostEqual(com, mid, delta=0.002)
+
     def test_knobs_do_nothing_standing(self):
         a = synth.standing_frame("front")
         b = synth.standing_frame("front", rib_deg=20, tuck_cm=5, com_cm=8, twist_deg=20, hip_twist_deg=10)

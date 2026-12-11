@@ -200,7 +200,11 @@ class SignTests(unittest.TestCase):
     def test_side_driver_reads(self):
         base, _ = side()
         shifted, _ = side(com_cm=8)
-        self.assertAlmostEqual(shifted[1]["com_over_midfoot"]["value"] - base[1]["com_over_midfoot"]["value"], 8, delta=1.5)
+        # whole-body centre of mass: a clean (balanced) squat reads near 0; the hips forward by 8 cm move it forward
+        for k in ("value", "worst"):
+            self.assertLess(abs(base[1]["com_over_midfoot"][k]), 5)
+        self.assertGreater(shifted[1]["com_over_midfoot"]["value"], 4)
+        self.assertGreater(shifted[1]["com_over_midfoot"]["value"], base[1]["com_over_midfoot"]["value"] + 4)
         self.assertAlmostEqual(base[1]["rib_tilt"]["value"], 0, delta=3)
         tipped, _ = side(rib_deg=15)
         self.assertAlmostEqual(tipped[1]["rib_tilt"]["value"], 15, delta=3)
@@ -209,7 +213,7 @@ class SignTests(unittest.TestCase):
         self.assertAlmostEqual(tucked[1]["pelvis_tilt"]["value"], math.degrees(math.acos(1 - 0.03 / (0.30 * 1.78))), delta=4)
         self.assertEqual(tucked[1]["pelvis_tilt"]["tag"], "inferred")
         self.assertEqual(tucked[1]["rib_tilt"]["tag"], "measured")
-        self.assertEqual(tucked[1]["com_over_midfoot"]["tag"], "measured")
+        self.assertEqual(tucked[1]["com_over_midfoot"]["tag"], "inferred")
         for rid in ("com_over_midfoot", "rib_tilt", "pelvis_tilt"):
             self.assertIsNotNone(tucked[1][rid]["worst_t"])
 
