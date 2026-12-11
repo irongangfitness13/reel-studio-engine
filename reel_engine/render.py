@@ -2158,6 +2158,59 @@ class Job:
                                    "output_frames_shown": shown})
         return listing
 
+    def mask_listing(self, work, dim):
+        """The "dim" spec -> an ffconcat of one grey RGB PNG per output frame (1 / FPS each, repeats merged):
+        white keeps the picture, black dims it. Each output frame takes the mask sample nearest its source time
+        (the segment's a for a freeze, a + seg_src for play) within 1 / 15 s, else a white frame; the sample is
+        scaled into the segment's frame_rect on a white canvas, so nothing outside the source dims, and blurred
+        by feather / 2. Split segments stay white."""
+        from PIL import ImageFilter
+        from .body import masks
+        if not isinstance(dim, dict) or not dim.get("masks"):
+            raise SpecError('dim: {"masks": "<zip>", "level": 0.45, "saturation": 0.3, "feather": 6}')
+        p = Path(dim["masks"])
+        samples = masks.load(p if p.is_absolute() else self.spec_dir / p, work)
+        times = [t for t, _ in samples]
+        feather = float(dim.get("feather", 6))
+        folder = work / "dim"
+        folder.mkdir()
+        white = folder / "white.png"
+        Image.new("RGB", (self.W, self.H), (255, 255, 255)).save(white)
+        made, entries = {}, []                           # entries: [png, frame count]
+        for n in range(max(1, round(self.main_dur * FPS))):
+            t = n / FPS
+            sg = next((g for g in reversed(self.segs) if g["start"] <= t + 1e-9), self.segs[0])
+            png = white
+            if sg["kind"] != "split" and samples:
+                src = sg["a"] + (self.seg_src(sg, t - sg["start"]) if sg["kind"] == "play" else 0)
+                j = bisect.bisect_left(times, src)
+                j = min((i for i in (j - 1, j) if 0 <= i < len(times)), key=lambda i: abs(times[i] - src))
+                if abs(times[j] - src) <= 1 / 15 + 1e-6:
+                    clip = self.clips[sg["clip"]]
+                    rect, _ = frame_rect(self.seg_view(sg), clip["info"]["width"], clip["info"]["height"], self.W, self.H)
+                    key = (str(samples[j][1]), tuple(round(v) for v in rect))
+                    if key not in made:
+                        dx, dy, dw, dh = key[1]
+                        im = Image.new("L", (self.W, self.H), 255)
+                        with Image.open(samples[j][1]) as f:
+                            im.paste(f.convert("L").resize((dw, dh)), (dx, dy))
+                        if feather > 0:
+                            im = im.filter(ImageFilter.GaussianBlur(feather / 2))
+                        made[key] = folder / f"m{len(made):05d}.png"
+                        im.convert("RGB").save(made[key], compress_level=1)
+                    png = made[key]
+            if entries and entries[-1][0] == png:
+                entries[-1][1] += 1
+            else:
+                entries.append([png, 1])
+        lines = ["ffconcat version 1.0"]
+        for png, c in entries:
+            lines += [f"file '{png.resolve()}'", f"duration {c / FPS:.4f}"]
+        lines.append(f"file '{entries[-1][0].resolve()}'")
+        listing = folder / "mask.ffconcat"
+        listing.write_text("\n".join(lines) + "\n")
+        return listing
+
     def audible(self, events):
         """Whether anything in the mix makes a sound (loudnorm turns pure digital silence into NaN)."""
         if events or getattr(self, "vo_lines", None) or any(cw["volume"] > 0 for cw in getattr(self, "cutaway_list", [])):
@@ -2365,6 +2418,16 @@ class Job:
         pairs = "".join(f"[v{i}][a{i}]" for i in range(len(self.segs)))
         graph.append(f"{pairs}concat=n={len(self.segs)}:v=1:a=1[vcat][amain]")
         cur, am = "vcat", "amain"
+        dim = self.spec.get("dim")
+        if dim and getattr(self, "dim_listing", None):      # everything but the person dimmed and desaturated
+            lv, sat = float(dim.get("level", 0.45)), float(dim.get("saturation", 0.3))
+            mi = inp("-f", "concat", "-safe", "0", "-i", str(self.dim_listing))
+            graph.append(f"[{cur}]split=2[dimsrc][dimorig]")
+            graph.append(f"[dimsrc]hue=s={sat:.3f},lutrgb=r=val*{lv:.3f}:g=val*{lv:.3f}:b=val*{lv:.3f},format=gbrp[dimdark]")
+            graph.append("[dimorig]format=gbrp[dimkeep]")
+            graph.append(f"[{mi}:v]fps={FPS},format=gbrp,setpts=PTS-STARTPTS[dimmask]")
+            graph.append("[dimdark][dimkeep][dimmask]maskedmerge,format=yuv420p[dimmed]")
+            cur = "dimmed"
         events = self.sfx_events() if still is None else []
         if events:                                   # sound effects under the voice, on the finished timeline
             labs = []
@@ -2511,6 +2574,8 @@ class Job:
                 named["lines"] = layers[-1]
             self.sequence_info = []
             if not cover_only:
+                if self.spec.get("dim"):
+                    self.dim_listing = self.mask_listing(work, self.spec["dim"])
                 for k, seq in enumerate(self.spec.get("sequences") or []):
                     layers.append((self.sequence_listing(work, k, seq), seq["z"]))
             ovs = []

@@ -46,6 +46,13 @@ class SequenceLayerTests(unittest.TestCase):
         square_png(self.seq / "blue.png", (0, 0, 255))
         (self.seq / "manifest.json").write_text(json.dumps(
             {"kind": "skeleton", "stretches": [{"from": 0.0, "fps": 2, "frames": ["red.png", "blue.png"]}]}))
+        self.mask_zip = self.dir / "masks.zip"       # white (person) left half, black right half, 640 wide like masks.track
+        half = Image.new("L", (640, 1138), 0)
+        half.paste(255, (0, 0, 320, 1138))
+        half.save(self.dir / "m.png")
+        with zipfile.ZipFile(self.mask_zip, "w") as f:   # the same mask every 1/15 s: samples are matched within 1/15 s
+            f.write(self.dir / "m.png", "m00000.png")
+            f.writestr("manifest.json", json.dumps({"fps": 15, "samples": [{"t": i / 15, "png": "m00000.png"} for i in range(16)]}))
 
     def render(self, spec):
         out = self.dir / "out.mp4"
@@ -79,6 +86,14 @@ class SequenceLayerTests(unittest.TestCase):
         spec = {"size": "1080x1920", "captions": False, "endcard": False, "clips": [{"source": str(self.landscape), "in": 0, "out": 1, "fit": "blur", "muted": True}]}
         out = self.render(spec); px = self.pixel(out, 0.5, 540, 960); bar = self.pixel(out, 0.5, 540, 100)
         self.assertGreater(px[0], 150); self.assertLess(bar[0], px[0] * 0.6)
+
+    def test_dim_darkens_outside_the_mask_only(self):
+        spec = {"size": "1080x1920", "captions": False, "endcard": False,
+                "clips": [{"source": str(self.clip), "in": 0, "out": 1, "muted": True}],
+                "dim": {"masks": str(self.mask_zip), "level": 0.45, "saturation": 0.3, "feather": 6}}
+        out = self.render(spec)
+        left, right = self.pixel(out, 0.5, 200, 960), self.pixel(out, 0.5, 880, 960)
+        self.assertAlmostEqual(left[0], 128, delta=6); self.assertAlmostEqual(right[0], 128 * 0.45, delta=8)
 
     def test_read_sequence_from_a_zip_holds_each_frame_one_step(self):
         z = self.dir / "seq.zip"
