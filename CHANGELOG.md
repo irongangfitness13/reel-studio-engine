@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.13.0 (unreleased)
+
+- **Human Body Engineer: the teaching video (`reel-engine lesson`).** Two stages, with the page between them.
+  - **Stage 1, `reel-engine lesson VIDEO --session DIR --plan [--name NAME] [--slow 1|2] [--freezes N] [--show ideal|fault]`:**
+    plans the lesson from the session's review (it needs a schema 2 review and a height typed with
+    `reel-engine review ... --height`), tracks person masks over the stretches it uses (cached), writes
+    `<stem>.lesson.json` and prints the page step. `--name` puts the client's name on the title, `--slow` is 1 or 2 slow
+    reps (default by length), `--freezes` is the freezes in the slow reps (default 2), `--show` is what the page's Ideal shows.
+  - **The page** loads the session with the plan and exports `<stem>_lesson_overlay.zip` ("Export lesson frames").
+  - **Stage 2, `reel-engine lesson VIDEO --session DIR --overlay <stem>_lesson_overlay.zip [-o OUT.mp4]`:** composes
+    `<stem>.lesson.mp4`, with `<stem>.lesson.spec.json` and `<stem>_lesson_skeleton.zip` beside it, so the spec
+    re-renders. Without `--overlay` it composes the skeleton only.
+  - **The lesson:** 6 to 8 reps shown (the set is replayed if it has fewer), the worst rep in slow motion with freezes
+    on the reads that failed, a title and an 8 s verdict card (headline, cost, fix); 45 to 60 s. Every client-facing
+    figure is in US units (inches, feet, pounds, whole degrees). The cue copy in `goblet_squat_cues.py` is a draft for
+    the coach's approval.
+- **The goblet squat card reads the drivers.**
+  - **New reads:** front view `rib_lateral_tilt`, `rib_twist`, `hip_twist`; side view `com_over_midfoot`, `rib_tilt`
+    and `pelvis_tilt` (a coach-only hint no rule scores). `pelvis_drop` is now `pelvis_lateral_tilt`.
+  - **Patterns:** eight (`PATTERNS`), each naming a driver (`DRIVER`) and the reads that show it (`EVIDENCE`): Centre of
+    mass drifts forward, Rib cage tips forward, Pelvis tucks at the bottom, Pelvis drops to one side, Rib cage leans or
+    turns, Knees caving, Knees shoved out, and Ideal. Each has a cue block marked `"draft": True`.
+  - **Every read is judged over the whole rep:** each rep carries a `worst` and its time, `worst_t`.
+  - **Review documents are schema 2.** `lesson` refuses an older review and `review` redoes it.
+- **The page** (`tools/body-engineer/`): the Ideal is built from the Ideal preset, with a **Show** switch (Ideal or the
+  client's pattern); the Ideal's depth follows the client's hips frame by frame and holds through a dropped landmark
+  for half a second; the exported Ideal has a 2 px outline; a **Glow at speed** switch lights the segment a read
+  names; **Export lesson frames** appears when a lesson plan is loaded, and the command line shown switches to the
+  lesson command.
+- **Render:** three new spec keys.
+  - `"sequences": [{"frames": "<zip or folder with manifest.json>", "z": "under" | "over"}]`: PNG frames placed by
+    source time, so they ride trims, slow motion and freezes.
+  - `"dim": {"masks": "<zip>", "level", "saturation", "feather"}`: dims the background behind a person mask.
+  - `"fit": "blur"`: like `"fit"`, with a blurred, darkened fill in the letterbox.
+  - Loudness normalizing is skipped on a silent mix.
+- **Pose:** landmarks carry `z` (depth) as well as x, y and visibility; `pose.VERSION` is 4, so cached analyses are
+  redone once.
+- **Fixtures:** `tests/body/fixtures` are schema 2, regenerated from the coach's footage.
+
 ## 1.12.0 (unreleased)
 
 - **Human Body Engineer, phase 1 (goblet squat).** See tools/body-engineer/README.md.

@@ -59,6 +59,7 @@ model for `pose` lines.
 | `reel-engine reps INPUT [--in S --out S]` | Finds the bottom of each squat rep and prints JSON, used to place freeze frames. See [Finding reps](#finding-reps). |
 | `reel-engine alpha-clip FRAMES.zip -o OUT.mov [--loop N] [--fps 30]` | Turns transparent PNG frames (the [Anatomy Studio](tools/anatomy-studio/README.md) export, or any folder of PNGs) into a ProRes 4444 `.mov` or VP9 `.webm` that keeps the transparency, for a cutaway with `"alpha": true`. |
 | `reel-engine review VIDEO... --exercise goblet-squat --session DIR [--render \| --compose OVERLAY.zip [--no-review]] [-o OUT.mp4]` | Human Body Engineer: tracks the set, writes `fit.json` and `<video>.review.json` into the session folder, and with `--render` / `--compose` the review MP4 (skeleton, and the page's Ideal overlay). `--compose` renders the review already in the session (no second review) on the overlay zip's layout and schedule. See [Body Engineer](#body-engineer). |
+| `reel-engine lesson VIDEO --session DIR --plan [--name NAME] [--slow 1\|2] [--freezes N] [--show ideal\|fault]` then `reel-engine lesson VIDEO --session DIR --overlay ZIP [-o OUT.mp4]` | Human Body Engineer teaching video from a session's review (needs a typed height). `--plan` writes `<video>.lesson.json` for the page; the page exports `<video>_lesson_overlay.zip`; the second command composes `<video>.lesson.mp4` with its spec and skeleton zip beside it. See [Body Engineer](#body-engineer). |
 | `reel-engine doctor` | Checks the setup. Exits with 1 if anything is missing. |
 
 `render` options:
@@ -113,12 +114,18 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
   "cutaways": [                  // b-roll over the finished timeline; the reel's own sound carries on
     {"source": "broll/plates.mov", "at": 3.0, "in": 1.5, "duration": 2.0}
   ],
+  "sequences": [                 // PNG frames (a zip or folder with manifest.json) laid over or under the picture,
+    {"frames": "lesson_overlay.zip", "z": "over"}    //   placed by source time: they ride trims, slow motion, freezes
+  ],                             //   "z": "under" | "over" (the Body Engineer's lesson uses these)
+  "dim": {"masks": "masks.zip", "level": 0.45, "saturation": 0.3, "feather": 6},
+                                 // dim everything but the person, from a person-mask zip (the lesson uses this)
 
   "clips": [                     // played back to back; omit to use the whole INPUT once
     {
       "source": "other.mov",     // optional; relative to the spec file. Default: INPUT
       "in": 0.5, "out": 7.5,     // trim, in source seconds (out defaults to the end)
-      "fit": "fill",             // "fill" = crop to fill the frame (default), "fit" = whole frame on black
+      "fit": "fill",             // "fill" = crop to fill the frame (default), "fit" = whole frame on black,
+                                 //   "blur" = "fit" over a blurred, darkened copy of the frame
       "zoom": 1.0, "focus_x": 0.5, "focus_y": 0.5,   // fill mode: extra zoom and crop position (0..1)
       "auto_frame": true,        // set zoom/focus from the pose instead (see Auto framing)
       "auto_correct": true,      // level a tilted picture and centre the person (overrides the spec default)
@@ -709,7 +716,7 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 reads that matter, a suggested pattern) and writes a session folder. The Body Engineer page in
 [tools/body-engineer](tools/body-engineer/README.md) opens that session next to the video, draws the skeleton and a fitted,
 camera-matched Ideal over it, and exports the overlay frames that `review --compose` lays on the video, and Ideal-only
-alpha frames for a reel (`alpha-clip`, `"alpha": true`). It is a teaching tool, not a measurement. How to film, every flag,
+alpha frames for a reel (`alpha-clip`, `"alpha": true`). `reel-engine lesson` plans a 45 to 60 s teaching video from the review (the worst rep in slow motion, freezes on the reads that failed, a verdict card), the page exports the lesson's Ideal frames, and `lesson --overlay` composes the video. It is a teaching tool, not a measurement. How to film, every flag,
 the page's controls and the file formats are in the tool's README.
 
 ## Not included (web app only)

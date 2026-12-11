@@ -2,7 +2,7 @@
 
 A page that puts a client's goblet squat next to a fitted, camera-matched Ideal and says where they differ. The
 engine reads the video (`reel-engine review`), the page shows the result, and two exports carry it into a review video
-or a reel.
+or a reel. `reel-engine lesson` turns a review into a 45 to 60 s teaching video, with the page in the middle.
 
 It is a teaching tool, not a measurement. Every number is read off a phone video of one set; a read tagged
 **inferred** (for example foot pronation) is an inference from the picture, not something the camera saw.
@@ -56,6 +56,38 @@ zip's `schedule` (the page's clean reps and replay choice) is used when the zip 
 it differs from the review's; older zips without it use the review's. The Ideal is laid first and the skeleton on top,
 as on the page.
 
+### The lesson
+
+```bash
+reel-engine lesson VIDEO --session DIR --plan [--name NAME] [--slow 1|2] [--freezes N] [--show ideal|fault] \
+  [--assets DIR] [--cache DIR]
+reel-engine lesson VIDEO --session DIR [--overlay <stem>_lesson_overlay.zip] [-o OUT.mp4] [--assets DIR] [--cache DIR]
+```
+
+Two stages, with the page between them:
+
+1. **`--plan`** reads the session's review (it must be schema 2, and `fit.json` needs a height typed with
+   `reel-engine review ... --height`), plans the lesson, tracks person masks over the stretches it uses (cached) and
+   writes `<stem>.lesson.json` into the session. It prints the next step.
+2. **The page:** load the session's files with `<stem>.lesson.json`, and press **Export lesson frames**. That writes
+   `<stem>_lesson_overlay.zip`.
+3. **`--overlay`** composes the video: `<stem>.lesson.mp4`, with `<stem>.lesson.spec.json` and
+   `<stem>_lesson_skeleton.zip` beside it. Without `--overlay` it composes the skeleton only.
+
+| Flag | What it does |
+|---|---|
+| `--plan` | Stage 1: write `<stem>.lesson.json`. |
+| `--overlay ZIP` | Stage 2 with the page's lesson frames (without it, the skeleton only). |
+| `--name` | The client's name on the title (`--plan`). |
+| `--slow` | 1 or 2 slow reps (`--plan`; default by length). |
+| `--freezes` | Freezes in the slow reps (`--plan`; default 2). |
+| `--show` | What the page's Ideal shows: `ideal` (default) or `fault`, the client's pattern (`--plan`). |
+| `-o, --output` | The output video (default `<session>/<stem>.lesson.mp4`). |
+
+The lesson plays 6 to 8 reps (the set is replayed when it has fewer), the worst rep in slow motion with freezes on the
+reads that failed, a title, and an 8 s verdict card (headline, cost, fix). Everything a client sees is in US units. The
+cue copy (`goblet_squat_cues.py`) is a draft for the coach to approve.
+
 ## The page
 
 Serve the `tools` folder and open the page (it needs a connection the first time to load Three.js and lil-gui):
@@ -82,6 +114,10 @@ a video the browser cannot decode (HEVC in some browsers) is named in the drop z
   the set has at least clean reps + 3 reps, else raw then replay; *Always* forces the replay; *Never* forces live
   (when there are more reps than the clean reps). In replay the skeleton and the Ideal show on the replayed pass only
   (the loop after the raw pass), as in the MP4; paused, scrubbing the replayed stretch shows them too.
+- **Show: Ideal or Their pattern.** The Ideal is built from the Studio's Ideal preset; the switch shows the client's
+  pattern instead. The Ideal's depth follows the client's hips frame by frame, and it holds through a dropped
+  landmark for half a second.
+- **Glow at speed:** the segment a read names lights on the Ideal (for example the trunk for a rib or pelvis read).
 - **Suggestion and Ideal pattern:** the pattern the rules suggest from the reads, and a list to switch it. A fault
   pattern takes the client's measured knee line and trunk lean (to show how far they go); *Ideal* keeps its preset's,
   so the Ideal never copies the client's knee or lean and those differences stay visible.
@@ -111,6 +147,15 @@ Both are buttons in the panel.
   reel-engine review <video> --exercise goblet-squat --session <dir> --compose <stem>_overlay_<W>x<H>.zip --no-review -o <stem>.review.mp4
   ```
 
+- **Export lesson frames:** shown only when a lesson plan (`<stem>.lesson.json`) is loaded. The Ideal over the video,
+  for exactly the stretches the plan overlays, at each stretch's frame rate, with a 2 px outline and the glow on the
+  segment the stretch names. The file is `<stem>_lesson_overlay.zip`, and the command line the panel shows switches to
+  the lesson command:
+
+  ```bash
+  reel-engine lesson <video> --session <session-folder> --overlay <stem>_lesson_overlay.zip
+  ```
+
 - **Export Ideal only (alpha frames):** the Studio's frame export of the fitted Goblet Ideal over one rep to the
   client's depth, framed to fit, 1080x1920 (9:16), transparent, as `frame_0000.png`... in `<stem>_ideal_1080x1920.zip`.
   It is reel material: turn it into a cutaway clip and put it in a reel with `"alpha": true`:
@@ -126,7 +171,8 @@ Both are buttons in the panel.
 
 ## Files
 
-`fit.json` (schema 1), written by `review`, one per session:
+`fit.json` (schema 1), written by `review`, one per session (`height_typed` is true when the height was typed, which
+`lesson` needs):
 
 | Key | Meaning |
 |---|---|
@@ -140,10 +186,21 @@ Both are buttons in the panel.
 | `cameras` | `{ "<stem>": { view, yaw_deg, warnings } }` |
 | `parts` | which stem gave the lengths and the stance |
 
-`<stem>.review.json` (schema 1), one per video: `video`, `exercise`, `view`, `fps`, `duration`, `size` `[w, h]`,
+`<stem>.review.json` (schema 2, the driver patterns), one per video: `video`, `exercise`, `view`, `fps`, `duration`, `size` `[w, h]`,
 `camera` `{ view, yaw_deg, warnings }`, `load` `{ kg, kind }`, `clean_reps`, `reps` (`index`, `start`, `end`, `hold`
-`[from, to]`), `reads` `{ per_rep: [...], summary }` (each read has a `value`, a `unit` and a `tag`), `suggestion`
+`[from, to]`), `reads` `{ per_rep: [...], summary }` (each read has a `value`, a `worst` with its time `worst_t`, a `unit` and a `tag`), `suggestion`
 `{ pattern, ranked, studio }` (`studio` is the Ideal's Studio settings), `schedule` `{ skeleton_in, ideal_in, replay,
 mode }`, `thresholds`, `warnings`.
 
-`<stem>.pose.json`: the tracked landmarks at the pose fps (hands included, `pose.KEEP`, version 3).
+`<stem>.pose.json`: the tracked landmarks at the pose fps (hands included, `pose.KEEP`, version 4: each landmark carries x, y, visibility and depth z).
+
+The lesson's files, in the session folder unless noted:
+
+| File | What it is |
+|---|---|
+| `<stem>.lesson.json` | The plan (`--plan`): the reps and stretches, the freezes, the title and verdict, and the reel spec. |
+| `<stem>_lesson_overlay.zip` | The page's lesson frames (Export lesson frames), with `manifest.json`. Saved where the browser saves downloads. |
+| `<stem>_lesson_skeleton.zip` | The skeleton frames the composer drew, kept so the spec re-renders. |
+| `<stem>.lesson.spec.json` | The reel spec the video was rendered from. |
+| `<stem>.lesson.mp4` | The teaching video. |
+| masks zip | The person masks for the background dim, in the cache folder (`masks-<key>.zip`, `~/.cache/reel-engine` by default), one per video. |
