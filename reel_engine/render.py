@@ -102,8 +102,9 @@ def frame_rect(clip, sw, sh, W, H, tag="fb"):
 
 
 def read_sequence(path, work):
-    """An exported image sequence (a folder or zip holding manifest.json) -> [(t, png, step)] sorted by t:
-    frame i of a stretch is at from + i / fps source seconds and step = 1 / fps. A zip is extracted into work."""
+    """An exported image sequence (a folder or zip holding manifest.json) -> one [(t, png, step)] list per
+    manifest stretch, in manifest order, each sorted by t: frame i of a stretch is at from + i / fps source
+    seconds and step = 1 / fps. A zip is extracted into work."""
     path = Path(path)
     if path.is_file():
         folder = Path(tempfile.mkdtemp(prefix="seq-", dir=work))
@@ -113,11 +114,12 @@ def read_sequence(path, work):
         folder = path
     try:
         m = json.loads((folder / "manifest.json").read_text())
-        out = [(float(st["from"]) + i / float(st["fps"]), folder / f, 1 / float(st["fps"]))
-               for st in m["stretches"] for i, f in enumerate(st["frames"])]
+        out = [sorted(((float(st["from"]) + i / float(st["fps"]), folder / f, 1 / float(st["fps"]))
+                       for i, f in enumerate(st["frames"])), key=lambda x: x[0])
+               for st in m["stretches"]]
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise SpecError(f"sequence {path}: needs manifest.json with stretches of from, fps, frames ({e})")
-    return sorted(out, key=lambda x: x[0])
+    return out
 
 
 def _window(zoom, fx, fy, sw, sh, W, H):
@@ -2111,7 +2113,8 @@ class Job:
     def frame_listing(self, listing, empty, pick, compose):
         """One PNG per output frame (1 / FPS each, repeats merged), written as the ffconcat `listing`, for layers
         placed by source time. An output frame's source time is the segment's a for a freeze and a + seg_src for
-        play; pick(src) -> a sample path, or None for `empty`; split segments are `empty`. compose(sample, rect,
+        play; pick(src, clip_index) -> a sample path, or None for `empty` (clip_index is the segment's clip);
+        split segments are `empty`. compose(sample, rect,
         out) draws a sample into the segment's frame_rect (dx, dy, dw, dh, rounded) as the PNG out, once per
         (sample, rect). Returns how many output frames showed a sample."""
         made, shown, entries = {}, 0, []                 # entries: [png, frame count]
@@ -2120,7 +2123,7 @@ class Job:
             sg = next((g for g in reversed(self.segs) if g["start"] <= t + 1e-9), self.segs[0])
             png = empty
             hit = None if sg["kind"] == "split" else \
-                pick(sg["a"] + (self.seg_src(sg, t - sg["start"]) if sg["kind"] == "play" else 0))
+                pick(sg["a"] + (self.seg_src(sg, t - sg["start"]) if sg["kind"] == "play" else 0), sg["clip"])
             if hit is not None:
                 clip = self.clips[sg["clip"]]
                 rect, _ = frame_rect(self.seg_view(sg), clip["info"]["width"], clip["info"]["height"], self.W, self.H)
@@ -2143,23 +2146,27 @@ class Job:
 
     def sequence_listing(self, work, k, seq):
         """An image-sequence layer ("sequences" entry k) -> an ffconcat of one full-frame PNG per output frame
-        (see frame_listing). Each output frame shows the sequence frame held at its source time: frame i is a
-        hold over [t_i, t_i + step), not a nearest-frame pick; blank before a stretch's first frame, from its last
-        frame + step on, and in split segments. PNGs are in source pixels, scaled and offset to the frame_rect."""
+        (see frame_listing). Manifest stretch j belongs to output clip j (one stretch per clip, else SpecError),
+        so two clips over the same source seconds each show their own frames. Each output frame shows its clip's
+        stretch frame held at its source time: frame i is a hold over [t_i, t_i + step), not a nearest-frame
+        pick; blank before the stretch's first frame, from its last frame + step on, and in split segments. PNGs are in source pixels, scaled and offset to the frame_rect."""
         if not isinstance(seq, dict) or not seq.get("frames") or seq.get("z") not in ("under", "over"):
             raise SpecError(f'sequence {k + 1}: {{"frames": "<zip or folder>", "z": "under" | "over"}}')
         p = Path(seq["frames"])
         frames = read_sequence(p if p.is_absolute() else self.spec_dir / p, work)
-        times = [t for t, _, _ in frames]
+        if len(frames) != len(self.clips):
+            raise SpecError(f"sequence {k + 1}: {len(frames)} stretches for {len(self.clips)} clips")
+        times = [[t for t, _, _ in st] for st in frames]
         folder = work / f"seq{k:02d}"
         folder.mkdir()
         blank = folder / "blank.png"
         Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0)).save(blank)
 
-        def pick(src):
+        def pick(src, clip_index):
+            st, ts = frames[clip_index], times[clip_index]
             src += 1e-6
-            j = bisect.bisect_right(times, src) - 1
-            return frames[j][1] if j >= 0 and src < frames[j][0] + frames[j][2] else None
+            j = bisect.bisect_right(ts, src) - 1
+            return st[j][1] if j >= 0 and src < st[j][0] + st[j][2] else None
 
         def compose(png, rect, out):
             dx, dy, dw, dh = rect
@@ -2170,7 +2177,7 @@ class Job:
 
         listing = folder / "layer.ffconcat"
         shown = self.frame_listing(listing, blank, pick, compose)
-        self.sequence_info.append({"frames": str(seq["frames"]), "z": seq["z"], "sequence_frames": len(frames),
+        self.sequence_info.append({"frames": str(seq["frames"]), "z": seq["z"], "sequence_frames": sum(len(st) for st in frames),
                                    "output_frames_shown": shown})
         return listing
 
@@ -2192,7 +2199,7 @@ class Job:
         white = folder / "white.png"
         Image.new("RGB", (self.W, self.H), (255, 255, 255)).save(white)
 
-        def pick(src):
+        def pick(src, _clip_index=None):
             if not samples:
                 return None
             j = bisect.bisect_left(times, src)

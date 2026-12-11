@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 
 from reel_engine import media
-from reel_engine.render import Job, read_sequence
+from reel_engine.render import Job, SpecError, read_sequence
 
 try:
     from .test_parody_e2e import ASSETS
@@ -82,6 +82,30 @@ class SequenceLayerTests(unittest.TestCase):
         self.assertEqual(self.dominant(out, 1.5), "blue")         # inside the freeze at src 0.5
         self.assertEqual(self.dominant(out, 2.9), "blue")         # src 0.95 -> held frame 0.5
 
+    def test_frames_come_from_the_output_clip_s_own_stretch(self):
+        # two clips over the same source second: clip 0 at speed (out 0..1), clip 1 slow x2 (out 1..3); stretch 0
+        # is red, stretch 1 blue, both from 0.0, so a time-only pick could not tell the passes apart
+        (self.seq / "manifest.json").write_text(json.dumps({"kind": "skeleton", "stretches": [
+            {"from": 0.0, "fps": 2, "frames": ["red.png", "red.png"]},
+            {"from": 0.0, "fps": 2, "frames": ["blue.png", "blue.png"]}]}))
+        spec = {"size": "1080x1920", "captions": False, "endcard": False,
+                "clips": [{"source": str(self.clip), "in": 0, "out": 1, "muted": True},
+                          {"source": str(self.clip), "in": 0, "out": 1, "speed": 0.5, "muted": True}],
+                "sequences": [{"frames": str(self.seq), "z": "under"}]}
+        out = self.render(spec)
+        for t in (0.25, 0.75):
+            self.assertEqual(self.dominant(out, t), "red")        # clip 0: src 0.25 / 0.75, stretch 0 only
+        for t in (1.5, 2.5):
+            self.assertEqual(self.dominant(out, t), "blue")       # clip 1: src 0.25 / 0.75, stretch 1 only
+
+    def test_a_manifest_with_the_wrong_stretch_count_is_refused(self):
+        spec = {"size": "1080x1920", "captions": False, "endcard": False,
+                "clips": [{"source": str(self.clip), "in": 0, "out": 1, "muted": True},
+                          {"source": str(self.clip), "in": 0, "out": 1, "speed": 0.5, "muted": True}],
+                "sequences": [{"frames": str(self.seq), "z": "under"}]}
+        with self.assertRaisesRegex(SpecError, r"^sequence 1: 1 stretches for 2 clips$"):
+            self.render(spec)
+
     def test_blur_letterbox_centres_a_landscape_source(self):
         spec = {"size": "1080x1920", "captions": False, "endcard": False, "clips": [{"source": str(self.landscape), "in": 0, "out": 1, "fit": "blur", "muted": True}]}
         out = self.render(spec); px = self.pixel(out, 0.5, 540, 960); bar = self.pixel(out, 0.5, 540, 100)
@@ -112,8 +136,8 @@ class SequenceLayerTests(unittest.TestCase):
                 f.write(self.seq / name, name)
         (self.dir / "work").mkdir()
         frames = read_sequence(z, self.dir / "work")
-        self.assertEqual([(t, p.name, s) for t, p, s in frames], [(0.0, "red.png", 0.5), (0.5, "blue.png", 0.5)])
-        self.assertTrue(all(p.exists() for _, p, _ in frames))
+        self.assertEqual([[(t, p.name, s) for t, p, s in st] for st in frames], [[(0.0, "red.png", 0.5), (0.5, "blue.png", 0.5)]])
+        self.assertTrue(all(p.exists() for st in frames for _, p, _ in st))
 
 
 if __name__ == "__main__":
