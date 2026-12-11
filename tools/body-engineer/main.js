@@ -8,17 +8,18 @@ import { Ideal } from './ideal.js';
 import { applyTo, smoothT, holdTransform } from './align.js';
 import { createPanel } from './panel.js';
 import { outlineAlpha } from './outline.js';
-import { exportOverlay, exportStudioFrames, reviewCommand } from './export.js';
+import { exportOverlay, exportStudioFrames, exportLesson, reviewCommand, lessonCommand } from './export.js';
 
 const FADE = 0.5;
 const $ = (id) => document.getElementById(id);
 const video = $('video'), overlay = $('overlay'), tl = $('timeline'), drop = $('drop');
 
-export const S = { files: null, video: null, fit: null, review: null, pose: null, schedule: null, cleanReps: 3, px: null, t: 0, url: null,
+export const S = { files: null, video: null, fit: null, review: null, pose: null, plan: null, schedule: null, cleanReps: 3, px: null, t: 0, url: null,
   ideal: null, show: 'ideal', mode: 'overlay', replayMode: 'auto', repIdx: null, looping: false, tf: null, tfT: null, glowAtSpeed: false };
 
 const panel = createPanel($('panel'), { S, setCleanReps: (n) => setCleanReps(n), setMode: (m) => setMode(m), setShow: (s) => setShow(s), setReplay: (m) => setReplay(m), changed: () => update(),
-  exportOverlay: () => exportOverlay(window.__engineer), exportIdeal: () => exportStudioFrames(window.__engineer), command: () => reviewCommand(S) });
+  exportOverlay: () => exportOverlay(window.__engineer), exportIdeal: () => exportStudioFrames(window.__engineer), exportLesson: () => exportLesson(window.__engineer),
+  command: () => (S.plan ? lessonCommand(S) : reviewCommand(S)) });
 
 const repIndexAt = (t) => { const i = S.review.reps.findIndex((r) => t >= r.start && t < r.end); return i < 0 ? null : i; };
 const repAt = (t) => {
@@ -168,7 +169,7 @@ export async function load(files) {
     if (S.ideal) S.ideal.dispose();
     if (S.url) URL.revokeObjectURL(S.url);
     S.url = null;
-    Object.assign(S, { files, video: got.video, fit: got.fit, review: got.review, pose: got.pose, px, mode, ideal,
+    Object.assign(S, { files, video: got.video, fit: got.fit, review: got.review, pose: got.pose, plan: got.plan, px, mode, ideal,
       tf: null, looping: false });
     S.cleanReps = Math.max(1, Math.min(5, got.review.clean_reps ?? 3));
     S.replayMode = 'auto'; S.lit = [];
@@ -260,4 +261,5 @@ window.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) load(e
 $('pick').addEventListener('change', (e) => { if (e.target.files.length) load(e.target.files); });
 $('reload').addEventListener('click', () => { drop.classList.remove('hidden'); });
 
-window.__engineer = { S, load, seek, setCleanReps, setMode, setShow, setReplay, update, exportOverlay: (o) => exportOverlay(window.__engineer, o), exportStudioFrames: (o) => exportStudioFrames(window.__engineer, o) };
+window.__engineer = { S, load, seek, setCleanReps, setMode, setShow, setReplay, update, exportOverlay: (o) => exportOverlay(window.__engineer, o), exportStudioFrames: (o) => exportStudioFrames(window.__engineer, o),
+  exportLesson: (o) => exportLesson(window.__engineer, o) };

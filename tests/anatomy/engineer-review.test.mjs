@@ -16,3 +16,16 @@ test('presetSliders: the review maps a pattern to its Studio preset, the Studio 
   assert.deepEqual(presetSliders('Ideal', undefined, table), { knee: 0 });
   assert.equal(presetSliders('Nope', presets, table), null);
 });
+
+import { loadReview } from '../../tools/body-engineer/review.js';
+const file = (name, v) => ({ name, type: 'application/json', text: async () => JSON.stringify(v) });
+const session = (video = 'side.mov') => [
+  file('side.review.json', { schema: 2, video, size: [1080, 1920], reps: [], reads: { per_rep: [], summary: {} } }),
+  file('side.pose.json', { fps: 15, frames: [] }), file('fit.json', { schema: 1, px_per_m: { side: 480 } })];
+test('loadReview: a lesson plan for this video loads; one for another video is rejected by name; none is null', async () => {
+  const got = await loadReview([...session(), file('side.lesson.json', { schema: 1, id: 'abc123', video: '/clips/side.mov', stretches: [] })]);
+  assert.equal(got.plan.id, 'abc123');
+  await assert.rejects(loadReview([...session(), file('front.lesson.json', { schema: 1, id: 'x', video: 'front.mov', stretches: [] })]),
+    /front\.lesson\.json.*front\.mov/);
+  assert.equal((await loadReview(session())).plan, null);
+});

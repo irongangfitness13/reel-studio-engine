@@ -1,7 +1,8 @@
 // Loads a Body Engineer session from dropped files, in any order. No DOM.
 // One session video at a time: exactly one <video>.review.json, the <stem>.pose.json and fit.json it needs, and the
-// video whose stem is the review's (optional: the page then shows the skeleton without the picture). Anything
-// missing, mismatched or doubled is an Error naming the file.
+// video whose stem is the review's (optional: the page then shows the skeleton without the picture), and optionally
+// the lesson plan (<stem>.lesson.json, reel_engine/body/lesson.py build) whose `video` is the review's video by file
+// name. Anything missing, mismatched or doubled is an Error naming the file.
 const isVideo = (f) => (f.type || '').startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(f.name);
 const base = (name) => String(name).split(/[\\/]/).pop();
 const stemOf = (name) => base(name).replace(/\.[^.]+$/, '');
@@ -32,7 +33,17 @@ export async function loadReview(files) {
   if (!video && videos.length) {
     throw new Error(`${videos.map((f) => base(f.name)).join(', ')} is not this review's video (${review.video || stem}).`);
   }
-  return { video, fit: await read(fitFile), review, pose: await read(poseFile) };
+  const plans = [];
+  for (const f of list.filter((x) => /\.lesson\.json$/i.test(x.name))) {
+    const p = await read(f);
+    if (!p || base(p.video || '') !== base(review.video || '')) {
+      throw new Error(`${base(f.name)} is a lesson plan for ${base((p && p.video) || '?')}, not this review's video (${review.video || stem}).`);
+    }
+    plans.push([f, p]);
+  }
+  if (plans.length > 1) throw new Error(`Several lesson plans (${plans.map(([f]) => base(f.name)).join(', ')}): drop one.`);
+  const plan = plans.length ? plans[0][1] : null;
+  return { video, fit: await read(fitFile), review, pose: await read(poseFile), plan };
 }
 
 // Pixels per metre in the video's own pixels: fit.px_per_m keyed by the video's stem.

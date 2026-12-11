@@ -1,6 +1,9 @@
-// The page's two exports. Browser only (canvas, WebGL, download).
+// The page's three exports. Browser only (canvas, WebGL, download).
 //   exportOverlay      transparent PNGs of the Ideal (and the ghost line), one per video frame, in a zip with the
 //                      manifest.json that `reel-engine review --compose` reads (reel_engine/body/render.py read_overlay).
+//   exportLesson       the same Ideal over the video, for exactly the stretches a lesson plan overlays, at each
+//                      stretch's frame rate, glowing its segments: the zip `reel-engine lesson --overlay` reads
+//                      (manifest kind lesson-overlay; reel_engine/render.py sequences).
 //   exportStudioFrames the Studio's own frame export of the fitted Goblet Ideal over one rep to the client's depth:
 //                      reel material for `reel-engine alpha-clip`.
 import { exportFrames as studioExport } from '../anatomy-studio/core/export.js';
@@ -59,6 +62,35 @@ export function reviewCommand(S) {
 
 const middle = (lm, a, b, W, H) => (lm && lm[a] && lm[b] ? { x: ((lm[a][0] + lm[b][0]) / 2) * W, y: ((lm[a][1] + lm[b][1]) / 2) * H } : null);
 
+// The Ideal's phase at t: the client's own depth, else the rep's phase curve, else standing.
+const phaseOf = (S, t) => {
+  const d = depthPhase(poseAt(S.pose, t), S.review.hip_levels);
+  if (d != null) return d;
+  const r = S.review.reps.find((x) => t >= x.start && t < x.end); return r ? phaseAt(r, t) : 0;
+};
+
+// One overlay frame in the video's own pixels: the Ideal (already rendered at t's phase) placed by the page's own
+// transform, smoothed over the frames as in playback; a dropped landmark keeps the last placement for half a second
+// (st: { tf, hold }, carried from frame to frame). Then the 2 px rim, so the figure reads on a busy background.
+function drawOverFrame(ctx, S, t, st) {
+  const ideal = S.ideal, [VW, VH] = S.review.size;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, VW, VH);
+  const lm = poseAt(S.pose, t), pelvis = middle(lm, 'lHip', 'rHip', VW, VH), shoulder = middle(lm, 'lShoulder', 'rShoulder', VW, VH);
+  let cur = null;
+  if (pelvis && shoulder) cur = st.tf = smoothT(st.tf, ideal.overlayTransform(pelvis, shoulder, S.px), 0.4);
+  else st.tf = null;
+  st.hold = holdTransform(st.hold, cur, t);
+  if (st.hold) {
+    const sz = ideal.size();
+    ctx.save(); applyTo(ctx, st.hold.tf); ctx.globalAlpha = 0.55; ctx.drawImage(ideal.canvas, 0, 0, sz.w, sz.h); ctx.restore();
+  }
+  outline(ctx, VW, VH);
+}
+function outline(ctx, W, H) {
+  const img = ctx.getImageData(0, 0, W, H);
+  ctx.putImageData(new ImageData(outlineAlpha(img.data, W, H, 2), W, H), 0, 0);
+}
+
 // engineer = window.__engineer ({ S, ... }). Returns { name, blob, frames, layout, width, height }.
 export async function exportOverlay(engineer, { from, to, fps = 30, download: save = true } = {}) {
   const S = engineer.S, ideal = S.ideal;
@@ -69,12 +101,6 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
   if (from == null || to == null || !(to > from)) throw new Error('No Ideal to export: this set has no reps to show it against.');
   const { layout, w: PW, h: PH } = overlaySize(S);
   const n = Math.max(1, Math.floor((to - from) * fps + 1e-9));
-  const reps = S.review.reps, [VW, VH] = S.review.size;
-  const phaseAtT = (t) => {
-    const d = depthPhase(poseAt(S.pose, t), S.review.hip_levels);
-    if (d != null) return d;
-    const r = reps.find((x) => t >= x.start && t < x.end); return r ? phaseAt(r, t) : 0;
-  };
   const out = document.createElement('canvas'); out.width = PW; out.height = PH;
   const ctx = out.getContext('2d', { willReadFrequently: true });
   const dpr = ideal.stage.renderer.getPixelRatio(), wasPhase = ideal.phase;
@@ -87,25 +113,14 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
       renderer.setClearColor(0x111214, 0);
       ideal.frame();
     }
-    let tf = null, hold = null;
+    const st = { tf: null, hold: null };
     for (let i = 0; i < n; i++) {
       const t = from + i / fps;
-      ideal.update(phaseAtT(t)); ideal.render();
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, PW, PH);
-      if (layout === 'beside') ctx.drawImage(ideal.canvas, 0, 0, PW, PH);
-      else {
-        const lm = poseAt(S.pose, t), pelvis = middle(lm, 'lHip', 'rHip', VW, VH), shoulder = middle(lm, 'lShoulder', 'rShoulder', VW, VH);
-        let cur = null;
-        if (pelvis && shoulder) cur = tf = smoothT(tf, ideal.overlayTransform(pelvis, shoulder, S.px), 0.4);   // the page's own transform, smoothed over the frames as in playback
-        else tf = null;
-        hold = holdTransform(hold, cur, t);     // a dropped landmark keeps the last placement for half a second
-        if (hold) {
-          const sz = ideal.size();
-          ctx.save(); applyTo(ctx, hold.tf); ctx.globalAlpha = 0.55; ctx.drawImage(ideal.canvas, 0, 0, sz.w, sz.h); ctx.restore();
-        }
-      }
-      const img = ctx.getImageData(0, 0, PW, PH);       // the 2 px rim, so the figure reads on a busy background
-      ctx.putImageData(new ImageData(outlineAlpha(img.data, PW, PH, 2), PW, PH), 0, 0);
+      ideal.update(phaseOf(S, t)); ideal.render();
+      if (layout === 'beside') {
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, PW, PH);
+        ctx.drawImage(ideal.canvas, 0, 0, PW, PH); outline(ctx, PW, PH);
+      } else drawOverFrame(ctx, S, t, st);
       const name = `frame_${pad4(i)}.png`;
       entries.push({ name, data: await blobBytes(await toBlob(out)) }); frames.push(name);
     }
@@ -120,6 +135,62 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
   const blob = save ? download(bytes, name) : new Blob([bytes], { type: 'application/zip' });
   engineer.update && engineer.update();
   return { name, blob, frames: n, layout, width: PW, height: PH };
+}
+
+// Source times of a plan stretch's frames: in + i / fps for i in 0 .. ceil((out - in) * fps) - 1 (frame i shows
+// [in + i/fps, in + (i+1)/fps) of the source).
+export function stretchTimes(stretch) {
+  const n = Math.max(1, Math.ceil((stretch.out - stretch.in) * stretch.fps - 1e-9));
+  return Array.from({ length: n }, (_, i) => stretch.in + i / stretch.fps);
+}
+export const lessonName = (S) => `${stemOf(S)}_lesson_overlay.zip`;
+// The command line to run next when a lesson plan is loaded: the lesson, with this zip as its overlay.
+export function lessonCommand(S) {
+  const video = String((S.review && S.review.video) || '<video>').split(/[\\/]/).pop();
+  return `reel-engine lesson ${video} --session <session-folder> --overlay ${lessonName(S)}`;
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+// engineer = window.__engineer ({ S, ... }), with S.plan the session's lesson plan. Every stretch the plan overlays:
+// the Ideal over the video in the video's own pixels (whatever the page's mode), its segments in `glow` lit, one PNG
+// per stretchTimes entry named s{stretch:02}_{frame:04}.png (stretch: its index in the plan). Returns { name, blob, frames }.
+export async function exportLesson(engineer, { download: save = true } = {}) {
+  const S = engineer.S, ideal = S.ideal, plan = S.plan;
+  if (!S.review || !ideal) throw new Error('Load a session with a suggested pattern first.');
+  if (!plan) throw new Error('No lesson plan: drop the session\'s <stem>.lesson.json with it.');
+  const [VW, VH] = S.review.size;
+  const out = document.createElement('canvas'); out.width = VW; out.height = VH;
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  const wasMode = ideal.mode, wasPhase = ideal.phase;
+  busy(true);
+  const entries = [], stretches = [];
+  let count = 0;
+  try {
+    if (wasMode !== 'overlay') ideal.setMode('overlay');   // the over-the-video figure: transparent, no floor
+    for (const [j, s] of plan.stretches.entries()) {
+      if (!s.overlay) continue;
+      const st = { tf: null, hold: null }, frames = [];
+      for (const [i, t] of stretchTimes(s).entries()) {
+        ideal.update(phaseOf(S, t)); ideal.highlight(s.glow || []); ideal.render();   // lit after the solve, as the page does
+        drawOverFrame(ctx, S, t, st);
+        const name = `s${pad2(j)}_${pad4(i)}.png`;
+        entries.push({ name, data: await blobBytes(await toBlob(out)) }); frames.push(name);
+      }
+      count += frames.length;
+      stretches.push({ from: s.in, fps: s.fps, frames });
+    }
+  } finally {
+    if (wasMode !== 'overlay') ideal.setMode(wasMode);
+    ideal._dirty = true; ideal._hlKey = null; ideal.update(wasPhase);   // engineer.update() relights the page's own
+    S.tf = null; S.hold = null; busy(false);
+  }
+  const manifest = { kind: 'lesson-overlay', plan_id: plan.id, show: S.show, stretches };
+  entries.unshift({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest)) });
+  const bytes = zipStore(entries), name = lessonName(S);
+  const blob = save ? download(bytes, name) : new Blob([bytes], { type: 'application/zip' });
+  engineer.update && engineer.update();
+  return { name, blob, frames: count };
 }
 
 // The Studio's frame export (its own renderer at the export size, so the page's 3D view is not resized): the fitted
