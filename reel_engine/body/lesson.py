@@ -378,6 +378,9 @@ def compose_stage(video, session, overlay_zip, out, job):
         if manifest.get("plan_id") != plan["id"]:
             raise ValueError(f"overlay zip is for another plan ({manifest.get('plan_id')}, this plan is "
                              f"{plan['id']}): export again from the page with this plan")
+        if len(manifest["stretches"]) != len(plan["stretches"]):
+            raise ValueError(f"overlay zip has {len(manifest['stretches'])} stretches, this plan has "
+                             f"{len(plan['stretches'])}: export again from the page with this plan")
         if manifest.get("show") != plan.get("show"):
             job.log(f"warning: the overlay zip shows {manifest.get('show')!r} but the plan asks for "
                     f"{plan.get('show')!r}: composing it anyway (export again from the page to follow the plan)")

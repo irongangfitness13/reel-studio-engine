@@ -87,6 +87,10 @@ class CardTests(unittest.TestCase):
         self.assertIn("inside", c.freeze_line("knee_vs_toe_line", "Knees caving"))
         self.assertEqual(get_card("goblet-squat").STUDIO["uPosition"], "Goblet")
 
+    def test_freeze_line_fallback_pairs_rib_tilt_with_the_tips_forward_line(self):
+        card = get_card("goblet-squat")
+        self.assertIn("forward", card.freeze_line("rib_tilt", "Centre of mass drifts forward"))
+
     def test_unknown_card(self):
         with self.assertRaises(KeyError):
             get_card("leg-press")

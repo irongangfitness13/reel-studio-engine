@@ -34,6 +34,8 @@ def rank(card, summary):
 
 def runner_up(ranked, within=0.05):
     """The second pattern of `ranked` when it is not "Ideal" and scores within `within` of the first, else None."""
+    # The knee patterns are capped at driver - 0.001, so a knee pattern that outscores its driver always lands
+    # within `within`: intended, the card says both.
     if len(ranked) < 2 or ranked[1][0] == "Ideal" or ranked[0][1] - ranked[1][1] > within + 1e-9:
         return None
     return ranked[1][0]

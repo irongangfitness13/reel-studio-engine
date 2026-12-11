@@ -87,7 +87,8 @@ Two stages, with the page between them:
 The lesson plays 6 to 8 reps (the set is replayed when it has fewer), the worst rep in slow motion with freezes on the
 reads that failed, a title, and an 8 s verdict card (headline, cost, fix). When the review names a near-tie second
 pattern (`suggestion["also"]`: within 0.05 of the first, and not Ideal), the card adds that pattern's `also` sentence
-near the bottom and holds 11 s. Everything a client sees is in US units. The cue copy (`goblet_squat_cues.py`) is the
+near the bottom and holds 11 s. A knee pattern is capped just under its driver, so one that outscores the driver
+always shows as the also line, by design. Everything a client sees is in US units. The cue copy (`goblet_squat_cues.py`) is the
 coach's approved copy, still flagged `"draft": True`. `--plan` warns (and still plans) when the lesson
 runs past 60 s with the end card, as long pause squats can: plan it again with `--slow 1`. `--overlay` warns when the
 zip's Show is not the plan's `--show`.

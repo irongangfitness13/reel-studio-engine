@@ -668,7 +668,7 @@ def _rib_flares(s):
     """Backward only (PATTERN_SIGN): rib_tilt's most backward extreme per rep, so a rep that tips forward and
     flares back at the bottom scores both patterns."""
     v = _vals(s, "rib_tilt", "worst_back")
-    return _sc(-min(v) if v else None, 6.0, 15.0)
+    return _sc(-min(v) if v else None, PATTERN_THRESHOLDS[("Rib cage flares back", "rib_tilt")], 15.0)
 
 
 def _pelvis_tucks(s):
@@ -714,6 +714,8 @@ CUES = _CUES
 def freeze_line(read_id, pattern=None):
     """The freeze line template for `read_id`: `pattern`'s (the headline pattern) first, then every pattern's in
     PATTERNS order; None when no pattern has one."""
+    # The headline pattern's line wins; otherwise the first PATTERNS entry that owns a line for this read
+    # wins, so rib_tilt under a non-rib headline takes the first pattern's wording.
     for p in ([pattern] if pattern in CUES else []) + PATTERNS:
         line = CUES[p]["freeze"].get(read_id)
         if line is not None:

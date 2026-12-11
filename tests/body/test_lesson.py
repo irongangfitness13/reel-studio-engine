@@ -30,7 +30,9 @@ class BuildTests(unittest.TestCase):
         self.assertEqual([s["speed"] for s in p["stretches"]][-1], 0.5); self.assertEqual(p["stretches"][-1]["fps"], 60)
         self.assertFalse(p["stretches"][0]["overlay"]); self.assertTrue(p["stretches"][2]["overlay"])
         self.assertEqual([f["read"] for f in p["freezes"]], ["rib_tilt", "heel_lift"])   # the headline's flare-back first
-        self.assertEqual((p["freezes"][0]["t"], p["freezes"][0]["value"]), (18.466333, 14.877))   # rep 3's worst_back
+        f0, rv = p["freezes"][0], side(); rep3 = rv["reps"][2]
+        self.assertEqual((f0["read"], f0["rep"]), ("rib_tilt", 3)); self.assertTrue(rep3["start"] <= f0["t"] <= rep3["end"])
+        self.assertEqual(f0["value"], abs(rv["reads"]["per_rep"][2]["rib_tilt"]["worst_back"]))   # rep 3's worst_back
         for f in p["freezes"]:
             slow = p["stretches"][f["stretch"]]; self.assertEqual(slow["kind"], "slow")
             self.assertTrue(slow["in"] <= f["t"] <= slow["out"]); self.assertNotIn("inferred", f["text"]); self.assertNotIn("measured", f["text"])
@@ -243,10 +245,10 @@ class StageTests(unittest.TestCase):
         (session / "fit.json").write_text(json.dumps({"height_m": 1.88, "weight_kg": 86.2, "height_typed": height_typed,
                                                        "px_per_m": {stem: 600}}))
         return session
-    def overlay_zip(self, plan_id, show="ideal"):
+    def overlay_zip(self, plan_id, show="ideal", n=0):
         path = self.tmp / f"overlay-{plan_id}-{show}.zip"
         with zipfile.ZipFile(path, "w") as z:
-            z.writestr("manifest.json", json.dumps({"kind": "lesson-overlay", "plan_id": plan_id, "show": show, "stretches": []}))
+            z.writestr("manifest.json", json.dumps({"kind": "lesson-overlay", "plan_id": plan_id, "show": show, "stretches": [{}] * n}))
         return path
     def test_plan_refuses_an_untyped_height_and_an_old_review(self):
         session = self.session_from_fixture("goblet-side", height_typed=False)
@@ -298,6 +300,12 @@ class StageTests(unittest.TestCase):
         with mock.patch.object(lesson.masks, "track", lambda *a, **k: a[3]): lesson.plan_stage(self.video, session, self.opts, self.job)
         zip_path = self.overlay_zip(plan_id="000000000000")
         with self.assertRaisesRegex(ValueError, "another plan"): lesson.compose_stage(self.video, session, zip_path, None, self.job)
+    def test_compose_refuses_a_stale_overlay(self):
+        session = self.session_from_fixture("goblet-side", height_typed=True)
+        with mock.patch.object(lesson.masks, "track", lambda *a, **k: a[3]): lesson.plan_stage(self.video, session, self.opts, self.job)
+        plan = json.loads((session / "goblet-side.lesson.json").read_text())
+        zip_path = self.overlay_zip(plan_id=plan["id"], n=len(plan["stretches"]) - 1)
+        with self.assertRaisesRegex(ValueError, "export again"): lesson.compose_stage(self.video, session, zip_path, None, self.job)
     def test_plan_writes_the_plan_with_the_dim_and_tracks_the_stretches(self):
         session = self.session_from_fixture("goblet-side", height_typed=True)
         calls = []
@@ -321,10 +329,10 @@ class StageTests(unittest.TestCase):
         (skel / "k.png").write_bytes(b"png")
         name = "goblet-side_lesson_skeleton.zip"
         with mock.patch.object(lesson, "skeleton_sequence", lambda *a: skel), mock.patch("reel_engine.render.Job", FakeJob):
-            out = lesson.compose_stage(self.video, session, self.overlay_zip(plan["id"]), None, self.job)
+            out = lesson.compose_stage(self.video, session, self.overlay_zip(plan["id"], n=len(plan["stretches"])), None, self.job)
             self.assertEqual(out, session / "goblet-side.lesson.mp4")
             spec, inp, _, assets, spec_dir, cache = jobs[-1]
-            self.assertEqual(spec["sequences"], [{"frames": str(self.overlay_zip(plan["id"])), "z": "under"}, {"frames": name, "z": "under"}])
+            self.assertEqual(spec["sequences"], [{"frames": str(self.overlay_zip(plan["id"], n=len(plan["stretches"]))), "z": "under"}, {"frames": name, "z": "under"}])
             with zipfile.ZipFile(session / name) as z:          # the skeleton is kept in the session, so the spec re-renders
                 self.assertEqual(sorted(z.namelist()), ["k.png", "manifest.json"])
             self.assertFalse((session / ".work").exists())
@@ -336,7 +344,7 @@ class StageTests(unittest.TestCase):
             self.assertEqual(jobs[-1][0]["sequences"], [{"frames": str((session / name).absolute()), "z": "under"}])
             self.assertTrue((self.tmp / "goblet-side.lesson.spec.json").exists())      # beside the output
             self.assertEqual(json.loads((self.tmp / "goblet-side.lesson.spec.json").read_text()), jobs[-1][0])
-            lesson.compose_stage(self.video, session, self.overlay_zip(plan["id"], show="fault"), None, self.job)
+            lesson.compose_stage(self.video, session, self.overlay_zip(plan["id"], show="fault", n=len(plan["stretches"])), None, self.job)
             self.assertTrue(any("fault" in line and "ideal" in line for line in self.logs))   # the page showed another figure
         self.assertTrue(any("Ideal" in line for line in self.logs))
     def test_skeleton_sequence_covers_every_stretch_at_its_fps(self):
