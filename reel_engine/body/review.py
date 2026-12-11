@@ -157,6 +157,7 @@ def run_review(videos, exercise, view, session, height_m=None, weight_kg=None, l
         out = session / f"{video.stem}.review.json"
         out.write_text(json.dumps(doc, indent=1))
         (session / f"{video.stem}.pose.json").write_text(json.dumps(data))
+        fit_doc["height_typed"] = bool(height_m) or bool(sess.get("height_typed"))   # typed now or on an earlier run
         fit_path.write_text(json.dumps(fit_doc, indent=1))
         reviews.append(out)
         log(f"  {video.name}: {len(doc['reps'])} reps, {doc['view']} view, suggests {doc['suggestion']['pattern']}")

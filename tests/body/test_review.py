@@ -28,6 +28,14 @@ class ReviewTests(unittest.TestCase):
         pose_file = json.loads((self.session / "front.pose.json").read_text())
         self.assertEqual(pose_file["fps"], 15); self.assertEqual(len(pose_file["frames"]), len(self.data["front.mov"]["frames"]))
 
+    def test_height_typed_is_recorded(self):
+        d = synth.squat("front")
+        run = lambda **kw: review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=lambda p: d, log=lambda *a: None, **kw)
+        typed = lambda: json.loads((self.session / "fit.json").read_text())["height_typed"]
+        run(); self.assertFalse(typed())
+        run(height_m=1.88); self.assertTrue(typed())
+        run(); self.assertTrue(typed())                              # a later run without --height keeps the typed height
+
     def test_second_video_merges_the_fit(self):
         review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=self.src, log=lambda *a: None)
         review.run_review([self.side], "goblet-squat", "auto", self.session, pose_source=self.src, log=lambda *a: None)
