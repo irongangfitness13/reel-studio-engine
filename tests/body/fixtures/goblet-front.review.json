@@ -823,9 +823,9 @@
   },
   "cue": {
    "headline": "Your pelvis drops to one side.",
-   "cost": "One hip does the work for both, and the knee below the other one pays for it.",
+   "cost": "One hip does the work for both, and the knee under the other one pays for it.",
    "fix": [
-    "Feel both feet push the floor evenly, big toe and heel.",
+    "Push both feet through the floor evenly, big toe and heel.",
     "Keep your belt line level as you sit down."
    ],
    "freeze": {
@@ -833,7 +833,7 @@
     "knee_vs_toe_line": "Knee drifts {value} off the toe line. That's the hip above it letting go.",
     "hip_twist": "Hips turn {value}. One knee runs ahead and the pelvis follows it."
    },
-   "also": "Also watch one side of your pelvis dropping."
+   "also": "Your pelvis also drops to one side."
   }
  },
  "schedule": {

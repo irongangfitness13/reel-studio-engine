@@ -47,7 +47,26 @@ class CardTests(unittest.TestCase):
             for word in ("measured", "inferred", "eye"):
                 self.assertNotIn(word, json.dumps(c.CUES[p]).lower())
         self.assertEqual(c.DRIVER["Knees caving"], None); self.assertEqual(c.DRIVER["Rib cage tips forward"], "ribs")
-        self.assertEqual(c.freeze_line("com_over_midfoot"), "Centre of mass is {value} ahead of midfoot. Knees and low back carry what the hips should.")
+        self.assertEqual(c.freeze_line("com_over_midfoot"), "Your weight is {value} ahead of midfoot. Knees and low back are carrying what the hips should.")
+
+    def test_cues_follow_the_client_copy_rules(self):
+        c = get_card("goblet-squat")
+        units = {r["id"]: r["unit"] for v in c.VIEWS.values() for r in v["reads"]}   # a read with unit "" has no {value} slot
+        for p, block in c.CUES.items():
+            strings = [block["headline"], block["cost"], block["also"], *block["fix"], *block["freeze"].values()]
+            for s in strings:
+                for dash in ("-", "\u2013", "\u2014"):
+                    self.assertNotIn(dash, s, (p, s))
+                for word in ("measured", "inferred", "confirmed"):
+                    self.assertNotIn(word, s.lower(), (p, s))
+            self.assertEqual(len(block["fix"]), 2, p)
+            for rid, line in block["freeze"].items():
+                if units[rid]:
+                    self.assertEqual(line.count("{value}"), 1, (p, rid))
+            also = block["also"]
+            if p != "Ideal":   # Ideal's approved line is two sentences; it is never used as a runner-up
+                self.assertEqual(sum(also.count(ch) for ch in ".!?"), 1, (p, also))
+            self.assertIn(also[-1], ".!?", (p, also))
 
     def test_every_evidence_read_that_freezes_has_a_line(self):
         c = get_card("goblet-squat")

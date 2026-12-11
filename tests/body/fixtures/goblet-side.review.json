@@ -886,15 +886,15 @@
   },
   "cue": {
    "headline": "Your rib cage flares back.",
-   "cost": "Your low back arches to hold the bell and the front of your trunk lets go.",
+   "cost": "Your low back arches to hold the bell up, and your abs leave the lift.",
    "fix": [
-    "Breathe out and let the ribs drop down over the pelvis.",
-    "Hold the bell close to your chest so it pulls you tall, not back."
+    "Breathe out and pull the bottom of your ribs down toward your belt line.",
+    "Keep the bell against your chest, not out in front of it."
    ],
    "freeze": {
-    "rib_tilt": "Rib cage flares {value} back. Your low back is arching to hold the bell."
+    "rib_tilt": "Rib cage flares {value} back. Your low back is arching to hold the bell up."
    },
-   "also": "Also watch your rib cage flaring back."
+   "also": "Your rib cage also flares back at the bottom."
   }
  },
  "schedule": {
