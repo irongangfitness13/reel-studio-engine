@@ -168,16 +168,16 @@
     "heel_lift": {
      "left": {
       "value": 2.534,
-      "worst": 8.18,
-      "worst_t": 10.267,
+      "worst": 4.071,
+      "worst_t": 9.267,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
       "value": -0.12,
-      "worst": 5.864,
-      "worst_t": 10.267,
+      "worst": 0.38,
+      "worst_t": 8.667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -276,16 +276,16 @@
     "heel_lift": {
      "left": {
       "value": -0.487,
-      "worst": 8.529,
-      "worst_t": 15.066333,
+      "worst": -1.538,
+      "worst_t": 13.667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
       "value": 0.195,
-      "worst": 5.06,
-      "worst_t": 15.133,
+      "worst": 0.736,
+      "worst_t": 14.399667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -384,16 +384,16 @@
     "heel_lift": {
      "left": {
       "value": 1.903,
-      "worst": 7.101,
-      "worst_t": 20.066333,
+      "worst": 3.136,
+      "worst_t": 19.199667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
       "value": 0.22,
-      "worst": 6.742,
-      "worst_t": 20.133,
+      "worst": 0.663,
+      "worst_t": 19.466667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -492,16 +492,16 @@
     "heel_lift": {
      "left": {
       "value": -1.168,
-      "worst": 9.164,
-      "worst_t": 25.000333,
+      "worst": -1.941,
+      "worst_t": 23.4,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
       "value": -0.027,
-      "worst": 6.181,
-      "worst_t": 25.000333,
+      "worst": 0.575,
+      "worst_t": 24.266667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -600,16 +600,16 @@
     "heel_lift": {
      "left": {
       "value": -1.679,
-      "worst": 8.977,
-      "worst_t": 30.133667,
+      "worst": -2.426,
+      "worst_t": 28.533,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
       "value": 0.349,
-      "worst": 5.829,
-      "worst_t": 30.133667,
+      "worst": 0.693,
+      "worst_t": 28.733,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -718,18 +718,18 @@
    "heel_lift": {
     "left": {
      "mean": 0.221,
-     "worst": 9.164,
-     "worst_t": 25.000333,
-     "worst_rep": 4,
+     "worst": 4.071,
+     "worst_t": 9.267,
+     "worst_rep": 1,
      "trend": -4.213,
      "unit": "cm",
      "tag": "measured"
     },
     "right": {
      "mean": 0.123,
-     "worst": 6.742,
-     "worst_t": 20.133,
-     "worst_rep": 3,
+     "worst": 0.736,
+     "worst_t": 14.399667,
+     "worst_rep": 2,
      "trend": 0.469,
      "unit": "cm",
      "tag": "measured"
@@ -756,12 +756,8 @@
   }
  },
  "suggestion": {
-  "pattern": "Pelvis tucks at the bottom",
+  "pattern": "Rib cage tips forward",
   "ranked": [
-   [
-    "Pelvis tucks at the bottom",
-    1.0
-   ],
    [
     "Rib cage tips forward",
     0.751
@@ -769,6 +765,14 @@
    [
     "Centre of mass drifts forward",
     0.5
+   ],
+   [
+    "Ideal",
+    0.249
+   ],
+   [
+    "Pelvis tucks at the bottom",
+    0.0
    ],
    [
     "Pelvis drops to one side",
@@ -784,10 +788,6 @@
    ],
    [
     "Knees shoved out",
-    0.0
-   ],
-   [
-    "Ideal",
     0.0
    ]
   ],
@@ -810,7 +810,7 @@
   },
   "studio_fault": {
    "uPosition": "Goblet",
-   "preset": "Pelvis tucks at the bottom",
+   "preset": "Rib cage tips forward",
    "stance": 0.212,
    "toeOut": 14.1,
    "pronation": 0.3,
@@ -827,7 +827,7 @@
   },
   "studio": {
    "uPosition": "Goblet",
-   "preset": "Pelvis tucks at the bottom",
+   "preset": "Rib cage tips forward",
    "stance": 0.212,
    "toeOut": 14.1,
    "pronation": 0.3,
@@ -853,14 +853,14 @@
    "Knees shoved out": "Knees shoved out"
   },
   "cue": {
-   "headline": "Your pelvis tucks at the bottom.",
-   "cost": "Your low back rounds under the load right where it should hold still.",
+   "headline": "Your rib cage tips forward.",
+   "cost": "Your low back holds the bell and the hips sit out of the lift.",
    "fix": [
-    "Stop just above the spot where your tail tucks under.",
-    "Reach the tailbone back as you sit. Don't spill the bowl out the back."
+    "Keep the bell close and the ribs down over the pelvis.",
+    "Breathe out at the top so the ribs stack before you sit."
    ],
    "freeze": {
-    "pelvis_tilt": "Pelvis tucks {value} at the bottom. Sad dog tail. Your low back takes the turn."
+    "rib_tilt": "Rib cage tips {value} forward. Your low back is holding the bell now."
    }
   }
  },

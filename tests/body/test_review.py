@@ -115,7 +115,7 @@ class FixtureReviewTests(unittest.TestCase):
                 self.assertEqual(len(rv["reads"]["per_rep"]), len(rv["reps"]))
 
     # The coach's decision on the side headline is pending: on the 2026-12-10 footage the engine ranks
-    # "Pelvis tucks at the bottom" first on the side set (front: "Rib cage leans or turns").
+    # "Rib cage tips forward" first on the side set (front: "Rib cage leans or turns").
     @unittest.expectedFailure
     def test_fixture_headlines_follow_the_drivers(self):
         from reel_engine.body.cards import goblet_squat

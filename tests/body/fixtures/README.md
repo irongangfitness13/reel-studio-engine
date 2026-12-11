@@ -3,14 +3,15 @@
 Real-footage regression files: `goblet-front.review.json` and `goblet-side.review.json`, schema 2 (the goblet
 squat card's driver patterns), from Josh's goblet sets of 2026-12-10 (1.88 m, 86.2 kg, 11.3 kg bell; 4K clips,
 pose sampled at 15 fps, landmark depth z from pose VERSION 4). Regenerated 2026-12-10 for Task 11 with the
-yaw-corrected `pelvis_tilt`.
+yaw-corrected `pelvis_tilt` (a coach hint no rule scores) and `heel_lift` judged in the hold.
 `test_fixture_reviews_still_validate` (tests/body/test_review.py) loads every `goblet-*.review.json`
 in this folder and skips when there are none; `test_fixture_headlines_follow_the_drivers` checks the headlines.
 
-Produce them from the two sets (front and side, phone at hip height, whole body, 5+ reps), height typed:
+Produce them from the two sets (front and side, phone at hip height, whole body, 5+ reps), height typed, from the repo
+root:
 
     F="$HOME/Library/CloudStorage/Dropbox/Iron Gang Content Engine/9 Body Engineer/Josh 2026-12-10"
-    python3.14 -m reel_engine review "$F/goblet-front.mov" "$F/goblet-side.mov" --exercise goblet-squat --view auto --session /tmp/be-fixtures --height 1.88 --weight 86.2 --load 11.3 --assets ../../assets
+    python3.14 -m reel_engine review "$F/goblet-front.mov" "$F/goblet-side.mov" --exercise goblet-squat --view auto --session /tmp/be-fixtures --height 1.88 --weight 86.2 --load 11.3 --assets assets
     cp /tmp/be-fixtures/goblet-front.review.json /tmp/be-fixtures/goblet-side.review.json tests/body/fixtures/
 
 Copy only the two `*.review.json` files into this folder. Do not commit the footage, the MP4s, `fit.json`
