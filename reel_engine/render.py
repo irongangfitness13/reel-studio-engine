@@ -2108,12 +2108,44 @@ class Job:
         listing.write_text("\n".join(lines) + "\n")
         return listing
 
+    def frame_listing(self, listing, empty, pick, compose):
+        """One PNG per output frame (1 / FPS each, repeats merged), written as the ffconcat `listing`, for layers
+        placed by source time. An output frame's source time is the segment's a for a freeze and a + seg_src for
+        play; pick(src) -> a sample path, or None for `empty`; split segments are `empty`. compose(sample, rect,
+        out) draws a sample into the segment's frame_rect (dx, dy, dw, dh, rounded) as the PNG out, once per
+        (sample, rect). Returns how many output frames showed a sample."""
+        made, shown, entries = {}, 0, []                 # entries: [png, frame count]
+        for n in range(max(1, round(self.main_dur * FPS))):
+            t = n / FPS
+            sg = next((g for g in reversed(self.segs) if g["start"] <= t + 1e-9), self.segs[0])
+            png = empty
+            hit = None if sg["kind"] == "split" else \
+                pick(sg["a"] + (self.seg_src(sg, t - sg["start"]) if sg["kind"] == "play" else 0))
+            if hit is not None:
+                clip = self.clips[sg["clip"]]
+                rect, _ = frame_rect(self.seg_view(sg), clip["info"]["width"], clip["info"]["height"], self.W, self.H)
+                key = (str(hit), tuple(round(v) for v in rect))
+                if key not in made:
+                    made[key] = listing.parent / f"f{len(made):05d}.png"
+                    compose(hit, key[1], made[key])
+                png = made[key]
+                shown += 1
+            if entries and entries[-1][0] == png:
+                entries[-1][1] += 1
+            else:
+                entries.append([png, 1])
+        lines = ["ffconcat version 1.0"]
+        for png, c in entries:
+            lines += [f"file '{png.resolve()}'", f"duration {c / FPS:.4f}"]
+        lines.append(f"file '{entries[-1][0].resolve()}'")
+        listing.write_text("\n".join(lines) + "\n")
+        return shown
+
     def sequence_listing(self, work, k, seq):
         """An image-sequence layer ("sequences" entry k) -> an ffconcat of one full-frame PNG per output frame
-        (1 / FPS each, repeats merged). Each output frame shows the sequence frame held at its source time
-        (the segment's a for a freeze, a + seg_src for play): frame i is a hold over [t_i, t_i + step), not a
-        nearest-frame pick; blank before a stretch's first frame, from its last frame + step on, and in split
-        segments. PNGs are in source pixels, scaled and offset to the segment's frame_rect."""
+        (see frame_listing). Each output frame shows the sequence frame held at its source time: frame i is a
+        hold over [t_i, t_i + step), not a nearest-frame pick; blank before a stretch's first frame, from its last
+        frame + step on, and in split segments. PNGs are in source pixels, scaled and offset to the frame_rect."""
         if not isinstance(seq, dict) or not seq.get("frames") or seq.get("z") not in ("under", "over"):
             raise SpecError(f'sequence {k + 1}: {{"frames": "<zip or folder>", "z": "under" | "over"}}')
         p = Path(seq["frames"])
@@ -2123,47 +2155,30 @@ class Job:
         folder.mkdir()
         blank = folder / "blank.png"
         Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0)).save(blank)
-        made, shown, entries = {}, 0, []                 # entries: [png, frame count]
-        for n in range(max(1, round(self.main_dur * FPS))):
-            t = n / FPS
-            sg = next((g for g in reversed(self.segs) if g["start"] <= t + 1e-9), self.segs[0])
-            png = blank
-            if sg["kind"] != "split":
-                src = sg["a"] + (self.seg_src(sg, t - sg["start"]) if sg["kind"] == "play" else 0) + 1e-6
-                j = bisect.bisect_right(times, src) - 1
-                if j >= 0 and src < frames[j][0] + frames[j][2]:
-                    clip = self.clips[sg["clip"]]
-                    rect, _ = frame_rect(self.seg_view(sg), clip["info"]["width"], clip["info"]["height"], self.W, self.H)
-                    key = (str(frames[j][1]), tuple(round(v) for v in rect))
-                    if key not in made:
-                        dx, dy, dw, dh = key[1]
-                        im = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0))
-                        with Image.open(frames[j][1]) as f:
-                            im.paste(f.convert("RGBA").resize((dw, dh)), (dx, dy))
-                        made[key] = folder / f"f{len(made):05d}.png"
-                        im.save(made[key], compress_level=1)
-                    png = made[key]
-                    shown += 1
-            if entries and entries[-1][0] == png:
-                entries[-1][1] += 1
-            else:
-                entries.append([png, 1])
-        lines = ["ffconcat version 1.0"]
-        for png, c in entries:
-            lines += [f"file '{png.resolve()}'", f"duration {c / FPS:.4f}"]
-        lines.append(f"file '{entries[-1][0].resolve()}'")
+
+        def pick(src):
+            src += 1e-6
+            j = bisect.bisect_right(times, src) - 1
+            return frames[j][1] if j >= 0 and src < frames[j][0] + frames[j][2] else None
+
+        def compose(png, rect, out):
+            dx, dy, dw, dh = rect
+            im = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0))
+            with Image.open(png) as f:
+                im.paste(f.convert("RGBA").resize((dw, dh)), (dx, dy))
+            im.save(out, compress_level=1)
+
         listing = folder / "layer.ffconcat"
-        listing.write_text("\n".join(lines) + "\n")
+        shown = self.frame_listing(listing, blank, pick, compose)
         self.sequence_info.append({"frames": str(seq["frames"]), "z": seq["z"], "sequence_frames": len(frames),
                                    "output_frames_shown": shown})
         return listing
 
     def mask_listing(self, work, dim):
-        """The "dim" spec -> an ffconcat of one grey RGB PNG per output frame (1 / FPS each, repeats merged):
-        white keeps the picture, black dims it. Each output frame takes the mask sample nearest its source time
-        (the segment's a for a freeze, a + seg_src for play) within 1 / 15 s, else a white frame; the sample is
-        scaled into the segment's frame_rect on a white canvas, so nothing outside the source dims, and blurred
-        by feather / 2. Split segments stay white."""
+        """The "dim" spec -> an ffconcat of one grey RGB PNG per output frame (see frame_listing): white keeps
+        the picture, black dims it. Each output frame takes the mask sample nearest its source time within
+        1 / 15 s, else a white frame; the sample is scaled into the segment's frame_rect on a white canvas, so
+        nothing outside the source dims, and blurred by feather / 2. Split segments stay white."""
         from PIL import ImageFilter
         from .body import masks
         if not isinstance(dim, dict) or not dim.get("masks"):
@@ -2176,39 +2191,25 @@ class Job:
         folder.mkdir()
         white = folder / "white.png"
         Image.new("RGB", (self.W, self.H), (255, 255, 255)).save(white)
-        made, entries = {}, []                           # entries: [png, frame count]
-        for n in range(max(1, round(self.main_dur * FPS))):
-            t = n / FPS
-            sg = next((g for g in reversed(self.segs) if g["start"] <= t + 1e-9), self.segs[0])
-            png = white
-            if sg["kind"] != "split" and samples:
-                src = sg["a"] + (self.seg_src(sg, t - sg["start"]) if sg["kind"] == "play" else 0)
-                j = bisect.bisect_left(times, src)
-                j = min((i for i in (j - 1, j) if 0 <= i < len(times)), key=lambda i: abs(times[i] - src))
-                if abs(times[j] - src) <= 1 / 15 + 1e-6:
-                    clip = self.clips[sg["clip"]]
-                    rect, _ = frame_rect(self.seg_view(sg), clip["info"]["width"], clip["info"]["height"], self.W, self.H)
-                    key = (str(samples[j][1]), tuple(round(v) for v in rect))
-                    if key not in made:
-                        dx, dy, dw, dh = key[1]
-                        im = Image.new("L", (self.W, self.H), 255)
-                        with Image.open(samples[j][1]) as f:
-                            im.paste(f.convert("L").resize((dw, dh)), (dx, dy))
-                        if feather > 0:
-                            im = im.filter(ImageFilter.GaussianBlur(feather / 2))
-                        made[key] = folder / f"m{len(made):05d}.png"
-                        im.convert("RGB").save(made[key], compress_level=1)
-                    png = made[key]
-            if entries and entries[-1][0] == png:
-                entries[-1][1] += 1
-            else:
-                entries.append([png, 1])
-        lines = ["ffconcat version 1.0"]
-        for png, c in entries:
-            lines += [f"file '{png.resolve()}'", f"duration {c / FPS:.4f}"]
-        lines.append(f"file '{entries[-1][0].resolve()}'")
+
+        def pick(src):
+            if not samples:
+                return None
+            j = bisect.bisect_left(times, src)
+            j = min((i for i in (j - 1, j) if 0 <= i < len(times)), key=lambda i: abs(times[i] - src))
+            return samples[j][1] if abs(times[j] - src) <= 1 / 15 + 1e-6 else None
+
+        def compose(png, rect, out):
+            dx, dy, dw, dh = rect
+            im = Image.new("L", (self.W, self.H), 255)
+            with Image.open(png) as f:
+                im.paste(f.convert("L").resize((dw, dh)), (dx, dy))
+            if feather > 0:
+                im = im.filter(ImageFilter.GaussianBlur(feather / 2))
+            im.convert("RGB").save(out, compress_level=1)
+
         listing = folder / "mask.ffconcat"
-        listing.write_text("\n".join(lines) + "\n")
+        self.frame_listing(listing, white, pick, compose)
         return listing
 
     def audible(self, events):

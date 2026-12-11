@@ -42,7 +42,9 @@ def _read(zip_path):
 
 def track(video, model_path, ranges, out_zip, fps=15, width=640):
     """Track person masks over each range of the video and write them to out_zip. Samples already in the
-    zip are kept and not tracked again; the new ones are added. Returns out_zip."""
+    zip are kept and not tracked again; the new ones are added. A sample where no person is found reuses the
+    mask of the nearest earlier sample (one already in the zip counts), so a brief detection dropout does not
+    flicker; with no earlier sample it is all white, which dims nothing. Returns out_zip."""
     import mediapipe as mp
     from mediapipe.tasks.python import BaseOptions, vision
     out_zip = Path(out_zip)
@@ -62,12 +64,18 @@ def track(video, model_path, ranges, out_zip, fps=15, width=640):
                     continue
                 if r.segmentation_masks:
                     m = r.segmentation_masks[0].numpy_view().squeeze()
-                    im = Image.fromarray((m * 255).astype("uint8"))
-                else:                                  # no person found: nothing in this sample is the person
-                    im = Image.new("L", (rgb.shape[1], rgb.shape[0]), 0)
-                buf = io.BytesIO()
-                im.save(buf, "PNG")
-                have[round(t, 4)] = (t, buf.getvalue())
+                    buf = io.BytesIO()
+                    Image.fromarray((m * 255).astype("uint8")).save(buf, "PNG")
+                    png = buf.getvalue()
+                else:                                  # no person found: hold the nearest earlier mask
+                    earlier = [k for k in have if k < round(t, 4)]
+                    if earlier:
+                        png = have[max(earlier)][1]
+                    else:
+                        buf = io.BytesIO()
+                        Image.new("L", (rgb.shape[1], rgb.shape[0]), 255).save(buf, "PNG")
+                        png = buf.getvalue()
+                have[round(t, 4)] = (t, png)
     samples = sorted(have.values(), key=lambda s: s[0])
     out_zip.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_zip.with_suffix(".part")

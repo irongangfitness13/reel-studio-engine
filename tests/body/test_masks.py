@@ -6,7 +6,10 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
+import numpy as np
 from PIL import Image
 
 from reel_engine.body import masks
@@ -22,6 +25,28 @@ class MaskTrackTests(unittest.TestCase):     # a synthetic clip holds no person,
         self.assertGreater(sum(1 for px in im.getdata() if px > 128), 2000)
         masks.track(src, model, [(7.0, 7.5), (8.0, 8.2)], z); s2 = masks.load(z, tmp / "b")
         self.assertEqual([t for t, _ in s2 if t < 7.9], [t for t, _ in s1]); self.assertTrue(any(t >= 8.0 for t, _ in s2))
+
+
+class NoPersonTests(unittest.TestCase):       # a stubbed landmarker: no footage needed
+    def test_a_dropout_holds_the_earlier_mask_and_the_first_is_white(self):
+        from mediapipe.tasks.python import vision
+        left = np.zeros((4, 6), np.float32); left[:, :3] = 1.0
+        found = iter([None, left, None])         # no person, a person, a dropout
+        result = lambda m: SimpleNamespace(segmentation_masks=[] if m is None else [SimpleNamespace(numpy_view=lambda: m)])
+        lm = mock.MagicMock()
+        lm.__enter__.return_value = lm
+        lm.detect_for_video.side_effect = lambda img, ms: result(next(found))
+        frames = [(i / 15, np.zeros((4, 6, 3), np.uint8)) for i in range(3)]
+        tmp = Path(tempfile.mkdtemp())
+        with mock.patch.object(vision.PoseLandmarker, "create_from_options", return_value=lm), \
+                mock.patch.object(masks.media, "frames_rgb", return_value=iter(frames)):
+            z = masks.track("clip.mp4", "model.task", [(0.0, 0.2)], tmp / "m.zip")
+        s = masks.load(z, tmp / "a")
+        self.assertEqual(len(s), 3)
+        first, person, dropout = (np.asarray(Image.open(p)) for _, p in s)
+        self.assertTrue((first == 255).all())
+        self.assertEqual(person[:, :3].min(), 255); self.assertEqual(person[:, 3:].max(), 0)
+        self.assertTrue((dropout == person).all())
 
 
 if __name__ == "__main__":
