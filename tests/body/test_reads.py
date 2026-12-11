@@ -252,3 +252,20 @@ class SignTests(unittest.TestCase):
         self.assertEqual(set(card.FRONT_READS), ids("front"))
         self.assertEqual(set(card.SIDE_READS), ids("side"))
         self.assertLessEqual(card.SET_READS, ids("front"))
+
+
+class ForwardWorstTests(unittest.TestCase):
+    """com_over_midfoot's worst is its most forward sample, not the one furthest from 0."""
+    def test_per_rep_worst_is_the_most_forward_sample(self):
+        vals = {"hold": -1.0, "a": -6.0, "b": 3.0, "c": 0.5}
+        c = types.SimpleNamespace(b="hold", rep={"hold": (1.0, 2.0)},
+                                  samples=lambda: [(0.5, "a"), (1.0, "b"), (1.5, "c")])
+        spec = {"id": "com_over_midfoot", "unit": "cm", "tag": "inferred"}
+        out = card._one(spec, lambda c, lm: vals[lm], c)
+        self.assertEqual(out["worst"], 3.0); self.assertEqual(out["worst_t"], 1.0)
+
+    def test_summary_worst_rep_is_the_most_forward(self):
+        row = lambda w: {"com_over_midfoot": {"value": w, "worst": w, "worst_t": 1.0, "unit": "cm", "tag": "inferred"}}
+        s = card.summarise([row(-6.0), row(3.0)])["com_over_midfoot"]
+        self.assertEqual(s["worst"], 3.0); self.assertEqual(s["worst_rep"], 2)
+        self.assertIn("com_over_midfoot", card.FORWARD_WORST)

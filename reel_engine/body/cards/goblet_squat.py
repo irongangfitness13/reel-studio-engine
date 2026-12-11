@@ -112,6 +112,7 @@ FOOT_LEN = 0.152           # foot length / height
 PRONATION_FULL_CM = 2.0    # 2 cm of ankle drift toward the midline reads as 1
 TUCK_FULL_DEG_S = 20.0     # 20 deg/s extra hip-angle speed at the bottom reads as 1
 UNSIGNED = {"pronation", "bottom_tuck"}   # 0..1 reads: worst = max
+FORWARD_WORST = {"com_over_midfoot"}       # directional: worst = the most forward (signed max), not the furthest from 0
 REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or set): they ignore `lm`
 HOLD_ONLY = {"hip_drop", "hip_below_knee"}   # depth reads: standing is always their "worst", so judge the hold only
 
@@ -437,7 +438,7 @@ def _one(spec, fn, c, *args):
     if rid == "bottom_tuck" and value is not None:
         worst_t = c.rep["hold"][0]
     elif rid not in REP_LEVEL:
-        further = (lambda a, b: a > b) if rid in UNSIGNED else (lambda a, b: abs(a) > abs(b))
+        further = (lambda a, b: a > b) if rid in UNSIGNED | FORWARD_WORST else (lambda a, b: abs(a) > abs(b))
         worst = None
         h0, h1 = c.rep["hold"]
         for t, lm in c.samples():
@@ -485,7 +486,7 @@ def _stats(read_id, reads):
         out["trend"] = round(vals[-1] - vals[0], 3)
     seen = [(i, r) for i, r in enumerate(reads, 1) if r.get("worst") is not None]
     if seen:
-        key = (lambda ir: ir[1]["worst"]) if read_id in UNSIGNED else (lambda ir: abs(ir[1]["worst"]))
+        key = (lambda ir: ir[1]["worst"]) if read_id in UNSIGNED | FORWARD_WORST else (lambda ir: abs(ir[1]["worst"]))
         i, r = max(seen, key=key)
         out["worst"], out["worst_t"], out["worst_rep"] = r["worst"], r.get("worst_t"), i
     return out
@@ -582,8 +583,9 @@ def _shoved(s):
 
 
 def _on_toes(s):
-    heel, load = _vals(s, "heel_lift", "worst"), _vals(s, "load_over_midfoot", "mean")
-    return max(_scaled(max(heel), 1.0, 3.0) if heel else 0.0, _scaled(max(load), 6.0, 12.0) if load else 0.0)
+    """Heel lift only (the bell sits ahead of midfoot in every goblet squat, so the load is no evidence)."""
+    heel = _vals(s, "heel_lift", "worst")
+    return _scaled(max(heel), 1.0, 3.0) if heel else 0.0
 
 
 # (pattern, fn(summary) -> 0..1); a rule whose reads are absent (the other view) or None scores 0. "Ideal" is

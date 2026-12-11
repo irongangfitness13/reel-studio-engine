@@ -1,6 +1,7 @@
 """Rank a card's patterns for a summary and pick the settings that reproduce the top one.
 
-  rank(card, summary) -> [(pattern, score)]   score 0..1, highest first, "Ideal" first on ties
+  rank(card, summary) -> [(pattern, score)]   score 0..1, highest first; Ideal heads only when it strictly beats
+                                              every fault (a tie goes to the fault)
   suggest(card, summary, fit, load_kg=None) -> {"pattern", "ranked", "studio_ideal", "studio_fault", "studio",
                                                 "presets", "cue"}
 
@@ -23,9 +24,9 @@ def rank(card, summary):
     if driver > 0:
         for n in scores:
             if not card.DRIVER.get(n):
-                scores[n] = min(scores[n], driver - 0.001)
+                scores[n] = max(0.0, min(scores[n], driver - 0.001))
     scores["Ideal"] = 1.0 - worst
-    names = ["Ideal"] + [n for n in scores if n != "Ideal"]      # Ideal first: the stable sort keeps it ahead on ties
+    names = [n for n in scores if n != "Ideal"] + ["Ideal"]      # Ideal last: the stable sort puts a tied fault ahead
     return sorted(((n, round(scores[n], 3)) for n in names), key=lambda r: -r[1])
 
 

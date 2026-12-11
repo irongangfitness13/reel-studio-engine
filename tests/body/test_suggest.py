@@ -1,4 +1,5 @@
 # tests/body/test_suggest.py
+import types
 import unittest
 from reel_engine import reps
 from reel_engine.body import fit, suggest
@@ -98,3 +99,30 @@ class SuggestTests(unittest.TestCase):
             s[rid] = {k: None for k in s[rid]} | {"unit": "deg", "tag": "inferred"}
         scores = dict(suggest.rank(card, s))                       # no crash on None reads
         self.assertEqual(scores["Rib cage leans or turns"], 0.0)
+
+    # ---- fix round 1: the cap, its floor, ties and the heel-only toes term
+    def test_cap_holds_a_knee_pattern_just_under_the_driver(self):
+        s = {"knee_vs_toe_line": {"left": {"worst": 8.0, "mean": 8.0}, "right": {"worst": 8.0, "mean": 8.0}},
+             "rib_twist": {"worst": 16.0, "mean": 16.0}}
+        uncapped = dict((n, fn(s)) for n, fn in card.RULES)
+        self.assertGreater(uncapped["Knees shoved out"], uncapped["Rib cage leans or turns"])   # the knees win uncapped
+        ranked = dict(suggest.rank(card, s))
+        self.assertAlmostEqual(ranked["Knees shoved out"], round(uncapped["Rib cage leans or turns"] - 0.001, 3))
+        self.assertEqual(suggest.rank(card, s)[0][0], "Rib cage leans or turns")
+
+    def test_cap_never_goes_below_zero(self):
+        fake = types.SimpleNamespace(RULES=[("D", lambda s: 0.0005), ("K", lambda s: 0.9)], DRIVER={"D": "ribs", "K": None})
+        self.assertEqual(dict(suggest.rank(fake, {}))["K"], 0.0)
+
+    def test_a_tie_with_ideal_goes_to_the_fault(self):
+        s = {"heel_lift": {"left": {"worst": 3.0, "mean": 3.0}, "right": {"worst": 3.0, "mean": 3.0}},
+             "com_over_midfoot": {"worst": 0.0, "mean": 0.0}}
+        ranked = suggest.rank(card, s)
+        self.assertEqual(dict(ranked)["Ideal"], 0.5); self.assertEqual(dict(ranked)["Centre of mass drifts forward"], 0.5)
+        self.assertEqual(ranked[0][0], "Centre of mass drifts forward")
+
+    def test_clean_side_scores_com_zero(self):
+        s, f = summary("side")
+        ranked = dict(suggest.rank(card, s))
+        self.assertEqual(ranked["Centre of mass drifts forward"], 0.0)
+        self.assertEqual(suggest.suggest(card, s, f)["pattern"], "Ideal")
