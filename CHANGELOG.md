@@ -2,6 +2,8 @@
 
 ## 1.13.0 (unreleased)
 
+- Lesson: a freeze on a trunk read (ribs, pelvis, centre of mass) puts its cue box above the head instead of on it,
+  so the box no longer covers the fault it names; every freeze box shrinks to fit a fifth of the frame.
 - **Human Body Engineer: the teaching video (`reel-engine lesson`).** Two stages, with the page between them.
   - **Stage 1, `reel-engine lesson VIDEO --session DIR --plan [--name NAME] [--slow 1|2] [--freezes N] [--show ideal|fault]`:**
     plans the lesson from the session's review (it needs a schema 2 review and a height typed with

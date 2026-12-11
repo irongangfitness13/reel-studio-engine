@@ -86,19 +86,27 @@ class BuildTests(unittest.TestCase):
         self.assertAlmostEqual(lesson.out_time(st, fz, 1, 11.0), 2 + 4 + 2.0)             # slow: 1 s of source is 2 s out
         self.assertAlmostEqual(lesson.out_time(st, fz, 1, 13.0), 2 + 4 + 6.0 + 3)         # past the freeze at 12 s
     def test_freeze_line_y_follows_the_head_in_the_pose(self):
+        # The front fixture freezes the pelvis (a trunk read: its box goes above the head) and then the knee (on the head).
         lines = lambda p: [o for o in p["spec"]["overlays"] if o["type"] == "headline" and o.get("anim") == "fade"]
-        self.assertTrue(all(o["y"] == 0.12 for o in lines(lesson.build(front(), FIT, "goblet-front.mov", OPTS))))
+        bare = lines(lesson.build(front(), FIT, "goblet-front.mov", OPTS))
+        self.assertEqual([o["y"] for o in bare], [0.30, 0.12])
+        self.assertTrue(all(o["max_h"] == 0.20 for o in bare))
         data = synth.squat("side", lead_in_s=24.0)
         for fr in data["frames"]:                   # up 0.1, so the head at the front freeze is clear of the 0.45 clamp
             for k, q in fr.items(): fr[k] = (q[0], q[1] - 0.1, *q[2:])
         p = lesson.build(front(), FIT, "goblet-front.mov", OPTS, pose=data)
-        lm = pose_mod.at(data, p["freezes"][0]["t"] - 0.10)
+        self.assertEqual([f["segments"][0] for f in p["freezes"]][:2], ["trunk", "shin-left"])
+        lm = pose_mod.at(data, p["freezes"][1]["t"] - 0.10)
         head = min(lm[k][1] for k in ("lEar", "rEar", "lShoulder", "rShoulder"))
-        self.assertAlmostEqual(lines(p)[0]["y"], max(0.06, min(0.45, head)), places=3)
+        self.assertAlmostEqual(lines(p)[1]["y"], max(0.06, min(0.45, head)), places=3)
+        lm = pose_mod.at(data, p["freezes"][0]["t"] - 0.10)
+        top = min(lm[k][1] for k in ("lEar", "rEar", "lShoulder", "rShoulder"))
+        self.assertAlmostEqual(lines(p)[0]["y"], max(0.20, min(0.60, top - 0.11)), places=3)
+        self.assertLess(lines(p)[0]["y"], top)                         # above the head, never over the trunk
         higher = copy.deepcopy(data)
         for fr in higher["frames"]:
             for k, q in fr.items(): fr[k] = (q[0], q[1] - 0.05, *q[2:])
-        self.assertAlmostEqual(lines(lesson.build(front(), FIT, "goblet-front.mov", OPTS, pose=higher))[0]["y"], lines(p)[0]["y"] - 0.05, places=3)
+        self.assertAlmostEqual(lines(lesson.build(front(), FIT, "goblet-front.mov", OPTS, pose=higher))[1]["y"], lines(p)[1]["y"] - 0.05, places=3)
     def test_spec_shape(self):
         p = lesson.build(front(), FIT, "goblet-front.mov", OPTS)
         s = p["spec"]

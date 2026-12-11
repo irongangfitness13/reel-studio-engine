@@ -28,8 +28,9 @@ ALSO_S = 3                  # the verdict holds this much longer when it names a
 PAD_S = 0.4                 # each stretch starts this long before its rep and ends this long after
 MIN_GAP_S = 0.5             # two freezes keep at least this far apart in source time
 SLOW_SPEED = 0.5
-LINE_Y, HEAD_LEAD_S = 0.12, 0.10
+LINE_Y, LINE_Y_ABOVE, HEAD_LEAD_S = 0.12, 0.30, 0.10
 HEAD = ("lEar", "rEar", "lShoulder", "rShoulder")
+FREEZE_MAX_H = 0.20     # a freeze box shrinks to fit this share of the frame
 TUCK_THRESHOLD = 0.5        # bottom_tuck (0..1) when the card has no threshold for it
 MIN_TOTAL_S = 43.5          # 45 s with the 1.5 s end card: a shorter one-slow-rep lesson gets a second slow rep
 MAX_S = 60                  # a lesson longer than this with the end card is planned with a warning (ENDCARD_S)
@@ -207,10 +208,15 @@ def total(plan):
     return sum(_length(st, plan["freezes"], j, vs) for j in range(len(st)))
 
 
-def _line_y(pose, t):
-    """Normalised y of the head and shoulders at t - 0.10 (clamped to 0.06..0.45); 0.12 with no pose."""
+def _line_y(pose, t, above=False):
+    """Normalised y (the block's centre) of a freeze line: on the head and shoulders at t - 0.10 (clamped to
+    0.06..0.45; 0.12 with no pose), or with `above` clear of them, 0.11 higher (clamped to 0.20..0.60, under the logo;
+    0.30 with no pose). A trunk read goes above, so its box does not cover the fault it names; the bottom fifth of the
+    frame is left alone, as a reels app's caption covers it."""
     lm = pose_mod.at(pose, t - HEAD_LEAD_S) if pose else None
     ys = [lm[k][1] for k in HEAD if lm and k in lm]
+    if above:
+        return round(min(0.60, max(0.20, min(ys) - 0.11)), 4) if ys else LINE_Y_ABOVE
     return round(min(0.45, max(0.06, min(ys))), 4) if ys else LINE_Y
 
 
@@ -226,8 +232,9 @@ def _assemble(review, n, worst, slow, count):
 
 def build(review, fit, video_path, opts, pose=None):
     """The lesson plan and its reel spec. `fit` is accepted for the renderer's sake and not read here; `pose`
-    (the review's pose data) places each freeze line by the head, else at y 0.12. A lesson shorter than
-    MIN_TOTAL_S with one slow rep gets a second one, unless opts["slow"] is 1. The review's suggestion["also"] (a
+    (the review's pose data) places each freeze line on the head, or above it for a trunk read, else at y 0.12
+    (0.30). A lesson shorter than MIN_TOTAL_S with one slow rep gets a second one, unless opts["slow"] is 1. The
+    review's suggestion["also"] (a
     near-tie second pattern; a review without the key has none) adds its `also` line to the verdict, which then
     holds verdict_s = 11 s."""
     card = get_card(review["exercise"])
@@ -270,7 +277,8 @@ def build(review, fit, video_path, opts, pose=None):
     for f in freezes:
         a = out_time(st, freezes, f["stretch"], f["t"], vs)
         overlays.append({"type": "headline", "text": f["text"], "start": r3(a), "end": r3(a + FREEZE_S),
-                         "anim": "fade", "y": _line_y(pose, f["t"])})
+                         "anim": "fade", "y": _line_y(pose, f["t"], above="trunk" in f["segments"]),
+                         "max_h": FREEZE_MAX_H})
     v = out_time(st, freezes, last, clips[-1]["freeze"][-1]["at"], vs)
     span = {"start": r3(v), "end": r3(v + vs)}
     overlays.append({"type": "title", "text": verdict["headline"], "y": 0.19, "max_h": 0.20, **span})   # 0.09-0.29: below the logo, above the cost box
