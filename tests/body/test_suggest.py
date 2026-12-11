@@ -23,6 +23,13 @@ class SuggestTests(unittest.TestCase):
         self.assertEqual(out["studio"]["uPosition"], "Goblet")
         self.assertEqual(out["studio"]["knee"], card.STUDIO_PRESETS["Ideal"]["knee"])   # the preset's, not measured
 
+    def test_rib_tips_scores_forward_only(self):
+        # rib_tilt is one-way (FAULT_SIGN): a rib cage flared back does not score "Rib cage tips forward"
+        rule = dict(card.RULES)["Rib cage tips forward"]
+        self.assertEqual(card.FAULT_SIGN["rib_tilt"], +1)
+        self.assertEqual(rule({"rib_tilt": {"mean": -15.0, "worst": -15.0}}), 0.0)
+        self.assertGreater(rule({"rib_tilt": {"mean": 15.0, "worst": 15.0}}), 0.5)
+
     def test_pelvis_tilt_alone_does_not_score_the_tuck(self):
         # pelvis_tilt is a coach hint, not evidence: the pattern scores on bottom_tuck only
         rule = dict(card.RULES)["Pelvis tucks at the bottom"]

@@ -219,6 +219,23 @@ class SignTests(unittest.TestCase):
         for rid in ("com_over_midfoot", "rib_tilt", "pelvis_tilt"):
             self.assertIsNotNone(tucked[1][rid]["worst_t"])
 
+    def test_rib_tilt_reads_relative_to_standing(self):
+        # a forward head the client stands with (the ears turned 12 deg forward about the shoulders in every frame,
+        # standing included) is posture, not a squat fault: rib_tilt reads it against standing, as the front tilts do
+        d = synth.squat("side"); W, H = SIZE
+        a = math.radians(12)
+        for fr in d["frames"]:
+            sx = (fr["lShoulder"][0] + fr["rShoulder"][0]) / 2 * W; sy = (fr["lShoulder"][1] + fr["rShoulder"][1]) / 2 * H
+            for k in ("lEar", "rEar"):
+                x, y, *rest = fr[k]; dx, dy = x * W - sx, y * H - sy
+                fr[k] = ((sx + dx * math.cos(a) - dy * math.sin(a)) / W, (sy + dx * math.sin(a) + dy * math.cos(a)) / H, *rest)
+        f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        head = card.reads_side(d, f, r, SIZE)
+        base, _ = side()
+        for i in range(1, len(head)):
+            self.assertAlmostEqual(head[i]["rib_tilt"]["value"], base[i]["rib_tilt"]["value"], delta=0.5)
+            self.assertLess(abs(head[i]["rib_tilt"]["worst"]), 3)
+
     def test_pelvis_tilt_corrects_for_camera_yaw(self):
         # a three-quarter camera foreshortens the bent trunk; the thigh's shrink at the bottom gives the yaw back.
         # The yaw-only contract runs with the synth's pitch at 0 (the read does not model camera pitch); with the
@@ -275,7 +292,7 @@ class SignTests(unittest.TestCase):
 
     def test_only_missing_landmarks_become_none(self):
         spec = {"id": "x", "unit": "cm", "tag": "measured"}
-        ctx = types.SimpleNamespace(b={}, rep={"hold": (1.0, 1.0)}, samples=lambda: [(0.5, {}), (1.0, {})])
+        ctx = types.SimpleNamespace(b={}, rep={"start": 0.5, "end": 1.0, "hold": (1.0, 1.0)}, samples=lambda: [(0.5, {}), (1.0, {})])
         def bad(c, lm): raise KeyError("typo")
         with self.assertRaises(KeyError):
             card._one(spec, bad, ctx)
@@ -296,7 +313,7 @@ class ForwardWorstTests(unittest.TestCase):
     """com_over_midfoot's worst is its most forward sample, not the one furthest from 0."""
     def test_per_rep_worst_is_the_most_forward_sample(self):
         vals = {"hold": -1.0, "a": -6.0, "b": 3.0, "c": 0.5}
-        c = types.SimpleNamespace(b="hold", rep={"hold": (1.0, 2.0)},
+        c = types.SimpleNamespace(b="hold", rep={"start": 0.5, "end": 1.5, "hold": (1.0, 2.0)},
                                   samples=lambda: [(0.5, "a"), (1.0, "b"), (1.5, "c")])
         spec = {"id": "com_over_midfoot", "unit": "cm", "tag": "inferred"}
         out = card._one(spec, lambda c, lm: vals[lm], c)
@@ -305,7 +322,7 @@ class ForwardWorstTests(unittest.TestCase):
     def test_per_rep_worst_is_a_running_mean_not_one_sample(self):
         # 30 fps samples over a 1.5 s rep; rib_tilt 4 deg throughout
         ts = [round(k / 30, 6) for k in range(46)]
-        c = types.SimpleNamespace(b="hold", rep={"hold": (0.6, 0.9)}, samples=lambda: [(t, t) for t in ts])
+        c = types.SimpleNamespace(b="hold", rep={"start": 0.0, "end": 1.5, "hold": (0.6, 0.9)}, samples=lambda: [(t, t) for t in ts])
         spec = {"id": "rib_tilt", "unit": "deg", "tag": "measured"}
         spike = card._one(spec, lambda c, lm: 4.0 if lm == "hold" else (15.0 if lm == 0.0 else 4.0), c)
         self.assertLess(spike["worst"], 7)            # the one-sample 15 deg spike at the first frame: (15 + 3 x 4) / 4
@@ -313,6 +330,17 @@ class ForwardWorstTests(unittest.TestCase):
         held = card._one(spec, lambda c, lm: 4.0 if lm == "hold" else (12.0 if lm != "hold" and 0.5 <= lm <= 1.0 else 4.0), c)
         self.assertAlmostEqual(held["worst"], 12.0, places=3)    # a 0.5 s excursion keeps its full size
         self.assertTrue(0.5 <= held["worst_t"] <= 1.0)
+
+    def test_worst_skips_the_rep_edges(self):
+        # a client standing at the rep's start and end (the first and last 0.05 s read 20) is not the rep's worst:
+        # the first and last SMOOTH_S / 2 are not searched, so the one-sided window there never wins
+        ts = [round(k / 30, 6) for k in range(46)]
+        c = types.SimpleNamespace(b="hold", rep={"start": 0.0, "end": 1.5, "hold": (0.6, 0.9)}, samples=lambda: [(t, t) for t in ts])
+        for rid in ("rib_tilt", "pelvis_lateral_tilt", "trunk_angle"):
+            out = card._one({"id": rid, "unit": "deg", "tag": "measured"},
+                            lambda c, lm: 5.0 if lm == "hold" else (20.0 if lm <= 0.05 or lm >= 1.45 else 5.0), c)
+            self.assertTrue(card.SMOOTH_S / 2 - 1e-6 <= out["worst_t"] <= 1.5 - card.SMOOTH_S / 2 + 1e-6, rid)
+            self.assertLess(out["worst"], 12.5, rid)
 
     def test_summary_worst_rep_is_the_most_forward(self):
         row = lambda w: {"com_over_midfoot": {"value": w, "worst": w, "worst_t": 1.0, "unit": "cm", "tag": "inferred"}}

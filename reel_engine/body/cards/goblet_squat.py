@@ -101,7 +101,7 @@ SEGMENT_OF = {**{r: "trunk" for r in DRIVER_READS}, "knee_vs_toe_line": "shin-{s
               "shin_angle": "shin-left", "trunk_angle": "trunk", "load_over_midfoot": "trunk", "bottom_tuck": "trunk"}
 
 # One-way reads: only a worst of this sign is a fault (a heel lower than standing is noise, not a lift).
-FAULT_SIGN = {"heel_lift": +1, "com_over_midfoot": +1}
+FAULT_SIGN = {"heel_lift": +1, "com_over_midfoot": +1, "rib_tilt": +1}
 # The knee line's fault direction under each knee headline (as _caving and _shoved read it).
 KNEE_SIGN = {"Knees caving": -1, "Knees shoved out": +1}
 
@@ -118,7 +118,7 @@ PRONATION_FULL_CM = 2.0    # 2 cm of ankle drift toward the midline reads as 1
 TUCK_FULL_DEG_S = 20.0     # 20 deg/s extra hip-angle speed at the bottom reads as 1
 SMOOTH_S = 0.2             # a rep's worst is the extreme of the read's centred running mean over this many seconds
 UNSIGNED = {"pronation", "bottom_tuck"}   # 0..1 reads: worst = max
-FORWARD_WORST = {"com_over_midfoot"}       # directional: worst = the most forward (signed max), not the furthest from 0
+FORWARD_WORST = {"com_over_midfoot", "rib_tilt"}   # directional: worst = the most forward (signed max), not the furthest from 0
 REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or set): they ignore `lm`
 YAW_COS_MIN = 0.2          # pelvis_tilt's yaw correction stops at a 78 deg turn (a front view is not a side view)
 # Judged in the hold only: the depth reads (standing is always their "worst") and heel_lift (the heel landmark
@@ -396,10 +396,16 @@ def _lean(c, a, b):
     return math.degrees(math.atan2((b[0] - a[0]) * c.toward_toes(), a[1] - b[1]))
 
 
-def _rib_tilt(c, lm):
+def _rib_bend(c, lm):
     """Upper trunk (shoulder -> ear) lean minus lower trunk (hip -> shoulder) lean; + when the ribs tip forward."""
     hip, sh, ear = c.mid_xy(lm, "lHip", "rHip"), c.mid_xy(lm, "lShoulder", "rShoulder"), c.mid_xy(lm, "lEar", "rEar")
     return _lean(c, sh, ear) - _lean(c, hip, sh)
+
+
+def _rib_tilt(c, lm):
+    """_rib_bend relative to standing, as the front view's tilts are: a forward head while standing is the
+    client's posture, not a squat fault."""
+    return _rib_bend(c, lm) - _rib_bend(c, c.s)
 
 
 def _trunk_len(c, lm):
@@ -489,7 +495,8 @@ def _smoothed(series):
 
 def _one(spec, fn, c, *args):
     """{"value" (on the hold mean), "worst" and "worst_t" (over the whole rep, from the 0.2 s running mean; worst_t
-    is the centre of the winning window), "unit", "tag", "at"}."""
+    is the centre of the winning window), "unit", "tag", "at"}. The first and last SMOOTH_S / 2 of the rep are not
+    searched for the worst (their window would be one-sided, and the client stands there), unless nothing else is."""
     rid = spec["id"]
     value = _number(fn, c, c.b, *args)
     worst, worst_t = value, None
@@ -506,7 +513,10 @@ def _one(spec, fn, c, *args):
             v = _number(fn, c, lm, *args)
             if v is not None:
                 series.append((t, v))
-        for t, v in _smoothed(series):
+        smooth = _smoothed(series)
+        lo, hi = c.rep["start"] + SMOOTH_S / 2 - 1e-9, c.rep["end"] - SMOOTH_S / 2 + 1e-9
+        smooth = [(t, v) for t, v in smooth if lo <= t <= hi] or smooth
+        for t, v in smooth:
             if worst is None or further(v, worst):
                 worst, worst_t = v, t
         if value is not None and (worst is None or further(value, worst)):
@@ -618,7 +628,9 @@ def _com_forward(s):
 
 
 def _rib_tips(s):
-    return _sc(_worst_abs(s, "rib_tilt"), 8.0, 20.0)
+    """Forward only (FAULT_SIGN): a rib cage that flares back is not this pattern."""
+    v = _vals(s, "rib_tilt", "worst")
+    return _sc(max(v) if v else None, 8.0, 20.0)
 
 
 def _pelvis_tucks(s):

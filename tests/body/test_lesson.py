@@ -25,10 +25,10 @@ class BuildTests(unittest.TestCase):
     def test_side_fixture_builds_a_45_to_60_s_lesson(self):
         p = lesson.build(side(), FIT, "goblet-side.mov", {"name": "Josh", "slow": None, "freezes": 2, "show": "ideal", "size": "1080x1920"})
         kinds = [s["kind"] for s in p["stretches"]]
-        self.assertEqual(kinds, ["clean", "clean", "speed", "speed", "speed", "slow", "slow"])   # one rib freeze is too short: the length fallback adds a second slow rep
+        self.assertEqual(kinds, ["clean", "clean", "speed", "speed", "speed", "slow", "slow"])   # one slow rep is too short: the length fallback adds a second
         self.assertEqual([s["speed"] for s in p["stretches"]][-1], 0.5); self.assertEqual(p["stretches"][-1]["fps"], 60)
         self.assertFalse(p["stretches"][0]["overlay"]); self.assertTrue(p["stretches"][2]["overlay"])
-        self.assertIn(len(p["freezes"]), (1, 2))             # 2 when the fixture flags a second driver read in the slow rep
+        self.assertEqual(p["freezes"], [])          # the side fixture's centre of mass stays under its 2 in threshold in the slow reps
         for f in p["freezes"]:
             slow = p["stretches"][f["stretch"]]; self.assertEqual(slow["kind"], "slow")
             self.assertTrue(slow["in"] <= f["t"] <= slow["out"]); self.assertNotIn("inferred", f["text"]); self.assertNotIn("measured", f["text"])
@@ -45,13 +45,13 @@ class BuildTests(unittest.TestCase):
     def test_front_fixture_builds_a_45_to_60_s_lesson(self):
         p = lesson.build(front(), FIT, "goblet-front.mov", OPTS)
         self.assertEqual(p["title"], "Goblet squat · Front view"); self.assertEqual(p["pattern"], "Pelvis drops to one side")
-        self.assertEqual(p["stretches"][-1]["rep"], 3)            # rep 3 has the largest pelvis drop
+        self.assertEqual(p["stretches"][-1]["rep"], 4)            # rep 4 has the largest pelvis drop
         self.assertEqual(len(p["freezes"]), 2)
         self.assertEqual(p["freezes"][0]["read"], "pelvis_lateral_tilt")   # the headline's primary read is freeze 1
         self.assertTrue(43.5 <= lesson.total(p) <= 58.5)
     def test_freezes_option_and_no_name(self):
-        p = lesson.build(side(), FIT, "goblet-side.mov", {"name": None, "slow": None, "freezes": 1, "show": "ideal", "size": "1080x1920"})
-        self.assertEqual(len(p["freezes"]), 1); self.assertEqual(p["title"], "Goblet squat · Side view")
+        p = lesson.build(front(), FIT, "goblet-front.mov", {"name": None, "slow": None, "freezes": 1, "show": "ideal", "size": "1080x1920"})
+        self.assertEqual(len(p["freezes"]), 1); self.assertEqual(p["title"], "Goblet squat · Front view")
     def test_clean_set_has_no_freezes_and_an_ideal_verdict(self):
         rv = side(); rv["suggestion"]["pattern"] = "Ideal"
         for row in rv["reads"]["per_rep"]:
@@ -81,16 +81,18 @@ class BuildTests(unittest.TestCase):
         self.assertAlmostEqual(lesson.out_time(st, fz, 1, 13.0), 2 + 4 + 6.0 + 3)         # past the freeze at 12 s
     def test_freeze_line_y_follows_the_head_in_the_pose(self):
         lines = lambda p: [o for o in p["spec"]["overlays"] if o["type"] == "headline" and o.get("anim") == "fade"]
-        self.assertTrue(all(o["y"] == 0.12 for o in lines(lesson.build(side(), FIT, "goblet-side.mov", OPTS))))
+        self.assertTrue(all(o["y"] == 0.12 for o in lines(lesson.build(front(), FIT, "goblet-front.mov", OPTS))))
         data = synth.squat("side", lead_in_s=24.0)
-        p = lesson.build(side(), FIT, "goblet-side.mov", OPTS, pose=data)
+        for fr in data["frames"]:                   # up 0.1, so the head at the front freeze is clear of the 0.45 clamp
+            for k, q in fr.items(): fr[k] = (q[0], q[1] - 0.1, *q[2:])
+        p = lesson.build(front(), FIT, "goblet-front.mov", OPTS, pose=data)
         lm = pose_mod.at(data, p["freezes"][0]["t"] - 0.10)
         head = min(lm[k][1] for k in ("lEar", "rEar", "lShoulder", "rShoulder"))
         self.assertAlmostEqual(lines(p)[0]["y"], max(0.06, min(0.45, head)), places=3)
         higher = copy.deepcopy(data)
         for fr in higher["frames"]:
             for k, q in fr.items(): fr[k] = (q[0], q[1] - 0.05, *q[2:])
-        self.assertAlmostEqual(lines(lesson.build(side(), FIT, "goblet-side.mov", OPTS, pose=higher))[0]["y"], lines(p)[0]["y"] - 0.05, places=3)
+        self.assertAlmostEqual(lines(lesson.build(front(), FIT, "goblet-front.mov", OPTS, pose=higher))[0]["y"], lines(p)[0]["y"] - 0.05, places=3)
     def test_spec_shape(self):
         p = lesson.build(front(), FIT, "goblet-front.mov", OPTS)
         s = p["spec"]
@@ -118,14 +120,33 @@ class BuildTests(unittest.TestCase):
             return [f["read"] for f in lesson.build(rv, FIT, "goblet-front.mov", OPTS)["freezes"]]
         self.assertNotIn("knee_vs_toe_line", knees(4.0))          # shoved direction under a caving headline
         self.assertEqual(knees(-4.0)[0], "knee_vs_toe_line")
+    def test_a_flared_back_rib_cage_never_freezes(self):
+        rv = side(); rv["suggestion"]["pattern"] = "Rib cage tips forward"
+        for row in rv["reads"]["per_rep"]:
+            for rid, r in row.items():
+                for x in ([r["left"], r["right"]] if "left" in r else [r]): x["worst"] = 0.0
+            row["rib_tilt"]["worst"] = -15.0
+        for slow in (1, 2):
+            self.assertEqual(lesson.build(rv, FIT, "goblet-side.mov", dict(OPTS, slow=slow))["freezes"], [])
+        self.assertEqual(lesson.pick_freezes(rv, range(len(rv["reps"])), 2), [])
+    def test_freezes_sit_inside_their_rep_in_both_fixtures(self):
+        # never on a standing client: every freeze the lesson picks (one, two or the default slow reps) sits strictly
+        # inside its rep's movement, in both fixtures
+        for name, rv in (("side", side()), ("front", front())):
+            reps = rv["reps"]
+            picks = [f for slow in (None, 1, 2) for f in lesson.build(rv, FIT, "x.mov", dict(OPTS, slow=slow))["freezes"]]
+            for f in picks:
+                rep = reps[f["rep"] - 1]
+                with self.subTest(fixture=name, rep=f["rep"], read=f["read"]):
+                    self.assertTrue(rep["start"] + 0.15 < f["t"] < rep["end"] - 0.15, (f["t"], rep["start"], rep["end"]))
     def test_a_short_lesson_gets_a_second_slow_rep(self):
         one = lesson.build(side(), FIT, "goblet-side.mov", dict(OPTS, slow=1))
-        self.assertLess(lesson.total(one), 43.5)                  # 42.1 s: one slow rep, one rib freeze
+        self.assertLess(lesson.total(one), 43.5)                  # 38.6 s: one slow rep, no freeze
         p = lesson.build(side(), FIT, "goblet-side.mov", OPTS)
-        self.assertEqual([s["rep"] for s in p["stretches"] if s["kind"] == "slow"], [5, 4])
-        self.assertEqual([f["rep"] for f in p["freezes"]], [5, 4]); self.assertGreaterEqual(lesson.total(p), 43.5)
+        self.assertEqual([s["rep"] for s in p["stretches"] if s["kind"] == "slow"], [2, 5])
+        self.assertGreaterEqual(lesson.total(p), 43.5)
     def test_two_slow_reps_skip_the_worst_when_it_is_last(self):
-        rv = side()      # the side fixture's worst rib tilt is rep 5, the last
+        rv = side(); rv["reads"]["per_rep"][4]["com_over_midfoot"]["worst"] = 6.0     # rep 5, the last, is the worst
         p = lesson.build(rv, FIT, "goblet-side.mov", dict(OPTS, slow=2))
         self.assertEqual([s["rep"] for s in p["stretches"] if s["kind"] == "slow"], [5, 4])
 

@@ -171,7 +171,7 @@
      "left": {
       "value": 1.0,
       "worst": 1.0,
-      "worst_t": 6.2,
+      "worst_t": 6.333333,
       "unit": "",
       "tag": "inferred",
       "at": "bottom"
@@ -221,8 +221,8 @@
     },
     "hip_twist": {
      "value": -15.027,
-     "worst": -24.497,
-     "worst_t": 11.599667,
+     "worst": -24.358,
+     "worst_t": 11.666333,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
@@ -281,7 +281,7 @@
      "right": {
       "value": 1.0,
       "worst": 1.0,
-      "worst_t": 11.533,
+      "worst_t": 11.666333,
       "unit": "",
       "tag": "inferred",
       "at": "bottom"
@@ -299,16 +299,16 @@
    {
     "pelvis_lateral_tilt": {
      "value": 1.889,
-     "worst": 4.627,
-     "worst_t": 20.266667,
+     "worst": 4.355,
+     "worst_t": 20.133333,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
     },
     "rib_lateral_tilt": {
      "value": 0.884,
-     "worst": 2.732,
-     "worst_t": 20.2,
+     "worst": 2.724,
+     "worst_t": 20.066667,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
@@ -323,8 +323,8 @@
     },
     "hip_twist": {
      "value": -9.33,
-     "worst": -19.518,
-     "worst_t": 20.266667,
+     "worst": -10.773,
+     "worst_t": 16.933333,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
@@ -383,7 +383,7 @@
      "right": {
       "value": 1.0,
       "worst": 1.0,
-      "worst_t": 16.8,
+      "worst_t": 16.933333,
       "unit": "",
       "tag": "inferred",
       "at": "bottom"
@@ -391,8 +391,8 @@
     },
     "load_drift": {
      "value": 1.544,
-     "worst": 2.796,
-     "worst_t": 20.266667,
+     "worst": 2.495,
+     "worst_t": 20.133333,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
@@ -425,8 +425,8 @@
     },
     "hip_twist": {
      "value": -9.823,
-     "worst": -20.374,
-     "worst_t": 22.067,
+     "worst": -14.378,
+     "worst_t": 24.199667,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
@@ -485,7 +485,7 @@
      "right": {
       "value": 1.0,
       "worst": 1.0,
-      "worst_t": 22.067,
+      "worst_t": 22.200333,
       "unit": "",
       "tag": "inferred",
       "at": "bottom"
@@ -527,8 +527,8 @@
     },
     "hip_twist": {
      "value": -11.413,
-     "worst": -24.977,
-     "worst_t": 27.2,
+     "worst": -14.359,
+     "worst_t": 29.799667,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
@@ -579,7 +579,7 @@
      "left": {
       "value": 1.0,
       "worst": 1.0,
-      "worst_t": 27.2,
+      "worst_t": 27.333333,
       "unit": "",
       "tag": "inferred",
       "at": "bottom"
@@ -587,7 +587,7 @@
      "right": {
       "value": 1.0,
       "worst": 1.0,
-      "worst_t": 27.2,
+      "worst_t": 27.333333,
       "unit": "",
       "tag": "inferred",
       "at": "bottom"
@@ -606,9 +606,9 @@
   "summary": {
    "pelvis_lateral_tilt": {
     "mean": 2.017,
-    "worst": 4.627,
-    "worst_t": 20.266667,
-    "worst_rep": 3,
+    "worst": 4.554,
+    "worst_t": 24.933667,
+    "worst_rep": 4,
     "trend": -0.728,
     "unit": "deg",
     "tag": "measured"
@@ -633,9 +633,9 @@
    },
    "hip_twist": {
     "mean": -12.767,
-    "worst": -24.977,
-    "worst_t": 27.2,
-    "worst_rep": 5,
+    "worst": -24.358,
+    "worst_t": 11.666333,
+    "worst_rep": 2,
     "trend": 6.83,
     "unit": "deg",
     "tag": "inferred"
@@ -691,7 +691,7 @@
     "left": {
      "mean": 1.0,
      "worst": 1.0,
-     "worst_t": 6.2,
+     "worst_t": 6.333333,
      "worst_rep": 1,
      "trend": 0.0,
      "unit": "",
@@ -723,11 +723,11 @@
   "ranked": [
    [
     "Pelvis drops to one side",
-    0.463
+    0.455
    ],
    [
     "Knees shoved out",
-    0.462
+    0.454
    ],
    [
     "Centre of mass drifts forward",
