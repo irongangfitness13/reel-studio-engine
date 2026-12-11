@@ -3,7 +3,7 @@
 //                      manifest.json that `reel-engine review --compose` reads (reel_engine/body/render.py read_overlay).
 //   exportLesson       the same Ideal over the video, for exactly the stretches a lesson plan overlays, at each
 //                      stretch's frame rate, glowing its segments: the zip `reel-engine lesson --overlay` reads
-//                      (manifest kind lesson-overlay; reel_engine/render.py sequences).
+//                      (manifest kind lesson-overlay, one stretch per plan stretch; reel_engine/render.py sequences).
 //   exportStudioFrames the Studio's own frame export of the fitted Goblet Ideal over one rep to the client's depth:
 //                      reel material for `reel-engine alpha-clip`.
 import { exportFrames as studioExport } from '../anatomy-studio/core/export.js';
@@ -152,6 +152,14 @@ export function lessonCommand(S) {
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
+// The lesson zip's manifest: one stretch per plan stretch, in plan order (the renderer pairs stretch j with output
+// clip j), each with the plan stretch's from and fps; `frames` maps a stretch index to its PNG names, and a stretch
+// it has no entry for (overlay false) gets frames [].
+export function lessonManifest(plan, show, frames) {
+  const stretches = plan.stretches.map((s, j) => ({ from: s.in, fps: s.fps, frames: frames.get(j) || [] }));
+  return { kind: 'lesson-overlay', plan_id: plan.id, show, stretches };
+}
+
 // engineer = window.__engineer ({ S, ... }), with S.plan the session's lesson plan. Every stretch the plan overlays:
 // the Ideal over the video in the video's own pixels (whatever the page's mode), its segments in `glow` lit, one PNG
 // per stretchTimes entry named s{stretch:02}_{frame:04}.png (stretch: its index in the plan). Returns { name, blob, frames }.
@@ -164,7 +172,7 @@ export async function exportLesson(engineer, { download: save = true } = {}) {
   const ctx = out.getContext('2d', { willReadFrequently: true });
   const wasMode = ideal.mode, wasPhase = ideal.phase;
   busy(true);
-  const entries = [], stretches = [];
+  const entries = [], framesOf = new Map();
   let count = 0;
   try {
     if (wasMode !== 'overlay') ideal.setMode('overlay');   // the over-the-video figure: transparent, no floor
@@ -178,14 +186,14 @@ export async function exportLesson(engineer, { download: save = true } = {}) {
         entries.push({ name, data: await blobBytes(await toBlob(out)) }); frames.push(name);
       }
       count += frames.length;
-      stretches.push({ from: s.in, fps: s.fps, frames });
+      framesOf.set(j, frames);
     }
   } finally {
     if (wasMode !== 'overlay') ideal.setMode(wasMode);
     ideal._dirty = true; ideal._hlKey = null; ideal.update(wasPhase);   // engineer.update() relights the page's own
     S.tf = null; S.hold = null; busy(false);
   }
-  const manifest = { kind: 'lesson-overlay', plan_id: plan.id, show: S.show, stretches };
+  const manifest = lessonManifest(plan, S.show, framesOf);
   entries.unshift({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest)) });
   const bytes = zipStore(entries), name = lessonName(S);
   const blob = save ? download(bytes, name) : new Blob([bytes], { type: 'application/zip' });

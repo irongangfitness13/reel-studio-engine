@@ -52,6 +52,9 @@
 - **Render: sequence frames are keyed by stretch.** Manifest stretch j belongs to output clip j, so two clips over the
   same source seconds (a slow rep and its at-speed pass) each show their own frames; a manifest whose stretch count
   is not the spec's clip count is a spec error.
+- **Page: the lesson export writes one manifest stretch per plan stretch,** in plan order, with the plan stretch's
+  `from` and `fps`; a stretch the plan does not overlay (the clean reps) has `frames: []`. Its count now matches the
+  lesson spec's clips, as the renderer requires.
 - **Cues in the coach's voice:** `goblet_squat_cues.py` holds the coach's approved copy for every pattern; each block
   keeps its `"draft": True` flag.
 

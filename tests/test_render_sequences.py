@@ -98,6 +98,23 @@ class SequenceLayerTests(unittest.TestCase):
         for t in (1.5, 2.5):
             self.assertEqual(self.dominant(out, t), "blue")       # clip 1: src 0.25 / 0.75, stretch 1 only
 
+    def test_an_empty_stretch_leaves_its_clip_bare(self):
+        # the page's lesson export: a stretch with no overlay is {from, fps, frames: []}, still one per clip
+        (self.seq / "manifest.json").write_text(json.dumps({"kind": "lesson-overlay", "stretches": [
+            {"from": 0.0, "fps": 2, "frames": []},
+            {"from": 0.0, "fps": 2, "frames": ["blue.png", "blue.png"]}]}))
+        spec = {"size": "1080x1920", "captions": False, "endcard": False,
+                "clips": [{"source": str(self.clip), "in": 0, "out": 1, "muted": True},
+                          {"source": str(self.clip), "in": 0, "out": 1, "speed": 0.5, "muted": True}],
+                "sequences": [{"frames": str(self.seq), "z": "under"}]}
+        out = self.render(spec)
+        x, y, s = SQ
+        for t in (0.25, 0.75):                                     # clip 0: the grey clip, no square
+            for v in self.pixel(out, t, x + s // 2, y + s // 2):
+                self.assertAlmostEqual(v, 128, delta=8)
+        for t in (1.5, 2.5):
+            self.assertEqual(self.dominant(out, t), "blue")       # clip 1: stretch 1's frames
+
     def test_a_manifest_with_the_wrong_stretch_count_is_refused(self):
         spec = {"size": "1080x1920", "captions": False, "endcard": False,
                 "clips": [{"source": str(self.clip), "in": 0, "out": 1, "muted": True},

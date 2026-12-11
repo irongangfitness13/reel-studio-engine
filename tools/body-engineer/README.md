@@ -153,7 +153,9 @@ Both are buttons in the panel.
 
 - **Export lesson frames:** shown only when a lesson plan (`<stem>.lesson.json`) is loaded. The Ideal over the video,
   for exactly the stretches the plan overlays, at each stretch's frame rate, with a 2 px outline and the glow on the
-  segment the stretch names. The file is `<stem>_lesson_overlay.zip`, and the command line the panel shows switches to
+  segment the stretch names. Its manifest has one stretch per plan stretch, in plan order (the engine pairs stretch j
+  with clip j): a stretch the plan does not overlay is written empty (`frames: []`). The file is
+  `<stem>_lesson_overlay.zip`, and the command line the panel shows switches to
   the lesson command:
 
   ```bash
