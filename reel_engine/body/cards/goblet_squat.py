@@ -187,18 +187,9 @@ def _rib_twist(c, lm):
     return rel(lm) - rel(c.s)
 
 
-def _knee_yaw(lm):
-    try:
-        return _yaw(lm, "lKnee", "rKnee")
-    except R.Missing as e:
-        if str(e) == "z":
-            raise
-        return _yaw(lm, "lAnkle", "rAnkle")      # a knee unseen: the feet
-
-
 def _hip_twist(c, lm):
-    """Inferred: the knees' yaw (the feet's if a knee is unseen), relative to standing."""
-    return _knee_yaw(lm) - _knee_yaw(c.s)
+    """Inferred: the knees' yaw relative to standing (an unseen knee or no depth: Missing)."""
+    return _yaw(lm, "lKnee", "rKnee") - _yaw(c.s, "lKnee", "rKnee")
 
 
 def _lateral_shift(c, lm):

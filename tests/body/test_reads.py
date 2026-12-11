@@ -52,6 +52,23 @@ class ReadTests(unittest.TestCase):
         self.assertAlmostEqual(gs._rib_lateral_tilt(c, tilt), math.degrees(math.atan2(30, 200)), delta=0.01)
         self.assertAlmostEqual(gs._rib_lateral_tilt(c, flat), 0, delta=1e-9)
 
+    def test_hip_twist_needs_both_knees_no_ankle_fallback(self):
+        per_rep, _ = front(hip_twist_deg=20)
+        self.assertIsNotNone(per_rep[1]["hip_twist"]["value"])
+        from reel_engine.body.cards import goblet_squat as gs
+        from reel_engine.body import reads as R
+        c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
+        c.xy = lambda lm, n: gs.Ctx.xy(c, lm, n)
+        full = {"lKnee": (.6, .5, 1.0, -0.05), "rKnee": (.4, .5, 1.0, 0.05), "lAnkle": (.6, .8, 1.0, 0.0), "rAnkle": (.4, .8, 1.0, 0.0)}
+        c.s = full
+        self.assertAlmostEqual(gs._hip_twist(c, full), 0, delta=1e-9)
+        hidden = dict(full, rKnee=(.4, .5, 0.0, 0.05))
+        with self.assertRaises(R.Missing):
+            gs._hip_twist(c, hidden)
+        c.s = hidden
+        with self.assertRaises(R.Missing):
+            gs._hip_twist(c, full)
+
     def test_twist_reads_need_depth(self):
         from reel_engine.body.cards import goblet_squat as gs
         from reel_engine.body import reads as R
