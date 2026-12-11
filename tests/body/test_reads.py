@@ -1,4 +1,5 @@
 # tests/body/test_reads.py
+import math
 import types
 import unittest
 from reel_engine import reps
@@ -130,6 +131,22 @@ class SignTests(unittest.TestCase):
             self.assertAlmostEqual(hidden[0][k]["value"], full[0][k]["value"], delta=1.0, msg=k)
         self.assertIsNone(hidden[0]["heel_lift"]["right"]["value"])
         self.assertIsNotNone(hidden[0]["heel_lift"]["left"]["value"])
+
+    def test_side_driver_reads(self):
+        base, _ = side()
+        shifted, _ = side(com_cm=8)
+        self.assertAlmostEqual(shifted[1]["com_over_midfoot"]["value"] - base[1]["com_over_midfoot"]["value"], 8, delta=1.5)
+        self.assertAlmostEqual(base[1]["rib_tilt"]["value"], 0, delta=3)
+        tipped, _ = side(rib_deg=15)
+        self.assertAlmostEqual(tipped[1]["rib_tilt"]["value"], 15, delta=3)
+        self.assertLess(base[1]["pelvis_tilt"]["value"], 8)
+        tucked, _ = side(tuck_cm=3)
+        self.assertAlmostEqual(tucked[1]["pelvis_tilt"]["value"], math.degrees(math.acos(1 - 0.03 / (0.30 * 1.78))), delta=4)
+        self.assertEqual(tucked[1]["pelvis_tilt"]["tag"], "inferred")
+        self.assertEqual(tucked[1]["rib_tilt"]["tag"], "measured")
+        self.assertEqual(tucked[1]["com_over_midfoot"]["tag"], "measured")
+        for rid in ("com_over_midfoot", "rib_tilt", "pelvis_tilt"):
+            self.assertIsNotNone(tucked[1][rid]["worst_t"])
 
     def test_front_set_reads_and_pronation(self):
         per_rep, _ = front()

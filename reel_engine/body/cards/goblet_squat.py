@@ -45,6 +45,9 @@ VIEWS = {
     "side": {
         "film": _SIDE_FILM,
         "reads": [
+            _read("com_over_midfoot", "Centre of mass over midfoot", "cm", "measured"),
+            _read("rib_tilt", "Rib tilt", "deg", "measured"),
+            _read("pelvis_tilt", "Pelvis tilt", "deg", "inferred"),
             _read("hip_drop", "Hip drop", "m", "measured"),
             _read("hip_below_knee", "Hip below knee", "cm", "measured"),
             _read("trunk_angle", "Trunk angle", "deg", "measured"),
@@ -76,6 +79,10 @@ TUCK_FULL_DEG_S = 20.0     # 20 deg/s extra hip-angle speed at the bottom reads 
 UNSIGNED = {"pronation", "bottom_tuck"}   # 0..1 reads: worst = max
 REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or set): they ignore `lm`
 HOLD_ONLY = {"hip_drop", "hip_below_knee"}   # depth reads: standing is always their "worst", so judge the hold only
+
+# Fractions of the way from the hip midpoint to the shoulder midpoint: the bottom of the rib cage, the top of
+# the pelvis and the belly button (the centre of mass).
+RIB_BOTTOM, PELVIS_TOP, BELLY = 0.55, 0.20, 0.375
 
 SIDES = (("left", "l"), ("right", "r"))
 
@@ -208,6 +215,39 @@ def _trunk_minus_shin(c, lm):
     return _trunk_angle(c, lm) - _shin_angle(c, lm)
 
 
+def trunk_point(c, lm, frac):
+    """Image pixels `frac` of the way along the hip-mid -> shoulder-mid line."""
+    (hx, hy), (sx, sy) = c.mid_xy(lm, "lHip", "rHip"), c.mid_xy(lm, "lShoulder", "rShoulder")
+    return hx + frac * (sx - hx), hy + frac * (sy - hy)
+
+
+def _com_over_midfoot(c, lm):
+    """Belly button x minus the midfoot x (mean of the ankle and foot-index midpoints), + toward the toes."""
+    foot = (c.mid_xy(lm, "lAnkle", "rAnkle")[0] + c.mid_xy(lm, "lFoot", "rFoot")[0]) / 2
+    return R.cm((trunk_point(c, lm, BELLY)[0] - foot) * c.toward_toes(), c.ppm)
+
+
+def _lean(c, a, b):
+    """Angle from vertical of the line a -> b (pixels, y down), + toward the toes."""
+    return math.degrees(math.atan2((b[0] - a[0]) * c.toward_toes(), a[1] - b[1]))
+
+
+def _rib_tilt(c, lm):
+    """Upper trunk (shoulder -> ear) lean minus lower trunk (hip -> shoulder) lean; + when the ribs tip forward."""
+    hip, sh, ear = c.mid_xy(lm, "lHip", "rHip"), c.mid_xy(lm, "lShoulder", "rShoulder"), c.mid_xy(lm, "lEar", "rEar")
+    return _lean(c, sh, ear) - _lean(c, hip, sh)
+
+
+def _trunk_len(c, lm):
+    (hx, hy), (sx, sy) = c.mid_xy(lm, "lHip", "rHip"), c.mid_xy(lm, "lShoulder", "rShoulder")
+    return math.hypot(sx - hx, sy - hy)
+
+
+def _pelvis_tilt(c, lm):
+    """Inferred: the trunk's projected length shortening past standing, degrees (0 = as long as standing)."""
+    return math.degrees(math.acos(min(1.0, _trunk_len(c, lm) / _trunk_len(c, c.s))))
+
+
 def _load_over_midfoot(c, lm):
     foot = (c.mid_xy(lm, "lHeel", "rHeel")[0] + c.mid_xy(lm, "lFoot", "rFoot")[0]) / 2
     return R.cm((c.mid_xy(lm, "lWrist", "rWrist")[0] - foot) * c.toward_toes(), c.ppm)
@@ -241,7 +281,8 @@ def _bottom_tuck(c, lm):
 
 FRONT_READS = {"knee_vs_toe_line": _knee_vs_toe_line, "pelvis_drop": _pelvis_drop, "lateral_shift": _lateral_shift,
                "stance_half": _stance_half, "toe_out": _toe_out, "pronation": _pronation, "load_drift": _load_drift}
-SIDE_READS = {"hip_drop": _hip_drop, "hip_below_knee": _hip_below_knee, "trunk_angle": _trunk_angle,
+SIDE_READS = {"com_over_midfoot": _com_over_midfoot, "rib_tilt": _rib_tilt, "pelvis_tilt": _pelvis_tilt,
+              "hip_drop": _hip_drop, "hip_below_knee": _hip_below_knee, "trunk_angle": _trunk_angle,
               "shin_angle": _shin_angle, "trunk_minus_shin": _trunk_minus_shin,
               "load_over_midfoot": _load_over_midfoot, "heel_lift": _heel_lift, "knee_travel": _knee_travel,
               "bottom_tuck": _bottom_tuck}
@@ -344,7 +385,7 @@ def summarise(per_rep):
 
 # The difference bands, same units as the reads: a change smaller than this is not a real change.
 THRESHOLDS = {"knee_vs_toe_line": 1.5, "trunk_angle": 5.0, "load_over_midfoot": 4.0, "heel_lift": 1.0,
-              "pelvis_drop": 4.0, "lateral_shift": 4.0}
+              "pelvis_drop": 4.0, "lateral_shift": 4.0, "com_over_midfoot": 5.08, "rib_tilt": 8.0, "pelvis_tilt": 10.0}
 
 # Copied from tools/anatomy-studio/lower/model.js PRESETS (Python does not read JS); keep in step.
 STUDIO_PRESETS = {
