@@ -114,6 +114,7 @@ TUCK_FULL_DEG_S = 20.0     # 20 deg/s extra hip-angle speed at the bottom reads 
 UNSIGNED = {"pronation", "bottom_tuck"}   # 0..1 reads: worst = max
 FORWARD_WORST = {"com_over_midfoot"}       # directional: worst = the most forward (signed max), not the furthest from 0
 REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or set): they ignore `lm`
+YAW_COS_MIN = 0.2          # pelvis_tilt's yaw correction stops at a 78 deg turn (a front view is not a side view)
 HOLD_ONLY = {"hip_drop", "hip_below_knee"}   # depth reads: standing is always their "worst", so judge the hold only
 
 # Fractions of the way from the hip midpoint to the shoulder midpoint: the bottom of the rib cage, the top of
@@ -136,8 +137,10 @@ class Ctx:
     `overlap` (a side view): the left/right pairs line up, so a midpoint takes whichever of the two is seen
     (the far knee, ankle and foot usually hide behind the near leg)."""
 
-    def __init__(self, data, fit, rep, found_reps, size, overlap=False):
+    def __init__(self, data, fit, rep, found_reps, size, overlap=False, cache=None):
         self.data, self.fit, self.rep, self.size, self.overlap = data, fit, rep, size, overlap
+        self.found_reps = found_reps
+        self.cache = {} if cache is None else cache     # set-level values, shared by the set's Ctxs
         self.W, self.H = size
         self.ppm = fit["px_per_m"]
         self.height_m = fit.get("height_m") or 1.78
@@ -153,6 +156,33 @@ class Ctx:
         times = {round(t0 + k / fps, 6) for k in range(int((t1 - t0) * fps + 1e-9) + 1)}
         times |= {round(t, 6) for t in R.hold_times(self.data, self.rep) if t0 <= t <= t1}
         return [(t, pose.at(self.data, t) or {}) for t in sorted(times)]
+
+    def yaw_cos(self):
+        """cos of the camera's turn off a true side view, once per set: the thigh (hip -> knee) is near
+        horizontal at the bottom, so it shrinks by cos(yaw) from standing in an oblique view and not at all
+        in a true side view. Mean hold length / standing length per side seen, averaged over the sides."""
+        if "yaw_cos" not in self.cache:
+            holds = [R.hold_mean(self.data, rep) for rep in self.found_reps]
+            ratios = []
+            for s in "lr":
+                try:
+                    stand = self.seg_len(self.s, s + "Hip", s + "Knee")
+                except R.Missing:
+                    continue
+                bent = []
+                for lm in holds:
+                    try:
+                        bent.append(self.seg_len(lm, s + "Hip", s + "Knee"))
+                    except R.Missing:
+                        pass
+                if bent and stand > 0:
+                    ratios.append(statistics.fmean(bent) / stand)
+            self.cache["yaw_cos"] = max(YAW_COS_MIN, min(1.0, statistics.fmean(ratios))) if ratios else 1.0
+        return self.cache["yaw_cos"]
+
+    def seg_len(self, lm, a, b):
+        (ax, ay), (bx, by) = self.xy(lm, a), self.xy(lm, b)
+        return math.hypot(bx - ax, by - ay)
 
     def xy(self, lm, name):
         q = R.pt(lm, name)
@@ -370,8 +400,14 @@ def _trunk_len(c, lm):
 
 
 def _pelvis_tilt(c, lm):
-    """Inferred: the trunk's projected length shortening past standing, degrees (0 = as long as standing)."""
-    return math.degrees(math.acos(min(1.0, _trunk_len(c, lm) / _trunk_len(c, c.s))))
+    """Inferred: the trunk's projected length shortening past what a rigid trunk at this lean would show,
+    degrees (0 = no tuck). A camera turned off the side view (Ctx.yaw_cos) foreshortens a forward-leaning trunk
+    by itself, so the expected ratio for the apparent lean is divided out before the shortening counts."""
+    (hx, hy), (sx, sy) = c.mid_xy(lm, "lHip", "rHip"), c.mid_xy(lm, "lShoulder", "rShoulder")
+    k = c.yaw_cos()
+    lean = math.atan2(abs(sx - hx), abs(sy - hy) * k)       # tan(true lean) = tan(apparent lean) / cos(yaw)
+    expected = math.sqrt(math.cos(lean) ** 2 + (math.sin(lean) * k) ** 2)
+    return math.degrees(math.acos(min(1.0, _trunk_len(c, lm) / _trunk_len(c, c.s) / expected)))
 
 
 def _load_over_midfoot(c, lm):
@@ -454,9 +490,9 @@ def _one(spec, fn, c, *args):
 
 
 def _reads(view, fns, data, fit, found_reps, size):
-    out = []
+    out, cache = [], {}
     for rep in found_reps:
-        c = Ctx(data, fit, rep, found_reps, size, overlap=(view == "side"))
+        c = Ctx(data, fit, rep, found_reps, size, overlap=(view == "side"), cache=cache)
         row = {}
         for spec in VIEWS[view]["reads"]:
             fn = fns[spec["id"]]

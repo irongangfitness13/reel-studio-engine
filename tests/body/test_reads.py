@@ -217,6 +217,21 @@ class SignTests(unittest.TestCase):
         for rid in ("com_over_midfoot", "rib_tilt", "pelvis_tilt"):
             self.assertIsNotNone(tucked[1][rid]["worst_t"])
 
+    def test_pelvis_tilt_corrects_for_camera_yaw(self):
+        # a three-quarter camera foreshortens the bent trunk; the thigh's shrink at the bottom gives the yaw back.
+        # The read does not model camera pitch: the synth's fixed 3 deg pitch alone leaves 7-10 deg at yaw 15-35.
+        from unittest import mock
+        for yaw in (0, 15, 25, 35):
+            with mock.patch.object(synth, "PITCH", 0.0):
+                clean, _ = side(yaw_deg=yaw)
+            for rep in clean:
+                self.assertLess(rep["pelvis_tilt"]["worst"], 5, msg=f"yaw {yaw}")
+        straight, _ = side(tuck_cm=3)
+        turned, _ = side(tuck_cm=3, yaw_deg=25)
+        self.assertGreater(straight[1]["pelvis_tilt"]["value"], 10)
+        self.assertAlmostEqual(turned[1]["pelvis_tilt"]["value"], straight[1]["pelvis_tilt"]["value"], delta=3)
+        self.assertEqual(turned[1]["pelvis_tilt"]["unit"], "deg"); self.assertEqual(turned[1]["pelvis_tilt"]["tag"], "inferred")
+
     def test_front_set_reads_and_pronation(self):
         per_rep, _ = front()
         b = per_rep[0]
