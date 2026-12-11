@@ -210,7 +210,9 @@ class SignTests(unittest.TestCase):
         self.assertAlmostEqual(tipped[1]["rib_tilt"]["value"], 15, delta=3)
         self.assertLess(base[1]["pelvis_tilt"]["value"], 8)
         tucked, _ = side(tuck_cm=3)
-        self.assertAlmostEqual(tucked[1]["pelvis_tilt"]["value"], math.degrees(math.acos(1 - 0.03 / (0.30 * 1.78))), delta=4)
+        # 15.6, not acos(1 - 0.03 / 0.534) = 19.3: the knob slides the hip landmark, which also shortens the thigh, so
+        # the yaw correction (Ctx.yaw_cos) divides part of the tuck out
+        self.assertAlmostEqual(tucked[1]["pelvis_tilt"]["value"], 15.6, delta=4)
         self.assertEqual(tucked[1]["pelvis_tilt"]["tag"], "inferred")
         self.assertEqual(tucked[1]["rib_tilt"]["tag"], "measured")
         self.assertEqual(tucked[1]["com_over_midfoot"]["tag"], "inferred")
@@ -219,18 +221,39 @@ class SignTests(unittest.TestCase):
 
     def test_pelvis_tilt_corrects_for_camera_yaw(self):
         # a three-quarter camera foreshortens the bent trunk; the thigh's shrink at the bottom gives the yaw back.
-        # The read does not model camera pitch: the synth's fixed 3 deg pitch alone leaves 7-10 deg at yaw 15-35.
+        # The yaw-only contract runs with the synth's pitch at 0 (the read does not model camera pitch); with the
+        # default 3 deg pitch the same squats read 7-10 deg at yaw 15-35, so that bound is the honest 12.
         from unittest import mock
         for yaw in (0, 15, 25, 35):
             with mock.patch.object(synth, "PITCH", 0.0):
                 clean, _ = side(yaw_deg=yaw)
+            pitched, _ = side(yaw_deg=yaw)
             for rep in clean:
                 self.assertLess(rep["pelvis_tilt"]["worst"], 5, msg=f"yaw {yaw}")
+            for rep in pitched:
+                self.assertLess(rep["pelvis_tilt"]["worst"], 12, msg=f"yaw {yaw}, pitch on")
         straight, _ = side(tuck_cm=3)
         turned, _ = side(tuck_cm=3, yaw_deg=25)
         self.assertGreater(straight[1]["pelvis_tilt"]["value"], 10)
         self.assertAlmostEqual(turned[1]["pelvis_tilt"]["value"], straight[1]["pelvis_tilt"]["value"], delta=3)
         self.assertEqual(turned[1]["pelvis_tilt"]["unit"], "deg"); self.assertEqual(turned[1]["pelvis_tilt"]["tag"], "inferred")
+
+    def test_heel_lift_is_judged_in_the_hold(self):
+        # a heel landmark jump as the body stands up (outside the hold) does not become the rep's worst
+        d = synth.squat("side"); f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        h0, h1 = r[0]["hold"]
+        spike_t = None
+        for i, fr in enumerate(d["frames"]):
+            t = i / d["fps"]
+            if r[0]["start"] < t < r[0]["end"] and not h0 - 0.2 <= t <= h1 + 0.2:
+                for n in ("lHeel", "rHeel"):
+                    x, y, v, *z = fr[n]; fr[n] = (x, y - 0.03, v, *z)      # 0.03 x 1920 px ~ 9.7 cm up
+                spike_t = t
+        self.assertIsNotNone(spike_t)
+        heel = card.reads_side(d, f, r, SIZE)[0]["heel_lift"]
+        for s in ("left", "right"):
+            self.assertLess(abs(heel[s]["worst"]), 1, msg=s)
+            self.assertTrue(h0 <= heel[s]["worst_t"] <= h1, msg=s)
 
     def test_front_set_reads_and_pronation(self):
         per_rep, _ = front()

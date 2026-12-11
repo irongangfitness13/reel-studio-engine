@@ -27,6 +27,16 @@ class DrawTests(unittest.TestCase):
         self.assertTrue(draw.skeleton(img, pose.at(d, 3.5), 300, reads_now, {"plain": True, "highlight": ["shin-left"]}))
         self.assertIn((168, 35, 35, 255), set(img.getdata()))          # PUNCH #A82323 on the lit shin
 
+    def test_plain_render_never_labels_pelvis_tilt(self):
+        d = synth.squat("side")
+        base = {"heel_lift": {"left": {"value": 0.4, "unit": "cm", "tag": "measured"}}}
+        imgs = []
+        for reads_now in (base, dict(base, pelvis_tilt={"value": 30.0, "unit": "deg", "tag": "inferred"})):
+            img = Image.new("RGBA", (540, 960), (0, 0, 0, 0))
+            self.assertTrue(draw.skeleton(img, pose.at(d, 3.5), 300, reads_now, {"plain": True}))
+            imgs.append(img.tobytes())
+        self.assertEqual(imgs[0], imgs[1])
+
     def test_overlay_manifest_is_read(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:

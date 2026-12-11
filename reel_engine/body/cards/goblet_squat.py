@@ -115,7 +115,9 @@ UNSIGNED = {"pronation", "bottom_tuck"}   # 0..1 reads: worst = max
 FORWARD_WORST = {"com_over_midfoot"}       # directional: worst = the most forward (signed max), not the furthest from 0
 REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or set): they ignore `lm`
 YAW_COS_MIN = 0.2          # pelvis_tilt's yaw correction stops at a 78 deg turn (a front view is not a side view)
-HOLD_ONLY = {"hip_drop", "hip_below_knee"}   # depth reads: standing is always their "worst", so judge the hold only
+# Judged in the hold only: the depth reads (standing is always their "worst") and heel_lift (the heel landmark
+# jumps as the body stands up; the heel's rise that matters is at the bottom).
+HOLD_ONLY = {"hip_drop", "hip_below_knee", "heel_lift"}
 
 # Fractions of the way from the hip midpoint to the shoulder midpoint: the bottom of the rib cage, the top of
 # the pelvis and the belly button.
@@ -400,9 +402,11 @@ def _trunk_len(c, lm):
 
 
 def _pelvis_tilt(c, lm):
-    """Inferred: the trunk's projected length shortening past what a rigid trunk at this lean would show,
-    degrees (0 = no tuck). A camera turned off the side view (Ctx.yaw_cos) foreshortens a forward-leaning trunk
-    by itself, so the expected ratio for the apparent lean is divided out before the shortening counts."""
+    """Inferred: the trunk's projected length shortening past what a rigid trunk at this lean would show, degrees.
+    A camera turned off the side view (Ctx.yaw_cos) foreshortens a forward-leaning trunk by itself, so the expected
+    ratio for the apparent lean is divided out before the shortening counts. Sensitive: acos near 1 turns a 1 %
+    chord error (camera pitch, landmark drift) into about 8 deg, so a clean squat can read several degrees. A hint
+    for the coach, not evidence for a client: no rule scores it and no client label shows it."""
     (hx, hy), (sx, sy) = c.mid_xy(lm, "lHip", "rHip"), c.mid_xy(lm, "lShoulder", "rShoulder")
     k = c.yaw_cos()
     lean = math.atan2(abs(sx - hx), abs(sy - hy) * k)       # tan(true lean) = tan(apparent lean) / cos(yaw)
@@ -596,8 +600,9 @@ def _rib_tips(s):
 
 
 def _pelvis_tucks(s):
-    tilt, tuck = _vals(s, "pelvis_tilt", "worst"), _vals(s, "bottom_tuck", "worst")
-    return max(_sc(max(tilt) if tilt else None, 10.0, 25.0), min(1.0, max(tuck)) if tuck else 0.0)
+    """bottom_tuck's worst only: pelvis_tilt is too sensitive to score on (see _pelvis_tilt); it stays a coach hint."""
+    tuck = _vals(s, "bottom_tuck", "worst")
+    return min(1.0, max(tuck)) if tuck else 0.0
 
 
 def _pelvis_drops(s):

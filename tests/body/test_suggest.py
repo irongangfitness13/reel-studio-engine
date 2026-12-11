@@ -23,6 +23,14 @@ class SuggestTests(unittest.TestCase):
         self.assertEqual(out["studio"]["uPosition"], "Goblet")
         self.assertEqual(out["studio"]["knee"], card.STUDIO_PRESETS["Ideal"]["knee"])   # the preset's, not measured
 
+    def test_pelvis_tilt_alone_does_not_score_the_tuck(self):
+        # pelvis_tilt is a coach hint, not evidence: the pattern scores on bottom_tuck only
+        rule = dict(card.RULES)["Pelvis tucks at the bottom"]
+        s = {"pelvis_tilt": {"mean": 30.0, "worst": 30.0}, "bottom_tuck": {"mean": 0.0, "worst": 0.0}}
+        self.assertEqual(rule(s), 0.0)
+        s["bottom_tuck"] = {"mean": 0.6, "worst": 0.6}
+        self.assertAlmostEqual(rule(s), 0.6)
+
     def test_caving(self):
         s, f = summary("front", knee_cm=-4)
         out = suggest.suggest(card, s, f)
