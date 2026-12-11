@@ -13,7 +13,7 @@
     `<stem>.lesson.mp4`, with `<stem>.lesson.spec.json` and `<stem>_lesson_skeleton.zip` beside it, so the spec
     re-renders. Without `--overlay` it composes the skeleton only.
   - **The lesson:** 6 to 8 reps shown (the set is replayed if it has fewer), the worst rep in slow motion with freezes
-    on the reads that failed, a title and an 8 s verdict card (headline, cost, fix); 45 to 60 s. Every client-facing
+    on the reads that failed, a title and an 8 s verdict card (headline, cost, fix; 11 s with an `also` line); 45 to 60 s. Every client-facing
     figure is in US units (inches, feet, pounds, whole degrees). The cue copy in `goblet_squat_cues.py` is a draft for
     the coach's approval.
   - **Overlay `"max_h"`:** a text overlay's tallest block as a share of the frame height; the renderer shrinks its scale
@@ -22,9 +22,9 @@
 - **The goblet squat card reads the drivers.**
   - **New reads:** front view `rib_lateral_tilt`, `rib_twist`, `hip_twist`; side view `com_over_midfoot`, `rib_tilt`
     and `pelvis_tilt` (a coach-only hint no rule scores). `pelvis_drop` is now `pelvis_lateral_tilt`.
-  - **Patterns:** eight (`PATTERNS`), each naming a driver (`DRIVER`) and the reads that show it (`EVIDENCE`): Centre of
-    mass drifts forward, Rib cage tips forward, Pelvis tucks at the bottom, Pelvis drops to one side, Rib cage leans or
-    turns, Knees caving, Knees shoved out, and Ideal. Each has a cue block marked `"draft": True`.
+  - **Patterns:** nine (`PATTERNS`), each naming a driver (`DRIVER`) and the reads that show it (`EVIDENCE`): Centre of
+    mass drifts forward, Rib cage tips forward, Rib cage flares back, Pelvis tucks at the bottom, Pelvis drops to one
+    side, Rib cage leans or turns, Knees caving, Knees shoved out, and Ideal. Each has a cue block marked `"draft": True`.
   - **Every read is judged over the whole rep:** each rep carries a `worst` and its time, `worst_t`.
   - **Review documents are schema 2.** `lesson` refuses an older review and `review` redoes it.
 - **The page** (`tools/body-engineer/`): the Ideal is built from the Ideal preset, with a **Show** switch (Ideal or the
@@ -41,6 +41,19 @@
 - **Pose:** landmarks carry `z` (depth) as well as x, y and visibility; `pose.VERSION` is 4, so cached analyses are
   redone once.
 - **Fixtures:** `tests/body/fixtures` are schema 2, regenerated from the coach's footage.
+- **Rib cage flares back:** a new pattern for the ribs tipping backward. `rib_tilt` keeps its most backward extreme
+  per rep (`worst_back`) beside its forward one, and the pattern reads that one: it starts at 6° back and is full at
+  15°. A pattern can now judge a read in its own direction, against its own threshold and on its own worst key
+  (`PATTERN_SIGN`, `PATTERN_THRESHOLDS`, `WORST_KEY_OF`), and the lesson's freezes and slow rep follow the headline
+  pattern's extreme and threshold, with the freeze value given as a size.
+- **The verdict's `also` line:** when the second-ranked pattern scores within 0.05 of the first and is not Ideal, the
+  review's `suggestion["also"]` names it, and the lesson's verdict card adds its `also` sentence near the bottom
+  (an `explanation` overlay at y 0.80, max_h 0.10). The verdict then holds 11 s instead of 8.
+- **Render: sequence frames are keyed by stretch.** Manifest stretch j belongs to output clip j, so two clips over the
+  same source seconds (a slow rep and its at-speed pass) each show their own frames; a manifest whose stretch count
+  is not the spec's clip count is a spec error.
+- **Cues in the coach's voice:** `goblet_squat_cues.py` holds the coach's approved copy for every pattern; each block
+  keeps its `"draft": True` flag.
 
 ## 1.12.0 (unreleased)
 

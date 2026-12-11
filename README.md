@@ -116,7 +116,8 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
   ],
   "sequences": [                 // PNG frames (a zip or folder with manifest.json) laid over or under the picture,
     {"frames": "lesson_overlay.zip", "z": "over"}    //   placed by source time: they ride trims, slow motion, freezes
-  ],                             //   "z": "under" | "over" (the Body Engineer's lesson uses these)
+  ],                             //   "z": "under" | "over" (the Body Engineer's lesson uses these). One manifest
+                                 //   stretch per clip, in order: stretch j's frames show only in clip j (else an error)
   "dim": {"masks": "masks.zip", "level": 0.45, "saturation": 0.3, "feather": 6},
                                  // dim everything but the person, from a person-mask zip (the lesson uses this)
 

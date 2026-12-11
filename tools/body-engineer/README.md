@@ -85,11 +85,12 @@ Two stages, with the page between them:
 | `-o, --output` | The output video (default `<session>/<stem>.lesson.mp4`). |
 
 The lesson plays 6 to 8 reps (the set is replayed when it has fewer), the worst rep in slow motion with freezes on the
-reads that failed, a title, and an 8 s verdict card (headline, cost, fix). Everything a client sees is in US units. The
-cue copy (`goblet_squat_cues.py`) is a draft for the coach to approve. `--plan` warns (and still plans) when the lesson
+reads that failed, a title, and an 8 s verdict card (headline, cost, fix). When the review names a near-tie second
+pattern (`suggestion["also"]`: within 0.05 of the first, and not Ideal), the card adds that pattern's `also` sentence
+near the bottom and holds 11 s. Everything a client sees is in US units. The cue copy (`goblet_squat_cues.py`) is the
+coach's approved copy, still flagged `"draft": True`. `--plan` warns (and still plans) when the lesson
 runs past 60 s with the end card, as long pause squats can: plan it again with `--slow 1`. `--overlay` warns when the
-zip's Show is not the plan's `--show`. Known limit: when the slow rep is also shown at speed, its glow and 60 fps Ideal
-frames also appear during the at-speed pass, because overlay frames are placed by source time.
+zip's Show is not the plan's `--show`.
 
 ## The page
 
