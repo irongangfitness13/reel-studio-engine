@@ -7,6 +7,7 @@ import { phaseAt, depthPhase } from './phase.js';
 import { Ideal } from './ideal.js';
 import { applyTo, smoothT, holdTransform } from './align.js';
 import { createPanel } from './panel.js';
+import { outlineAlpha } from './outline.js';
 import { exportOverlay, exportStudioFrames, reviewCommand } from './export.js';
 
 const FADE = 0.5;
@@ -14,7 +15,7 @@ const $ = (id) => document.getElementById(id);
 const video = $('video'), overlay = $('overlay'), tl = $('timeline'), drop = $('drop');
 
 export const S = { files: null, video: null, fit: null, review: null, pose: null, schedule: null, cleanReps: 3, px: null, t: 0, url: null,
-  ideal: null, show: 'ideal', mode: 'overlay', replayMode: 'auto', repIdx: null, looping: false, tf: null, tfT: null };
+  ideal: null, show: 'ideal', mode: 'overlay', replayMode: 'auto', repIdx: null, looping: false, tf: null, tfT: null, glowAtSpeed: false };
 
 const panel = createPanel($('panel'), { S, setCleanReps: (n) => setCleanReps(n), setMode: (m) => setMode(m), setShow: (s) => setShow(s), setReplay: (m) => setReplay(m), changed: () => update(),
   exportOverlay: () => exportOverlay(window.__engineer), exportIdeal: () => exportStudioFrames(window.__engineer), command: () => reviewCommand(S) });
@@ -66,10 +67,18 @@ function drawIdealOverlay(ctx, lm) {
   if (!S.hold) return;
   T = S.hold.tf;
   const { w, h } = ideal.size();
-  ctx.save(); applyTo(ctx, T); ctx.globalAlpha = 0.55;
-  ctx.drawImage(ideal.canvas, 0, 0, w, h);
-  ctx.restore();
+  // the figure on a scratch canvas the size of the overlay, then its 2 px rim (as the export), then onto the video
+  if (!scratch) { scratch = document.createElement('canvas'); scratchCtx = scratch.getContext('2d', { willReadFrequently: true }); }
+  if (scratch.width !== W || scratch.height !== H) { scratch.width = W; scratch.height = H; }
+  scratchCtx.setTransform(1, 0, 0, 1, 0, 0); scratchCtx.clearRect(0, 0, W, H);
+  scratchCtx.save(); applyTo(scratchCtx, T); scratchCtx.globalAlpha = 0.55;
+  scratchCtx.drawImage(ideal.canvas, 0, 0, w, h);
+  scratchCtx.restore();
+  const img = scratchCtx.getImageData(0, 0, W, H);
+  scratchCtx.putImageData(new ImageData(outlineAlpha(img.data, W, H, 2), W, H), 0, 0);
+  ctx.drawImage(scratch, 0, 0);
 }
+let scratch = null, scratchCtx = null;
 
 function drawOverlay() {
   const ctx = overlay.getContext('2d');
@@ -120,7 +129,7 @@ function drawTimeline() {
 export function update() {
   S.t = video.currentTime || 0;
   $('tnow').textContent = S.t.toFixed(1);
-  if (S.review) { S.repIdx = repIndexAt(S.t); S.lit = panel.update(); }
+  if (S.review) { S.repIdx = repIndexAt(S.t); const lit = panel.update(); S.lit = S.glowAtSpeed ? lit : []; }
   if (S.ideal && S.review) { S.ideal.update(phaseNow(S.t)); S.ideal.highlight(S.lit); S.ideal.render(); }
   drawOverlay();
   drawTimeline();

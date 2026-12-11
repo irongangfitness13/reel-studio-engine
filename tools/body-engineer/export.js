@@ -8,6 +8,7 @@ import { poseAt } from './pose.js';
 import { phaseAt, depthPhase } from './phase.js';
 import { applyTo, smoothT, holdTransform } from './align.js';
 import { zipStore } from './zip.js';
+import { outlineAlpha } from './outline.js';
 
 const $ = (id) => document.getElementById(id);
 const pad4 = (n) => String(n).padStart(4, '0');
@@ -75,7 +76,7 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
     const r = reps.find((x) => t >= x.start && t < x.end); return r ? phaseAt(r, t) : 0;
   };
   const out = document.createElement('canvas'); out.width = PW; out.height = PH;
-  const ctx = out.getContext('2d');
+  const ctx = out.getContext('2d', { willReadFrequently: true });
   const dpr = ideal.stage.renderer.getPixelRatio(), wasPhase = ideal.phase;
   busy(true);
   const entries = [], frames = [];
@@ -103,6 +104,8 @@ export async function exportOverlay(engineer, { from, to, fps = 30, download: sa
           ctx.save(); applyTo(ctx, hold.tf); ctx.globalAlpha = 0.55; ctx.drawImage(ideal.canvas, 0, 0, sz.w, sz.h); ctx.restore();
         }
       }
+      const img = ctx.getImageData(0, 0, PW, PH);       // the 2 px rim, so the figure reads on a busy background
+      ctx.putImageData(new ImageData(outlineAlpha(img.data, PW, PH, 2), PW, PH), 0, 0);
       const name = `frame_${pad4(i)}.png`;
       entries.push({ name, data: await blobBytes(await toBlob(out)) }); frames.push(name);
     }

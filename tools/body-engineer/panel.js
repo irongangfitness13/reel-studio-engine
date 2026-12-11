@@ -89,6 +89,7 @@ export function createPanel(el, api) {
     $('#p-clean').value = String(S.cleanReps);
     $('#p-mode').value = S.mode;
     if ($('#p-show')) $('#p-show').value = S.show;
+    if ($('#p-glow')) $('#p-glow').checked = !!S.glowAtSpeed;
     $('#p-replay').value = S.replayMode || 'auto';
     $('#p-xo').disabled = $('#p-xi').disabled = !S.ideal;
     $('#p-cmd').value = S.review ? api.command() : '';
@@ -111,9 +112,11 @@ export function createPanel(el, api) {
     const names = presetsFor('Squat');
     $('#p-sug').innerHTML = `<h2>Suggestion</h2><div class="p-sugline">${esc(sug.pattern)}</div>
       <label class="p-row">Show <select id="p-show"><option value="ideal">Ideal</option><option value="fault">Their pattern</option></select></label>
+      <label class="p-row"><input type="checkbox" id="p-glow"> Glow at speed</label>
       <label class="p-row">Ideal pattern <select id="p-pattern">${names.map((n) => `<option${n === ideal().P.preset ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
     ui.pattern = ideal().P.preset;
     $('#p-show').addEventListener('change', (e) => api.setShow(e.target.value));
+    $('#p-glow').addEventListener('change', (e) => { S.glowAtSpeed = e.target.checked; api.changed(); });
     $('#p-pattern').addEventListener('change', (e) => setPattern(e.target.value));
 
     const P = ideal().P;
