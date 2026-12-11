@@ -8,6 +8,7 @@ from PIL import ImageDraw, ImageFont
 
 from ..text import _font, hex_rgba
 from . import geometry as g
+from . import units
 from .cards.goblet_squat import FOOT_LEN, TOE_LINE_SHIFT
 
 ACCENT = "#D4B896"
@@ -21,8 +22,11 @@ SIDES = (("left", "l"), ("right", "r"))
 LABEL_AT = {"knee_vs_toe_line": "Knee", "pronation": "Ankle", "heel_lift": "Heel"}
 
 
-def label_text(read_id, value, unit, tag):
-    """"-3.2 cm" for a measured read; "0.4 (inferred)" for any other tag. One decimal; unit when non-empty."""
+def label_text(read_id, value, unit, tag, plain=False):
+    """"-3.2 cm" for a measured read; "0.4 (inferred)" for any other tag. One decimal; unit when non-empty.
+    plain: what a client reads, units.format_value ("-1.5 in", "30°"; "" for a read with no unit), no tag."""
+    if plain:
+        return units.format_value(value, unit)
     text = f"{value:.1f}" + (f" {unit}" if unit else "")
     return text if tag == "measured" else f"{text} ({tag})"
 
@@ -62,12 +66,16 @@ def skeleton(img, lm, px_per_m, reads_now, opts):
     {read_id: Read or {"left": Read, "right": Read}} for the current rep. Returns False and draws nothing
     when a hip, knee or ankle is not seen. opts: alpha (0..1, multiplies every colour), font (path),
     thresholds ({read_id: threshold}: a read beyond it is drawn in the punch colour), height_m (for the
-    foot length behind the toe line, default 1.78)."""
+    foot length behind the toe line, default 1.78), plain (labels in US units with no tag words or read
+    name, a read with no unit gets no label), highlight (segment names as skeleton.js: "shin-left",
+    "foot-right", "trunk"; those bones are drawn in the punch colour)."""
     if not lm or not all(_seen(lm, k) for k in CORE):
         return False
     opts = opts or {}
     alpha = max(0.0, min(1.0, float(opts.get("alpha", 1.0))))
     thresholds = opts.get("thresholds") or {}
+    plain = bool(opts.get("plain"))
+    lit = set(opts.get("highlight") or ())
     W, H = img.size
     s = min(W, H) / 1080
     d = ImageDraw.Draw(img)
@@ -75,21 +83,22 @@ def skeleton(img, lm, px_per_m, reads_now, opts):
     col = lambda c: hex_rgba(c, alpha)
     P = lambda n: (lm[n][0] * W, lm[n][1] * H)
 
-    def bone(a, b):
+    def bone(a, b, seg=None):
         if _seen(lm, a) and _seen(lm, b):
-            d.line([P(a), P(b)], fill=col(ACCENT), width=max(1, round(6 * s)))
+            d.line([P(a), P(b)], fill=col(PUNCH if seg in lit else ACCENT), width=max(1, round(6 * s)))
 
     for a, b in (("lShoulder", "rShoulder"), ("lHip", "rHip")):
         bone(a, b)
-    for t in "lr":
-        for a, b in ((t + "Hip", t + "Knee"), (t + "Knee", t + "Ankle"), (t + "Ankle", t + "Heel"),
-                     (t + "Heel", t + "Foot"), (t + "Ankle", t + "Foot"),
-                     (t + "Shoulder", t + "Elbow"), (t + "Elbow", t + "Wrist")):
-            bone(a, b)
+    for side, t in SIDES:
+        for a, b, seg in ((t + "Hip", t + "Knee", None), (t + "Knee", t + "Ankle", f"shin-{side}"),
+                          (t + "Ankle", t + "Heel", f"foot-{side}"), (t + "Heel", t + "Foot", f"foot-{side}"),
+                          (t + "Ankle", t + "Foot", f"foot-{side}"),
+                          (t + "Shoulder", t + "Elbow", None), (t + "Elbow", t + "Wrist", None)):
+            bone(a, b, seg)
     if all(_seen(lm, k) for k in ("lShoulder", "rShoulder", "lHip", "rHip")):
         sh = ((P("lShoulder")[0] + P("rShoulder")[0]) / 2, (P("lShoulder")[1] + P("rShoulder")[1]) / 2)
         hp = ((P("lHip")[0] + P("rHip")[0]) / 2, (P("lHip")[1] + P("rHip")[1]) / 2)
-        d.line([hp, sh], fill=col(ACCENT), width=max(1, round(6 * s)))
+        d.line([hp, sh], fill=col(PUNCH if "trunk" in lit else ACCENT), width=max(1, round(6 * s)))
     else:
         sh = None
 
@@ -128,16 +137,19 @@ def skeleton(img, lm, px_per_m, reads_now, opts):
                 continue
             x, y = P(t + part)
             away = 1.0 if x >= mid_x else -1.0
-            text = label_text(rid, r["value"], r.get("unit", ""), r.get("tag", "measured"))
-            if r.get("tag", "measured") != "measured":
+            text = label_text(rid, r["value"], r.get("unit", ""), r.get("tag", "measured"), plain)
+            if not text:
+                continue
+            if not plain and r.get("tag", "measured") != "measured":
                 text = f"{rid.replace('_', ' ')} {text}"
             thr = thresholds.get(rid)
             put(x + away * 22 * s, y + k * 46 * s * (abs(x - mid_x) < 60 * s), text, thr is not None and abs(r["value"]) > thr, away > 0)
     r = reads_now.get("trunk_angle")
     if r and sh and "value" in r and r["value"] is not None:
-        text = label_text("trunk_angle", r["value"], r.get("unit", ""), r.get("tag", "measured"))
-        if r.get("tag", "measured") != "measured":
+        text = label_text("trunk_angle", r["value"], r.get("unit", ""), r.get("tag", "measured"), plain)
+        if not plain and r.get("tag", "measured") != "measured":
             text = f"trunk angle {text}"
         thr = thresholds.get("trunk_angle")
-        put(sh[0] + 30 * s, sh[1] - 40 * s, text, thr is not None and abs(r["value"]) > thr, True)
+        if text:
+            put(sh[0] + 30 * s, sh[1] - 40 * s, text, thr is not None and abs(r["value"]) > thr, True)
     return True

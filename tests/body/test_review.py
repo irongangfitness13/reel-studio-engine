@@ -106,12 +106,40 @@ class FixtureReviewTests(unittest.TestCase):
         for f in files:
             with self.subTest(fixture=f.name):
                 rv = json.loads(f.read_text())
-                self.assertIn(rv.get("schema"), (1, 2))   # schema 1 until Task 11 regenerates them
+                self.assertEqual(rv.get("schema"), 2)
                 for k in self.KEYS:
                     self.assertIn(k, rv)
                 self.assertEqual(rv["exercise"], "goblet-squat")
                 self.assertIn(rv["view"], ("front", "side"))
-                # schema 1 names the Studio's presets; Task 11's schema 2 names the card's patterns
-                names = list(goblet_squat.STUDIO_PRESETS) if rv["schema"] == 1 else goblet_squat.PATTERNS
-                self.assertIn(rv["suggestion"]["pattern"], names)
+                self.assertIn(rv["suggestion"]["pattern"], goblet_squat.PATTERNS)
                 self.assertEqual(len(rv["reads"]["per_rep"]), len(rv["reps"]))
+
+    # The coach's decision on the side headline is pending: on the 2026-12-10 footage the engine ranks
+    # "Pelvis tucks at the bottom" first on the side set (front: "Rib cage leans or turns").
+    @unittest.expectedFailure
+    def test_fixture_headlines_follow_the_drivers(self):
+        from reel_engine.body.cards import goblet_squat
+        side = json.loads((self.FIXTURES / "goblet-side.review.json").read_text())
+        front = json.loads((self.FIXTURES / "goblet-front.review.json").read_text())
+        self.assertEqual(side["schema"], 2); self.assertEqual(front["schema"], 2)
+        self.assertEqual(side["suggestion"]["pattern"], "Centre of mass drifts forward")
+        self.assertIn(front["suggestion"]["pattern"], ("Pelvis drops to one side", "Rib cage leans or turns"))
+        for rv in (side, front):
+            rid = goblet_squat.EVIDENCE[rv["suggestion"]["pattern"]][0]
+            s = rv["reads"]["summary"][rid]; s = s["left"] if "left" in s else s
+            rep = rv["reps"][s["worst_rep"] - 1]
+            self.assertTrue(rep["start"] <= s["worst_t"] <= rep["end"])
+            self.assertIn("hip_levels", rv); self.assertIn("studio_ideal", rv["suggestion"])
+
+    def test_fixture_headline_evidence_peaks_inside_a_rep(self):
+        # the headline-independent half of the test above, so it runs whatever the coach decides
+        from reel_engine.body.cards import goblet_squat
+        for name in ("goblet-side.review.json", "goblet-front.review.json"):
+            with self.subTest(fixture=name):
+                rv = json.loads((self.FIXTURES / name).read_text())
+                self.assertEqual(rv["schema"], 2)
+                rid = goblet_squat.EVIDENCE[rv["suggestion"]["pattern"]][0]
+                s = rv["reads"]["summary"][rid]; s = s["left"] if "left" in s else s
+                rep = rv["reps"][s["worst_rep"] - 1]
+                self.assertTrue(rep["start"] <= s["worst_t"] <= rep["end"])
+                self.assertIn("hip_levels", rv); self.assertIn("studio_ideal", rv["suggestion"])

@@ -19,6 +19,14 @@ class DrawTests(unittest.TestCase):
         self.assertTrue(draw.label_text("pronation", 0.4, "", "inferred").endswith("(inferred)"))
         self.assertEqual(draw.label_text("knee_vs_toe_line", -3.2, "cm", "measured"), "-3.2 cm")
 
+    def test_plain_labels_are_us_units_without_tags(self):
+        self.assertEqual(draw.label_text("knee_vs_toe_line", -3.2, "cm", "measured", plain=True), "-1.5 in")
+        self.assertEqual(draw.label_text("pronation", 0.4, "", "inferred", plain=True), "")
+        d = synth.squat("front", knee_cm=-3); img = Image.new("RGBA", (540, 960), (0, 0, 0, 0))
+        reads_now = {"knee_vs_toe_line": {"left": {"value": -3.2, "unit": "cm", "tag": "measured"}, "right": {"value": -2.8, "unit": "cm", "tag": "measured"}}}
+        self.assertTrue(draw.skeleton(img, pose.at(d, 3.5), 300, reads_now, {"plain": True, "highlight": ["shin-left"]}))
+        self.assertIn((168, 35, 35, 255), set(img.getdata()))          # PUNCH #A82323 on the lit shin
+
     def test_overlay_manifest_is_read(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
