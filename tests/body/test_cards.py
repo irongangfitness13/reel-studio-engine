@@ -50,15 +50,20 @@ class CardTests(unittest.TestCase):
 
     def test_every_evidence_read_that_freezes_has_a_line(self):
         c = get_card("goblet-squat")
-        freezable = c.DRIVER_READS | {"knee_vs_toe_line", "heel_lift"}
+        freezable = c.DRIVER_READS | {"knee_vs_toe_line", "heel_lift", "bottom_tuck"}
+        units = {r["id"]: r["unit"] for v in c.VIEWS.values() for r in v["reads"]}
         for p in c.PATTERNS:
             want = {r for r in c.EVIDENCE[p] if r in freezable}
             self.assertEqual(set(c.CUES[p]["freeze"]), want, p)
-            for line in c.CUES[p]["freeze"].values():
-                self.assertIn("{value}", line)
+            for rid, line in c.CUES[p]["freeze"].items():
+                # a {value} slot when the read has a unit to show; none when it has no unit (bottom_tuck)
+                (self.assertIn if units[rid] else self.assertNotIn)("{value}", line, rid)
             self.assertNotIn("confirmed", json.dumps(c.CUES[p]).lower())
         self.assertEqual(c.CUES["Ideal"]["cost"], ""); self.assertEqual(c.CUES["Ideal"]["freeze"], {})
         self.assertIsNone(c.freeze_line("trunk_angle"))
+        self.assertIsNone(c.freeze_line("pelvis_tilt"))          # a coach hint: no client line
+        self.assertNotIn("pelvis_tilt", {r for rs in c.EVIDENCE.values() for r in rs})
+        self.assertEqual(c.EVIDENCE["Pelvis tucks at the bottom"], ["bottom_tuck"]); self.assertEqual(c.SEGMENT_OF["bottom_tuck"], "trunk")
         self.assertIn("inside", c.freeze_line("knee_vs_toe_line", "Knees caving"))
         self.assertEqual(get_card("goblet-squat").STUDIO["uPosition"], "Goblet")
 

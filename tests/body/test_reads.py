@@ -302,6 +302,18 @@ class ForwardWorstTests(unittest.TestCase):
         out = card._one(spec, lambda c, lm: vals[lm], c)
         self.assertEqual(out["worst"], 3.0); self.assertEqual(out["worst_t"], 1.0)
 
+    def test_per_rep_worst_is_a_running_mean_not_one_sample(self):
+        # 30 fps samples over a 1.5 s rep; rib_tilt 4 deg throughout
+        ts = [round(k / 30, 6) for k in range(46)]
+        c = types.SimpleNamespace(b="hold", rep={"hold": (0.6, 0.9)}, samples=lambda: [(t, t) for t in ts])
+        spec = {"id": "rib_tilt", "unit": "deg", "tag": "measured"}
+        spike = card._one(spec, lambda c, lm: 4.0 if lm == "hold" else (15.0 if lm == 0.0 else 4.0), c)
+        self.assertLess(spike["worst"], 7)            # the one-sample 15 deg spike at the first frame: (15 + 3 x 4) / 4
+        self.assertGreaterEqual(spike["worst"], 4)
+        held = card._one(spec, lambda c, lm: 4.0 if lm == "hold" else (12.0 if lm != "hold" and 0.5 <= lm <= 1.0 else 4.0), c)
+        self.assertAlmostEqual(held["worst"], 12.0, places=3)    # a 0.5 s excursion keeps its full size
+        self.assertTrue(0.5 <= held["worst_t"] <= 1.0)
+
     def test_summary_worst_rep_is_the_most_forward(self):
         row = lambda w: {"com_over_midfoot": {"value": w, "worst": w, "worst_t": 1.0, "unit": "cm", "tag": "inferred"}}
         s = card.summarise([row(-6.0), row(3.0)])["com_over_midfoot"]

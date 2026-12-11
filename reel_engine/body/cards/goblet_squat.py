@@ -80,7 +80,7 @@ EVIDENCE = {
     "Ideal": [],
     "Centre of mass drifts forward": ["com_over_midfoot", "heel_lift", "shin_angle"],
     "Rib cage tips forward": ["rib_tilt", "trunk_minus_shin"],
-    "Pelvis tucks at the bottom": ["pelvis_tilt", "bottom_tuck"],
+    "Pelvis tucks at the bottom": ["bottom_tuck"],
     "Pelvis drops to one side": ["pelvis_lateral_tilt", "lateral_shift", "knee_vs_toe_line", "hip_twist"],
     "Rib cage leans or turns": ["rib_lateral_tilt", "rib_twist", "load_drift"],
     "Knees caving": ["knee_vs_toe_line"],
@@ -98,7 +98,7 @@ DRIVER_READS = {"com_over_midfoot", "rib_tilt", "pelvis_tilt", "rib_lateral_tilt
 FREEZE_ALONE = DRIVER_READS - {"pelvis_tilt"}
 # The figure segment each read lights; "{side}" is filled with "left" / "right" for a per-side read.
 SEGMENT_OF = {**{r: "trunk" for r in DRIVER_READS}, "knee_vs_toe_line": "shin-{side}", "heel_lift": "foot-{side}",
-              "shin_angle": "shin-left", "trunk_angle": "trunk", "load_over_midfoot": "trunk"}
+              "shin_angle": "shin-left", "trunk_angle": "trunk", "load_over_midfoot": "trunk", "bottom_tuck": "trunk"}
 
 LOAD = {"kind": "goblet", "entry": "kg"}
 
@@ -111,6 +111,7 @@ TOE_LINE_SHIFT = 0.15      # big-toe line: foot-index x shifted this share of th
 FOOT_LEN = 0.152           # foot length / height
 PRONATION_FULL_CM = 2.0    # 2 cm of ankle drift toward the midline reads as 1
 TUCK_FULL_DEG_S = 20.0     # 20 deg/s extra hip-angle speed at the bottom reads as 1
+SMOOTH_S = 0.2             # a rep's worst is the extreme of the read's centred running mean over this many seconds
 UNSIGNED = {"pronation", "bottom_tuck"}   # 0..1 reads: worst = max
 FORWARD_WORST = {"com_over_midfoot"}       # directional: worst = the most forward (signed max), not the furthest from 0
 REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or set): they ignore `lm`
@@ -470,8 +471,20 @@ def _number(fn, c, lm, *args):
     return round(float(v), 3)
 
 
+def _smoothed(series):
+    """(t, v) samples -> (t, centred running mean over SMOOTH_S): each sample's window holds the samples within
+    SMOOTH_S / 2 of it, so fewer at the series' edges. A rep's worst is picked from these, not from single samples."""
+    half = SMOOTH_S / 2 + 1e-9
+    out = []
+    for t, _ in series:
+        w = [v for u, v in series if abs(u - t) <= half]
+        out.append((t, round(statistics.fmean(w), 3)))
+    return out
+
+
 def _one(spec, fn, c, *args):
-    """{"value" (on the hold mean), "worst" and "worst_t" (over the whole rep), "unit", "tag", "at"}."""
+    """{"value" (on the hold mean), "worst" and "worst_t" (over the whole rep, from the 0.2 s running mean; worst_t
+    is the centre of the winning window), "unit", "tag", "at"}."""
     rid = spec["id"]
     value = _number(fn, c, c.b, *args)
     worst, worst_t = value, None
@@ -481,11 +494,15 @@ def _one(spec, fn, c, *args):
         further = (lambda a, b: a > b) if rid in UNSIGNED | FORWARD_WORST else (lambda a, b: abs(a) > abs(b))
         worst = None
         h0, h1 = c.rep["hold"]
+        series = []
         for t, lm in c.samples():
             if rid in HOLD_ONLY and not h0 <= t <= h1:
                 continue
             v = _number(fn, c, lm, *args)
-            if v is not None and (worst is None or further(v, worst)):
+            if v is not None:
+                series.append((t, v))
+        for t, v in _smoothed(series):
+            if worst is None or further(v, worst):
                 worst, worst_t = v, t
         if value is not None and (worst is None or further(value, worst)):
             worst, worst_t = value, c.rep["hold"][0]     # the hold mean itself is the furthest

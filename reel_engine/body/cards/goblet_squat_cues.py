@@ -42,7 +42,7 @@ CUES = {
         "fix": ["Stop just above the spot where your tail tucks under.",
                 "Reach the tailbone back as you sit. Don't spill the bowl out the back."],
         "freeze": {
-            "pelvis_tilt": "Pelvis tucks {value} at the bottom. Sad dog tail. Your low back takes the turn.",
+            "bottom_tuck": "Pelvis tucks under at the bottom. Sad dog tail. Your low back takes the load.",
         },
         "draft": True,
     },
