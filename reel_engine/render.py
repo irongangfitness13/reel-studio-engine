@@ -2426,7 +2426,10 @@ class Job:
             graph.append(f"[{cur}]split=2[dimsrc][dimorig]")
             graph.append(f"[dimsrc]hue=s={sat:.3f},lutrgb=r=val*{lv:.3f}:g=val*{lv:.3f}:b=val*{lv:.3f},format=gbrp[dimdark]")
             graph.append("[dimorig]format=gbrp[dimkeep]")
-            graph.append(f"[{mi}:v]fps={FPS},format=gbrp,setpts=PTS-STARTPTS[dimmask]")
+            # trimmed to the listing's frame count: the concat demuxer holds the last entry past it, and
+            # maskedmerge runs until its longest input ends (a reel ending on a long freeze grew by that freeze)
+            mask_frames = max(1, round(self.main_dur * FPS))
+            graph.append(f"[{mi}:v]fps={FPS},format=gbrp,setpts=PTS-STARTPTS,trim=end_frame={mask_frames}[dimmask]")
             graph.append("[dimdark][dimkeep][dimmask]maskedmerge,format=yuv420p[dimmed]")
             cur = "dimmed"
         events = self.sfx_events() if still is None else []

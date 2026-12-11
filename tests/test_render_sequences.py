@@ -95,6 +95,16 @@ class SequenceLayerTests(unittest.TestCase):
         left, right = self.pixel(out, 0.5, 200, 960), self.pixel(out, 0.5, 880, 960)
         self.assertAlmostEqual(left[0], 128, delta=6); self.assertAlmostEqual(right[0], 128 * 0.45, delta=8)
 
+    def test_dim_keeps_the_length_when_the_reel_ends_on_a_long_freeze(self):
+        Image.new("L", (640, 1138), 255).save(self.dir / "w.png")
+        with zipfile.ZipFile(self.dir / "white.zip", "w") as f:
+            f.write(self.dir / "w.png", "m00000.png")
+            f.writestr("manifest.json", json.dumps({"fps": 15, "samples": [{"t": i / 15, "png": "m00000.png"} for i in range(16)]}))
+        spec = {"size": "1080x1920", "captions": False, "endcard": False,
+                "clips": [{"source": str(self.clip), "in": 0, "out": 1, "muted": True, "freeze": [{"at": 0.9, "duration": 3}]}],
+                "dim": {"masks": str(self.dir / "white.zip")}}
+        self.assertAlmostEqual(media.probe(self.render(spec))["duration"], 4.0, delta=0.1)   # the mask listing's last hold must not add to it
+
     def test_read_sequence_from_a_zip_holds_each_frame_one_step(self):
         z = self.dir / "seq.zip"
         with zipfile.ZipFile(z, "w") as f:
