@@ -26,6 +26,27 @@ class UnitTests(unittest.TestCase):
             units.fill("The arches drop {value} on the way down.", 0.4, ""),
             "The arches drop on the way down.")
 
+    def test_none_is_empty_for_every_unit(self):
+        for u in ("cm", "m", "deg", "kg", ""):
+            self.assertEqual(units.format_value(None, u), "")
+        self.assertEqual(
+            units.fill("The arches drop {value} on the way down.", None, "cm"),
+            "The arches drop on the way down.")
+
+    def test_feet_boundary(self):
+        f = units.format_value
+        self.assertEqual(f(35.9 * 0.0254, "m"), "3 ft 0 in")
+        self.assertEqual(f(35.7 * 0.0254, "m"), "35.5 in")
+        self.assertEqual(f(36 * 0.0254, "m"), "3 ft 0 in")
+
+    def test_negative_feet(self):
+        self.assertEqual(units.format_value(-1.0, "m"), "-3 ft 3 in")
+
+    def test_unknown_unit_raises(self):
+        for u in ("CM", "in", "lb"):
+            with self.assertRaises(ValueError):
+                units.format_value(1.0, u)
+
 
 if __name__ == "__main__":
     unittest.main()

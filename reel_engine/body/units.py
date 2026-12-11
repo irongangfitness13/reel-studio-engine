@@ -22,21 +22,30 @@ def _half_inches(inches):
     return str(int(r)) if r == int(r) else str(r)
 
 
+def _feet_or_inches(inches):
+    mag = abs(inches)
+    if abs(_round_half_away(mag * 2) / 2) < FEET_FROM_IN:
+        return _half_inches(inches) + " in"
+    feet, rest = divmod(int(_round_half_away(mag)), 12)
+    sign = "-" if inches < 0 else ""
+    return f"{sign}{feet} ft {rest} in"
+
+
 def format_value(value, unit):
+    """A read as the client sees it; None is "" for every unit, an unknown unit is an error."""
+    if value is None:
+        return ""
     if unit == "cm":
         return _half_inches(value / CM_PER_IN) + " in"
     if unit == "m":
-        inches = value * 100 / CM_PER_IN
-        if abs(inches) < FEET_FROM_IN:
-            return _half_inches(inches) + " in"
-        feet, rest = divmod(int(_round_half_away(inches)), 12)
-        return f"{feet} ft {rest} in"
+        return _feet_or_inches(value * 100 / CM_PER_IN)
     if unit == "deg":
-        n = int(_round_half_away(value))
-        return f"{n}°"
+        return f"{int(_round_half_away(value))}°"
     if unit == "kg":
         return f"{int(_round_half_away(value * LB_PER_KG))} lb"
-    return ""
+    if unit == "":
+        return ""
+    raise ValueError(f"unknown unit: {unit!r}")
 
 
 def fill(template, value, unit):
