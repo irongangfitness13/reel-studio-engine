@@ -19,6 +19,16 @@ class DrawTests(unittest.TestCase):
         self.assertTrue(draw.label_text("pronation", 0.4, "", "inferred").endswith("(inferred)"))
         self.assertEqual(draw.label_text("knee_vs_toe_line", -3.2, "cm", "measured"), "-3.2 cm")
 
+    def test_one_seen_leg_is_enough_to_draw(self):
+        lm = dict(pose.at(synth.squat("front"), 3.5))
+        hide = lambda lm, k: dict(lm, **{k: (lm[k][0], lm[k][1], draw.g.VISIBLE / 2, *lm[k][3:])})
+        reads_now = {"knee_vs_toe_line": {"left": {"value": -3.2, "unit": "cm", "tag": "measured"}, "right": {"value": -2.8, "unit": "cm", "tag": "measured"}}}
+        img = Image.new("RGBA", (540, 960), (0, 0, 0, 0))
+        self.assertTrue(draw.skeleton(img, hide(lm, "rKnee"), 300, reads_now, {"plain": True}))   # far knee hidden: the near leg draws
+        self.assertGreater(sum(1 for p in img.getdata() if p[3] > 0), 1000)
+        neither = hide(hide(lm, "rKnee"), "lAnkle")
+        self.assertFalse(draw.skeleton(Image.new("RGBA", (540, 960), (0, 0, 0, 0)), neither, 300, reads_now, {"plain": True}))
+
     def test_plain_labels_are_us_units_without_tags(self):
         self.assertEqual(draw.label_text("knee_vs_toe_line", -3.2, "cm", "measured", plain=True), "-1.5 in")
         self.assertEqual(draw.label_text("pronation", 0.4, "", "inferred", plain=True), "")

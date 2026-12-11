@@ -183,16 +183,22 @@ class StageTests(unittest.TestCase):
         class FakeJob:
             def __init__(s, spec, inp, out, assets, spec_dir=".", cache=None, log=print): jobs.append((spec, inp, out, assets, spec_dir, cache))
             def run(s): return jobs[-1][2]
-        skel = self.tmp / "skel"
+        skel = self.tmp / "skel"; skel.mkdir()
+        (skel / "manifest.json").write_text(json.dumps({"kind": "skeleton", "stretches": [{"from": 0.0, "fps": 30, "frames": ["k.png"]}]}))
+        (skel / "k.png").write_bytes(b"png")
+        name = "goblet-side_lesson_skeleton.zip"
         with mock.patch.object(lesson, "skeleton_sequence", lambda *a: skel), mock.patch("reel_engine.render.Job", FakeJob):
             out = lesson.compose_stage(self.video, session, self.overlay_zip(plan["id"]), None, self.job)
             self.assertEqual(out, session / "goblet-side.lesson.mp4")
             spec, inp, _, assets, spec_dir, cache = jobs[-1]
-            self.assertEqual(spec["sequences"], [{"frames": str(self.overlay_zip(plan["id"])), "z": "under"}, {"frames": str(skel), "z": "under"}])
+            self.assertEqual(spec["sequences"], [{"frames": str(self.overlay_zip(plan["id"])), "z": "under"}, {"frames": name, "z": "under"}])
+            with zipfile.ZipFile(session / name) as z:          # the skeleton is kept in the session, so the spec re-renders
+                self.assertEqual(sorted(z.namelist()), ["k.png", "manifest.json"])
+            self.assertFalse((session / ".work").exists())
             self.assertEqual((inp, assets, Path(spec_dir), cache), (None, self.job.assets, session, self.job.cache))
             self.assertEqual(json.loads((session / "goblet-side.lesson.spec.json").read_text()), spec)
             lesson.compose_stage(self.video, session, None, self.tmp / "x.mp4", self.job)      # skeleton only
-            self.assertEqual(jobs[-1][0]["sequences"], [{"frames": str(skel), "z": "under"}])
+            self.assertEqual(jobs[-1][0]["sequences"], [{"frames": name, "z": "under"}])
             self.assertTrue((self.tmp / "goblet-side.lesson.spec.json").exists())      # beside the output
         self.assertTrue(any("Ideal" in line for line in self.logs))
     def test_skeleton_sequence_covers_every_stretch_at_its_fps(self):

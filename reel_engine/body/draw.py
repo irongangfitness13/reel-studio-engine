@@ -16,7 +16,6 @@ REFERENCE = "#FFFFFF"
 PUNCH = "#A82323"
 DEFAULT_HEIGHT_M = 1.78
 
-CORE = ("lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle")
 SIDES = (("left", "l"), ("right", "r"))
 # read id -> (landmark the label sits next to, per side?) ; trunk_angle sits at the shoulder midpoint
 LABEL_AT = {"knee_vs_toe_line": "Knee", "pronation": "Ankle", "heel_lift": "Heel"}
@@ -64,12 +63,16 @@ def _seen(lm, name):
 def skeleton(img, lm, px_per_m, reads_now, opts):
     """Draw the skeleton for landmarks `lm` (pose.at output, normalised) on RGBA `img`; reads_now is
     {read_id: Read or {"left": Read, "right": Read}} for the current rep. Returns False and draws nothing
-    when a hip, knee or ankle is not seen. opts: alpha (0..1, multiplies every colour), font (path),
-    thresholds ({read_id: threshold}: a read beyond it is drawn in the punch colour), height_m (for the
-    foot length behind the toe line, default 1.78), plain (labels in US units with no tag words or read
+    when neither side's hip, knee and ankle are all seen (a side view's far leg is often hidden: the near leg
+    draws). Each bone needs both ends seen; a per-side label or toe line needs its side's hip, knee and ankle.
+    opts: alpha (0..1, multiplies every colour), font (path), thresholds ({read_id: threshold}: a read beyond
+    it is drawn in the punch colour), height_m (for the foot length behind the toe line, default 1.78), plain (labels in US units with no tag words or read
     name, a read with no unit gets no label), highlight (segment names as skeleton.js: "shin-left",
     "foot-right", "trunk"; those bones are drawn in the punch colour)."""
-    if not lm or not all(_seen(lm, k) for k in CORE):
+    if not lm:
+        return False
+    legs = {side for side, t in SIDES if all(_seen(lm, t + k) for k in ("Hip", "Knee", "Ankle"))}
+    if not legs:
         return False
     opts = opts or {}
     alpha = max(0.0, min(1.0, float(opts.get("alpha", 1.0))))
@@ -103,11 +106,12 @@ def skeleton(img, lm, px_per_m, reads_now, opts):
         sh = None
 
     # big-toe line: from the foot index, shifted toward the body midline, straight up to the knee's height
+    hips = [P(k)[0] for k in ("lHip", "rHip") if lm.get(k)]
+    mid_x = sum(hips) / len(hips)
     if "knee_vs_toe_line" in reads_now and px_per_m:
-        mid_x = (P("lHip")[0] + P("rHip")[0]) / 2
         shift = TOE_LINE_SHIFT * FOOT_LEN * float(opts.get("height_m") or DEFAULT_HEIGHT_M) * px_per_m
-        for t in "lr":
-            if _seen(lm, t + "Foot"):
+        for side, t in SIDES:
+            if side in legs and _seen(lm, t + "Foot"):
                 fx, fy = P(t + "Foot")
                 out = 1.0 if fx >= mid_x else -1.0
                 x = fx - out * shift
@@ -126,14 +130,13 @@ def skeleton(img, lm, px_per_m, reads_now, opts):
         anchor = "lm" if right_side else "rm"
         d.text((x, y), text, font=font, anchor=anchor, fill=col(color), stroke_width=max(1, round(2 * s)), stroke_fill=(0, 0, 0, round(255 * alpha)))
 
-    mid_x = (P("lHip")[0] + P("rHip")[0]) / 2
     for rid, part in LABEL_AT.items():
         item = reads_now.get(rid)
         if not item:
             continue
         for k, (side, t) in enumerate(SIDES):
             r = item.get(side) if "left" in item or "right" in item else None
-            if not r or r.get("value") is None or not _seen(lm, t + part):
+            if side not in legs or not r or r.get("value") is None or not _seen(lm, t + part):
                 continue
             x, y = P(t + part)
             away = 1.0 if x >= mid_x else -1.0

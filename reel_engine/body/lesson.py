@@ -7,7 +7,8 @@ overlay, then the worst rep (and, with 6 or more reps, a second one) at half spe
 its reel spec out. The two stages of `reel-engine lesson` read and write the session folder at their edges:
 
   plan_stage     <stem>.review.json + .pose.json + fit.json -> <stem>.lesson.json (and the person masks for the dim)
-  compose_stage  the plan + the page's <stem>_lesson_overlay.zip -> <stem>.lesson.mp4 and <stem>.lesson.spec.json
+  compose_stage  the plan + the page's <stem>_lesson_overlay.zip -> <stem>.lesson.mp4, <stem>.lesson.spec.json and
+                 <stem>_lesson_skeleton.zip
 """
 import copy
 import hashlib
@@ -318,7 +319,8 @@ def skeleton_sequence(work, review, data, fit_info, plan):
 def compose_stage(video, session, overlay_zip, out, job):
     """Stage 2: render the plan in `session` to `out` (default <session>/<stem>.lesson.mp4) with the page's
     Ideal (overlay_zip, None for the skeleton only) under the skeleton, and write the spec it rendered as
-    <stem>.lesson.spec.json beside the output. Returns out."""
+    <stem>.lesson.spec.json beside the output. The skeleton frames are kept as <session>/<stem>_lesson_skeleton.zip,
+    which the spec names relative to the session. Returns out."""
     from ..render import Job
     video, session = Path(video), Path(session)
     stem = video.stem
@@ -343,15 +345,24 @@ def compose_stage(video, session, overlay_zip, out, job):
     fit_info = {"px_per_m": (fit.get("px_per_m") or {}).get(stem), "height_m": fit.get("height_m")}
     out = Path(out) if out else session / f"{stem}.lesson.mp4"
     work = session / ".work" / f"{stem}.lesson"
+    skeleton_zip = f"{stem}_lesson_skeleton.zip"          # kept in the session: the spec names it (spec_dir = session)
     shutil.rmtree(work, ignore_errors=True)
-    sequences.append({"frames": str(skeleton_sequence(work, review, data, fit_info, plan)), "z": "under"})
+    try:
+        folder = skeleton_sequence(work, review, data, fit_info, plan)
+        tmp = session / f"{skeleton_zip}.part"
+        with zipfile.ZipFile(tmp, "w") as z:
+            for f in sorted(folder.iterdir()):
+                z.write(f, f.name)
+        tmp.replace(session / skeleton_zip)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        try:
+            work.parent.rmdir()
+        except OSError:
+            pass
+    sequences.append({"frames": skeleton_zip, "z": "under"})
     spec["sequences"] = sequences
     out.parent.mkdir(parents=True, exist_ok=True)
     (out.parent / f"{stem}.lesson.spec.json").write_text(json.dumps(spec, indent=1))
     Job(spec, None, out, job.assets, spec_dir=session, cache=job.cache, log=job.log).run()
-    shutil.rmtree(work, ignore_errors=True)
-    try:
-        work.parent.rmdir()
-    except OSError:
-        pass
     return out
