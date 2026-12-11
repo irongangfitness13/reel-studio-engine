@@ -75,6 +75,7 @@ PRONATION_FULL_CM = 2.0    # 2 cm of ankle drift toward the midline reads as 1
 TUCK_FULL_DEG_S = 20.0     # 20 deg/s extra hip-angle speed at the bottom reads as 1
 UNSIGNED = {"pronation", "bottom_tuck"}   # 0..1 reads: worst = max
 REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or set): they ignore `lm`
+HOLD_ONLY = {"hip_drop", "hip_below_knee"}   # depth reads: standing is always their "worst", so judge the hold only
 
 SIDES = (("left", "l"), ("right", "r"))
 
@@ -271,7 +272,10 @@ def _one(spec, fn, c, *args):
     elif rid not in REP_LEVEL:
         further = (lambda a, b: a > b) if rid in UNSIGNED else (lambda a, b: abs(a) > abs(b))
         worst = None
+        h0, h1 = c.rep["hold"]
         for t, lm in c.samples():
+            if rid in HOLD_ONLY and not h0 <= t <= h1:
+                continue
             v = _number(fn, c, lm, *args)
             if v is not None and (worst is None or further(v, worst)):
                 worst, worst_t = v, t

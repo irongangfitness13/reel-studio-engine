@@ -54,6 +54,15 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(s["knee_vs_toe_line"]["left"]["worst_rep"], per_rep.index(max(per_rep, key=lambda row: abs(row["knee_vs_toe_line"]["left"]["worst"]))) + 1)
         self.assertIsNotNone(s["knee_vs_toe_line"]["left"]["worst_t"])
 
+    def test_depth_reads_are_judged_in_the_hold_only(self):
+        per_rep, r = side()
+        for row, rep in zip(per_rep, r):
+            for rid in ("hip_below_knee", "hip_drop"):
+                t = row[rid]["worst_t"]
+                self.assertLessEqual(rep["hold"][0], t, rid); self.assertLessEqual(t, rep["hold"][1], rid)
+            t = row["knee_travel"]["worst_t"]       # a whole-rep read: anywhere in the rep
+            self.assertLessEqual(rep["start"], t); self.assertLessEqual(t, rep["end"])
+
     def test_unsigned_and_rep_level_worst(self):
         per_rep, r = side()
         tuck = per_rep[0]["bottom_tuck"]
