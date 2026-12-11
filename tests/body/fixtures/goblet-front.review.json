@@ -720,6 +720,7 @@
  },
  "suggestion": {
   "pattern": "Pelvis drops to one side",
+  "also": "Knees shoved out",
   "ranked": [
    [
     "Pelvis drops to one side",
@@ -831,7 +832,8 @@
     "pelvis_lateral_tilt": "Pelvis drops {value} to one side. One hip is doing both jobs.",
     "knee_vs_toe_line": "Knee drifts {value} off the toe line. That's the hip above it letting go.",
     "hip_twist": "Hips turn {value}. One knee runs ahead and the pelvis follows it."
-   }
+   },
+   "also": "Also watch one side of your pelvis dropping."
   }
  },
  "schedule": {

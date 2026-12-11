@@ -183,6 +183,34 @@ class BuildTests(unittest.TestCase):
         freezes = lesson.pick_freezes(rv, [1])
         self.assertEqual([(f["read"], f["t"], f["value"]) for f in freezes], [("rib_tilt", 5.6, 7.0)])
         self.assertEqual(lesson.pick_freezes(self.flare_back({1: (3.0, 5.0, -5.0, 5.6)}), [1]), [])
+    def test_a_near_tie_adds_an_also_line_and_three_seconds(self):
+        rv = front(); rv["suggestion"]["pattern"] = "Pelvis drops to one side"; rv["suggestion"]["also"] = "Knees shoved out"
+        bare = front(); bare["suggestion"]["also"] = None
+        plan = lesson.build(rv, FIT, "x.mov", OPTS)
+        plan_without_also = lesson.build(bare, FIT, "x.mov", OPTS)
+        self.assertIsNone(plan_without_also["verdict"]["also"])
+        self.assertEqual(plan["verdict"]["also"]["pattern"], "Knees shoved out")
+        from reel_engine.body.cards import get_card
+        self.assertEqual(plan["verdict"]["also"]["text"], get_card("goblet-squat").CUES["Knees shoved out"]["also"])
+        also = [o for o in plan["spec"]["overlays"] if o["text"] == plan["verdict"]["also"]["text"]][0]
+        self.assertEqual((also["type"], also["y"], also["max_h"]), ("explanation", 0.80, 0.10))
+        self.assertAlmostEqual(also["end"] - also["start"], 11, places=3)
+        verdict = [o for o in plan["spec"]["overlays"] if abs(o["end"] - o["start"] - 11) < 1e-6]
+        self.assertEqual(len(verdict), 5)                          # headline, cost, two fixes, also: one span
+        self.assertEqual(plan["spec"]["clips"][-1]["freeze"][-1]["duration"], 11)
+        self.assertEqual(plan_without_also["spec"]["clips"][-1]["freeze"][-1]["duration"], 8)
+        self.assertEqual((lesson.verdict_s(plan), lesson.verdict_s(plan["verdict"]), lesson.verdict_s(plan_without_also)), (11, 11, 8))
+        self.assertAlmostEqual(lesson.total(plan), lesson.total(plan_without_also) + 3, places=2)
+        self.assertEqual(lesson.VERDICT_S, 8)
+    def test_a_review_without_the_also_key_has_none(self):
+        rv = front(); rv["suggestion"].pop("also", None)
+        self.assertIsNone(lesson.build(rv, FIT, "x.mov", OPTS)["verdict"]["also"])
+    def test_front_fixture_carries_the_knee_also_line(self):
+        self.assertEqual(front()["suggestion"]["also"], "Knees shoved out")      # 0.455 vs 0.454
+        self.assertIsNone(side()["suggestion"]["also"])                         # 0.992 vs 0.5
+        plan = lesson.build(front(), FIT, "x.mov", OPTS)
+        self.assertEqual(plan["verdict"]["also"]["pattern"], "Knees shoved out")
+        self.assertTrue(43.5 <= lesson.total(plan) <= 58.5)
     def test_negative_freezes_count_is_none(self):
         self.assertEqual(lesson.pick_freezes(front(), [3], -1), [])
         self.assertEqual(lesson.build(front(), FIT, "goblet-front.mov", dict(OPTS, freezes=-1))["freezes"], [])
@@ -235,6 +263,24 @@ class StageTests(unittest.TestCase):
         (session / "goblet-side.review.json").write_text(json.dumps(rv))
         with mock.patch.object(lesson.masks, "track", lambda *a, **k: a[3]):
             out = lesson.plan_stage(self.video, session, self.opts, self.job)
+        total = lesson.total(json.loads(out["plan"].read_text()))
+        self.assertGreater(total + 1.5, 60)
+        warn = [line for line in self.logs if "--slow 1" in line]
+        self.assertEqual(len(warn), 1); self.assertIn(f"{total + 1.5:.0f} s", warn[0])
+    def test_plan_warns_past_60_s_with_the_also_line(self):
+        # six 4.6 s reps, one slow rep: 57.7 s with the 8 s verdict, 60.7 s with the 11 s one
+        session = self.session_from_fixture("goblet-side", height_typed=True)
+        rv = json.loads((session / "goblet-side.review.json").read_text())
+        rv["reps"] = [{"start": 6.0 + 5.6 * k, "hold": [7.8 + 5.6 * k, 8.8 + 5.6 * k], "end": 10.6 + 5.6 * k} for k in range(6)]
+        rv["reads"]["per_rep"] = [copy.deepcopy(rv["reads"]["per_rep"][0]) for _ in range(6)]
+        rv["duration"] = 6.0 + 5.6 * 6 + 2
+        opts = dict(self.opts, slow=1)
+        rv["suggestion"]["also"] = None
+        self.assertLessEqual(lesson.total(lesson.build(rv, FIT, "x.mov", opts)) + 1.5, 60)
+        rv["suggestion"]["also"] = "Centre of mass drifts forward"
+        (session / "goblet-side.review.json").write_text(json.dumps(rv))
+        with mock.patch.object(lesson.masks, "track", lambda *a, **k: a[3]):
+            out = lesson.plan_stage(self.video, session, opts, self.job)
         total = lesson.total(json.loads(out["plan"].read_text()))
         self.assertGreater(total + 1.5, 60)
         warn = [line for line in self.logs if "--slow 1" in line]

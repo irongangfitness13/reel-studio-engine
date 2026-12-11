@@ -783,6 +783,7 @@
  },
  "suggestion": {
   "pattern": "Rib cage flares back",
+  "also": null,
   "ranked": [
    [
     "Rib cage flares back",
@@ -892,7 +893,8 @@
    ],
    "freeze": {
     "rib_tilt": "Rib cage flares {value} back. Your low back is arching to hold the bell."
-   }
+   },
+   "also": "Also watch your rib cage flaring back."
   }
  },
  "schedule": {

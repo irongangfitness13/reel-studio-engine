@@ -42,6 +42,7 @@ class CardTests(unittest.TestCase):
         self.assertEqual(c.PATTERNS[:2], ["Ideal", "Centre of mass drifts forward"]); self.assertEqual(len(c.PATTERNS), 9)
         for p in c.PATTERNS:
             self.assertIn(p, c.CUES); self.assertEqual(len(c.CUES[p]["fix"]), 2); self.assertTrue(c.CUES[p]["draft"])
+            self.assertIsInstance(c.CUES[p]["also"], str); self.assertTrue(c.CUES[p]["also"].strip(), p)   # the near-tie line
             self.assertIn(c.STUDIO_PRESET_OF[p], c.STUDIO_PRESETS)
             for word in ("measured", "inferred", "eye"):
                 self.assertNotIn(word, json.dumps(c.CUES[p]).lower())

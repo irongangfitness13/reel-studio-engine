@@ -15,6 +15,19 @@ def summary(view, **kw):
     return card.summarise(per_rep), f
 
 class SuggestTests(unittest.TestCase):
+    def test_runner_up_within_five_hundredths_and_not_ideal(self):
+        self.assertEqual(suggest.runner_up([("Pelvis drops to one side", 0.463), ("Knees shoved out", 0.462)]), "Knees shoved out")
+        self.assertIsNone(suggest.runner_up([("Centre of mass drifts forward", 0.5), ("Ideal", 0.5)]))
+        self.assertIsNone(suggest.runner_up([("Knees caving", 0.6), ("Pelvis drops to one side", 0.5)]))
+        self.assertIsNone(suggest.runner_up([("Ideal", 0.9)]))
+        self.assertEqual(suggest.runner_up([("Knees caving", 0.55), ("Knees shoved out", 0.5)]), "Knees shoved out")   # exactly 0.05 counts
+
+    def test_suggest_carries_the_runner_up_as_also(self):
+        s, f = summary("front")
+        out = suggest.suggest(card, s, f, load_kg=16)
+        self.assertIn("also", out); self.assertEqual(out["also"], suggest.runner_up(out["ranked"]))
+        self.assertTrue(all("also" in card.CUES[p] for p in card.PATTERNS))
+
     def test_ideal(self):
         s, f = summary("front")
         out = suggest.suggest(card, s, f, load_kg=16)

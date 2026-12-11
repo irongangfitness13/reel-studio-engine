@@ -3,7 +3,8 @@
 Every lesson plays 6 to 8 reps: the clean reps at full speed with no overlay, a speed block of 3 reps with the
 overlay, then the worst rep (and, with 6 or more reps, a second one) at half speed with freezes. Each freeze holds
 3 s under one coach line in US units; the video opens on a 2 s title freeze and ends on an 8 s verdict freeze
-(headline, cost, two cues). build and the helpers above it are pure: a review, a fit and options in, a plan and
+(headline, cost, two cues), 11 s when the review names a near-tie second pattern (suggestion["also"]) and the
+verdict adds its `also` line. build and the helpers above it are pure: a review, a fit and options in, a plan and
 its reel spec out. The two stages of `reel-engine lesson` read and write the session folder at their edges:
 
   plan_stage     <stem>.review.json + .pose.json + fit.json -> <stem>.lesson.json (and the person masks for the dim)
@@ -23,6 +24,7 @@ from . import masks, units
 from .cards import get_card
 
 TITLE_S, FREEZE_S, VERDICT_S = 2, 3, 8
+ALSO_S = 3                  # the verdict holds this much longer when it names a second pattern
 PAD_S = 0.4                 # each stretch starts this long before its rep and ends this long after
 MIN_GAP_S = 0.5             # two freezes keep at least this far apart in source time
 SLOW_SPEED = 0.5
@@ -32,6 +34,13 @@ TUCK_THRESHOLD = 0.5        # bottom_tuck (0..1) when the card has no threshold 
 MIN_TOTAL_S = 43.5          # 45 s with the 1.5 s end card: a shorter one-slow-rep lesson gets a second slow rep
 MAX_S = 60                  # a lesson longer than this with the end card is planned with a warning (ENDCARD_S)
 ENDCARD_S = 1.5
+
+
+def verdict_s(plan_or_verdict):
+    """The verdict freeze's length: VERDICT_S, plus ALSO_S when the verdict names a second pattern. Takes a plan
+    (or any dict with a "verdict") or the verdict itself; no verdict counts as none."""
+    v = plan_or_verdict.get("verdict", plan_or_verdict) if plan_or_verdict else None
+    return VERDICT_S + (ALSO_S if v and v.get("also") else 0)
 
 
 def rep_plan(n, slow=None):
@@ -175,26 +184,27 @@ def stretches(review, plan_ids, worst, freezes=()):
     return out
 
 
-def _length(stretches, freezes, j):
+def _length(stretches, freezes, j, vs=VERDICT_S):
     s = stretches[j]
     extra = FREEZE_S * sum(1 for f in freezes if f["stretch"] == j)
-    extra += (TITLE_S if j == 0 else 0) + (VERDICT_S if j == len(stretches) - 1 else 0)
+    extra += (TITLE_S if j == 0 else 0) + (vs if j == len(stretches) - 1 else 0)
     return (s["out"] - s["in"]) / s["speed"] + extra
 
 
-def out_time(stretches, freezes, i, t):
+def out_time(stretches, freezes, i, t, vs=VERDICT_S):
     """Output seconds of source time t in stretch i: the earlier stretches' output lengths (freezes, the title
-    and the verdict included), then t's place in stretch i, plus the freezes in stretch i before t."""
+    and the verdict included; `vs` is verdict_s of the plan), then t's place in stretch i, plus the freezes in
+    stretch i before t."""
     s = stretches[i]
-    base = sum(_length(stretches, freezes, j) for j in range(i))
+    base = sum(_length(stretches, freezes, j, vs) for j in range(i))
     base += (t - s["in"]) / s["speed"] + (TITLE_S if i == 0 else 0)
     return base + FREEZE_S * sum(1 for f in freezes if f["stretch"] == i and f["t"] < t)
 
 
 def total(plan):
     """The output length in seconds before the end card."""
-    st = plan["stretches"]
-    return sum(_length(st, plan["freezes"], j) for j in range(len(st)))
+    st, vs = plan["stretches"], verdict_s(plan)
+    return sum(_length(st, plan["freezes"], j, vs) for j in range(len(st)))
 
 
 def _line_y(pose, t):
@@ -217,22 +227,27 @@ def _assemble(review, n, worst, slow, count):
 def build(review, fit, video_path, opts, pose=None):
     """The lesson plan and its reel spec. `fit` is accepted for the renderer's sake and not read here; `pose`
     (the review's pose data) places each freeze line by the head, else at y 0.12. A lesson shorter than
-    MIN_TOTAL_S with one slow rep gets a second one, unless opts["slow"] is 1."""
+    MIN_TOTAL_S with one slow rep gets a second one, unless opts["slow"] is 1. The review's suggestion["also"] (a
+    near-tie second pattern; a review without the key has none) adds its `also` line to the verdict, which then
+    holds verdict_s = 11 s."""
     card = get_card(review["exercise"])
     pattern = review["suggestion"]["pattern"]
+    cues = card.CUES[pattern]
+    second = review["suggestion"].get("also")
+    verdict = {"headline": cues["headline"], "cost": cues["cost"], "fix": list(cues["fix"]),
+               "also": {"pattern": second, "text": card.CUES[second]["also"]} if second else None}
+    vs = verdict_s(verdict)
     n = len(review["reps"])
     worst = worst_rep(review)
     count = opts.get("freezes", 2)
     st, freezes = _assemble(review, n, worst, opts.get("slow"), count)
     slow_n = sum(1 for s in st if s["kind"] == "slow")
-    if opts.get("slow") != 1 and slow_n == 1 and total({"stretches": st, "freezes": freezes}) < MIN_TOTAL_S:
+    if opts.get("slow") != 1 and slow_n == 1 and total({"stretches": st, "freezes": freezes, "verdict": verdict}) < MIN_TOTAL_S:
         st, freezes = _assemble(review, n, worst, 2, count)
     view = review["view"]
     title = f"{card.NAME} · {view.capitalize()} view"
     if opts.get("name"):
         title = f"{opts['name']} · {title}"
-    cues = card.CUES[pattern]
-    verdict = {"headline": cues["headline"], "cost": cues["cost"], "fix": list(cues["fix"])}
 
     w, h = review["size"]
     last = len(st) - 1
@@ -241,7 +256,7 @@ def build(review, fit, video_path, opts, pose=None):
         fr = [{"at": s["in"], "duration": TITLE_S}] if j == 0 else []
         fr += sorted(({"at": f["t"], "duration": FREEZE_S} for f in freezes if f["stretch"] == j), key=lambda f: f["at"])
         if j == last:
-            fr.append({"at": round(s["out"] - 1 / 30, 3), "duration": VERDICT_S})
+            fr.append({"at": round(s["out"] - 1 / 30, 3), "duration": vs})
         clip = {"source": video_path, "in": s["in"], "out": s["out"], "muted": True}
         if s["speed"] != 1.0:
             clip["speed"] = s["speed"]
@@ -253,16 +268,18 @@ def build(review, fit, video_path, opts, pose=None):
     r3 = lambda x: round(x, 3)
     overlays = [{"type": "title", "text": title, "start": 0, "end": TITLE_S, "anim": "cut"}]
     for f in freezes:
-        a = out_time(st, freezes, f["stretch"], f["t"])
+        a = out_time(st, freezes, f["stretch"], f["t"], vs)
         overlays.append({"type": "headline", "text": f["text"], "start": r3(a), "end": r3(a + FREEZE_S),
                          "anim": "fade", "y": _line_y(pose, f["t"])})
-    v = out_time(st, freezes, last, clips[-1]["freeze"][-1]["at"])
-    span = {"start": r3(v), "end": r3(v + VERDICT_S)}
+    v = out_time(st, freezes, last, clips[-1]["freeze"][-1]["at"], vs)
+    span = {"start": r3(v), "end": r3(v + vs)}
     overlays.append({"type": "title", "text": verdict["headline"], "y": 0.19, "max_h": 0.20, **span})   # 0.09-0.29: below the logo, above the cost box
     if verdict["cost"]:
         overlays.append({"type": "headline", "text": verdict["cost"], "y": 0.40, **span})
     overlays += [{"type": "explanation", "text": verdict["fix"][0], "y": 0.56, **span},
                  {"type": "explanation", "text": verdict["fix"][1], "y": 0.66, **span}]
+    if verdict["also"]:
+        overlays.append({"type": "explanation", "text": verdict["also"]["text"], "y": 0.80, "max_h": 0.10, **span})
 
     spec = {"size": opts.get("size", "1080x1920"), "brand": "brand/iron-gang", "captions": False, "endcard": True,
             "clips": clips, "overlays": overlays, "sequences": [], "dim": None}

@@ -3,7 +3,9 @@
 Every block is a draft for the coach to edit ("draft": True). `headline` names the driver; `cost` says where the
 load goes; `fix` is two short cues; `freeze` is one line per evidence read the video can freeze on, with a
 "{value}" slot that reel_engine.body.units.fill formats in US units (inches, whole degrees). A freeze line takes
-the read's size: the caller passes the magnitude, the line carries the direction. No line uses a dash.
+the read's size: the caller passes the magnitude, the line carries the direction. `also` is one sentence the lesson's
+verdict adds when this pattern ties closely for second (suggest.runner_up); Ideal never does, but keeps the key so
+every block has the same shape. No line uses a dash.
 """
 
 CUES = {
@@ -13,6 +15,7 @@ CUES = {
         "fix": ["Point your belly button between your arches the whole way down.",
                 "Sit the hips down between your heels and let the knees follow."],
         "freeze": {},
+        "also": "Plenty of your reps already look like this.",
         "draft": True,
     },
     "Centre of mass drifts forward": {
@@ -24,6 +27,7 @@ CUES = {
             "com_over_midfoot": "Centre of mass is {value} ahead of midfoot. Knees and low back carry what the hips should.",
             "heel_lift": "Heels come up {value}. Your weight ran out of foot.",
         },
+        "also": "Also watch your weight sliding toward your toes.",
         "draft": True,
     },
     "Rib cage tips forward": {
@@ -34,6 +38,7 @@ CUES = {
         "freeze": {
             "rib_tilt": "Rib cage tips {value} forward. Your low back is holding the bell now.",
         },
+        "also": "Also watch your rib cage tipping forward.",
         "draft": True,
     },
     "Rib cage flares back": {
@@ -44,6 +49,7 @@ CUES = {
         "freeze": {
             "rib_tilt": "Rib cage flares {value} back. Your low back is arching to hold the bell.",
         },
+        "also": "Also watch your rib cage flaring back.",
         "draft": True,
     },
     "Pelvis tucks at the bottom": {
@@ -54,6 +60,7 @@ CUES = {
         "freeze": {
             "bottom_tuck": "Pelvis tucks under at the bottom. Sad dog tail. Your low back takes the load.",
         },
+        "also": "Also watch your pelvis tucking under at the bottom.",
         "draft": True,
     },
     "Pelvis drops to one side": {
@@ -66,6 +73,7 @@ CUES = {
             "knee_vs_toe_line": "Knee drifts {value} off the toe line. That's the hip above it letting go.",
             "hip_twist": "Hips turn {value}. One knee runs ahead and the pelvis follows it.",
         },
+        "also": "Also watch one side of your pelvis dropping.",
         "draft": True,
     },
     "Rib cage leans or turns": {
@@ -77,6 +85,7 @@ CUES = {
             "rib_lateral_tilt": "Rib cage leans {value} to one side. One side of your back is holding the bell.",
             "rib_twist": "Rib cage turns {value}. The bell is pulling you around instead of straight down.",
         },
+        "also": "Also watch your rib cage leaning or turning.",
         "draft": True,
     },
     "Knees caving": {
@@ -87,6 +96,7 @@ CUES = {
         "freeze": {
             "knee_vs_toe_line": "Knee caves {value} inside the toe line. Your arch and the inside of the knee take it.",
         },
+        "also": "Also watch your knees caving in.",
         "draft": True,
     },
     "Knees shoved out": {
@@ -97,6 +107,7 @@ CUES = {
         "freeze": {
             "knee_vs_toe_line": "Knee is pushed {value} past the toe line. The big toe comes off the floor.",
         },
+        "also": "Also watch your knees getting shoved out past your toes.",
         "draft": True,
     },
 }
