@@ -1,7 +1,7 @@
 // tests/anatomy/engineer-load.test.mjs: the page's session loader (Node 22 has File) and the export's command/manifest.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadReview, defaultMode } from '../../tools/body-engineer/review.js';
+import { loadReview, defaultMode, planShow } from '../../tools/body-engineer/review.js';
 
 const json = (name, v) => new File([JSON.stringify(v)], name, { type: 'application/json' });
 const vid = (name) => new File([new Uint8Array(8)], name, { type: name.endsWith('.mov') ? 'video/quicktime' : 'video/mp4' });
@@ -35,6 +35,15 @@ test('loadReview: two reviews (a two-video folder) are rejected; none is too', a
   await assert.rejects(loadReview([review('front.mov'), review('side.mov'), pose('front'), pose('side'), fit()]), /Several reviews/);
   await assert.rejects(loadReview([pose('front'), fit()]), /No <video>\.review\.json/);
   await assert.rejects(loadReview([json('front.review.json', { schema: 3 }), pose('front'), fit()]), /schema 1 or 2/);
+});
+
+test('planShow: the page\'s Show follows the lesson plan loaded with the session', async () => {
+  const plan = (show) => json('front.lesson.json', { schema: 1, video: '/clips/front.mov', show, stretches: [], freezes: [] });
+  const got = await loadReview([review('front.mov'), pose('front'), fit(), plan('fault')]);
+  assert.equal(planShow(got.plan), 'fault');
+  assert.equal(planShow((await loadReview([review('front.mov'), pose('front'), fit(), plan('ideal')])).plan), 'ideal');
+  assert.equal(planShow((await loadReview([review('front.mov'), pose('front'), fit()])).plan), 'ideal');   // no plan
+  assert.equal(planShow({ id: 'x' }), 'ideal'); assert.equal(planShow({ show: 'other' }), 'ideal');
 });
 
 test('defaultMode: beside for landscape, overlay for portrait and square', () => {

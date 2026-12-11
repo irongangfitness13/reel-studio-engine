@@ -1,11 +1,11 @@
 // Body Engineer page: loads a session next to its video, draws the skeleton over it on the schedule, timeline strip.
-import { loadReview, pxPerM, defaultMode, pickStudio } from './review.js';
+import { loadReview, pxPerM, defaultMode, pickStudio, planShow } from './review.js';
 import { overlaySchedule } from './schedule.js';
 import { poseAt } from './pose.js';
 import { draw } from './skeleton.js';
 import { phaseAt, depthPhase } from './phase.js';
 import { Ideal } from './ideal.js';
-import { applyTo, smoothT, holdTransform } from './align.js';
+import { applyTo, smoothT, holdTransform, figureBounds } from './align.js';
 import { createPanel } from './panel.js';
 import { outlineAlpha } from './outline.js';
 import { exportOverlay, exportStudioFrames, exportLesson, reviewCommand, lessonCommand } from './export.js';
@@ -68,17 +68,22 @@ function drawIdealOverlay(ctx, lm) {
   if (!S.hold) return;
   T = S.hold.tf;
   const { w, h } = ideal.size();
-  // the figure on a scratch canvas the size of the overlay, then its 2 px rim (as the export), then onto the video
+  // the figure on a scratch canvas the size of the overlay, then its 2 px rim (as the export), then onto the video.
+  // The rim pass reads and writes only the figure's box (OUTLINE_PAD covers the rim and the edge's antialiasing):
+  // a whole 4K frame per animation frame is too slow, and outside the box there is nothing to outline.
+  const box = figureBounds(T, w, h, OUTLINE_PAD, W, H);
+  if (!box) return;
   if (!scratch) { scratch = document.createElement('canvas'); scratchCtx = scratch.getContext('2d', { willReadFrequently: true }); }
   if (scratch.width !== W || scratch.height !== H) { scratch.width = W; scratch.height = H; }
-  scratchCtx.setTransform(1, 0, 0, 1, 0, 0); scratchCtx.clearRect(0, 0, W, H);
+  scratchCtx.setTransform(1, 0, 0, 1, 0, 0); scratchCtx.clearRect(box.x, box.y, box.w, box.h);
   scratchCtx.save(); applyTo(scratchCtx, T); scratchCtx.globalAlpha = 0.55;
   scratchCtx.drawImage(ideal.canvas, 0, 0, w, h);
   scratchCtx.restore();
-  const img = scratchCtx.getImageData(0, 0, W, H);
-  scratchCtx.putImageData(new ImageData(outlineAlpha(img.data, W, H, 2), W, H), 0, 0);
-  ctx.drawImage(scratch, 0, 0);
+  const img = scratchCtx.getImageData(box.x, box.y, box.w, box.h);
+  scratchCtx.putImageData(new ImageData(outlineAlpha(img.data, box.w, box.h, 2), box.w, box.h), box.x, box.y);
+  ctx.drawImage(scratch, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h);
 }
+const OUTLINE_PAD = 4;      // the 2 px rim plus the drawn figure's antialiased edge, with a pixel to spare
 let scratch = null, scratchCtx = null;
 
 function drawOverlay() {
@@ -165,11 +170,12 @@ export async function load(files) {
   try {
     const got = await loadReview(files);
     const px = pxPerM(got.review, got.fit), mode = defaultMode(got.review);
-    const ideal = buildIdeal(got.fit, got.review, px, mode);   // throws before S changes: a failed load keeps the last session
+    const show = planShow(got.plan);                           // the plan's --show, so the exported frames follow the plan
+    const ideal = buildIdeal(got.fit, got.review, px, mode, show);   // throws before S changes: a failed load keeps the last session
     if (S.ideal) S.ideal.dispose();
     if (S.url) URL.revokeObjectURL(S.url);
     S.url = null;
-    Object.assign(S, { files, video: got.video, fit: got.fit, review: got.review, pose: got.pose, plan: got.plan, px, mode, ideal,
+    Object.assign(S, { files, video: got.video, fit: got.fit, review: got.review, pose: got.pose, plan: got.plan, px, mode, ideal, show,
       tf: null, looping: false });
     S.cleanReps = Math.max(1, Math.min(5, got.review.clean_reps ?? 3));
     S.replayMode = 'auto'; S.lit = [];
@@ -191,9 +197,9 @@ export async function load(files) {
 
 // The Ideal lives in #view; built per session from the Ideal's Studio sliders (or the fault pattern's, per S.show) (null without one). On a
 // failure the half-built stage is removed and the current Ideal's fit put back (applyFit is module-wide), then it throws.
-function buildIdeal(fit, review, px, mode) {
+function buildIdeal(fit, review, px, mode, show) {
   const view = $('view'), had = new Set(view.children);
-  const studio = pickStudio(review.suggestion, S.show);
+  const studio = pickStudio(review.suggestion, show);
   if (!studio) return null;
   try {
     const ideal = new Ideal(view, fit, studio, review.camera);

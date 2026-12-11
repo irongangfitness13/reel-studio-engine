@@ -72,3 +72,10 @@ export function pickStudio(suggestion, show = 'ideal') {
   if (!suggestion) return null;
   return suggestion[show === 'fault' ? 'studio_fault' : 'studio_ideal'] || suggestion.studio || null;
 }
+
+// What the page's Show starts on for a session: the lesson plan's `show` (reel-engine lesson --plan --show), so the
+// exported lesson frames follow the plan; 'ideal' without a plan or with a value the page does not know.
+export function planShow(plan) {
+  const show = plan?.show ?? 'ideal';
+  return show === 'fault' ? 'fault' : 'ideal';
+}

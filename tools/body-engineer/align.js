@@ -16,6 +16,17 @@ export function applyTo(ctx, T) {
   ctx.setTransform(c, s, -s, c, T.tx, T.ty);
 }
 
+// The integer box, clamped to a W x H canvas, that holds a w x h image drawn at (0, 0) under T (applyTo), padded by
+// `pad` px on every side; null when it misses the canvas. The page crops the outline pass to it.
+export function figureBounds(T, w, h, pad, W, H) {
+  const c = T.s * Math.cos(T.theta), s = T.s * Math.sin(T.theta);
+  const xs = [], ys = [];
+  for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) { xs.push(c * x - s * y + T.tx); ys.push(s * x + c * y + T.ty); }
+  const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), y0 = Math.max(0, Math.floor(Math.min(...ys) - pad));
+  const x1 = Math.min(W, Math.ceil(Math.max(...xs) + pad)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + pad));
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+
 // Exponential smoothing of a transform between frames (factor = weight of the new one; theta takes the short way).
 export function smoothT(prev, next, factor = 0.4) {
   if (!prev) return { ...next };
