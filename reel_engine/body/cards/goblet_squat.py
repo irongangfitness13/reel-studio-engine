@@ -100,6 +100,11 @@ FREEZE_ALONE = DRIVER_READS - {"pelvis_tilt"}
 SEGMENT_OF = {**{r: "trunk" for r in DRIVER_READS}, "knee_vs_toe_line": "shin-{side}", "heel_lift": "foot-{side}",
               "shin_angle": "shin-left", "trunk_angle": "trunk", "load_over_midfoot": "trunk", "bottom_tuck": "trunk"}
 
+# One-way reads: only a worst of this sign is a fault (a heel lower than standing is noise, not a lift).
+FAULT_SIGN = {"heel_lift": +1, "com_over_midfoot": +1}
+# The knee line's fault direction under each knee headline (as _caving and _shoved read it).
+KNEE_SIGN = {"Knees caving": -1, "Knees shoved out": +1}
+
 LOAD = {"kind": "goblet", "entry": "kg"}
 
 STUDIO = {"uPosition": "Goblet"}

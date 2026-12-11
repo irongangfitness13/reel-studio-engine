@@ -19,6 +19,7 @@ SLOW_SPEED = 0.5
 LINE_Y, HEAD_LEAD_S = 0.12, 0.10
 HEAD = ("lEar", "rEar", "lShoulder", "rShoulder")
 TUCK_THRESHOLD = 0.5        # bottom_tuck (0..1) when the card has no threshold for it
+MIN_TOTAL_S = 43.5          # 45 s with the 1.5 s end card: a shorter one-slow-rep lesson gets a second slow rep
 
 
 def rep_plan(n, slow=None):
@@ -84,12 +85,25 @@ def _greedy(ranked, n):
     return chosen
 
 
+def _fault_way(card, rid, pattern, w):
+    """True when worst `w` points the way read `rid` faults: one-way reads (FAULT_SIGN) in their sign only, the
+    knee line in the headline's direction under a knee headline (KNEE_SIGN), any other read either way."""
+    sign = card.FAULT_SIGN.get(rid)
+    if rid == "knee_vs_toe_line":
+        sign = card.KNEE_SIGN.get(pattern)
+    return sign is None or w * sign > 0
+
+
 def pick_freezes(review, slow_reps, n=2):
-    """Up to n freezes in the slow reps (0-based `slow_reps`), in play order. A candidate is a read with a freeze
-    line and a threshold whose worst in a slow rep passes the threshold (per side for per-side reads); they rank
-    by worst / threshold. A read not in FREEZE_ALONE never freezes alone. "rep" is 1-based, as in stretches."""
+    """Up to n freezes in the slow reps (0-based `slow_reps`), freeze 1 first. A candidate is a read with a freeze
+    line and a threshold whose worst in a slow rep points its fault way and passes the threshold (per side for
+    per-side reads). The headline's primary read, when it qualifies, is freeze 1; the rest rank by
+    |worst| / threshold, two freezes at least 0.5 s apart. A read not in FREEZE_ALONE, other than the primary
+    read, never freezes alone. "rep" is 1-based, as in stretches."""
     card = get_card(review["exercise"])
     pattern = review["suggestion"]["pattern"]
+    evidence = card.EVIDENCE.get(pattern) or []
+    primary = evidence[0] if evidence else None
     th = _thresholds(card, review)
     cands = []
     for i in slow_reps:
@@ -99,20 +113,21 @@ def pick_freezes(review, slow_reps, n=2):
                 continue
             for side, x in _rows(r):
                 w = x.get("worst")
-                if w is None or x.get("worst_t") is None or _size(card, rid, w) <= th[rid]:
+                if w is None or x.get("worst_t") is None or abs(w) <= th[rid] or not _fault_way(card, rid, pattern, w):
                     continue
                 seg = card.SEGMENT_OF[rid]
                 cands.append({"rep": i + 1, "t": x["worst_t"], "read": rid, "side": side, "value": w,
                               "unit": x["unit"], "text": units.fill(line, abs(w), x["unit"]),
-                              "segments": [seg.format(side=side) if side else seg],
-                              "_rank": _size(card, rid, w) / th[rid]})
+                              "segments": [seg.format(side=side) if side else seg], "_rank": abs(w) / th[rid]})
     ranked = sorted(cands, key=lambda c: -c["_rank"])
+    first = [c for c in ranked if c["read"] == primary][:1]
+    ranked = first + [c for c in ranked if c not in first]
     chosen = _greedy(ranked, n)
-    if len(chosen) == 1 and chosen[0]["read"] not in card.FREEZE_ALONE:
+    if len(chosen) == 1 and chosen[0]["read"] not in card.FREEZE_ALONE | {primary}:
         chosen = _greedy([c for c in ranked if c["read"] in card.FREEZE_ALONE], n)
     for c in chosen:
         del c["_rank"]
-    return sorted(chosen, key=lambda c: (c["rep"], c["t"]))
+    return chosen
 
 
 def stretches(review, plan_ids, worst, freezes=()):
@@ -160,18 +175,29 @@ def _line_y(pose, t):
     return round(min(0.45, max(0.06, min(ys))), 4) if ys else LINE_Y
 
 
-def build(review, fit, video_path, opts, pose=None):
-    """The lesson plan and its reel spec. `fit` is the session's fit (not read yet); `pose` (the review's pose
-    data) places each freeze line by the head, else at y 0.12."""
-    card = get_card(review["exercise"])
-    pattern = review["suggestion"]["pattern"]
-    n = len(review["reps"])
-    plan_ids = rep_plan(n, opts.get("slow"))
-    worst = worst_rep(review)
-    freezes = pick_freezes(review, _slow_reps(plan_ids, worst, n), opts.get("freezes", 2))
+def _assemble(review, n, worst, slow, count):
+    """(stretches, freezes) for `slow` slow reps (None, 1 or 2); each freeze gets its slow stretch's index."""
+    plan_ids = rep_plan(n, slow)
+    freezes = pick_freezes(review, _slow_reps(plan_ids, worst, n), count)
     st = stretches(review, plan_ids, worst, freezes)
     for f in freezes:
         f["stretch"] = next(j for j, s in enumerate(st) if s["kind"] == "slow" and s["rep"] == f["rep"])
+    return st, freezes
+
+
+def build(review, fit, video_path, opts, pose=None):
+    """The lesson plan and its reel spec. `fit` is accepted for the renderer's sake and not read here; `pose`
+    (the review's pose data) places each freeze line by the head, else at y 0.12. A lesson shorter than
+    MIN_TOTAL_S with one slow rep gets a second one, unless opts["slow"] is 1."""
+    card = get_card(review["exercise"])
+    pattern = review["suggestion"]["pattern"]
+    n = len(review["reps"])
+    worst = worst_rep(review)
+    count = opts.get("freezes", 2)
+    st, freezes = _assemble(review, n, worst, opts.get("slow"), count)
+    slow_n = sum(1 for s in st if s["kind"] == "slow")
+    if opts.get("slow") != 1 and slow_n == 1 and total({"stretches": st, "freezes": freezes}) < MIN_TOTAL_S:
+        st, freezes = _assemble(review, n, worst, 2, count)
     view = review["view"]
     title = f"{card.NAME} · {view.capitalize()} view"
     if opts.get("name"):
@@ -184,7 +210,7 @@ def build(review, fit, video_path, opts, pose=None):
     clips = []
     for j, s in enumerate(st):
         fr = [{"at": s["in"], "duration": TITLE_S}] if j == 0 else []
-        fr += [{"at": f["t"], "duration": FREEZE_S} for f in freezes if f["stretch"] == j]
+        fr += sorted(({"at": f["t"], "duration": FREEZE_S} for f in freezes if f["stretch"] == j), key=lambda f: f["at"])
         if j == last:
             fr.append({"at": round(s["out"] - 1 / 30, 3), "duration": VERDICT_S})
         clip = {"source": video_path, "in": s["in"], "out": s["out"], "muted": True}
