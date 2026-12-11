@@ -30,6 +30,8 @@ LINE_Y, HEAD_LEAD_S = 0.12, 0.10
 HEAD = ("lEar", "rEar", "lShoulder", "rShoulder")
 TUCK_THRESHOLD = 0.5        # bottom_tuck (0..1) when the card has no threshold for it
 MIN_TOTAL_S = 43.5          # 45 s with the 1.5 s end card: a shorter one-slow-rep lesson gets a second slow rep
+MAX_S = 60                  # a lesson longer than this with the end card is planned with a warning (ENDCARD_S)
+ENDCARD_S = 1.5
 
 
 def rep_plan(n, slow=None):
@@ -62,16 +64,18 @@ def _size(card, rid, worst):
 
 
 def worst_rep(review):
-    """The 0-based rep with the largest worst of the headline pattern's primary read; the last rep when the
-    pattern is Ideal or every value is None."""
+    """The 0-based rep with the largest worst of the headline pattern's primary read, among the worsts that point
+    its fault way (_fault_way, as pick_freezes judges them); the last rep when the pattern is Ideal or no worst
+    qualifies."""
     card = get_card(review["exercise"])
     per_rep = review["reads"]["per_rep"]
-    evidence = card.EVIDENCE.get(review["suggestion"]["pattern"]) or []
+    pattern = review["suggestion"]["pattern"]
+    evidence = card.EVIDENCE.get(pattern) or []
     best, best_i = None, len(per_rep) - 1
     for i, row in enumerate(per_rep):
         r = row.get(evidence[0]) if evidence else None
         for _, x in _rows(r) if r else []:
-            if x.get("worst") is None:
+            if x.get("worst") is None or not _fault_way(card, evidence[0], pattern, x["worst"]):
                 continue
             v = _size(card, evidence[0], x["worst"])
             if best is None or v > best:
@@ -86,6 +90,7 @@ def _thresholds(card, review):
 
 
 def _greedy(ranked, n):
+    n = max(0, n)
     chosen = []
     for c in ranked:
         if len(chosen) == n:
@@ -115,6 +120,7 @@ def pick_freezes(review, slow_reps, n=2):
     evidence = card.EVIDENCE.get(pattern) or []
     primary = evidence[0] if evidence else None
     th = _thresholds(card, review)
+    n = max(0, n)
     cands = []
     for i in slow_reps:
         for rid, r in review["reads"]["per_rep"][i].items():
@@ -278,6 +284,10 @@ def plan_stage(video, session, opts, job):
         raise ValueError(f"no typed height in fit.json: run reel-engine review {video.name} --exercise "
                          f"{review['exercise']} --session {session} --height M first")
     plan = build(review, fit, str(video.absolute()), opts, pose=data)
+    length = total(plan) + ENDCARD_S
+    if length > MAX_S:
+        job.log(f"warning: this lesson runs {length:.0f} s with the end card, past the {MAX_S} s it aims for: "
+                f"plan it again with --slow 1 for one slow rep")
     ranges = [[s["in"], s["out"]] for s in plan["stretches"]]
     zip_path = masks.track(video, job.pose_model(), ranges, masks.cache_path(job, video))
     plan["spec"]["dim"] = {"masks": str(zip_path), **DIM}
@@ -320,7 +330,8 @@ def compose_stage(video, session, overlay_zip, out, job):
     """Stage 2: render the plan in `session` to `out` (default <session>/<stem>.lesson.mp4) with the page's
     Ideal (overlay_zip, None for the skeleton only) under the skeleton, and write the spec it rendered as
     <stem>.lesson.spec.json beside the output. The skeleton frames are kept as <session>/<stem>_lesson_skeleton.zip,
-    which the spec names relative to the session. Returns out."""
+    which the spec names relative to the session when it is written there, else by its absolute path. Warns when the
+    overlay's "show" is not the plan's. Returns out."""
     from ..render import Job
     video, session = Path(video), Path(session)
     stem = video.stem
@@ -337,6 +348,9 @@ def compose_stage(video, session, overlay_zip, out, job):
         if manifest.get("plan_id") != plan["id"]:
             raise ValueError(f"overlay zip is for another plan ({manifest.get('plan_id')}, this plan is "
                              f"{plan['id']}): export again from the page with this plan")
+        if manifest.get("show") != plan.get("show"):
+            job.log(f"warning: the overlay zip shows {manifest.get('show')!r} but the plan asks for "
+                    f"{plan.get('show')!r}: composing it anyway (export again from the page to follow the plan)")
         sequences.append({"frames": str(Path(overlay_zip).absolute()), "z": "under"})
     else:
         job.log("no overlay zip: composing the skeleton only, the Ideal is missing "
@@ -360,7 +374,9 @@ def compose_stage(video, session, overlay_zip, out, job):
             work.parent.rmdir()
         except OSError:
             pass
-    sequences.append({"frames": skeleton_zip, "z": "under"})
+    # the spec is written beside the output: outside the session it names the skeleton by its absolute path
+    beside = out.parent.absolute().resolve() == session.absolute().resolve()
+    sequences.append({"frames": skeleton_zip if beside else str((session / skeleton_zip).absolute()), "z": "under"})
     spec["sequences"] = sequences
     out.parent.mkdir(parents=True, exist_ok=True)
     (out.parent / f"{stem}.lesson.spec.json").write_text(json.dumps(spec, indent=1))

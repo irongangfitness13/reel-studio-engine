@@ -139,6 +139,18 @@ class BuildTests(unittest.TestCase):
                 rep = reps[f["rep"] - 1]
                 with self.subTest(fixture=name, rep=f["rep"], read=f["read"]):
                     self.assertTrue(rep["start"] + 0.15 < f["t"] < rep["end"] - 0.15, (f["t"], rep["start"], rep["end"]))
+    def test_worst_rep_follows_the_fault_direction(self):
+        # under "Knees caving" a shoved knee (+9 cm, the biggest |worst|) is not the worst rep: the caving one (-3) is
+        rv = front(); rv["suggestion"]["pattern"] = "Knees caving"
+        for i, row in enumerate(rv["reads"]["per_rep"]):
+            for x in row["knee_vs_toe_line"].values(): x["worst"] = {1: 9.0, 3: -3.0}.get(i, 0.0)
+        self.assertEqual(lesson.worst_rep(rv), 3)
+        p = lesson.build(rv, FIT, "goblet-front.mov", OPTS)
+        self.assertEqual([s["rep"] for s in p["stretches"] if s["kind"] == "slow"][0], 4)
+        self.assertEqual(p["freezes"][0]["read"], "knee_vs_toe_line")
+    def test_negative_freezes_count_is_none(self):
+        self.assertEqual(lesson.pick_freezes(front(), [3], -1), [])
+        self.assertEqual(lesson.build(front(), FIT, "goblet-front.mov", dict(OPTS, freezes=-1))["freezes"], [])
     def test_a_short_lesson_gets_a_second_slow_rep(self):
         one = lesson.build(side(), FIT, "goblet-side.mov", dict(OPTS, slow=1))
         self.assertLess(lesson.total(one), 43.5)                  # 38.6 s: one slow rep, no freeze
@@ -168,16 +180,35 @@ class StageTests(unittest.TestCase):
         (session / "fit.json").write_text(json.dumps({"height_m": 1.88, "weight_kg": 86.2, "height_typed": height_typed,
                                                        "px_per_m": {stem: 600}}))
         return session
-    def overlay_zip(self, plan_id):
-        path = self.tmp / f"overlay-{plan_id}.zip"
+    def overlay_zip(self, plan_id, show="ideal"):
+        path = self.tmp / f"overlay-{plan_id}-{show}.zip"
         with zipfile.ZipFile(path, "w") as z:
-            z.writestr("manifest.json", json.dumps({"kind": "lesson-overlay", "plan_id": plan_id, "show": "ideal", "stretches": []}))
+            z.writestr("manifest.json", json.dumps({"kind": "lesson-overlay", "plan_id": plan_id, "show": show, "stretches": []}))
         return path
     def test_plan_refuses_an_untyped_height_and_an_old_review(self):
         session = self.session_from_fixture("goblet-side", height_typed=False)
         with self.assertRaisesRegex(ValueError, "--height"): lesson.plan_stage(self.video, session, self.opts, self.job)
         session = self.session_from_fixture("goblet-side", height_typed=True, schema=1)
         with self.assertRaisesRegex(ValueError, "older version"): lesson.plan_stage(self.video, session, self.opts, self.job)
+    def test_plan_warns_past_60_s(self):
+        # eight 6 s pause squats: two slow reps run well past 60 s; the plan is still written, with a --slow 1 hint
+        session = self.session_from_fixture("goblet-side", height_typed=True)
+        rv = json.loads((session / "goblet-side.review.json").read_text())
+        rv["reps"] = [{"start": 6.0 + 7 * k, "hold": [9.0 + 7 * k, 10.0 + 7 * k], "end": 12.0 + 7 * k} for k in range(8)]
+        rv["reads"]["per_rep"] = [copy.deepcopy(rv["reads"]["per_rep"][0]) for _ in range(8)]
+        rv["duration"] = 70.0
+        (session / "goblet-side.review.json").write_text(json.dumps(rv))
+        with mock.patch.object(lesson.masks, "track", lambda *a, **k: a[3]):
+            out = lesson.plan_stage(self.video, session, self.opts, self.job)
+        total = lesson.total(json.loads(out["plan"].read_text()))
+        self.assertGreater(total + 1.5, 60)
+        warn = [line for line in self.logs if "--slow 1" in line]
+        self.assertEqual(len(warn), 1); self.assertIn(f"{total + 1.5:.0f} s", warn[0])
+    def test_plan_does_not_warn_inside_the_band(self):
+        session = self.session_from_fixture("goblet-side", height_typed=True)
+        with mock.patch.object(lesson.masks, "track", lambda *a, **k: a[3]):
+            lesson.plan_stage(self.video, session, self.opts, self.job)
+        self.assertFalse(any("--slow 1" in line for line in self.logs))
     def test_plan_needs_the_review(self):
         with self.assertRaisesRegex(FileNotFoundError, "review the video first"):
             lesson.plan_stage(self.video, Path(tempfile.mkdtemp(dir=self.tmp)), self.opts, self.job)
@@ -218,9 +249,14 @@ class StageTests(unittest.TestCase):
             self.assertFalse((session / ".work").exists())
             self.assertEqual((inp, assets, Path(spec_dir), cache), (None, self.job.assets, session, self.job.cache))
             self.assertEqual(json.loads((session / "goblet-side.lesson.spec.json").read_text()), spec)
+            self.assertFalse(any("show" in line for line in self.logs))
             lesson.compose_stage(self.video, session, None, self.tmp / "x.mp4", self.job)      # skeleton only
-            self.assertEqual(jobs[-1][0]["sequences"], [{"frames": name, "z": "under"}])
+            # outside the session the spec names the skeleton by its absolute path, so it still re-renders
+            self.assertEqual(jobs[-1][0]["sequences"], [{"frames": str((session / name).absolute()), "z": "under"}])
             self.assertTrue((self.tmp / "goblet-side.lesson.spec.json").exists())      # beside the output
+            self.assertEqual(json.loads((self.tmp / "goblet-side.lesson.spec.json").read_text()), jobs[-1][0])
+            lesson.compose_stage(self.video, session, self.overlay_zip(plan["id"], show="fault"), None, self.job)
+            self.assertTrue(any("fault" in line and "ideal" in line for line in self.logs))   # the page showed another figure
         self.assertTrue(any("Ideal" in line for line in self.logs))
     def test_skeleton_sequence_covers_every_stretch_at_its_fps(self):
         rv = side(); rv["size"] = [270, 480]
