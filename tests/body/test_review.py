@@ -121,21 +121,28 @@ class FixtureReviewTests(unittest.TestCase):
                 self.assertIn(rv["view"], ("front", "side"))
                 self.assertIn(rv["suggestion"]["pattern"], goblet_squat.PATTERNS)
                 self.assertEqual(len(rv["reads"]["per_rep"]), len(rv["reps"]))
+                self.assertEqual(rv["size"], [2160, 3840])
+                for i, row in enumerate(rv["reads"]["per_rep"]):          # directional reads keep their backward extreme
+                    for rid in goblet_squat.FORWARD_WORST & set(row):
+                        with self.subTest(rep=i + 1, read=rid):
+                            self.assertIn("worst_back", row[rid]); self.assertIn("worst_back_t", row[rid])
 
-    # The coach's decision on the side headline is pending: on the 2026-12-10 footage the engine ranks
-    # "Rib cage tips forward" first on the side set (front: "Pelvis drops to one side").
+    # On the 2026-12-10 footage the side set flares back (rib_tilt worst_back 12 to 15 deg every rep) and the front
+    # set's pelvis drops to one side.
     def test_fixture_headlines_follow_the_drivers(self):
         from reel_engine.body.cards import goblet_squat
         side = json.loads((self.FIXTURES / "goblet-side.review.json").read_text())
         front = json.loads((self.FIXTURES / "goblet-front.review.json").read_text())
         self.assertEqual(side["schema"], 2); self.assertEqual(front["schema"], 2)
-        self.assertEqual(side["suggestion"]["pattern"], "Centre of mass drifts forward")
-        self.assertIn(front["suggestion"]["pattern"], ("Pelvis drops to one side", "Rib cage leans or turns"))
+        self.assertEqual(side["suggestion"]["pattern"], "Rib cage flares back")
+        self.assertEqual(side["suggestion"]["ranked"][0][0], "Rib cage flares back")
+        self.assertEqual(front["suggestion"]["pattern"], "Pelvis drops to one side")
         for rv in (side, front):
-            rid = goblet_squat.EVIDENCE[rv["suggestion"]["pattern"]][0]
+            pattern = rv["suggestion"]["pattern"]; rid = goblet_squat.EVIDENCE[pattern][0]
+            key = goblet_squat.WORST_KEY_OF.get((pattern, rid), "worst")
             s = rv["reads"]["summary"][rid]; s = s["left"] if "left" in s else s
-            rep = rv["reps"][s["worst_rep"] - 1]
-            self.assertTrue(rep["start"] <= s["worst_t"] <= rep["end"])
+            rep = rv["reps"][s[key + "_rep"] - 1]
+            self.assertTrue(rep["start"] <= s[key + "_t"] <= rep["end"])
             self.assertIn("hip_levels", rv); self.assertIn("studio_ideal", rv["suggestion"])
 
     def test_fixture_headline_evidence_peaks_inside_a_rep(self):
@@ -145,8 +152,9 @@ class FixtureReviewTests(unittest.TestCase):
             with self.subTest(fixture=name):
                 rv = json.loads((self.FIXTURES / name).read_text())
                 self.assertEqual(rv["schema"], 2)
-                rid = goblet_squat.EVIDENCE[rv["suggestion"]["pattern"]][0]
+                pattern = rv["suggestion"]["pattern"]; rid = goblet_squat.EVIDENCE[pattern][0]
+                key = goblet_squat.WORST_KEY_OF.get((pattern, rid), "worst")
                 s = rv["reads"]["summary"][rid]; s = s["left"] if "left" in s else s
-                rep = rv["reps"][s["worst_rep"] - 1]
-                self.assertTrue(rep["start"] <= s["worst_t"] <= rep["end"])
+                rep = rv["reps"][s[key + "_rep"] - 1]
+                self.assertTrue(rep["start"] <= s[key + "_t"] <= rep["end"])
                 self.assertIn("hip_levels", rv); self.assertIn("studio_ideal", rv["suggestion"])

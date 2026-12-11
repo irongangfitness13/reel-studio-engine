@@ -5,7 +5,8 @@ squat card's driver patterns), from Josh's goblet sets of 2026-12-10 (1.88 m, 86
 pose sampled at 15 fps, landmark depth z from pose VERSION 4). Regenerated 2026-12-10 for Task 11 with the
 yaw-corrected `pelvis_tilt` (a coach hint no rule scores) and `heel_lift` judged in the hold, then again for the final
 review with `rib_tilt` read against standing (one-way, forward) and the first and last 0.1 s of each rep left out of
-the worst search.
+the worst search. Re-read 2026-12-11 from the cached poses for `worst_back` on the forward reads and the
+"Rib cage flares back" pattern: the side set now headlines it (rib_tilt 12 to 15° back every rep).
 `test_fixture_reviews_still_validate` (tests/body/test_review.py) loads every `goblet-*.review.json`
 in this folder and skips when there are none; `test_fixture_headlines_follow_the_drivers` checks the headlines.
 

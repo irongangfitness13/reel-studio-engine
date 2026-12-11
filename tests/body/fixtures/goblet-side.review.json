@@ -99,7 +99,9 @@
      "worst_t": 10.067,
      "unit": "cm",
      "tag": "inferred",
-     "at": "bottom"
+     "at": "bottom",
+     "worst_back": -4.919,
+     "worst_back_t": 9.200333
     },
     "rib_tilt": {
      "value": -12.099,
@@ -107,7 +109,9 @@
      "worst_t": 9.933667,
      "unit": "deg",
      "tag": "measured",
-     "at": "bottom"
+     "at": "bottom",
+     "worst_back": -12.918,
+     "worst_back_t": 8.800333
     },
     "pelvis_tilt": {
      "value": 29.729,
@@ -207,7 +211,9 @@
      "worst_t": 15.199667,
      "unit": "cm",
      "tag": "inferred",
-     "at": "bottom"
+     "at": "bottom",
+     "worst_back": -1.836,
+     "worst_back_t": 14.133
     },
     "rib_tilt": {
      "value": -9.379,
@@ -215,7 +221,9 @@
      "worst_t": 15.199667,
      "unit": "deg",
      "tag": "measured",
-     "at": "bottom"
+     "at": "bottom",
+     "worst_back": -12.021,
+     "worst_back_t": 12.599667
     },
     "pelvis_tilt": {
      "value": 28.777,
@@ -315,7 +323,9 @@
      "worst_t": 20.133,
      "unit": "cm",
      "tag": "inferred",
-     "at": "bottom"
+     "at": "bottom",
+     "worst_back": -2.991,
+     "worst_back_t": 18.999667
     },
     "rib_tilt": {
      "value": -12.385,
@@ -323,7 +333,9 @@
      "worst_t": 17.066333,
      "unit": "deg",
      "tag": "measured",
-     "at": "bottom"
+     "at": "bottom",
+     "worst_back": -14.877,
+     "worst_back_t": 18.466333
     },
     "pelvis_tilt": {
      "value": 28.606,
@@ -423,7 +435,9 @@
      "worst_t": 25.000333,
      "unit": "cm",
      "tag": "inferred",
-     "at": "bottom"
+     "at": "bottom",
+     "worst_back": -3.547,
+     "worst_back_t": 23.866667
     },
     "rib_tilt": {
      "value": -11.114,
@@ -431,7 +445,9 @@
      "worst_t": 22.000333,
      "unit": "deg",
      "tag": "measured",
-     "at": "bottom"
+     "at": "bottom",
+     "worst_back": -12.573,
+     "worst_back_t": 23.4
     },
     "pelvis_tilt": {
      "value": 28.324,
@@ -531,7 +547,9 @@
      "worst_t": 27.667,
      "unit": "cm",
      "tag": "inferred",
-     "at": "bottom"
+     "at": "bottom",
+     "worst_back": -2.544,
+     "worst_back_t": 28.933
     },
     "rib_tilt": {
      "value": -10.399,
@@ -539,7 +557,9 @@
      "worst_t": 27.000333,
      "unit": "deg",
      "tag": "measured",
-     "at": "bottom"
+     "at": "bottom",
+     "worst_back": -12.581,
+     "worst_back_t": 28.467
     },
     "pelvis_tilt": {
      "value": 28.444,
@@ -641,7 +661,10 @@
     "worst_rep": 2,
     "trend": 2.154,
     "unit": "cm",
-    "tag": "inferred"
+    "tag": "inferred",
+    "worst_back": -4.919,
+    "worst_back_t": 9.200333,
+    "worst_back_rep": 1
    },
    "rib_tilt": {
     "mean": -11.075,
@@ -650,7 +673,10 @@
     "worst_rep": 5,
     "trend": 1.7,
     "unit": "deg",
-    "tag": "measured"
+    "tag": "measured",
+    "worst_back": -14.877,
+    "worst_back_t": 18.466333,
+    "worst_back_rep": 3
    },
    "pelvis_tilt": {
     "mean": 28.776,
@@ -756,15 +782,19 @@
   }
  },
  "suggestion": {
-  "pattern": "Centre of mass drifts forward",
+  "pattern": "Rib cage flares back",
   "ranked": [
+   [
+    "Rib cage flares back",
+    0.992
+   ],
    [
     "Centre of mass drifts forward",
     0.5
    ],
    [
     "Ideal",
-    0.5
+    0.008
    ],
    [
     "Rib cage tips forward",
@@ -810,15 +840,15 @@
   },
   "studio_fault": {
    "uPosition": "Goblet",
-   "preset": "Centre of mass drifts forward",
+   "preset": "Rib cage flares back",
    "stance": 0.212,
    "toeOut": 14.1,
-   "pronation": 0.2,
+   "pronation": 0.3,
    "gluteMed": 0.0,
-   "knee": 0.1,
-   "heel": 0.08,
-   "big": 0.55,
-   "little": 0.37,
+   "knee": 0.0,
+   "heel": 0.42,
+   "big": 0.42,
+   "little": 0.16,
    "lean": -15.0,
    "hipShift": 0.0,
    "hipDrop": 0.0,
@@ -827,15 +857,15 @@
   },
   "studio": {
    "uPosition": "Goblet",
-   "preset": "Centre of mass drifts forward",
+   "preset": "Rib cage flares back",
    "stance": 0.212,
    "toeOut": 14.1,
-   "pronation": 0.2,
+   "pronation": 0.3,
    "gluteMed": 0.0,
-   "knee": 0.1,
-   "heel": 0.08,
-   "big": 0.55,
-   "little": 0.37,
+   "knee": 0.0,
+   "heel": 0.42,
+   "big": 0.42,
+   "little": 0.16,
    "lean": -15.0,
    "hipShift": 0.0,
    "hipDrop": 0.0,
@@ -846,6 +876,7 @@
    "Ideal": "Ideal",
    "Centre of mass drifts forward": "Weight on the toes",
    "Rib cage tips forward": "Ideal",
+   "Rib cage flares back": "Ideal",
    "Pelvis tucks at the bottom": "Ideal",
    "Pelvis drops to one side": "Weak glute medius",
    "Rib cage leans or turns": "Ideal",
@@ -853,15 +884,14 @@
    "Knees shoved out": "Knees shoved out"
   },
   "cue": {
-   "headline": "Your centre of mass drifts toward your toes.",
-   "cost": "The load slides onto your knees and the front of your foot, and your hips stop helping.",
+   "headline": "Your rib cage flares back.",
+   "cost": "Your low back arches to hold the bell and the front of your trunk lets go.",
    "fix": [
-    "Push the floor away with your whole foot, heel included.",
-    "Pull your hips back as the knees bend. Belly button stays over your arches."
+    "Breathe out and let the ribs drop down over the pelvis.",
+    "Hold the bell close to your chest so it pulls you tall, not back."
    ],
    "freeze": {
-    "com_over_midfoot": "Centre of mass is {value} ahead of midfoot. Knees and low back carry what the hips should.",
-    "heel_lift": "Heels come up {value}. Your weight ran out of foot."
+    "rib_tilt": "Rib cage flares {value} back. Your low back is arching to hold the bell."
    }
   }
  },

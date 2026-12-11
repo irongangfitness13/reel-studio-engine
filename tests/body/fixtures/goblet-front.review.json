@@ -738,6 +738,10 @@
     0.0
    ],
    [
+    "Rib cage flares back",
+    0.0
+   ],
+   [
     "Pelvis tucks at the bottom",
     0.0
    ],
@@ -809,6 +813,7 @@
    "Ideal": "Ideal",
    "Centre of mass drifts forward": "Weight on the toes",
    "Rib cage tips forward": "Ideal",
+   "Rib cage flares back": "Ideal",
    "Pelvis tucks at the bottom": "Ideal",
    "Pelvis drops to one side": "Weak glute medius",
    "Rib cage leans or turns": "Ideal",

@@ -25,10 +25,12 @@ class BuildTests(unittest.TestCase):
     def test_side_fixture_builds_a_45_to_60_s_lesson(self):
         p = lesson.build(side(), FIT, "goblet-side.mov", {"name": "Josh", "slow": None, "freezes": 2, "show": "ideal", "size": "1080x1920"})
         kinds = [s["kind"] for s in p["stretches"]]
-        self.assertEqual(kinds, ["clean", "clean", "speed", "speed", "speed", "slow", "slow"])   # one slow rep is too short: the length fallback adds a second
+        self.assertEqual(kinds, ["clean", "clean", "speed", "speed", "speed", "slow"])   # one slow rep (rep 3) and two freezes reach 45 s
+        self.assertEqual(p["stretches"][-1]["rep"], 3)            # rep 3 flares furthest back (15 deg)
         self.assertEqual([s["speed"] for s in p["stretches"]][-1], 0.5); self.assertEqual(p["stretches"][-1]["fps"], 60)
         self.assertFalse(p["stretches"][0]["overlay"]); self.assertTrue(p["stretches"][2]["overlay"])
-        self.assertEqual(p["freezes"], [])          # the side fixture's centre of mass stays under its 2 in threshold in the slow reps
+        self.assertEqual([f["read"] for f in p["freezes"]], ["rib_tilt", "heel_lift"])   # the headline's flare-back first
+        self.assertEqual((p["freezes"][0]["t"], p["freezes"][0]["value"]), (18.466333, 14.877))   # rep 3's worst_back
         for f in p["freezes"]:
             slow = p["stretches"][f["stretch"]]; self.assertEqual(slow["kind"], "slow")
             self.assertTrue(slow["in"] <= f["t"] <= slow["out"]); self.assertNotIn("inferred", f["text"]); self.assertNotIn("measured", f["text"])
@@ -70,7 +72,8 @@ class BuildTests(unittest.TestCase):
         rv = side()
         for row in rv["reads"]["per_rep"]:
             for rid, r in row.items():
-                if rid in ("com_over_midfoot", "rib_tilt"): r["worst"] = 0.0
+                if rid in ("com_over_midfoot", "rib_tilt"): r.update(worst=0.0, worst_back=0.0)
+            for r in row["heel_lift"].values(): r["worst"] = 0.0
             row["pelvis_tilt"]["worst"] = 30.0
         p = lesson.build(rv, FIT, "goblet-side.mov", {"name": None, "slow": None, "freezes": 2, "show": "ideal", "size": "1080x1920"})
         self.assertEqual(p["freezes"], [])
@@ -110,9 +113,15 @@ class BuildTests(unittest.TestCase):
         rv = front(); rv["size"] = [3840, 2160]
         self.assertTrue(all(c["fit"] == "blur" for c in lesson.build(rv, FIT, "x.mov", OPTS)["spec"]["clips"]))
     def test_a_heel_below_standing_never_freezes(self):
+        # reps 4 and 5 of the side set have the left heel 1.4 and 2.2 cm below standing (over the 1 cm band): no freeze;
+        # a heel freeze the plans do pick (rep 3's left heel, 3 cm up) is always a rise
+        rv = side()
+        self.assertTrue(all(f["read"] != "heel_lift" for f in lesson.pick_freezes(rv, [3, 4], 4)))
         for slow in (None, 1, 2):
-            p = lesson.build(side(), FIT, "goblet-side.mov", dict(OPTS, slow=slow))
-            self.assertTrue(all(f["read"] != "heel_lift" for f in p["freezes"]))
+            p = lesson.build(rv, FIT, "goblet-side.mov", dict(OPTS, slow=slow))
+            for f in p["freezes"]:
+                if f["read"] == "heel_lift":
+                    self.assertGreater(rv["reads"]["per_rep"][f["rep"] - 1]["heel_lift"][f["side"]]["worst"], 0)
     def test_knee_line_freezes_only_in_the_headline_direction(self):
         def knees(cm):
             rv = front(); rv["suggestion"]["pattern"] = "Knees caving"
@@ -136,6 +145,9 @@ class BuildTests(unittest.TestCase):
         for name, rv in (("side", side()), ("front", front())):
             reps = rv["reps"]
             picks = [f for slow in (None, 1, 2) for f in lesson.build(rv, FIT, "x.mov", dict(OPTS, slow=slow))["freezes"]]
+            if name == "side":
+                # the side set headlines "Rib cage flares back": every default plan freezes on rib_tilt first
+                self.assertTrue(picks); self.assertEqual(lesson.build(rv, FIT, "x.mov", OPTS)["freezes"][0]["read"], "rib_tilt")
             for f in picks:
                 rep = reps[f["rep"] - 1]
                 with self.subTest(fixture=name, rep=f["rep"], read=f["read"]):
@@ -152,6 +164,8 @@ class BuildTests(unittest.TestCase):
     def flare_back(self, reps):
         # the side review under "Rib cage flares back"; reps maps a 0-based rep to rib_tilt's (worst, worst_t, worst_back, worst_back_t)
         rv = side(); rv["suggestion"]["pattern"] = "Rib cage flares back"
+        for row in rv["reads"]["per_rep"]:         # the fixture's own flare-back (12 to 15 deg) out of the way
+            row["rib_tilt"].update(worst=0.0, worst_back=0.0)
         for i, (w, wt, b, bt) in reps.items():
             rv["reads"]["per_rep"][i]["rib_tilt"].update(worst=w, worst_t=wt, worst_back=b, worst_back_t=bt)
         return rv
@@ -173,13 +187,13 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(lesson.pick_freezes(front(), [3], -1), [])
         self.assertEqual(lesson.build(front(), FIT, "goblet-front.mov", dict(OPTS, freezes=-1))["freezes"], [])
     def test_a_short_lesson_gets_a_second_slow_rep(self):
-        one = lesson.build(side(), FIT, "goblet-side.mov", dict(OPTS, slow=1))
-        self.assertLess(lesson.total(one), 43.5)                  # 38.6 s: one slow rep, no freeze
-        p = lesson.build(side(), FIT, "goblet-side.mov", OPTS)
-        self.assertEqual([s["rep"] for s in p["stretches"] if s["kind"] == "slow"], [2, 5])
+        one = lesson.build(side(), FIT, "goblet-side.mov", dict(OPTS, slow=1, freezes=0))
+        self.assertLess(lesson.total(one), 43.5)                  # 38.9 s: one slow rep, no freeze
+        p = lesson.build(side(), FIT, "goblet-side.mov", dict(OPTS, freezes=0))
+        self.assertEqual([s["rep"] for s in p["stretches"] if s["kind"] == "slow"], [3, 5])
         self.assertGreaterEqual(lesson.total(p), 43.5)
     def test_two_slow_reps_skip_the_worst_when_it_is_last(self):
-        rv = side(); rv["reads"]["per_rep"][4]["com_over_midfoot"]["worst"] = 6.0     # rep 5, the last, is the worst
+        rv = side(); rv["reads"]["per_rep"][4]["rib_tilt"]["worst_back"] = -20.0     # rep 5, the last, flares furthest back
         p = lesson.build(rv, FIT, "goblet-side.mov", dict(OPTS, slow=2))
         self.assertEqual([s["rep"] for s in p["stretches"] if s["kind"] == "slow"], [5, 4])
 
