@@ -8,6 +8,9 @@
   reel-engine review VIDEO... --exercise goblet-squat --session DIR [--view front|side|auto] [--height M] [--weight KG] [--load KG]
                      [--clean-reps 1-5] [--render | --compose OVERLAY.zip [--no-review]] [-o OUT.mp4] [--layout over|beside]
                                                   # Human Body Engineer: fit.json + <video>.review.json per video
+  reel-engine lesson VIDEO --session DIR (--plan | [--overlay ZIP]) [--name NAME] [--slow 1|2] [--freezes N]
+                     [--show ideal|fault] [-o OUT.mp4]
+                                                  # Body Engineer teaching video: --plan, the page's export, then --overlay
   reel-engine alpha-clip FRAMES.zip -o OUT.mov    # transparent PNG frames (Anatomy Studio) -> alpha cutaway clip
   reel-engine doctor                              # check ffmpeg, encoders, models, fonts
 """
@@ -137,6 +140,27 @@ def cmd_review(a):
             written = render.render_review(session, video, out_path, overlay_zip=a.compose, layout=a.layout, log=log)
             print(f"wrote {written}", file=sys.stderr)
     print(json.dumps({"fit": str(fit_path), "reviews": [str(r) for r in reviews]}, indent=1))
+
+
+def cmd_lesson(a):
+    from .body import lesson
+    from .render import Job
+    log = lambda *x: print(*x, file=sys.stderr, flush=True)
+    video, session = Path(a.video), Path(a.session)
+    if not video.exists():
+        raise FileNotFoundError(f"video not found: {video}")
+    job = Job({}, video, os.devnull, a.assets, cache=a.cache, log=log)
+    if a.plan:
+        opts = {"name": a.name, "slow": a.slow, "freezes": a.freezes, "show": a.show, "size": "1080x1920"}
+        out = lesson.plan_stage(video, session, opts, job)
+        print(json.dumps({"plan": str(out["plan"]), "masks": str(out["masks"]),
+                          "next": f"load {session} with {out['plan'].name} in the Body Engineer page, Export lesson "
+                                  f"frames, then: reel-engine lesson {video.name} --session {session} "
+                                  f"--overlay {video.stem}_lesson_overlay.zip"}, indent=1))
+        return
+    out = lesson.compose_stage(video, session, a.overlay, a.output, job)
+    print(json.dumps({"video": str(out), "spec": str(out.parent / f"{video.stem}.lesson.spec.json"),
+                      "duration": round(media.probe(out)["duration"], 2)}, indent=1))
 
 
 def cmd_alpha_clip(a):
@@ -274,6 +298,21 @@ def main(argv=None):
     rv.add_argument("--assets", default=default_assets())
     rv.add_argument("--cache", help="cache folder (shared with render)")
     rv.set_defaults(fn=cmd_review)
+    ls = sub.add_parser("lesson", help="Body Engineer: a teaching video from a review (--plan, then compose)")
+    ls.add_argument("video")
+    ls.add_argument("--session", required=True, help="the review's session folder")
+    stage = ls.add_mutually_exclusive_group()
+    stage.add_argument("--plan", action="store_true", help="stage 1: write <video>.lesson.json for the page")
+    stage.add_argument("--overlay", metavar="ZIP", help="stage 2 with the page's <video>_lesson_overlay.zip "
+                                                        "(without it: the skeleton only)")
+    ls.add_argument("--name", help="client name on the title (--plan)")
+    ls.add_argument("--slow", type=int, choices=(1, 2), default=None, help="slow reps (--plan; default by length)")
+    ls.add_argument("--freezes", type=int, default=2, help="freezes in the slow reps (--plan)")
+    ls.add_argument("--show", choices=("ideal", "fault"), default="ideal", help="what the page's Ideal shows (--plan)")
+    ls.add_argument("-o", "--output", help="output video (default <session>/<video>.lesson.mp4)")
+    ls.add_argument("--assets", default=default_assets())
+    ls.add_argument("--cache", help="cache folder (shared with render)")
+    ls.set_defaults(fn=cmd_lesson)
     ac = sub.add_parser("alpha-clip", help="PNG frames with transparency (.zip or folder) -> ProRes 4444 .mov / VP9 .webm")
     ac.add_argument("frames", help="the Anatomy Studio export (.zip) or a folder of PNGs")
     ac.add_argument("-o", "--output", required=True, help="clip to write: .mov (ProRes 4444) or .webm (VP9 with alpha)")

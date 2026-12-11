@@ -3,13 +3,22 @@
 Every lesson plays 6 to 8 reps: the clean reps at full speed with no overlay, a speed block of 3 reps with the
 overlay, then the worst rep (and, with 6 or more reps, a second one) at half speed with freezes. Each freeze holds
 3 s under one coach line in US units; the video opens on a 2 s title freeze and ends on an 8 s verdict freeze
-(headline, cost, two cues). Everything here is pure: a review, a fit and options in, a plan and its reel spec out.
+(headline, cost, two cues). build and the helpers above it are pure: a review, a fit and options in, a plan and
+its reel spec out. The two stages of `reel-engine lesson` read and write the session folder at their edges:
+
+  plan_stage     <stem>.review.json + .pose.json + fit.json -> <stem>.lesson.json (and the person masks for the dim)
+  compose_stage  the plan + the page's <stem>_lesson_overlay.zip -> <stem>.lesson.mp4 and <stem>.lesson.spec.json
 """
+import copy
 import hashlib
 import json
+import math
+import shutil
+import zipfile
+from pathlib import Path
 
 from .. import pose as pose_mod
-from . import units
+from . import masks, units
 from .cards import get_card
 
 TITLE_S, FREEZE_S, VERDICT_S = 2, 3, 8
@@ -240,3 +249,109 @@ def build(review, fit, video_path, opts, pose=None):
     return {"schema": 1, "id": hashlib.sha1(json.dumps(st, sort_keys=True).encode()).hexdigest()[:12],
             "video": video_path, "view": view, "pattern": pattern, "show": opts.get("show", "ideal"),
             "stretches": st, "freezes": freezes, "title": title, "verdict": verdict, "spec": spec}
+
+
+DIM = {"level": 0.45, "saturation": 0.3, "feather": 6}
+
+
+def _read_session(video, session):
+    """(review, pose data, fit) of `video` from the session folder."""
+    stem = video.stem
+    need = [session / f"{stem}.review.json", session / f"{stem}.pose.json", session / "fit.json"]
+    missing = [p.name for p in need if not p.exists()]
+    if missing:
+        raise FileNotFoundError(f"review the video first: reel-engine review {video.name} --exercise EXERCISE "
+                                f"--session {session} --height M (no {', '.join(missing)} in {session})")
+    return tuple(json.loads(p.read_text()) for p in need)
+
+
+def plan_stage(video, session, opts, job):
+    """Stage 1: the lesson plan for `video` from its review in `session`, written as <stem>.lesson.json, with the
+    person masks tracked over its stretches (cached per video) as the spec's background dim. `job` gives the
+    cache and the pose model (a render.Job). Returns {"plan": Path, "masks": Path}."""
+    video, session = Path(video), Path(session)
+    review, data, fit = _read_session(video, session)
+    if review.get("schema", 1) < 2:
+        raise ValueError("this review is from an older version: run reel-engine review again")
+    if fit.get("height_typed") is not True:
+        raise ValueError(f"no typed height in fit.json: run reel-engine review {video.name} --exercise "
+                         f"{review['exercise']} --session {session} --height M first")
+    plan = build(review, fit, str(video.absolute()), opts, pose=data)
+    ranges = [[s["in"], s["out"]] for s in plan["stretches"]]
+    zip_path = masks.track(video, job.pose_model(), ranges, masks.cache_path(job, video))
+    plan["spec"]["dim"] = {"masks": str(zip_path), **DIM}
+    out = session / f"{video.stem}.lesson.json"
+    out.write_text(json.dumps(plan, indent=1))
+    return {"plan": out, "masks": zip_path}
+
+
+def skeleton_sequence(work, review, data, fit_info, plan):
+    """A folder of skeleton PNGs (source pixel size, client labels, the stretch's glow lit) at each stretch's fps
+    over every stretch of the plan, with a "skeleton" manifest (render.read_sequence's format). A frame where the
+    body is not seen is the blank PNG. Returns the folder."""
+    from PIL import Image
+    from . import draw
+    from .render import _rep_reads
+    folder = Path(work) / "skeleton"
+    folder.mkdir(parents=True, exist_ok=True)
+    size = tuple(review["size"])
+    Image.new("RGBA", size, (0, 0, 0, 0)).save(folder / "blank.png")
+    thresholds = review.get("thresholds") or {}
+    out = []
+    for j, s in enumerate(plan["stretches"]):
+        opts = {"plain": True, "highlight": s["glow"], "thresholds": thresholds, "height_m": fit_info["height_m"]}
+        names = []
+        for i in range(max(1, math.ceil((s["out"] - s["in"]) * s["fps"] - 1e-9))):   # as the page's stretchTimes
+            t = s["in"] + i / s["fps"]
+            img = Image.new("RGBA", size, (0, 0, 0, 0))
+            if draw.skeleton(img, pose_mod.at(data, t), fit_info["px_per_m"], _rep_reads(review, t), opts):
+                name = f"k{j:02d}_{i:04d}.png"
+                img.save(folder / name, compress_level=1)
+            else:
+                name = "blank.png"
+            names.append(name)
+        out.append({"from": s["in"], "fps": s["fps"], "frames": names})
+    (folder / "manifest.json").write_text(json.dumps({"kind": "skeleton", "stretches": out}))
+    return folder
+
+
+def compose_stage(video, session, overlay_zip, out, job):
+    """Stage 2: render the plan in `session` to `out` (default <session>/<stem>.lesson.mp4) with the page's
+    Ideal (overlay_zip, None for the skeleton only) under the skeleton, and write the spec it rendered as
+    <stem>.lesson.spec.json beside the output. Returns out."""
+    from ..render import Job
+    video, session = Path(video), Path(session)
+    stem = video.stem
+    plan_path = session / f"{stem}.lesson.json"
+    if not plan_path.exists():
+        raise FileNotFoundError(f"no {plan_path.name} in {session}: run reel-engine lesson {video.name} "
+                                f"--session {session} --plan first")
+    plan = json.loads(plan_path.read_text())
+    spec = copy.deepcopy(plan["spec"])
+    sequences = []
+    if overlay_zip:
+        with zipfile.ZipFile(overlay_zip) as z:
+            manifest = json.loads(z.read("manifest.json"))
+        if manifest.get("plan_id") != plan["id"]:
+            raise ValueError(f"overlay zip is for another plan ({manifest.get('plan_id')}, this plan is "
+                             f"{plan['id']}): export again from the page with this plan")
+        sequences.append({"frames": str(Path(overlay_zip).absolute()), "z": "under"})
+    else:
+        job.log("no overlay zip: composing the skeleton only, the Ideal is missing "
+                "(Export lesson frames on the page, then --overlay)")
+    review, data, fit = _read_session(video, session)
+    fit_info = {"px_per_m": (fit.get("px_per_m") or {}).get(stem), "height_m": fit.get("height_m")}
+    out = Path(out) if out else session / f"{stem}.lesson.mp4"
+    work = session / ".work" / f"{stem}.lesson"
+    shutil.rmtree(work, ignore_errors=True)
+    sequences.append({"frames": str(skeleton_sequence(work, review, data, fit_info, plan)), "z": "under"})
+    spec["sequences"] = sequences
+    out.parent.mkdir(parents=True, exist_ok=True)
+    (out.parent / f"{stem}.lesson.spec.json").write_text(json.dumps(spec, indent=1))
+    Job(spec, None, out, job.assets, spec_dir=session, cache=job.cache, log=job.log).run()
+    shutil.rmtree(work, ignore_errors=True)
+    try:
+        work.parent.rmdir()
+    except OSError:
+        pass
+    return out

@@ -1,6 +1,8 @@
-import json, unittest, copy
+import json, os, unittest, copy, tempfile, zipfile
 from pathlib import Path
-from reel_engine import pose as pose_mod
+from unittest import mock
+from reel_engine import media, pose as pose_mod
+from reel_engine.render import Job
 from reel_engine.body import lesson
 from tests.body import synth
 FIX = Path(__file__).parent / "fixtures"
@@ -126,6 +128,101 @@ class BuildTests(unittest.TestCase):
         rv = side()      # the side fixture's worst rib tilt is rep 5, the last
         p = lesson.build(rv, FIT, "goblet-side.mov", dict(OPTS, slow=2))
         self.assertEqual([s["rep"] for s in p["stretches"] if s["kind"] == "slow"], [5, 4])
+
+class StageTests(unittest.TestCase):
+    """plan_stage / compose_stage with no video and no model: they validate and build before touching either."""
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.video = self.tmp / "goblet-side.mov"; self.video.write_bytes(b"")
+        assets = self.tmp / "assets"; (assets / "models").mkdir(parents=True)
+        (assets / "models" / "pose_landmarker_full.task").write_bytes(b"")
+        self.logs = []
+        self.job = Job({}, None, os.devnull, assets, cache=self.tmp / "cache", log=lambda *a: self.logs.append(" ".join(map(str, a))))
+        self.opts = dict(OPTS)
+    def session_from_fixture(self, stem, height_typed, schema=2):
+        session = Path(tempfile.mkdtemp(dir=self.tmp))
+        rv = json.loads((FIX / f"{stem}.review.json").read_text()); rv["schema"] = schema
+        (session / f"{stem}.review.json").write_text(json.dumps(rv))
+        (session / f"{stem}.pose.json").write_text(json.dumps(synth.squat("side", lead_in_s=24.0)))
+        (session / "fit.json").write_text(json.dumps({"height_m": 1.88, "weight_kg": 86.2, "height_typed": height_typed,
+                                                       "px_per_m": {stem: 600}}))
+        return session
+    def overlay_zip(self, plan_id):
+        path = self.tmp / f"overlay-{plan_id}.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("manifest.json", json.dumps({"kind": "lesson-overlay", "plan_id": plan_id, "show": "ideal", "stretches": []}))
+        return path
+    def test_plan_refuses_an_untyped_height_and_an_old_review(self):
+        session = self.session_from_fixture("goblet-side", height_typed=False)
+        with self.assertRaisesRegex(ValueError, "--height"): lesson.plan_stage(self.video, session, self.opts, self.job)
+        session = self.session_from_fixture("goblet-side", height_typed=True, schema=1)
+        with self.assertRaisesRegex(ValueError, "older version"): lesson.plan_stage(self.video, session, self.opts, self.job)
+    def test_plan_needs_the_review(self):
+        with self.assertRaisesRegex(FileNotFoundError, "review the video first"):
+            lesson.plan_stage(self.video, Path(tempfile.mkdtemp(dir=self.tmp)), self.opts, self.job)
+    def test_compose_refuses_a_foreign_overlay(self):
+        session = self.session_from_fixture("goblet-side", height_typed=True)
+        with mock.patch.object(lesson.masks, "track", lambda *a, **k: a[3]): lesson.plan_stage(self.video, session, self.opts, self.job)
+        zip_path = self.overlay_zip(plan_id="000000000000")
+        with self.assertRaisesRegex(ValueError, "another plan"): lesson.compose_stage(self.video, session, zip_path, None, self.job)
+    def test_plan_writes_the_plan_with_the_dim_and_tracks_the_stretches(self):
+        session = self.session_from_fixture("goblet-side", height_typed=True)
+        calls = []
+        with mock.patch.object(lesson.masks, "track", lambda *a, **k: calls.append(a) or a[3]):
+            out = lesson.plan_stage(self.video, session, self.opts, self.job)
+        plan = json.loads(out["plan"].read_text())
+        self.assertEqual(out["plan"], session / "goblet-side.lesson.json")
+        self.assertEqual(plan["spec"]["dim"], {"masks": str(out["masks"]), "level": 0.45, "saturation": 0.3, "feather": 6})
+        self.assertEqual(out["masks"], lesson.masks.cache_path(self.job, self.video))
+        self.assertEqual(calls[0][2], [[s["in"], s["out"]] for s in plan["stretches"]])
+    def test_compose_with_an_overlay_lays_it_under_the_skeleton_and_writes_the_spec(self):
+        session = self.session_from_fixture("goblet-side", height_typed=True)
+        with mock.patch.object(lesson.masks, "track", lambda *a, **k: a[3]):
+            plan = json.loads(lesson.plan_stage(self.video, session, self.opts, self.job)["plan"].read_text())
+        jobs = []
+        class FakeJob:
+            def __init__(s, spec, inp, out, assets, spec_dir=".", cache=None, log=print): jobs.append((spec, inp, out, assets, spec_dir, cache))
+            def run(s): return jobs[-1][2]
+        skel = self.tmp / "skel"
+        with mock.patch.object(lesson, "skeleton_sequence", lambda *a: skel), mock.patch("reel_engine.render.Job", FakeJob):
+            out = lesson.compose_stage(self.video, session, self.overlay_zip(plan["id"]), None, self.job)
+            self.assertEqual(out, session / "goblet-side.lesson.mp4")
+            spec, inp, _, assets, spec_dir, cache = jobs[-1]
+            self.assertEqual(spec["sequences"], [{"frames": str(self.overlay_zip(plan["id"])), "z": "under"}, {"frames": str(skel), "z": "under"}])
+            self.assertEqual((inp, assets, Path(spec_dir), cache), (None, self.job.assets, session, self.job.cache))
+            self.assertEqual(json.loads((session / "goblet-side.lesson.spec.json").read_text()), spec)
+            lesson.compose_stage(self.video, session, None, self.tmp / "x.mp4", self.job)      # skeleton only
+            self.assertEqual(jobs[-1][0]["sequences"], [{"frames": str(skel), "z": "under"}])
+            self.assertTrue((self.tmp / "goblet-side.lesson.spec.json").exists())      # beside the output
+        self.assertTrue(any("Ideal" in line for line in self.logs))
+    def test_skeleton_sequence_covers_every_stretch_at_its_fps(self):
+        rv = side(); rv["size"] = [270, 480]
+        data = synth.squat("side", lead_in_s=24.0, size=(270, 480))
+        st = [{"kind": "clean", "rep": 1, "in": 26.0, "out": 26.2, "speed": 1.0, "fps": 30, "overlay": False, "glow": []},
+              {"kind": "slow", "rep": 5, "in": 27.0, "out": 27.1, "speed": 0.5, "fps": 60, "overlay": True, "glow": ["trunk"]}]
+        folder = lesson.skeleton_sequence(self.tmp / "work", rv, data, {"px_per_m": 150, "height_m": 1.88}, {"stretches": st})
+        m = json.loads((folder / "manifest.json").read_text())
+        self.assertEqual(m["kind"], "skeleton")
+        self.assertEqual([(s["from"], s["fps"], len(s["frames"])) for s in m["stretches"]], [(26.0, 30, 6), (27.0, 60, 6)])
+        self.assertTrue(all((folder / f).exists() for s in m["stretches"] for f in s["frames"]))
+
+@unittest.skipUnless(os.environ.get("REEL_ENGINE_E2E") and os.environ.get("BODY_ENGINEER_FOOTAGE"), "needs footage")
+class LessonE2E(unittest.TestCase):
+    def test_side_lesson_renders(self):
+        from reel_engine.body import review
+        from reel_engine.cli import default_assets
+        src = Path(os.environ["BODY_ENGINEER_FOOTAGE"]) / "goblet-side.mov"
+        session = Path(tempfile.mkdtemp())
+        job = Job({}, src, os.devnull, default_assets(), log=lambda *a: None)
+        review.run_review([src], "goblet-squat", "side", session, height_m=1.88, weight_kg=86.2, load_kg=11.3,
+                          pose_source=lambda p: job.source_pose(p), log=lambda *a: None)
+        plan = json.loads(lesson.plan_stage(src, session, OPTS, job)["plan"].read_text())
+        out = lesson.compose_stage(src, session, None, None, job)
+        endcard_s = media.probe(job.brand.asset("endcard"))["duration"]
+        info = media.probe(out)
+        self.assertEqual((info["width"], info["height"]), (1080, 1920))
+        self.assertAlmostEqual(info["duration"], lesson.total(plan) + endcard_s, delta=0.6)
+        self.assertTrue(45 <= info["duration"] <= 60)
 
 if __name__ == "__main__":
     unittest.main()
