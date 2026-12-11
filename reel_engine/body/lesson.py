@@ -58,26 +58,36 @@ def _rows(r):
     return [("left", r["left"]), ("right", r["right"])] if "left" in r else [(None, r)]
 
 
-def _size(card, rid, worst):
-    """How far a worst is from fine: the signed value for directional and 0..1 reads, else |worst|."""
+def _size(card, rid, worst, pattern=None):
+    """How far a worst is from fine: the signed value for directional and 0..1 reads, else |worst|; |worst| for a
+    read the pattern judges in its own direction (PATTERN_SIGN), whose fault way _fault_way has already checked."""
+    if (pattern, rid) in card.PATTERN_SIGN:
+        return abs(worst)
     return worst if rid in card.FORWARD_WORST | card.UNSIGNED else abs(worst)
 
 
+def _worst_key(card, rid, pattern):
+    """The per-rep key holding the extreme the pattern judges read `rid` by: "worst", or the pattern's own
+    (WORST_KEY_OF, e.g. "worst_back" for "Rib cage flares back"); its time is the key + "_t"."""
+    return card.WORST_KEY_OF.get((pattern, rid), "worst")
+
+
 def worst_rep(review):
-    """The 0-based rep with the largest worst of the headline pattern's primary read, among the worsts that point
-    its fault way (_fault_way, as pick_freezes judges them); the last rep when the pattern is Ideal or no worst
-    qualifies."""
+    """The 0-based rep with the largest worst of the headline pattern's primary read (the pattern's own extreme,
+    _worst_key), among the worsts that point its fault way (_fault_way, as pick_freezes judges them); the last rep
+    when the pattern is Ideal or no worst qualifies."""
     card = get_card(review["exercise"])
     per_rep = review["reads"]["per_rep"]
     pattern = review["suggestion"]["pattern"]
     evidence = card.EVIDENCE.get(pattern) or []
     best, best_i = None, len(per_rep) - 1
+    key = _worst_key(card, evidence[0], pattern) if evidence else "worst"
     for i, row in enumerate(per_rep):
         r = row.get(evidence[0]) if evidence else None
         for _, x in _rows(r) if r else []:
-            if x.get("worst") is None or not _fault_way(card, evidence[0], pattern, x["worst"]):
+            if x.get(key) is None or not _fault_way(card, evidence[0], pattern, x[key]):
                 continue
-            v = _size(card, evidence[0], x["worst"])
+            v = _size(card, evidence[0], x[key], pattern)
             if best is None or v > best:
                 best, best_i = v, i
     return best_i
@@ -101,20 +111,21 @@ def _greedy(ranked, n):
 
 
 def _fault_way(card, rid, pattern, w):
-    """True when worst `w` points the way read `rid` faults: one-way reads (FAULT_SIGN) in their sign only, the
-    knee line in the headline's direction under a knee headline (KNEE_SIGN), any other read either way."""
-    sign = card.FAULT_SIGN.get(rid)
-    if rid == "knee_vs_toe_line":
-        sign = card.KNEE_SIGN.get(pattern)
+    """True when worst `w` points the way read `rid` faults: the headline pattern's own direction for the read
+    first (PATTERN_SIGN: the knee line under a knee headline, rib_tilt backward under "Rib cage flares back"),
+    else one-way reads (FAULT_SIGN) in their sign only, any other read either way."""
+    sign = card.PATTERN_SIGN.get((pattern, rid), card.FAULT_SIGN.get(rid))
     return sign is None or w * sign > 0
 
 
 def pick_freezes(review, slow_reps, n=2):
     """Up to n freezes in the slow reps (0-based `slow_reps`), freeze 1 first. A candidate is a read with a freeze
     line and a threshold whose worst in a slow rep points its fault way and passes the threshold (per side for
-    per-side reads). The headline's primary read, when it qualifies, is freeze 1; the rest rank by
-    |worst| / threshold, two freezes at least 0.5 s apart. A read not in FREEZE_ALONE, other than the primary
-    read, never freezes alone. "rep" is 1-based, as in stretches."""
+    per-side reads). A read the headline pattern judges by its own extreme and band reads that extreme
+    (_worst_key) against that band (PATTERN_THRESHOLDS). The headline's primary read, when it qualifies, is
+    freeze 1; the rest rank by |worst| / threshold, two freezes at least 0.5 s apart. A read not in FREEZE_ALONE,
+    other than the primary read, never freezes alone. "value" is the magnitude: the line carries the direction.
+    "rep" is 1-based, as in stretches."""
     card = get_card(review["exercise"])
     pattern = review["suggestion"]["pattern"]
     evidence = card.EVIDENCE.get(pattern) or []
@@ -127,14 +138,16 @@ def pick_freezes(review, slow_reps, n=2):
             line = card.freeze_line(rid, pattern)
             if line is None or rid not in th:
                 continue
+            key = _worst_key(card, rid, pattern)
+            band = card.PATTERN_THRESHOLDS.get((pattern, rid), th[rid])
             for side, x in _rows(r):
-                w = x.get("worst")
-                if w is None or x.get("worst_t") is None or abs(w) <= th[rid] or not _fault_way(card, rid, pattern, w):
+                w = x.get(key)
+                if w is None or x.get(key + "_t") is None or abs(w) <= band or not _fault_way(card, rid, pattern, w):
                     continue
                 seg = card.SEGMENT_OF[rid]
-                cands.append({"rep": i + 1, "t": x["worst_t"], "read": rid, "side": side, "value": w,
+                cands.append({"rep": i + 1, "t": x[key + "_t"], "read": rid, "side": side, "value": abs(w),
                               "unit": x["unit"], "text": units.fill(line, abs(w), x["unit"]),
-                              "segments": [seg.format(side=side) if side else seg], "_rank": abs(w) / th[rid]})
+                              "segments": [seg.format(side=side) if side else seg], "_rank": abs(w) / band})
     ranked = sorted(cands, key=lambda c: -c["_rank"])
     first = [c for c in ranked if c["read"] == primary][:1]
     ranked = first + [c for c in ranked if c not in first]

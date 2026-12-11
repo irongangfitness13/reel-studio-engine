@@ -149,6 +149,26 @@ class BuildTests(unittest.TestCase):
         p = lesson.build(rv, FIT, "goblet-front.mov", OPTS)
         self.assertEqual([s["rep"] for s in p["stretches"] if s["kind"] == "slow"][0], 4)
         self.assertEqual(p["freezes"][0]["read"], "knee_vs_toe_line")
+    def flare_back(self, reps):
+        # the side review under "Rib cage flares back"; reps maps a 0-based rep to rib_tilt's (worst, worst_t, worst_back, worst_back_t)
+        rv = side(); rv["suggestion"]["pattern"] = "Rib cage flares back"
+        for i, (w, wt, b, bt) in reps.items():
+            rv["reads"]["per_rep"][i]["rib_tilt"].update(worst=w, worst_t=wt, worst_back=b, worst_back_t=bt)
+        return rv
+    def test_flare_back_headline_freezes_on_the_backward_moment(self):
+        # rep 2 tips 9 deg forward at 5.0 but flares 11 deg back at 5.6: the slow rep and freeze 1 follow the backward extreme
+        rv = self.flare_back({1: (9.0, 5.0, -11.0, 5.6), 2: (3.0, 5.0, -4.0, 5.6)})
+        plan = lesson.build(rv, FIT, "x.mov", {"slow": 1, "freezes": 2})
+        self.assertEqual(lesson.worst_rep(rv), 1)
+        f = plan["freezes"][0]
+        self.assertEqual((f["read"], f["rep"], f["t"], f["value"]), ("rib_tilt", 2, 5.6, 11.0))
+        self.assertIn("11°", f["text"]); self.assertNotIn("-", f["text"])
+    def test_flare_back_uses_its_own_threshold(self):
+        # 7 deg back is over the pattern's 6 deg (and under rib_tilt's 8): one freeze; 5 deg back: none
+        rv = self.flare_back({1: (3.0, 5.0, -7.0, 5.6)})
+        freezes = lesson.pick_freezes(rv, [1])
+        self.assertEqual([(f["read"], f["t"], f["value"]) for f in freezes], [("rib_tilt", 5.6, 7.0)])
+        self.assertEqual(lesson.pick_freezes(self.flare_back({1: (3.0, 5.0, -5.0, 5.6)}), [1]), [])
     def test_negative_freezes_count_is_none(self):
         self.assertEqual(lesson.pick_freezes(front(), [3], -1), [])
         self.assertEqual(lesson.build(front(), FIT, "goblet-front.mov", dict(OPTS, freezes=-1))["freezes"], [])
