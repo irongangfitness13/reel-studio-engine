@@ -85,7 +85,7 @@ class DegradeTests(unittest.TestCase):
     def test_crop_feet_and_head_zero_visibility_only_there(self):
         c = degrade.crop_feet(self.d, 0.85)
         self.assertEqual(c["frames"][0]["lHeel"][2], 0.0); self.assertEqual(c["frames"][0]["lHip"][2], 1.0)
-        h = degrade.crop_head(self.d, 0.2)
+        h = degrade.crop_head(self.d, 0.45)
         self.assertEqual(h["frames"][0]["nose"][2], 0.0); self.assertEqual(h["frames"][0]["lHip"][2], 1.0)
 
     def test_lose_hits_the_share_of_frames_named(self):
