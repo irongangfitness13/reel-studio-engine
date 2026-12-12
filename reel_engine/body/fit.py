@@ -11,6 +11,9 @@ px_per_m is pixels per metre on the image plane, from the standing span: heel/fo
 head top (geometry.head_top_y, the ear-based estimate pose.body_box uses), divided by height_m. A
 side view has no ear spread to measure, so the head top is also taken as a fixed share of the
 ear-to-foot span above the ears (one visible ear is enough; the nose if none) and the higher is used.
+When the feet are cut off the scale comes from the hip midpoint to that head top over HIP_TO_HEAD_TOP of the
+height ("hips-head"), and with the head gone too from the hips to the ankles over HIP_TO_ANKLE ("hips-ankle");
+the fit carries which one as scale_from ("feet" otherwise). merge_fits keeps it from the fit whose px_per_m it uses.
 
 Yaw: acos(width px / (expected width * height_m * px_per_m)) for the shoulders (0.20 of height) and the
 hips (0.115), the more frontal of the two; 0 faces the camera, +90 the
@@ -35,6 +38,8 @@ SIDE_HEAD_ABOVE_EAR = 0.075  # crown sits ~7.5 % of standing height above the ea
 HEAD_ABOVE_NOSE = 0.09       # same, measured from the nose when no ear is seen
 STABLE = 0.01                # standing: hip moves less than this share of the frame
 WINDOW_S = 1.0
+HIP_TO_HEAD_TOP = 0.47       # hip-midpoint to head-top / height, the scale when the feet are cut off
+HIP_TO_ANKLE = 0.491         # hip-midpoint to ankle landmark / height (thigh 0.245 + shank 0.246; the ankle sits 0.039 above the floor), when the head is cut off too
 HIP_WIDTH = 0.115            # hip-joint landmark width / height (the same client measured 0.109-0.115)
 FRONT_BELOW, SIDE_ABOVE = 35.0, 65.0   # front under 35: shoulder widths vary ~10 % between people (26 deg at 0.9)
 SEGMENTS = {"thigh": (("lHip", "lKnee"), ("rHip", "rKnee")),
@@ -107,28 +112,67 @@ def _median(vals):
     return statistics.median(vals) if vals else None
 
 
+def _feet_scale(lm, W, H, height_m):
+    """Heel/foot height up to the head top over height_m, one frame; None when either end is unseen."""
+    feet = _seen(lm, "lHeel", "rHeel", "lFoot", "rFoot")
+    if not feet:
+        return None
+    foot = sum(p[1] for p in feet) / len(feet) * H
+    tops = []
+    top = g.head_top_y(lm, W / H)             # both ears: ear-width estimate
+    if top is not None:
+        tops.append(top * H)
+    ears = [lm[k] for k in ("lEar", "rEar") if _seen(lm, k)]
+    if ears:                                   # one ear is enough for the ear line
+        ear = sum(p[1] for p in ears) / len(ears) * H
+        tops.append(foot - (foot - ear) / (1 - SIDE_HEAD_ABOVE_EAR))
+    elif _seen(lm, "nose"):
+        nose = lm["nose"][1] * H
+        tops.append(foot - (foot - nose) / (1 - HEAD_ABOVE_NOSE))
+    if tops and foot > min(tops):
+        return (foot - min(tops)) / height_m
+    return None
+
+
+def _hips_head_scale(lm, W, H, height_m):
+    """Hip midpoint up to the head top over HIP_TO_HEAD_TOP * height_m, one frame, with the head top
+    taken from the ears or the nose as _feet_scale does (the allowance above them is a share of height_m * scale,
+    so it is solved for rather than guessed)."""
+    hip = _hip(lm)
+    if not hip:
+        return None
+    hip_y = hip[1] * H
+    cands = []
+    top = g.head_top_y(lm, W / H)
+    if top is not None:
+        cands.append((hip_y - top * H) / (HIP_TO_HEAD_TOP * height_m))
+    ears = [lm[k] for k in ("lEar", "rEar") if _seen(lm, k)]
+    if ears:
+        ear = sum(p[1] for p in ears) / len(ears) * H
+        cands.append((hip_y - ear) / ((HIP_TO_HEAD_TOP - SIDE_HEAD_ABOVE_EAR) * height_m))
+    elif _seen(lm, "nose"):
+        cands.append((hip_y - lm["nose"][1] * H) / ((HIP_TO_HEAD_TOP - HEAD_ABOVE_NOSE) * height_m))
+    cands = [c for c in cands if c > 0]
+    return max(cands) if cands else None
+
+
+def _hips_ankle_scale(lm, W, H, height_m):
+    hip, ank = _hip(lm), _seen(lm, "lAnkle", "rAnkle")
+    if not (hip and ank):
+        return None
+    drop = (sum(p[1] for p in ank) / len(ank) - hip[1]) * H
+    return drop / (HIP_TO_ANKLE * height_m) if drop > 0 else None
+
+
 def _px_per_m(lms, size, height_m):
+    """(pixels per metre, source): feet to head top ("feet"); else hips to head top ("hips-head"); else hips
+    to ankles ("hips-ankle"). (None, None) when none of the three reads in any frame."""
     W, H = size
-    vals = []
-    for lm in lms:
-        feet = _seen(lm, "lHeel", "rHeel", "lFoot", "rFoot")
-        if not feet:
-            continue
-        foot = sum(p[1] for p in feet) / len(feet) * H
-        tops = []
-        top = g.head_top_y(lm, W / H)             # both ears: ear-width estimate
-        if top is not None:
-            tops.append(top * H)
-        ears = [lm[k] for k in ("lEar", "rEar") if _seen(lm, k)]
-        if ears:                                   # one ear is enough for the ear line
-            ear = sum(p[1] for p in ears) / len(ears) * H
-            tops.append(foot - (foot - ear) / (1 - SIDE_HEAD_ABOVE_EAR))
-        elif _seen(lm, "nose"):
-            nose = lm["nose"][1] * H
-            tops.append(foot - (foot - nose) / (1 - HEAD_ABOVE_NOSE))
-        if tops and foot > min(tops):
-            vals.append((foot - min(tops)) / height_m)
-    return _median(vals)
+    for source, fn in (("feet", _feet_scale), ("hips-head", _hips_head_scale), ("hips-ankle", _hips_ankle_scale)):
+        vals = [v for lm in lms if (v := fn(lm, W, H, height_m)) is not None]
+        if vals:
+            return _median(vals), source
+    return None, None
 
 
 def estimate_camera(data, window, size, height_m=1.78):
@@ -139,7 +183,7 @@ def estimate_camera(data, window, size, height_m=1.78):
     "front" under FRONT_BELOW degrees, "side" over SIDE_ABOVE, else "oblique"."""
     W, H = size
     lms = _frames(data, window)
-    scale = _px_per_m(lms, size, height_m)
+    scale, _ = _px_per_m(lms, size, height_m)
     yaws = []
     for a, b, expected in (("lShoulder", "rShoulder", SHOULDER_WIDTH), ("lHip", "rHip", HIP_WIDTH)):
         widths = [math.dist(*(g.px(p, W, H) for p in pr)) for lm in lms if (pr := _seen(lm, a, b))]
@@ -165,11 +209,11 @@ def estimate_fit(data, size, height_m=1.78, weight_kg=None, window=None, camera=
     if window is None:
         window = standing_window(data, reps_mod.find_reps(data))
     lms = _frames(data, window)
-    scale = _px_per_m(lms, size, height_m)
+    scale, scale_from = _px_per_m(lms, size, height_m)
     if camera is None:
         camera = estimate_camera(data, window, size, height_m)
     if not scale:
-        raise ValueError("cannot fit: the feet and head are not visible in the standing window")
+        raise ValueError("cannot fit: the feet, head and hips are not visible in the standing window")
 
     def length(a, b, lm):
         return math.dist(g.px(lm[a], W, H), g.px(lm[b], W, H)) / scale
@@ -215,7 +259,7 @@ def estimate_fit(data, size, height_m=1.78, weight_kg=None, window=None, camera=
                 outs.append(math.degrees(math.atan2(outward, abs(dy))) if abs(outward) + abs(dy) > 1e-6 else 0.0)
         toe_out = _median(outs)
     r = lambda v, n=4: None if v is None else round(v, n)
-    return {"px_per_m": round(scale, 2), "segments_m": {k: r(v) for k, v in seg.items()},
+    return {"px_per_m": round(scale, 2), "scale_from": scale_from, "segments_m": {k: r(v) for k, v in seg.items()},
             "stance_half_m": r(stance), "toe_out_deg": r(toe_out, 1), "roll_deg": round(frame.standing_roll, 1),
             "height_m": height_m, "weight_kg": weight_kg, "camera": camera}
 
@@ -241,7 +285,7 @@ def merge_fits(fits):
     sources = {k: side["camera"]["view"] for k in side["segments_m"]}
     sources.update({"stance_half_m": front["camera"]["view"], "toe_out_deg": front["camera"]["view"],
                     "roll_deg": front["camera"]["view"]})
-    return {"px_per_m": side["px_per_m"], "segments_m": dict(side["segments_m"]),
+    return {"px_per_m": side["px_per_m"], "scale_from": side.get("scale_from"), "segments_m": dict(side["segments_m"]),
             "stance_half_m": front["stance_half_m"], "toe_out_deg": front["toe_out_deg"],
             "roll_deg": front.get("roll_deg"),
             "height_m": side["height_m"], "weight_kg": next((f["weight_kg"] for f in fits if f["weight_kg"] is not None), None),

@@ -126,3 +126,24 @@ class RobustnessTests(unittest.TestCase):
         self.assertAlmostEqual(f1["toe_out_deg"], f0["toe_out_deg"], delta=1.0)
         self.assertAlmostEqual(f1["stance_half_m"], f0["stance_half_m"], delta=0.01)
         self.assertAlmostEqual(abs(f1["roll_deg"]), 8.0, delta=0.5); self.assertAlmostEqual(f0["roll_deg"], 0.0, delta=0.5)
+
+    def test_scale_from_hips_and_head_when_the_feet_are_cut(self):
+        from tests.body import degrade
+        d = synth.squat("front"); f0 = fit.estimate_fit(d, SIZE)
+        f1 = fit.estimate_fit(degrade.crop_feet(d, 0.84), SIZE)       # heels, toes and ankles gone; knees stay
+        self.assertEqual(f0["scale_from"], "feet"); self.assertEqual(f1["scale_from"], "hips-head")
+        self.assertAlmostEqual(f1["px_per_m"] / f0["px_per_m"], 1.0, delta=0.05)
+
+    def test_scale_from_hips_and_ankles_when_the_head_is_cut(self):
+        from tests.body import degrade
+        d = synth.squat("side"); f0 = fit.estimate_fit(d, SIZE)
+        f1 = fit.estimate_fit(degrade.crop_head(d, 0.43), SIZE)        # ears and nose gone (about y 0.41); shoulders (about 0.46) stay
+        self.assertEqual(f1["scale_from"], "hips-ankle")
+        self.assertAlmostEqual(f1["px_per_m"] / f0["px_per_m"], 1.0, delta=0.05)
+
+    def test_no_feet_no_head_no_hips_cannot_fit(self):
+        from tests.body import degrade
+        d = degrade.lose(synth.squat("front"), ("lHip", "rHip", "lHeel", "rHeel", "lFoot", "rFoot", "lEar", "rEar", "nose"), 1.0, seed=0)
+        with self.assertRaises(ValueError) as cm:
+            fit.estimate_fit(d, SIZE)
+        self.assertIn("cannot fit", str(cm.exception))
