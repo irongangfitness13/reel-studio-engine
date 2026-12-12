@@ -186,7 +186,7 @@ defaults, each a module constant):
 | Standing moment | standing window spread over `STABLE` (0.01) | "No still standing moment before the first rep. Stand still for a second before the set; scale and posture are taken from the stillest second instead." |
 | Phone tilted | abs(roll_deg) 3 to 10 | "Phone tilted about N degrees; angles are corrected from the feet." |
 | Phone tilted a lot | abs(roll_deg) over 10 | "Phone tilted about N degrees. Angles are corrected from the feet, but level the phone next time." |
-| Phone moved | anchor drift over the set above 1.0 in (at the body's scale) or scale drift above 0.10 | "The phone (or the feet) moved during the set by about N inches. Distances are rescaled frame by frame, but a side view's angles are not re-levelled." |
+| Phone moved | anchor drift over the set above 1.0 in (at the body's scale) or scale drift above 0.10 | "The phone (or the feet) moved during the set by about N inches. Distances are rescaled frame by frame, but a side view's angles are not levelled again." |
 | Tracking lost | needed landmarks (hips, knees, ankles, shoulders) under `VISIBLE` in over 0.25 of rep frames | "Tracking lost the body for N% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped." |
 
 Existing warnings (camera fallback, oblique, view mismatch, fewer than 2 reps) stay where they are.
