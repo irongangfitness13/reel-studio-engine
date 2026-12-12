@@ -29,7 +29,9 @@ Josh's decision: the check lives in the engine only (CLI and review page). Nothi
   wrong number.
 - Only a clip with no body in it still refuses to review. Everything else reviews with warnings.
 - Tests built from degraded copies of footage whose clean answer is known.
-- Josh's tripod fixtures reproduce the same headlines and values as before (within the tolerances below).
+- Josh's tripod fixtures keep their headlines. Values may move (the new heel lift formula and the per-frame
+  scale will move them a little); the fixtures are regenerated and the README records what moved and why. A
+  headline that flips on the clean fixtures stops the build and comes back to Josh before anything else lands.
 
 ## Non-goals
 
@@ -98,36 +100,49 @@ Josh's decision: the check lives in the engine only (CLI and review page). Nothi
 All of this lives in the goblet card's `Ctx` (or a small helper module the card imports; builder's call), so
 every read picks it up without changing its own formula.
 
-**Foot anchor.** Per frame, `anchor(lm)`: the ankle midpoint (`mid_xy(lm, "lAnkle", "rAnkle")`, which on a
-side view takes the seen ankle). The feet do not move in a squat, so the anchor moving across the set is the
-camera moving, or the client shuffling; both get the same warning.
+**Foot anchor.** Per frame, `anchor(lm)`: the foot index midpoint (`mid_xy(lm, "lFoot", "rFoot")`, which on a
+side view takes the seen foot). The toes, not the ankles: Josh's own fixtures show the ankles move in a squat
+(a heel lift raises one ankle, pronation drifts both toward the midline) while the toes stay planted. The
+anchor moving across the set is the camera moving, or the client shuffling; both get the same warning.
 
 **Scale per frame.** `span(lm)`:
 
-- front view: ankle to ankle distance in pixels;
+- front view: foot index to foot index distance in pixels (the toes stay put; the ankles do not, see above);
 - side view: heel to foot index of the seen foot (the near foot; whichever side has both landmarks visible,
-  averaged when both do).
+  averaged when both do). A lifted heel foreshortens this by about 1 % (a 1.5 in lift on an 11 in foot), which
+  is below the tolerances here.
 
 `ppm_of(lm) = fit["px_per_m"] * span(lm) / span_standing`, where `span_standing` is the median span over the
-standing window frames. Every `R.cm(px, c.ppm)` becomes `R.cm(px, c.ppm_of(lm))` with the landmarks of the same
-frame; the bottom-hold mean `b` uses its own span. When the span cannot be read in a frame (a foot hidden),
-`ppm_of` falls back to the nearest frame's value within 0.5 s, else the standing scale. The span ratio is
-clamped to 0.6 to 1.6; outside that the standing scale is used and the camera-moved warning fires.
+standing window frames, and `span(lm)` is the centred median of the raw span over 0.5 s around the frame (so
+one frame's jitter does not move a read). Every `R.cm(px, c.ppm)` becomes `R.cm(px, c.ppm_of(lm))` with the
+landmarks of the same frame; the bottom-hold mean `b` uses its own span. When the span cannot be read in a
+frame (a foot hidden), `ppm_of` falls back to the nearest frame's value within 0.5 s, else the standing scale.
+The span ratio is clamped to 0.6 to 1.6; outside that the standing scale is used and the camera-moved warning
+fires.
 
 **Level and vertical.** Two body-frame angles from the standing window, both the median over its frames:
 
-- front view `roll_deg`: tilt of the ankle line (`lAnkle` to `rAnkle`) off the image horizontal. Both feet are on
-  the same floor, so this is the phone's roll. Per frame as well: the ankle line is readable in every frame
-  the ankles are seen, so `roll_of(lm)` tracks a phone that tilts mid set; it falls back to the standing roll
-  when an ankle is hidden.
+- front view `roll_deg`: tilt of the toe line (`lFoot` to `rFoot`) off the image horizontal. Both feet are on
+  the same floor and the toes stay down through the squat, so this is the phone's roll. Per frame as well:
+  `roll_of(lm)` is the centred 0.5 s median of the toe line tilt, so it tracks a phone that tilts mid set, and
+  falls back to the standing roll when a foot is hidden.
 - side view `roll_deg`: angle of the standing shank (seen knee to its ankle) off the image vertical. A standing
   shank is vertical within a degree in anyone standing normally, and the foot line cannot serve because the
   heel lifts in the squat. Side view roll is corrected from standing only; a side view phone that tilts mid set
   is not corrected, and the camera-moved warning covers it.
 
-`_line_tilt` subtracts `roll_of(lm)`; `_lean` adds it (sign checked by the degraded tests, not by reasoning
-here). Reads already relative to standing (`_pelvis_lateral_tilt`, `_rib_tilt`, `_pelvis_tilt`) stay as they
-are, since the correction cancels in the difference; applying it anyway is harmless and keeps one rule.
+**Where the correction happens: one place.** `Ctx.xy(lm, name)` returns the landmark rotated about the foot
+anchor by minus `roll_of(lm)`. Every read goes through `xy` and `mid_xy`, so `_line_tilt`, `_lean`,
+`_shin_angle`, `_trunk_angle` and all the distance reads are corrected at once, with no change to their
+formulas. The distance reads need it as much as the angle reads: a tilt mixes height into sideways distance,
+and at 8 degrees the hip to ankle height (about 35 in) leaks 4.7 in into `lateral_shift`, `com_over_midfoot`,
+`knee_travel` and `load_over_midfoot`. The sign is set by the degraded synth tests, not by reasoning here.
+
+**Dead zone.** Below 3 degrees of roll (the same value as the "phone tilted" warning) nothing is rotated. A
+standing shank or a toe line is level within a couple of degrees in anyone standing normally, so a correction
+that small would be as likely to add error as remove it, and the dead zone keeps the calibrated tripod values
+exactly as they are. The rule the coach can hold onto: angles are corrected only when the review says so.
+Reads already relative to standing (`_pelvis_lateral_tilt`, `_rib_tilt`, `_pelvis_tilt`) stay as they are.
 
 **Heel lift.** `_heel_lift(c, lm, s)` becomes the heel's height above its own foot index, relative to standing:
 `((footIndex_y − heel_y) now − (footIndex_y − heel_y) standing)` in centimetres with `ppm_of(lm)`. The toe stays
@@ -174,10 +189,20 @@ defaults, each a module constant):
 | Phone moved | anchor drift over the set above 1.0 in (at the body's scale) or scale drift above 0.10 | "The phone (or the feet) moved during the set by about N inches. Distances are rescaled frame by frame, but a side view's angles are not re-levelled." |
 | Tracking lost | needed landmarks (hips, knees, ankles, shoulders) under `VISIBLE` in over 0.25 of rep frames | "Tracking lost the body for N% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped." |
 
-Existing warnings (camera fallback, oblique, view mismatch, fewer than 2 reps) stay where they are. Dropped
-reads need no new mechanism: a `Missing` input already leaves the read out of `per_rep`, and `summarise` already
-copes with absent reads; the builder confirms that a read missing from every rep leaves the pattern evidence
-rather than scoring it, and adds a test if none exists.
+Existing warnings (camera fallback, oblique, view mismatch, fewer than 2 reps) stay where they are.
+
+**Dropped reads.** A `Missing` input already leaves a sample out of a read, but a read worked out from the few
+frames that survived is a quiet wrong number, so two rules are added in the card, with no read to landmark
+mapping needed (each read's own `Missing` raises are the signal):
+
+- In `_one`, a rep's read is `Missing` when fewer than 0.75 of the rep's samples produced a value.
+- `R.hold_mean` averages each landmark over the hold samples where it is visible (at or above `VISIBLE`) and
+  marks the landmark unseen when fewer than 0.75 of them have it, so a hidden knee cannot be averaged into the
+  bottom position from a few low confidence frames.
+
+The 0.25 lost share of the "tracking lost" warning is the same number seen from the set's side. `summarise`
+already copes with absent reads; the builder confirms that a read missing from every rep leaves the pattern's
+evidence rather than scoring it, and adds a test if none exists.
 
 Review doc `schema` goes 2 to 3 for the `footage` block. The page tolerates a missing block (older sessions).
 The fixture validator in `tests/body/test_review.py` checks the block's shape.
@@ -214,7 +239,9 @@ as `goblet-front-roll5.review.json` etc. Tests: each degraded fixture's headline
 fixture's, each shared read's set worst is within 2 degrees or 2 cm of the clean one, and the expected warning
 is present (`feetcut` carries the feet warning and no heel read; `far` the too-far warning). The README
 records the exact ffmpeg commands next to the existing regeneration recipe. The clean fixtures are regenerated
-from the cached poses on the new code; the README notes what changed.
+from the cached poses on the new code; the README notes what changed. The 1 degree and 1 cm tolerances apply to
+the synth tests, the 2 degree and 2 cm ones to degraded real fixtures against the clean ones; the clean fixtures
+have no numeric tolerance against their old values, only the headline rule above.
 
 ### 4. CLI and page
 
@@ -225,7 +252,7 @@ from the cached poses on the new code; the README notes what changed.
 ## What is left to the builder
 
 - Whether the feet frame is methods on `Ctx` or a helper module; the signatures above are the contract.
-- The sign conventions of the roll correction in `_line_tilt` and `_lean`: set by the degraded synth tests.
+- The sign convention of the rotation in `Ctx.xy`: set by the degraded synth tests.
 - Exact ffmpeg filter strings, kept in the fixtures README.
 - The shape of `footage` beyond the keys above.
 - Test file layout (`test_footage.py`, `test_degrade.py`).
