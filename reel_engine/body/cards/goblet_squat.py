@@ -6,14 +6,18 @@ the id of its ReadSpec in VIEWS (checked at import). A read function takes a Ctx
 reads (`lm`, a pose.at dict) and, for per_side reads, "l" / "r"; it returns a number, raising reads.Missing
 when a landmark is not seen (value None). `value` is the read on the hold mean (Ctx.b); `worst` is the read
 over every sample of the whole rep (Ctx.samples()), with the time it happened (`worst_t`).
-Landmark x is image x; "left" is the subject's left (image-right in a front view).
+Landmark x is image x with the camera's roll undone (Ctx.xy goes through the feet frame, frame.FootFrame), and
+every pixel to centimetre conversion uses that frame's scale at the sample's time (Ctx.ppm_of); "left" is the
+subject's left (image-right in a front view).
 """
 import math
 import statistics
 
 from ... import pose
+from .. import fit as fit_mod
 from .. import geometry as g
 from .. import reads as R
+from ..frame import FootFrame
 from .goblet_squat_cues import CUES as _CUES
 
 ID = "goblet-squat"
@@ -156,14 +160,25 @@ SIDES = (("left", "l"), ("right", "r"))
 class Ctx:
     """What a read needs for one rep: bottom (hold-averaged) and standing landmarks, scale, frame.
     `overlap` (a side view): the left/right pairs line up, so a midpoint takes whichever of the two is seen
-    (the far knee, ankle and foot usually hide behind the near leg)."""
+    (the far knee, ankle and foot usually hide behind the near leg).
+    `frame` (a frame.FootFrame): every landmark goes through it, so a tilted, zooming or drifting phone does
+    not move a read. None builds one for the set (standing window, the view, fit["px_per_m"]) and keeps it in
+    cache["frame"]. `t` is the time of the sample a read is looking at (_one sets it; None on the hold mean);
+    `ppm` stays the standing scale for callers outside the card."""
 
-    def __init__(self, data, fit, rep, found_reps, size, overlap=False, cache=None):
+    def __init__(self, data, fit, rep, found_reps, size, overlap=False, cache=None, frame=None):
         self.data, self.fit, self.rep, self.size, self.overlap = data, fit, rep, size, overlap
         self.found_reps = found_reps
         self.cache = {} if cache is None else cache     # set-level values, shared by the set's Ctxs
         self.W, self.H = size
         self.ppm = fit["px_per_m"]
+        self.t = None
+        if frame is None:
+            frame = self.cache.get("frame")
+        if frame is None:
+            frame = FootFrame(data, size, "side" if overlap else "front",
+                              fit_mod.standing_window(data, found_reps), fit["px_per_m"])
+        self.cache["frame"] = self.frame = frame
         self.height_m = fit.get("height_m") or 1.78
         self.weight_kg, self.load_kg = fit.get("weight_kg"), fit.get("load_kg")   # review.py adds load_kg
         self.b = R.hold_mean(data, rep)
@@ -205,9 +220,29 @@ class Ctx:
         (ax, ay), (bx, by) = self.xy(lm, a), self.xy(lm, b)
         return math.hypot(bx - ax, by - ay)
 
+    def when(self, lm):
+        """"standing" for the standing landmarks (self.s), else the time of the sample being read (self.t)."""
+        return "standing" if lm is self.s else self.t
+
+    def _frame_t(self, lm):
+        """The feet frame's time for lm: None (standing), the hold's midpoint for the hold mean, else self.t."""
+        w = self.when(lm)
+        if w == "standing":
+            return None
+        if lm is self.b or w is None:
+            h0, h1 = self.rep["hold"]
+            return (h0 + h1) / 2
+        return w
+
     def xy(self, lm, name):
-        q = R.pt(lm, name)
-        return q[0] * self.W, q[1] * self.H
+        """The landmark in pixels with the camera's roll undone (frame.FootFrame.xy)."""
+        return self.frame.xy(lm, name, self._frame_t(lm))
+
+    def ppm_of(self, lm):
+        """Pixels per metre for lm: the standing scale for the standing landmarks, else the feet frame's
+        scale at lm's time (it follows a phone that zooms or a client who steps toward it)."""
+        t = self._frame_t(lm)
+        return self.frame.px_per_m if t is None else self.frame.ppm_at(t)
 
     def mid_xy(self, lm, a, b):
         pts = []
@@ -242,12 +277,12 @@ class Ctx:
 
 # front view
 def _toe_line_x(c, lm, s):
-    shift = TOE_LINE_SHIFT * FOOT_LEN * c.fit["height_m"] * c.ppm
+    shift = TOE_LINE_SHIFT * FOOT_LEN * c.fit["height_m"] * c.ppm_of(lm)
     return c.xy(lm, s + "Foot")[0] - c.out(lm, s) * shift
 
 
 def _knee_vs_toe_line(c, lm, s):
-    return R.cm((c.xy(lm, s + "Knee")[0] - _toe_line_x(c, lm, s)) * c.out(lm, s), c.ppm)
+    return R.cm((c.xy(lm, s + "Knee")[0] - _toe_line_x(c, lm, s)) * c.out(lm, s), c.ppm_of(lm))
 
 
 def _line_tilt(c, lm, a, b):
@@ -287,7 +322,7 @@ def _hip_twist(c, lm):
 
 
 def _lateral_shift(c, lm):
-    return R.cm(c.mid_xy(lm, "lHip", "rHip")[0] - c.mid_xy(lm, "lAnkle", "rAnkle")[0], c.ppm)
+    return R.cm(c.mid_xy(lm, "lHip", "rHip")[0] - c.mid_xy(lm, "lAnkle", "rAnkle")[0], c.ppm_of(lm))
 
 
 def _fit_value(c, key):
@@ -308,7 +343,7 @@ def _toe_out(c, lm):
 def _medial_ankle(c, lm, s):
     """How far the ankle sits inside the knee-foot midpoint (cm, + toward the midline)."""
     knee_foot = (c.xy(lm, s + "Knee")[0] + c.xy(lm, s + "Foot")[0]) / 2
-    return R.cm((knee_foot - c.xy(lm, s + "Ankle")[0]) * c.out(lm, s), c.ppm)
+    return R.cm((knee_foot - c.xy(lm, s + "Ankle")[0]) * c.out(lm, s), c.ppm_of(lm))
 
 
 def _pronation(c, lm, s):
@@ -317,16 +352,19 @@ def _pronation(c, lm, s):
 
 
 def _load_drift(c, lm):
-    return R.cm(c.mid_xy(lm, "lWrist", "rWrist")[0] - c.mid_xy(lm, "lHip", "rHip")[0], c.ppm)
+    return R.cm(c.mid_xy(lm, "lWrist", "rWrist")[0] - c.mid_xy(lm, "lHip", "rHip")[0], c.ppm_of(lm))
 
 
 # side view (both sides averaged: they overlap in a side view)
 def _hip_drop(c, lm):
-    return R.cm(c.mid_xy(lm, "lHip", "rHip")[1] - c.mid_xy(c.s, "lHip", "rHip")[1], c.ppm) / 100.0
+    """How far the hips sink, metres: the hip midpoint's height above the toes, standing minus now, each at its
+    own frame's scale (anchored to the toes, so a phone that drifts or zooms does not move it)."""
+    above = lambda m: R.cm(c.mid_xy(m, "lFoot", "rFoot")[1] - c.mid_xy(m, "lHip", "rHip")[1], c.ppm_of(m))
+    return (above(c.s) - above(lm)) / 100.0
 
 
 def _hip_below_knee(c, lm):
-    return R.cm(c.mid_xy(lm, "lHip", "rHip")[1] - c.mid_xy(lm, "lKnee", "rKnee")[1], c.ppm)
+    return R.cm(c.mid_xy(lm, "lHip", "rHip")[1] - c.mid_xy(lm, "lKnee", "rKnee")[1], c.ppm_of(lm))
 
 
 def _trunk_angle(c, lm):
@@ -359,7 +397,7 @@ def _hand_end(c, lm, s):
     d = math.hypot(ix - wx, iy - wy)
     if d == 0:
         return wx, wy
-    k = HAND_LEN * c.height_m * c.ppm / d
+    k = HAND_LEN * c.height_m * c.ppm_of(lm) / d
     return wx + k * (ix - wx), wy + k * (iy - wy)
 
 
@@ -401,7 +439,7 @@ def _com_over_midfoot(c, lm):
     if c.weight_kg and c.load_kg:
         x = (c.weight_kg * x + c.load_kg * c.mid_xy(lm, "lWrist", "rWrist")[0]) / (c.weight_kg + c.load_kg)
     foot = (c.mid_xy(lm, "lAnkle", "rAnkle")[0] + c.mid_xy(lm, "lFoot", "rFoot")[0]) / 2
-    return R.cm((x - foot) * c.toward_toes(), c.ppm)
+    return R.cm((x - foot) * c.toward_toes(), c.ppm_of(lm))
 
 
 def _lean(c, a, b):
@@ -422,8 +460,9 @@ def _rib_tilt(c, lm):
 
 
 def _trunk_len(c, lm):
+    """Hip-mid to shoulder-mid length in metres (at lm's frame scale, so a zoom does not read as shortening)."""
     (hx, hy), (sx, sy) = c.mid_xy(lm, "lHip", "rHip"), c.mid_xy(lm, "lShoulder", "rShoulder")
-    return math.hypot(sx - hx, sy - hy)
+    return math.hypot(sx - hx, sy - hy) / c.ppm_of(lm)
 
 
 def _pelvis_tilt(c, lm):
@@ -441,15 +480,18 @@ def _pelvis_tilt(c, lm):
 
 def _load_over_midfoot(c, lm):
     foot = (c.mid_xy(lm, "lHeel", "rHeel")[0] + c.mid_xy(lm, "lFoot", "rFoot")[0]) / 2
-    return R.cm((c.mid_xy(lm, "lWrist", "rWrist")[0] - foot) * c.toward_toes(), c.ppm)
+    return R.cm((c.mid_xy(lm, "lWrist", "rWrist")[0] - foot) * c.toward_toes(), c.ppm_of(lm))
 
 
 def _heel_lift(c, lm, s):
-    return R.cm(c.xy(c.s, s + "Heel")[1] - c.xy(lm, s + "Heel")[1], c.ppm)
+    """The heel's rise against its own toe (foot index), relative to standing: a camera that drifts moves the
+    heel and the toe together, so only the heel leaving the floor counts."""
+    rise = lambda m: c.xy(m, s + "Foot")[1] - c.xy(m, s + "Heel")[1]
+    return R.cm(rise(lm) - rise(c.s), c.ppm_of(lm))
 
 
 def _knee_travel(c, lm):
-    return R.cm((c.mid_xy(lm, "lKnee", "rKnee")[0] - c.mid_xy(lm, "lAnkle", "rAnkle")[0]) * c.toward_toes(), c.ppm)
+    return R.cm((c.mid_xy(lm, "lKnee", "rKnee")[0] - c.mid_xy(lm, "lAnkle", "rAnkle")[0]) * c.toward_toes(), c.ppm_of(lm))
 
 
 def _hip_angle(c, t):
@@ -512,6 +554,7 @@ def _one(spec, fn, c, *args):
     searched for the worst (their window would be one-sided, and the client stands there), unless nothing else is.
     A FORWARD_WORST read also gets "worst_back" and "worst_back_t": the signed minimum, found the same way."""
     rid = spec["id"]
+    c.t = None
     value = _number(fn, c, c.b, *args)
     worst, worst_t = value, None
     back, back_t = None, None
@@ -525,9 +568,11 @@ def _one(spec, fn, c, *args):
         for t, lm in c.samples():
             if rid in HOLD_ONLY and not h0 <= t <= h1:
                 continue
+            c.t = t
             v = _number(fn, c, lm, *args)
             if v is not None:
                 series.append((t, v))
+        c.t = None
         smooth = _smoothed(series)
         lo, hi = c.rep["start"] + SMOOTH_S / 2 - 1e-9, c.rep["end"] - SMOOTH_S / 2 + 1e-9
         smooth = [(t, v) for t, v in smooth if lo <= t <= hi] or smooth
@@ -549,10 +594,10 @@ def _one(spec, fn, c, *args):
     return out
 
 
-def _reads(view, fns, data, fit, found_reps, size):
+def _reads(view, fns, data, fit, found_reps, size, frame=None):
     out, cache = [], {}
     for rep in found_reps:
-        c = Ctx(data, fit, rep, found_reps, size, overlap=(view == "side"), cache=cache)
+        c = Ctx(data, fit, rep, found_reps, size, overlap=(view == "side"), cache=cache, frame=frame)
         row = {}
         for spec in VIEWS[view]["reads"]:
             fn = fns[spec["id"]]
@@ -562,14 +607,15 @@ def _reads(view, fns, data, fit, found_reps, size):
     return out
 
 
-def reads_front(data, fit, found_reps, size):
-    """One {read_id: Read} per rep for a front-view set (per-side reads are {"left", "right"})."""
-    return _reads("front", FRONT_READS, data, fit, found_reps, size)
+def reads_front(data, fit, found_reps, size, frame=None):
+    """One {read_id: Read} per rep for a front-view set (per-side reads are {"left", "right"}).
+    `frame`: the set's frame.FootFrame; None builds one (Ctx)."""
+    return _reads("front", FRONT_READS, data, fit, found_reps, size, frame)
 
 
-def reads_side(data, fit, found_reps, size):
-    """One {read_id: Read} per rep for a side-view set."""
-    return _reads("side", SIDE_READS, data, fit, found_reps, size)
+def reads_side(data, fit, found_reps, size, frame=None):
+    """One {read_id: Read} per rep for a side-view set. `frame` as reads_front."""
+    return _reads("side", SIDE_READS, data, fit, found_reps, size, frame)
 
 
 def _stats(read_id, reads):

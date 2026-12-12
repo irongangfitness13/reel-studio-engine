@@ -18,7 +18,10 @@ camera is on the subject's left (nose x < shoulder-mid x: faces image-left), -90
 Segments are medians over the window of pixel distances / px_per_m, both sides averaged; they are
 true lengths only where the segment is square to the camera (sagittal ones from the side), which
 is why merge_fits takes lengths from the view nearest a side view. Stance and toe-out need a front
-view (stance is corrected for yaw in an oblique one; toe-out is front only): None otherwise.
+view (stance is corrected for yaw in an oblique one; toe-out is front only): None otherwise. Both are
+read on the standing landmarks with the camera's roll undone (frame.FootFrame, the view "side" for a side
+view or an oblique one turned 45 degrees or more, else "front"), and the fit carries that standing roll
+as roll_deg.
 """
 import math
 import statistics
@@ -187,9 +190,14 @@ def estimate_fit(data, size, height_m=1.78, weight_kg=None, window=None, camera=
     seg["torso"] = _median(torso)
     seg = {k: seg[k] for k in ("thigh", "shank", "torso", "upper_arm", "forearm")}
 
+    from .frame import FootFrame      # lazy: a cycle (frame imports reads, reads imports fit)
+    side_on = camera["view"] == "side" or (camera["view"] == "oblique" and abs(camera["yaw_deg"]) >= 45)
+    frame = FootFrame(data, size, "side" if side_on else "front", window, scale)
+    P = lambda lm, name: frame.xy(lm, name, None)      # pixels, the standing roll undone
+
     stance = toe_out = None
     if camera["view"] in ("front", "oblique"):
-        gaps = [abs(lm["lAnkle"][0] - lm["rAnkle"][0]) * W / scale / 2 for lm in lms if _seen(lm, "lAnkle", "rAnkle")]
+        gaps = [abs(P(lm, "lAnkle")[0] - P(lm, "rAnkle")[0]) / scale / 2 for lm in lms if _seen(lm, "lAnkle", "rAnkle")]
         stance = _median(gaps)
         if stance is not None:
             stance /= max(math.cos(math.radians(camera["yaw_deg"])), 0.35)
@@ -199,16 +207,16 @@ def estimate_fit(data, size, height_m=1.78, weight_kg=None, window=None, camera=
             p = _seen(lm, "lHeel", "rHeel", "lFoot", "rFoot")
             if not p:
                 continue
-            mid = (lm["lHeel"][0] + lm["rHeel"][0]) / 2
+            mid = (P(lm, "lHeel")[0] + P(lm, "rHeel")[0]) / 2
             for hl, ft in (("lHeel", "lFoot"), ("rHeel", "rFoot")):
-                dx = (lm[ft][0] - lm[hl][0]) * W
-                dy = (lm[ft][1] - lm[hl][1]) * H
-                outward = dx if lm[hl][0] >= mid else -dx      # + toward the outside of the foot
+                (hx, hy), (fx, fy) = P(lm, hl), P(lm, ft)
+                dx, dy = fx - hx, fy - hy
+                outward = dx if hx >= mid else -dx      # + toward the outside of the foot
                 outs.append(math.degrees(math.atan2(outward, abs(dy))) if abs(outward) + abs(dy) > 1e-6 else 0.0)
         toe_out = _median(outs)
     r = lambda v, n=4: None if v is None else round(v, n)
     return {"px_per_m": round(scale, 2), "segments_m": {k: r(v) for k, v in seg.items()},
-            "stance_half_m": r(stance), "toe_out_deg": r(toe_out, 1),
+            "stance_half_m": r(stance), "toe_out_deg": r(toe_out, 1), "roll_deg": round(frame.standing_roll, 1),
             "height_m": height_m, "weight_kg": weight_kg, "camera": camera}
 
 
@@ -222,8 +230,8 @@ def view_check(camera, expected_view):
 
 
 def merge_fits(fits):
-    """One fit for a session: lengths (every segment) from the fit nearest a side view, stance and
-    toe-out from the one nearest a front view (among those that read them); `sources` names the
+    """One fit for a session: lengths (every segment) from the fit nearest a side view, stance,
+    toe-out and roll_deg from the one nearest a front view (among those that read them); `sources` names the
     view each key came from. One fit: every source is that fit's view."""
     if not fits:
         raise ValueError("merge_fits needs at least one fit")
@@ -231,8 +239,10 @@ def merge_fits(fits):
     front_ok = [f for f in fits if f["stance_half_m"] is not None] or fits
     front = min(front_ok, key=lambda f: abs(f["camera"]["yaw_deg"]))
     sources = {k: side["camera"]["view"] for k in side["segments_m"]}
-    sources.update({"stance_half_m": front["camera"]["view"], "toe_out_deg": front["camera"]["view"]})
+    sources.update({"stance_half_m": front["camera"]["view"], "toe_out_deg": front["camera"]["view"],
+                    "roll_deg": front["camera"]["view"]})
     return {"px_per_m": side["px_per_m"], "segments_m": dict(side["segments_m"]),
             "stance_half_m": front["stance_half_m"], "toe_out_deg": front["toe_out_deg"],
+            "roll_deg": front.get("roll_deg"),
             "height_m": side["height_m"], "weight_kg": next((f["weight_kg"] for f in fits if f["weight_kg"] is not None), None),
             "camera": side["camera"], "sources": sources}

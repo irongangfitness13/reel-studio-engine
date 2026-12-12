@@ -118,3 +118,11 @@ class RobustnessTests(unittest.TestCase):
     def test_json_round_trip(self):
         f = fit.estimate_fit(synth.squat("front"), SIZE, weight_kg=70)
         self.assertEqual(json.loads(json.dumps(f)), f)
+
+    def test_toe_out_and_roll_survive_a_tilted_phone(self):
+        from tests.body import degrade
+        d = synth.squat("front"); f0 = fit.estimate_fit(d, SIZE)
+        f1 = fit.estimate_fit(degrade.roll(d, 8.0, SIZE), SIZE)
+        self.assertAlmostEqual(f1["toe_out_deg"], f0["toe_out_deg"], delta=1.0)
+        self.assertAlmostEqual(f1["stance_half_m"], f0["stance_half_m"], delta=0.01)
+        self.assertAlmostEqual(abs(f1["roll_deg"]), 8.0, delta=0.5); self.assertAlmostEqual(f0["roll_deg"], 0.0, delta=0.5)

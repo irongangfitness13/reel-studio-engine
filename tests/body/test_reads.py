@@ -45,7 +45,7 @@ class ReadTests(unittest.TestCase):
     def test_rib_lateral_tilt_sign_and_size(self):
         from reel_engine.body.cards import goblet_squat as gs
         c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
-        c.xy = lambda lm, n: gs.Ctx.xy(c, lm, n)
+        c.xy = lambda lm, n: (lambda q: (q[0] * c.W, q[1] * c.H))(gs.R.pt(lm, n))   # a level phone: no feet frame
         flat = {"lShoulder": (0.6, 0.30, 1.0, 0.0), "rShoulder": (0.4, 0.30, 1.0, 0.0)}
         tilt = {"lShoulder": (0.6, 0.33, 1.0, 0.0), "rShoulder": (0.4, 0.30, 1.0, 0.0)}   # left shoulder lower
         c.s = flat
@@ -58,7 +58,7 @@ class ReadTests(unittest.TestCase):
         from reel_engine.body.cards import goblet_squat as gs
         from reel_engine.body import reads as R
         c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
-        c.xy = lambda lm, n: gs.Ctx.xy(c, lm, n)
+        c.xy = lambda lm, n: (lambda q: (q[0] * c.W, q[1] * c.H))(gs.R.pt(lm, n))   # a level phone: no feet frame
         full = {"lKnee": (.6, .5, 1.0, -0.05), "rKnee": (.4, .5, 1.0, 0.05), "lAnkle": (.6, .8, 1.0, 0.0), "rAnkle": (.4, .8, 1.0, 0.0)}
         c.s = full
         self.assertAlmostEqual(gs._hip_twist(c, full), 0, delta=1e-9)
@@ -73,7 +73,7 @@ class ReadTests(unittest.TestCase):
         from reel_engine.body.cards import goblet_squat as gs
         from reel_engine.body import reads as R
         c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
-        c.xy = lambda lm, n: gs.Ctx.xy(c, lm, n)
+        c.xy = lambda lm, n: (lambda q: (q[0] * c.W, q[1] * c.H))(gs.R.pt(lm, n))   # a level phone: no feet frame
         lm3 = {k: (x, 0.5, 1.0) for k, x in (("lShoulder", .6), ("rShoulder", .4), ("lHip", .58), ("rHip", .42),
                                              ("lKnee", .58), ("rKnee", .42), ("lAnkle", .58), ("rAnkle", .42))}
         c.s = lm3
@@ -392,3 +392,66 @@ class ForwardWorstTests(unittest.TestCase):
         s = card.summarise([row(-6.0), row(3.0)])["com_over_midfoot"]
         self.assertEqual(s["worst"], 3.0); self.assertEqual(s["worst_rep"], 2)
         self.assertIn("com_over_midfoot", card.FORWARD_WORST)
+
+
+from tests.body import degrade
+
+CM_READS = {"knee_vs_toe_line", "lateral_shift", "load_drift", "com_over_midfoot", "hip_below_knee",
+            "load_over_midfoot", "heel_lift", "knee_travel"}
+DEG_READS = {"pelvis_lateral_tilt", "rib_lateral_tilt", "rib_twist", "hip_twist", "toe_out", "rib_tilt",
+             "pelvis_tilt", "trunk_angle", "shin_angle", "trunk_minus_shin"}
+
+def _close(tc, clean, deg, rid, key="value"):
+    tol = 1.0 if rid in CM_READS | DEG_READS else (0.01 if rid in ("hip_drop", "stance_half") else 0.1)
+    a, b = clean[rid], deg[rid]
+    for side in (("left", "right") if "left" in a else (None,)):
+        x, y = (a[side][key], b[side][key]) if side else (a[key], b[key])
+        if x is None or y is None:
+            tc.assertEqual(x, y, msg=f"{rid} {side} {key}")
+        else:
+            tc.assertAlmostEqual(x, y, delta=tol, msg=f"{rid} {side} {key}")
+
+class FeetFrameReadTests(unittest.TestCase):
+    def run_pair(self, view, transform):
+        d = synth.squat(view, knee_cm=3 if view == "front" else 0, trunk_deg=40 if view == "side" else None, heel_cm=1.0)
+        def reads_of(data):
+            f = fit.estimate_fit(data, SIZE); r = reps.find_reps(data)
+            return (card.reads_front if view == "front" else card.reads_side)(data, f, r, SIZE)
+        return reads_of(d)[2], reads_of(transform(d))[2]
+
+    def check_all(self, view, transform):
+        a, b = self.run_pair(view, transform)
+        for rid in a:
+            _close(self, a, b, rid); _close(self, a, b, rid, "worst")
+
+    def test_roll_8_front_and_side_within_tolerance(self):
+        self.check_all("front", lambda d: degrade.roll(d, 8.0, SIZE))
+        self.check_all("side", lambda d: degrade.roll(d, 8.0, SIZE))
+
+    def test_roll_corrects_in_landscape_too(self):
+        size = (1920, 1080)
+        d = synth.squat("front", knee_cm=3, size=size, px_per_m=400)
+        f = fit.estimate_fit(d, size); r = reps.find_reps(d); a = card.reads_front(d, f, r, size)[2]
+        e = degrade.roll(d, 8.0, size); g2 = fit.estimate_fit(e, size); b = card.reads_front(e, g2, reps.find_reps(e), size)[2]
+        for rid in a:
+            _close(self, a, b, rid)
+
+    def test_zoom_and_drift_within_tolerance(self):
+        self.check_all("front", lambda d: degrade.zoom(d, 0.85, 1.2, SIZE))
+        self.check_all("side", lambda d: degrade.zoom(d, 1.0, 1.15, SIZE))
+        self.check_all("front", lambda d: degrade.drift(d, 0.03, -0.03))
+        self.check_all("side", lambda d: degrade.drift(d, -0.03, 0.02))
+
+    def test_heel_lift_ignores_camera_drift(self):
+        d = synth.squat("side"); s = degrade.drift(d, 0.0, 0.03)
+        f = fit.estimate_fit(s, SIZE); r = reps.find_reps(s)
+        per = card.reads_side(s, f, r, SIZE)
+        for row in per:
+            for side in ("left", "right"):
+                self.assertLess(abs(row["heel_lift"][side]["value"]), 0.3)
+
+    def test_clean_synth_reads_unchanged_by_the_frame(self):
+        per, _ = side(heel_cm=2.0)
+        self.assertAlmostEqual(per[1]["heel_lift"]["left"]["value"], 2.0, delta=0.6)
+        per, _ = front(knee_cm=4)
+        self.assertAlmostEqual(per[1]["knee_vs_toe_line"]["left"]["value"], 4.0, delta=1.0)
