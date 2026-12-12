@@ -10,6 +10,8 @@ review stops with NO_BODY. Everything else reviews, and check() names what went 
   body_frac        the standing body height in pixels (fit px_per_m * height_m) over the frame height
   scale_drift      the largest change of the toe span against standing over the set (a ratio)
   anchor_drift_in  the largest move of the toe anchor against standing over the set, in inches
+                   (the moved warning quotes the larger of this and scale_drift times the standing toe span,
+                   in inches, so a phone that moves straight toward the client never reads "about 0 inches")
   lost_frac        the share of the set's pose frames missing any NEEDED landmark
   standing_still   the fit's standing window held the hips still (fit._spread under fit.STABLE)
   scale_from       where the fit's scale came from: "feet", "hips-head" or "hips-ankle"
@@ -29,6 +31,7 @@ TILT_A_LOT_DEG = 10.0        # over this: tilted a lot
 MOVED_IN = 1.0               # toe anchor moved more than this many inches over the set
 MOVED_SCALE = 0.10           # or the toe span changed by more than this share
 LOST = 0.25                  # needed landmarks unseen in more than this share of the set's frames
+M_TO_IN = 39.3701
 NEEDED = ("lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle", "lShoulder", "rShoulder")
 
 NO_BODY = "No body found in most of the clip; film the whole body with the phone still."
@@ -101,7 +104,10 @@ def check(data, size, window, found_reps, view, fit, frame):
     elif abs(roll) >= TILT_DEG:
         warnings.append(TILTED.format(n=round(abs(roll))))
     if drift["anchor_in"] > MOVED_IN or drift["scale"] > MOVED_SCALE:
-        warnings.append(MOVED.format(n=round(drift["anchor_in"])))
+        span_in = 0.0
+        if frame.standing_span and frame.px_per_m:      # the toe span change at the body's scale, in inches
+            span_in = drift["scale"] * frame.standing_span / frame.px_per_m * M_TO_IN
+        warnings.append(MOVED.format(n=round(max(drift["anchor_in"], span_in))))
     if lost > LOST:
         warnings.append(TRACKING_LOST.format(n=round(lost * 100)))
     return {"roll_deg": int(round(roll)), "body_frac": round(body_frac, 3), "scale_drift": round(drift["scale"], 3),

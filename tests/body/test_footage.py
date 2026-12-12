@@ -31,6 +31,22 @@ class FootageCheckTests(unittest.TestCase):
         self.assertGreater(c["scale_drift"], 0.10)
         self.assertTrue(any("moved during the set" in x for x in c["warnings"]))
 
+    def test_moved_by_scale_quotes_whole_inches(self):
+        import re
+        c = run(degrade.zoom(synth.squat("front"), 1.0, 1.2, SIZE))
+        w = [x for x in c["warnings"] if "moved during the set" in x]
+        self.assertEqual(len(w), 1)
+        self.assertGreaterEqual(int(re.search(r"about (\d+) ", w[0]).group(1)), 1)
+
+    def test_scale_only_drift_quotes_the_span_change(self):
+        import re
+        d = synth.squat("front"); r = reps.find_reps(d); win = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=win)
+        ff = frame.FootFrame(d, SIZE, "front", win, f["px_per_m"])
+        ff.drift = lambda t0, t1: {"anchor_in": 0.0, "scale": 0.2, "roll_deg": 0.0}     # the toes stay put, the span grows
+        w = [x for x in footage.check(d, SIZE, win, r, "front", f, ff)["warnings"] if "moved during the set" in x]
+        n = round(0.2 * ff.standing_span / ff.px_per_m * 39.3701)
+        self.assertGreaterEqual(n, 1); self.assertEqual(int(re.search(r"about (\d+) ", w[0]).group(1)), n)
+
     def test_feet_and_head_cut_warnings(self):
         w = run(degrade.crop_feet(synth.squat("front"), 0.84))["warnings"]
         self.assertTrue(any(x.startswith("The feet are cut off or hidden while standing.") for x in w))
