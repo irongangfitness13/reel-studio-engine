@@ -150,10 +150,15 @@ Reads already relative to standing (`_pelvis_lateral_tilt`, `_rib_tilt`, `_pelvi
 `((footIndex_y − heel_y) now − (footIndex_y − heel_y) standing)` in centimetres with `ppm_of(lm)`. The toe stays
 on the floor while the heel lifts, so a camera that drifts or zooms cancels. Stays `HOLD_ONLY`.
 
-**Everything else** (`_lateral_shift`, `_knee_travel`, `_com_over_midfoot`, `_load_over_midfoot`, the depth
-reads, `_knee_vs_toe_line`, `_stance_half`, `_toe_out`, `_pronation`) already compares points within one frame
-and only needs the per-frame scale and, for the angle reads (`_shin_angle`, `_trunk_angle`, `_rib_bend`), the
-roll. `yaw_cos` is unchanged.
+**Hip drop and pelvis tilt** (found during the build, 2026-12-12). `_hip_drop` compared the hip's image y
+with its standing image y, so a camera that drifts or zooms landed straight in it; it becomes the hip's height
+above the toe anchor, now minus standing, each at that frame's scale. `_pelvis_tilt`'s trunk length was a pixel
+ratio of hold over standing, so a zoom pushed it past 1; each length is divided by its frame's scale first.
+
+**Everything else** (`_lateral_shift`, `_knee_travel`, `_com_over_midfoot`, `_load_over_midfoot`,
+`_hip_below_knee`, `_knee_vs_toe_line`, `_stance_half`, `_toe_out`, `_pronation`) already compares points
+within one frame and only needs the per-frame scale and, for the angle reads (`_shin_angle`, `_trunk_angle`,
+`_rib_bend`), the roll. `yaw_cos` is unchanged.
 
 **Scale fallbacks in `fit.py`.** `_px_per_m` keeps heel to head top as the first choice. When the standing
 window has no feet, scale from hip to head top over 0.47 of the height (torso 0.30 + ear above shoulder 0.09
