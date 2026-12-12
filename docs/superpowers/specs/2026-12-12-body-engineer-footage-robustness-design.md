@@ -1,0 +1,237 @@
+# Body Engineer: footage robustness
+
+Date: 2026-12-12. Follows the lesson round 2 design (2026-12-11), whose "Out of scope" named this phase.
+Branch `feature/body-engineer-lesson` (PR #9) or its successor; the main checkout and `main` are never touched.
+
+## Intent
+
+The goblet squat reads are calibrated on Josh's own footage: a phone on a tripod at hip height, squared to the
+body, the whole body in frame, 4K. Clients will send footage from a hotel gym, a home, their own gym: a phone
+propped on a bench or held by a friend, a few degrees off level, too far away or too close, drifting over the
+set, sometimes with the feet cut off. Josh films himself and in-person clients on the tripod, so that footage
+stays the easy case.
+
+Two things have to hold on the sloppy footage:
+
+1. The numbers stay honest. A tilted phone must not add degrees to a shin angle, a client drifting toward the
+   phone must not stretch an inch read, a camera creeping over the set must not read as a heel lift.
+2. Bad footage is caught in the engine, before the numbers are trusted. The review warns Josh in plain words,
+   and a read whose inputs are missing is dropped rather than shown wrong. Josh decides what to tell the client.
+
+Josh's decision: the check lives in the engine only (CLI and review page). Nothing runs on the client's phone.
+
+## Goals
+
+- Every read is measured against the body's own feet and standing posture, not the image's horizontal, vertical
+  and pixel scale.
+- A per-frame scale, so distance to the phone and zoom can change over the set.
+- A footage check that produces named warnings, with numbers in inches and whole degrees, and never a quiet
+  wrong number.
+- Only a clip with no body in it still refuses to review. Everything else reviews with warnings.
+- Tests built from degraded copies of footage whose clean answer is known.
+- Josh's tripod fixtures reproduce the same headlines and values as before (within the tolerances below).
+
+## Non-goals
+
+- Correcting a front view filmed 20 to 35 degrees off angle. The existing oblique warning stays.
+- Pixel stabilisation of the video. Anchoring to the feet replaces it for the reads; the rendered overlay still
+  plays the footage as filmed.
+- MediaPipe world landmarks, depth, or a 3D body fit. Pose `VERSION` stays at 4; cached poses stay valid.
+- Any client-facing check or filming guide in the training app.
+- New exercise cards, new reads, new patterns.
+
+## Anti-goals
+
+- A warning the coach cannot act on ("low confidence"). Every warning names what went wrong in the filming
+  and what it costs.
+- Refusing a reviewable clip. Josh's time is the scarce thing; a review with warnings beats an error.
+- Correcting a read by a guess. When the correction cannot be made (side view roll mid set, say), the read
+  stays as it was and the warning says so.
+- Words like "measured", "inferred", "confirmed" on anything a client sees. Warnings are coach-only and never
+  reach the lesson video or its spec.
+
+## Constraints (binding)
+
+- Units: inches and feet, whole degrees in any warning or page text. Metres and centimetres inside the engine.
+- No dashes as punctuation in warnings or page copy.
+- Thresholds and tolerances below are proposals. Josh's call; the builder uses these values until he changes them.
+- Fixtures are regenerated from footage or cached poses, never hand edited. Footage, MP4s, `fit.json` and
+  `*.pose.json` are never committed.
+- The Dropbox folder `Josh 2026-12-10` is read only: ffmpeg writes degraded clips to a temp folder.
+- Lesson labels remain per-rep bottom-hold averages.
+- Tests: Python `unittest discover tests` (261 pass today), Node anatomy tests (222 pass today). Both stay green.
+- Commits end with `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`.
+
+## How it works today
+
+- `fit.py`: one `px_per_m` per video from the standing window (heel to head top over the typed height); one
+  camera yaw per video from shoulder and hip widths. No feet and no head in the standing window raises
+  `ValueError("cannot fit: ...")`.
+- `cards/goblet_squat.py`: `Ctx` carries `ppm = fit["px_per_m"]`, the bottom-hold mean `b` and the standing
+  mean `s`. `_line_tilt` measures off the image horizontal, `_lean` off the image vertical. Most reads are
+  same-frame differences (hip over ankle, knee over ankle, mass over midfoot) so a camera translation cancels.
+  `_heel_lift` is the exception: standing heel y minus current heel y, in pixels, so a camera drift of a few
+  pixels reads as a heel lift (about 19 px per inch at 1080p for a 1.88 m client). `_pelvis_lateral_tilt`,
+  `_rib_tilt` and `_pelvis_tilt` are relative to standing, which cancels a constant roll only.
+- `review.py`: the only warnings are the camera fallback ("Could not see the feet, head and shoulders clearly;
+  assuming a front view."), the oblique note, the view mismatch and "Fewer than 2 reps found". The page's
+  `panel.js` already lists `warnings` and `camera.warnings`.
+- `tests/body/synth.py`: a 3D stick figure projected to pose data, used by the unit tests. Real fixtures:
+  `tests/body/fixtures/goblet-{front,side}.review.json` from Josh's tripod clips.
+
+## Approaches considered
+
+1. **The feet become the reference** (picked). Scale per frame from the feet span, level and vertical from the
+   standing feet and shank, heel lift against the same foot's toe, a footage check with named warnings, tests
+   from degraded copies of clean footage. Keeps every calibrated read. Does not fix a front view far off angle;
+   a client who shuffles the feet mid set looks like camera motion (and gets that warning).
+2. **MediaPipe world landmarks.** Capture the metric hip-centred 3D points, bump the pose version, rebuild the
+   reads on them. Scale-free, but depth from one phone is MediaPipe's noisiest output, it does nothing for a
+   tilted phone, every read gets rewritten, and the new foundation and the sloppy footage would be tested at once.
+3. **1 plus capturing world landmarks unused.** Rejected: a stored number no read uses is how the depth value
+   ended up unused today.
+
+## Design
+
+### 1. The feet frame
+
+All of this lives in the goblet card's `Ctx` (or a small helper module the card imports; builder's call), so
+every read picks it up without changing its own formula.
+
+**Foot anchor.** Per frame, `anchor(lm)`: the ankle midpoint (`mid_xy(lm, "lAnkle", "rAnkle")`, which on a
+side view takes the seen ankle). The feet do not move in a squat, so the anchor moving across the set is the
+camera moving, or the client shuffling; both get the same warning.
+
+**Scale per frame.** `span(lm)`:
+
+- front view: ankle to ankle distance in pixels;
+- side view: heel to foot index of the seen foot (the near foot; whichever side has both landmarks visible,
+  averaged when both do).
+
+`ppm_of(lm) = fit["px_per_m"] * span(lm) / span_standing`, where `span_standing` is the median span over the
+standing window frames. Every `R.cm(px, c.ppm)` becomes `R.cm(px, c.ppm_of(lm))` with the landmarks of the same
+frame; the bottom-hold mean `b` uses its own span. When the span cannot be read in a frame (a foot hidden),
+`ppm_of` falls back to the nearest frame's value within 0.5 s, else the standing scale. The span ratio is
+clamped to 0.6 to 1.6; outside that the standing scale is used and the camera-moved warning fires.
+
+**Level and vertical.** Two body-frame angles from the standing window, both the median over its frames:
+
+- front view `roll_deg`: tilt of the ankle line (`lAnkle` to `rAnkle`) off the image horizontal. Both feet are on
+  the same floor, so this is the phone's roll. Per frame as well: the ankle line is readable in every frame
+  the ankles are seen, so `roll_of(lm)` tracks a phone that tilts mid set; it falls back to the standing roll
+  when an ankle is hidden.
+- side view `roll_deg`: angle of the standing shank (seen knee to its ankle) off the image vertical. A standing
+  shank is vertical within a degree in anyone standing normally, and the foot line cannot serve because the
+  heel lifts in the squat. Side view roll is corrected from standing only; a side view phone that tilts mid set
+  is not corrected, and the camera-moved warning covers it.
+
+`_line_tilt` subtracts `roll_of(lm)`; `_lean` adds it (sign checked by the degraded tests, not by reasoning
+here). Reads already relative to standing (`_pelvis_lateral_tilt`, `_rib_tilt`, `_pelvis_tilt`) stay as they
+are, since the correction cancels in the difference; applying it anyway is harmless and keeps one rule.
+
+**Heel lift.** `_heel_lift(c, lm, s)` becomes the heel's height above its own foot index, relative to standing:
+`((footIndex_y − heel_y) now − (footIndex_y − heel_y) standing)` in centimetres with `ppm_of(lm)`. The toe stays
+on the floor while the heel lifts, so a camera that drifts or zooms cancels. Stays `HOLD_ONLY`.
+
+**Everything else** (`_lateral_shift`, `_knee_travel`, `_com_over_midfoot`, `_load_over_midfoot`, the depth
+reads, `_knee_vs_toe_line`, `_stance_half`, `_toe_out`, `_pronation`) already compares points within one frame
+and only needs the per-frame scale and, for the angle reads (`_shin_angle`, `_trunk_angle`, `_rib_bend`), the
+roll. `yaw_cos` is unchanged.
+
+**Scale fallbacks in `fit.py`.** `_px_per_m` keeps heel to head top as the first choice. When the standing
+window has no feet, scale from hip to head top over 0.47 of the height (torso 0.30 + ear above shoulder 0.09
++ head top above ear 0.08, the `synth.py` proportions). When it has no head, from hip to ankle over 0.53
+(thigh 0.245 + shank 0.246 + ankle 0.039). Each fallback adds its warning (below). `ValueError("cannot fit")`
+remains only when none of the three is readable. In those fallbacks the per-frame span still works when the
+feet are seen in the reps and the standing frame; when the feet are never seen, `ppm_of` returns the standing
+scale and the feet reads are `Missing` as today.
+
+### 2. The footage check
+
+New module `reel_engine/body/footage.py`, `check(data, size, window, found_reps, view, fit) -> dict`, run in
+`_review_one` after `estimate_fit` and `_resolve_view`, before the reads. It is cheap: pose analysis is the
+slow part and has already happened. The result goes in the review doc as `footage` and its messages are
+appended to `warnings`, so the page's panel and the CLI's log show them with no other page change.
+
+```
+"footage": {"roll_deg": 4, "body_frac": 0.62, "scale_drift": 0.11, "anchor_drift_in": 1.3,
+            "lost_frac": 0.04, "standing_still": true, "scale_from": "feet|hips-head|hips-ankle",
+            "warnings": ["..."]}
+```
+
+Checks and their warnings (inches and whole degrees in the text, N filled in; thresholds are the proposed
+defaults, each a module constant):
+
+| Check | Fires when | Warning |
+|---|---|---|
+| No body | pose found in under half the frames | still a `ValueError`: "No body found in most of the clip; film the whole body with the phone still." |
+| Feet while standing | heels and foot indexes unseen in the standing window | "The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less exact, and the foot and heel reads are off." |
+| Head while standing | no ear or nose in the standing window | "The head is cut off while standing. Scale comes from the hips and ankles, which is less exact." |
+| Too far | standing body height under 0.35 of the frame height | "Filmed from too far away: the body fills N% of the frame. Move the phone closer or zoom in; small shifts will be missed." |
+| Standing moment | standing window spread over `STABLE` (0.01) | "No still standing moment before the first rep. Stand still for a second before the set; scale and posture are taken from the stillest second instead." |
+| Phone tilted | abs(roll_deg) 3 to 10 | "Phone tilted about N degrees; angles are corrected from the feet." |
+| Phone tilted a lot | abs(roll_deg) over 10 | "Phone tilted about N degrees. Angles are corrected from the feet, but level the phone next time." |
+| Phone moved | anchor drift over the set above 1.0 in (at the body's scale) or scale drift above 0.10 | "The phone (or the feet) moved during the set by about N inches. Distances are rescaled frame by frame, but a side view's angles are not re-levelled." |
+| Tracking lost | needed landmarks (hips, knees, ankles, shoulders) under `VISIBLE` in over 0.25 of rep frames | "Tracking lost the body for N% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped." |
+
+Existing warnings (camera fallback, oblique, view mismatch, fewer than 2 reps) stay where they are. Dropped
+reads need no new mechanism: a `Missing` input already leaves the read out of `per_rep`, and `summarise` already
+copes with absent reads; the builder confirms that a read missing from every rep leaves the pattern evidence
+rather than scoring it, and adds a test if none exists.
+
+Review doc `schema` goes 2 to 3 for the `footage` block. The page tolerates a missing block (older sessions).
+The fixture validator in `tests/body/test_review.py` checks the block's shape.
+
+### 3. Tests from degraded footage
+
+Two layers, both with a known clean answer.
+
+**Pose-level degradation (unit tests, deterministic).** New `tests/body/degrade.py` with transforms on data in
+the `pose.analyze` shape, each returning a new data dict:
+
+- `roll(data, deg)`: rotate every landmark about the frame centre (normalised coordinates, aspect-corrected).
+- `zoom(data, start, end)`: scale about the frame centre, linearly from `start` to `end` over the clip.
+- `drift(data, dx, dy)`: translate linearly from 0 to (dx, dy) in frame fractions over the clip.
+- `crop_feet(data, below_y)`: visibility 0 for any landmark with y above `below_y` (feet, then ankles).
+- `crop_head(data, above_y)`: the same for the head landmarks.
+- `lose(data, names, frac, seed)`: visibility 0 for `frac` of frames on the named landmarks, seeded.
+- `shrink(data, factor)`: scale about the feet so the body fills less of the frame.
+
+Applied to `synth.squat(...)`: every front and side read on the degraded data lands within tolerance of the
+clean read. Proposed tolerances: angles within 1 degree, distances within 1 cm (0.4 in), depth reads within
+1 cm, for roll up to 8 degrees, zoom 0.85 to 1.2 across the set and drift up to 3 % of the frame. The footage
+check fires exactly the warnings each transform earns and none on the clean synth. Heel lift under `drift`
+stays under 0.3 cm.
+
+The same transforms on the cached real poses (`*.pose.json` from a session, not committed) are a local check
+the builder runs, not a committed test.
+
+**Real degraded clips (fixtures).** From the two tripod clips, ffmpeg writes degraded copies to a temp folder
+(the Dropbox folder is untouched): `roll5` (rotate 5 degrees, crop to the frame), `zoomin` (scale 1.0 to 1.15
+over the clip), `feetcut` (crop the bottom so the feet leave the frame), `far` (pad so the body fills about
+0.3 of the height). Each is reviewed with the CLI and its `*.review.json` committed to `tests/body/fixtures/`
+as `goblet-front-roll5.review.json` etc. Tests: each degraded fixture's headline pattern equals the clean
+fixture's, each shared read's set worst is within 2 degrees or 2 cm of the clean one, and the expected warning
+is present (`feetcut` carries the feet warning and no heel read; `far` the too-far warning). The README
+records the exact ffmpeg commands next to the existing regeneration recipe. The clean fixtures are regenerated
+from the cached poses on the new code; the README notes what changed.
+
+### 4. CLI and page
+
+- `reel-engine review` already logs per video; it also prints each footage warning on its own line.
+- The page's panel already lists warnings; no layout change. The lesson (`lesson.py`, the spec and the video)
+  never reads `warnings` or `footage`; the builder adds a test that the lesson spec contains neither.
+
+## What is left to the builder
+
+- Whether the feet frame is methods on `Ctx` or a helper module; the signatures above are the contract.
+- The sign conventions of the roll correction in `_line_tilt` and `_lean`: set by the degraded synth tests.
+- Exact ffmpeg filter strings, kept in the fixtures README.
+- The shape of `footage` beyond the keys above.
+- Test file layout (`test_footage.py`, `test_degrade.py`).
+
+## Out of scope, next
+
+- A filming guide or check in the client training app (Josh chose engine only).
+- Front view yaw correction for reads other than the existing side view `yaw_cos`.
+- World landmarks, 3D fit, pixel stabilisation.
