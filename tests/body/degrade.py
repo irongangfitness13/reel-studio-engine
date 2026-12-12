@@ -1,0 +1,82 @@
+"""Pose-level degradations for tests: fake tilted, zooming, drifting or cropped phone footage.
+
+Every function is pure and returns a new data dict in the pose.analyze shape
+({"fps", "start", "frames": [{name: (x, y, v[, z])} | None]}). Landmarks keep their visibility and
+z unless the function sets visibility to 0.0; None frames stay None. roll and zoom work in pixel
+space (x times W, y times H); the others work in normalised frame units.
+"""
+import math
+import random
+
+TOES = ("lFoot", "rFoot")
+LEGS = ("lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle")
+
+
+def _map(data, fn):
+    """Apply fn(name, xyvz, frame_index, n_frames) -> xyvz to every landmark of every non None frame."""
+    frames, n = data["frames"], len(data["frames"])
+    out = [None if f is None else {k: fn(k, v, i, n) for k, v in f.items()} for i, f in enumerate(frames)]
+    return {**data, "frames": out}
+
+
+def _with(lm, x=None, y=None, v=None):
+    return (lm[0] if x is None else x, lm[1] if y is None else y, lm[2] if v is None else v) + tuple(lm[3:])
+
+
+def _progress(i, n):
+    return i / (n - 1) if n > 1 else 0.0
+
+
+def roll(data, deg, size):
+    """Rotate about the frame centre by deg in pixel space, positive clockwise on screen."""
+    w, h = size
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+
+    def fn(_, lm, i, n):
+        x, y = lm[0] * w - w / 2, lm[1] * h - h / 2
+        return _with(lm, (x * c - y * s + w / 2) / w, (x * s + y * c + h / 2) / h)
+    return _map(data, fn)
+
+
+def zoom(data, start, end, size):
+    """Scale about the frame centre, the factor running linearly from start to end over the frames."""
+    w, h = size
+
+    def fn(_, lm, i, n):
+        k = start + (end - start) * _progress(i, n)
+        return _with(lm, ((lm[0] * w - w / 2) * k + w / 2) / w, ((lm[1] * h - h / 2) * k + h / 2) / h)
+    return _map(data, fn)
+
+
+def drift(data, dx, dy):
+    """Translate by (dx * p, dy * p) in frame fractions, p running 0 to 1 over the frames."""
+    def fn(_, lm, i, n):
+        p = _progress(i, n)
+        return _with(lm, lm[0] + dx * p, lm[1] + dy * p)
+    return _map(data, fn)
+
+
+def crop_feet(data, below_y):
+    """Visibility 0.0 for any landmark lower than below_y."""
+    return _map(data, lambda _, lm, i, n: _with(lm, v=0.0) if lm[1] > below_y else lm)
+
+
+def crop_head(data, above_y):
+    """Visibility 0.0 for any landmark higher than above_y."""
+    return _map(data, lambda _, lm, i, n: _with(lm, v=0.0) if lm[1] < above_y else lm)
+
+
+def lose(data, names, frac, seed):
+    """Visibility 0.0 for the named landmarks on a frac share of the frames, chosen by seed."""
+    n = len(data["frames"])
+    hit = set(random.Random(seed).sample(range(n), round(frac * n)))
+    return _map(data, lambda k, lm, i, _n: _with(lm, v=0.0) if i in hit and k in names else lm)
+
+
+def shrink(data, factor, size):
+    """Scale about the first frame's toe midpoint by factor (pixel space)."""
+    w, h = size
+    first = next(f for f in data["frames"] if f is not None)
+    cx = sum(first[k][0] for k in TOES) / 2 * w
+    cy = sum(first[k][1] for k in TOES) / 2 * h
+    return _map(data, lambda _, lm, i, n: _with(lm, ((lm[0] * w - cx) * factor + cx) / w, ((lm[1] * h - cy) * factor + cy) / h))
