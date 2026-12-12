@@ -12,7 +12,9 @@ review stops with NO_BODY. Everything else reviews, and check() names what went 
   anchor_drift_in  the largest move of the toe anchor against standing over the set, in inches
                    (the moved warning quotes the larger of this and scale_drift times the standing toe span,
                    in inches, so a phone that moves straight toward the client never reads "about 0 inches")
-  lost_frac        the share of the set's pose frames missing any NEEDED landmark
+  lost_frac        the share of the set's pose frames missing any NEEDED landmark (front view); a side view's
+                   reads take whichever leg is seen, so there a frame is lost only when neither side's
+                   hip, knee, ankle and shoulder (SIDE_CHAIN) are all seen
   standing_still   the fit's standing window held the hips still (fit._spread under fit.STABLE)
   scale_from       where the fit's scale came from: "feet", "hips-head" or "hips-ankle"
   warnings         one sentence per check that fired, in the order of the spec's table
@@ -33,6 +35,7 @@ MOVED_SCALE = 0.10           # or the toe span changed by more than this share
 LOST = 0.25                  # needed landmarks unseen in more than this share of the set's frames
 M_TO_IN = 39.3701
 NEEDED = ("lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle", "lShoulder", "rShoulder")
+SIDE_CHAIN = ("Hip", "Knee", "Ankle", "Shoulder")    # side view: one side's chain, "l" or "r", is enough
 
 NO_BODY = "No body found in most of the clip; film the whole body with the phone still."
 FEET_CUT = ("The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less "
@@ -68,14 +71,24 @@ def _set_span(data, found_reps):
     return data["start"], data["start"] + (len(data["frames"]) - 1) / data["fps"]
 
 
-def _lost_frac(data, t0, t1):
-    """Share of the pose frames in [t0, t1] that miss any NEEDED landmark (an empty frame counts as lost)."""
+def _tracked(fr, view):
+    """Front view: every NEEDED landmark seen. Side view: one side's whole SIDE_CHAIN seen (the far leg hides
+    behind the near one, and the side reads take whichever of a pair is seen)."""
+    if not fr:
+        return False
+    if view == "side":
+        return any(all(_seen(fr, s + name) for name in SIDE_CHAIN) for s in ("l", "r"))
+    return all(_seen(fr, name) for name in NEEDED)
+
+
+def _lost_frac(data, t0, t1, view="front"):
+    """Share of the pose frames in [t0, t1] that are not _tracked for the view (an empty frame counts as lost)."""
     n = lost = 0
     for k, fr in enumerate(data["frames"]):
         t = data["start"] + k / data["fps"]
         if t0 - 1e-9 <= t <= t1 + 1e-9:
             n += 1
-            lost += not (fr and all(_seen(fr, name) for name in NEEDED))
+            lost += not _tracked(fr, view)
     return lost / n if n else 0.0
 
 
@@ -86,7 +99,7 @@ def check(data, size, window, found_reps, view, fit, frame):
     body_frac = fit["px_per_m"] * fit["height_m"] / H
     t0, t1 = _set_span(data, found_reps)
     drift = frame.drift(t0, t1)
-    lost = _lost_frac(data, t0, t1)
+    lost = _lost_frac(data, t0, t1, view)
     still = max(fit_mod._spread(data, *window)) < fit_mod.STABLE
     scale_from = fit.get("scale_from")
 

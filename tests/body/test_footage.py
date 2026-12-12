@@ -58,6 +58,23 @@ class FootageCheckTests(unittest.TestCase):
         self.assertLess(c["body_frac"], 0.35)
         self.assertTrue(any(x.startswith("Filmed from too far away: the body fills") and x.endswith("small shifts will be missed.") for x in c["warnings"]))
 
+    def test_side_view_far_leg_unseen_is_not_lost(self):
+        far = ("rHip", "rKnee", "rAnkle", "rShoulder", "rHeel", "rFoot")
+        d = degrade.lose(synth.squat("side"), far, 1.0, seed=3)
+        self.assertEqual(footage._lost_frac(d, d["start"], d["start"] + (len(d["frames"]) - 1) / d["fps"], "side"), 0.0)
+        c = run(degrade.lose(synth.squat("side"), ("rKnee", "rAnkle", "rHeel"), 1.0, seed=3), view="side")
+        self.assertEqual(c["lost_frac"], 0.0)
+        self.assertFalse(any(x.startswith("Tracking lost") for x in c["warnings"]))
+
+    def test_side_view_lost_when_neither_side_chain_is_seen(self):
+        d = degrade.lose(degrade.lose(synth.squat("side"), ("rKnee",), 1.0, seed=3), ("lAnkle",), 1.0, seed=4)
+        self.assertEqual(footage._lost_frac(d, d["start"], d["start"] + (len(d["frames"]) - 1) / d["fps"], "side"), 1.0)
+
+    def test_front_view_missing_one_knee_is_lost(self):
+        d = degrade.lose(synth.squat("front"), ("lKnee",), 1.0, seed=3)
+        self.assertEqual(footage._lost_frac(d, d["start"], d["start"] + (len(d["frames"]) - 1) / d["fps"], "front"), 1.0)
+        self.assertEqual(run(d)["lost_frac"], 1.0)
+
     def test_tracking_lost_warning(self):
         c = run(degrade.lose(synth.squat("front"), degrade.LEGS, 0.35, seed=5))
         self.assertGreater(c["lost_frac"], 0.25)
