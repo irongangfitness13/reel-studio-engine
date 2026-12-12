@@ -2,6 +2,9 @@
 
 ## 1.13.0 (unreleased)
 
+- Lesson: on the frame a freeze holds, the frozen read carries one label with the cue's number, in the punch
+  colour on the cue's side (drawn even on a far leg when its landmark is seen), in place of that read's
+  per-rep labels; so the cue and the skeleton label agree. The rest of the rep keeps its labels.
 - Lesson: a freeze on a trunk read (ribs, pelvis, centre of mass) puts its cue box above the head instead of on it,
   so the box no longer covers the fault it names; every freeze box shrinks to fit a fifth of the frame.
 - **Human Body Engineer: the teaching video (`reel-engine lesson`).** Two stages, with the page between them.

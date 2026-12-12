@@ -68,7 +68,10 @@ def skeleton(img, lm, px_per_m, reads_now, opts):
     opts: alpha (0..1, multiplies every colour), font (path), thresholds ({read_id: threshold}: a read beyond
     it is drawn in the punch colour), height_m (for the foot length behind the toe line, default 1.78), plain (labels in US units with no tag words or read
     name, a read with no unit gets no label), highlight (segment names as skeleton.js: "shin-left",
-    "foot-right", "trunk"; those bones are drawn in the punch colour)."""
+    "foot-right", "trunk"; those bones are drawn in the punch colour), freeze ({"read", "side", "value", "unit"}:
+    the frame a lesson freeze holds. That read's labels are replaced by one label with the cue's number, in the
+    punch colour, on the cue's side at the read's landmark when that landmark is seen, whether or not the whole
+    leg is, else at the trunk's midpoint; other reads keep their labels)."""
     if not lm:
         return False
     legs = {side for side, t in SIDES if all(_seen(lm, t + k) for k in ("Hip", "Knee", "Ankle"))}
@@ -79,6 +82,7 @@ def skeleton(img, lm, px_per_m, reads_now, opts):
     thresholds = opts.get("thresholds") or {}
     plain = bool(opts.get("plain"))
     lit = set(opts.get("highlight") or ())
+    fz = opts.get("freeze") or None
     W, H = img.size
     s = min(W, H) / 1080
     d = ImageDraw.Draw(img)
@@ -103,7 +107,7 @@ def skeleton(img, lm, px_per_m, reads_now, opts):
         hp = ((P("lHip")[0] + P("rHip")[0]) / 2, (P("lHip")[1] + P("rHip")[1]) / 2)
         d.line([hp, sh], fill=col(PUNCH if "trunk" in lit else ACCENT), width=max(1, round(6 * s)))
     else:
-        sh = None
+        sh = hp = None
 
     # big-toe line: from the foot index, shifted toward the body midline, straight up to the knee's height
     hips = [P(k)[0] for k in ("lHip", "rHip") if lm.get(k)]
@@ -132,7 +136,7 @@ def skeleton(img, lm, px_per_m, reads_now, opts):
 
     for rid, part in LABEL_AT.items():
         item = reads_now.get(rid)
-        if not item:
+        if not item or (fz and rid == fz.get("read")):
             continue
         for k, (side, t) in enumerate(SIDES):
             r = item.get(side) if "left" in item or "right" in item else None
@@ -148,11 +152,21 @@ def skeleton(img, lm, px_per_m, reads_now, opts):
             thr = thresholds.get(rid)
             put(x + away * 22 * s, y + k * 46 * s * (abs(x - mid_x) < 60 * s), text, thr is not None and abs(r["value"]) > thr, away > 0)
     r = reads_now.get("trunk_angle")
-    if r and sh and "value" in r and r["value"] is not None:
+    if r and sh and "value" in r and r["value"] is not None and not (fz and fz.get("read") == "trunk_angle"):
         text = label_text("trunk_angle", r["value"], r.get("unit", ""), r.get("tag", "measured"), plain)
         if not plain and r.get("tag", "measured") != "measured":
             text = f"trunk angle {text}"
         thr = thresholds.get("trunk_angle")
         if text:
             put(sh[0] + 30 * s, sh[1] - 40 * s, text, thr is not None and abs(r["value"]) > thr, True)
+    if fz:
+        text = units.format_value(fz.get("value"), fz.get("unit", ""))
+        part = LABEL_AT.get(fz.get("read"))
+        prefix = dict(SIDES).get(fz.get("side"))
+        if text and part and prefix and _seen(lm, prefix + part):
+            x, y = P(prefix + part)
+            away = 1.0 if x >= mid_x else -1.0
+            put(x + away * 22 * s, y, text, True, away > 0)
+        elif text and not part and sh and hp:
+            put((sh[0] + hp[0]) / 2 + 30 * s, (sh[1] + hp[1]) / 2, text, True, True)
     return True

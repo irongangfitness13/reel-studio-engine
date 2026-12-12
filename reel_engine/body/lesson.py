@@ -336,8 +336,10 @@ def plan_stage(video, session, opts, job):
 
 def skeleton_sequence(work, review, data, fit_info, plan):
     """A folder of skeleton PNGs (source pixel size, client labels, the stretch's glow lit) at each stretch's fps
-    over every stretch of the plan, with a "skeleton" manifest (render.read_sequence's format). A frame where the
-    body is not seen is the blank PNG. Returns the folder."""
+    over every stretch of the plan, with a "skeleton" manifest (render.read_sequence's format). The frame a
+    freeze holds (the one whose hold covers the freeze's t, as render picks it) labels the frozen read with the
+    cue's number on the cue's side in place of that read's labels (draw's "freeze"), so the cue and the label
+    agree. A frame where the body is not seen is the blank PNG. Returns the folder."""
     from PIL import Image
     from . import draw
     from .render import _rep_reads
@@ -349,11 +351,17 @@ def skeleton_sequence(work, review, data, fit_info, plan):
     out = []
     for j, s in enumerate(plan["stretches"]):
         opts = {"plain": True, "highlight": s["glow"], "thresholds": thresholds, "height_m": fit_info["height_m"]}
+        held = {math.floor((f["t"] + 1e-6 - s["in"]) * s["fps"]): f
+                for f in plan.get("freezes") or () if f.get("stretch") == j}
         names = []
         for i in range(max(1, math.ceil((s["out"] - s["in"]) * s["fps"] - 1e-9))):   # as the page's stretchTimes
             t = s["in"] + i / s["fps"]
             img = Image.new("RGBA", size, (0, 0, 0, 0))
-            if draw.skeleton(img, pose_mod.at(data, t), fit_info["px_per_m"], _rep_reads(review, t), opts):
+            o = opts
+            if i in held:
+                f = held[i]
+                o = {**opts, "freeze": {k: f.get(k) for k in ("read", "side", "value", "unit")}}
+            if draw.skeleton(img, pose_mod.at(data, t), fit_info["px_per_m"], _rep_reads(review, t), o):
                 name = f"k{j:02d}_{i:04d}.png"
                 img.save(folder / name, compress_level=1)
             else:

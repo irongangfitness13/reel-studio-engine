@@ -366,6 +366,20 @@ class StageTests(unittest.TestCase):
         self.assertEqual([(s["from"], s["fps"], len(s["frames"])) for s in m["stretches"]], [(26.0, 30, 6), (27.0, 60, 6)])
         self.assertTrue(all((folder / f).exists() for s in m["stretches"] for f in s["frames"]))
 
+    def test_skeleton_sequence_passes_a_freeze_to_the_frame_it_holds(self):
+        from reel_engine.body import draw
+        rv = side(); rv["size"] = [270, 480]
+        data = synth.squat("side", lead_in_s=24.0, size=(270, 480))
+        st = [{"kind": "clean", "rep": 1, "in": 26.0, "out": 26.2, "speed": 1.0, "fps": 30, "overlay": False, "glow": []},
+              {"kind": "slow", "rep": 5, "in": 27.0, "out": 27.1, "speed": 0.5, "fps": 60, "overlay": True, "glow": ["foot-left"]}]
+        fz = {"rep": 5, "stretch": 1, "t": 27.04, "read": "heel_lift", "side": "left", "value": 2.961, "unit": "cm",
+              "text": "Heels come up 1 in. You ran out of foot.", "segments": ["foot-left"]}
+        seen = []
+        with mock.patch.object(draw, "skeleton", side_effect=lambda img, lm, px, reads, opts: seen.append(opts.get("freeze")) or True):
+            lesson.skeleton_sequence(self.tmp / "work", rv, data, {"px_per_m": 150, "height_m": 1.88}, {"stretches": st, "freezes": [fz]})
+        want = {"read": "heel_lift", "side": "left", "value": 2.961, "unit": "cm"}
+        self.assertEqual(seen, [None] * 6 + [None, None, want, None, None, None])   # 27.04 falls in frame 2's hold at 60 fps
+
 @unittest.skipUnless(os.environ.get("REEL_ENGINE_E2E") and os.environ.get("BODY_ENGINEER_FOOTAGE"), "needs footage")
 class LessonE2E(unittest.TestCase):
     def test_side_lesson_renders(self):

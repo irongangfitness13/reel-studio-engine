@@ -37,6 +37,42 @@ class DrawTests(unittest.TestCase):
         self.assertTrue(draw.skeleton(img, pose.at(d, 3.5), 300, reads_now, {"plain": True, "highlight": ["shin-left"]}))
         self.assertIn((168, 35, 35, 255), set(img.getdata()))          # PUNCH #A82323 on the lit shin
 
+    def _texts(self, lm, reads_now, opts):
+        """[(text, fill)] of every label draw.skeleton puts on the frame."""
+        calls = []
+        fake = mock.Mock()
+        fake.text.side_effect = lambda xy, text, **k: calls.append((text, k.get("fill")))
+        with mock.patch.object(draw.ImageDraw, "Draw", return_value=fake):
+            self.assertTrue(draw.skeleton(Image.new("RGBA", (540, 960), (0, 0, 0, 0)), lm, 300, reads_now, opts))
+        return calls
+
+    def test_a_freeze_labels_the_frozen_read_with_the_cue_number_only(self):
+        lm = pose.at(synth.squat("side"), 3.5)
+        reads_now = {"heel_lift": {"left": {"value": 1.903, "unit": "cm", "tag": "measured"},
+                                   "right": {"value": 0.22, "unit": "cm", "tag": "measured"}},
+                     "trunk_angle": {"value": 29.531, "unit": "deg", "tag": "measured"}}
+        plain = [t for t, _ in self._texts(lm, reads_now, {"plain": True})]
+        self.assertEqual(sorted(plain), ["0 in", "0.5 in", "30°"])
+        fz = {"read": "heel_lift", "side": "left", "value": 2.961, "unit": "cm"}
+        got = self._texts(lm, reads_now, {"plain": True, "freeze": fz})
+        self.assertEqual(sorted(t for t, _ in got), ["1 in", "30°"])       # the cue's number, both heel labels gone
+        self.assertEqual([f for t, f in got if t == "1 in"], [draw.hex_rgba(draw.PUNCH, 1.0)])
+
+    def test_a_freeze_label_draws_on_a_far_leg_whose_heel_is_seen(self):
+        lm = dict(pose.at(synth.squat("side"), 3.5))
+        lm["lKnee"] = (lm["lKnee"][0], lm["lKnee"][1], draw.g.VISIBLE / 2, *lm["lKnee"][3:])   # the far leg is not drawn
+        reads_now = {"heel_lift": {"left": {"value": 1.903, "unit": "cm", "tag": "measured"},
+                                   "right": {"value": 0.22, "unit": "cm", "tag": "measured"}}}
+        self.assertEqual([t for t, _ in self._texts(lm, reads_now, {"plain": True})], ["0 in"])
+        fz = {"read": "heel_lift", "side": "left", "value": 2.961, "unit": "cm"}
+        self.assertEqual([t for t, _ in self._texts(lm, reads_now, {"plain": True, "freeze": fz})], ["1 in"])
+
+    def test_a_trunk_freeze_labels_the_trunk_and_keeps_the_trunk_angle(self):
+        lm = pose.at(synth.squat("side"), 3.5)
+        reads_now = {"trunk_angle": {"value": 29.531, "unit": "deg", "tag": "measured"}}
+        fz = {"read": "rib_tilt", "side": None, "value": 14.877, "unit": "deg"}
+        self.assertEqual(sorted(t for t, _ in self._texts(lm, reads_now, {"plain": True, "freeze": fz})), ["15°", "30°"])
+
     def test_plain_render_never_labels_pelvis_tilt(self):
         d = synth.squat("side")
         base = {"heel_lift": {"left": {"value": 0.4, "unit": "cm", "tag": "measured"}}}
