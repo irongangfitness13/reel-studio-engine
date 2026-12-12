@@ -455,3 +455,11 @@ class FeetFrameReadTests(unittest.TestCase):
         self.assertAlmostEqual(per[1]["heel_lift"]["left"]["value"], 2.0, delta=0.6)
         per, _ = front(knee_cm=4)
         self.assertAlmostEqual(per[1]["knee_vs_toe_line"]["left"]["value"], 4.0, delta=1.0)
+
+    def test_hip_drop_falls_back_to_the_hips_when_the_feet_are_cropped(self):
+        d = synth.squat("side"); e = degrade.crop_feet(d, 0.84)
+        f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        a, b = card.reads_side(d, f, r, SIZE), card.reads_side(e, f, r, SIZE)
+        for x, y in zip(a, b):
+            self.assertIsNotNone(y["hip_drop"]["value"])
+            self.assertAlmostEqual(x["hip_drop"]["value"], y["hip_drop"]["value"], delta=0.01)

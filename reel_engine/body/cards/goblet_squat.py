@@ -358,9 +358,13 @@ def _load_drift(c, lm):
 # side view (both sides averaged: they overlap in a side view)
 def _hip_drop(c, lm):
     """How far the hips sink, metres: the hip midpoint's height above the toes, standing minus now, each at its
-    own frame's scale (anchored to the toes, so a phone that drifts or zooms does not move it)."""
+    own frame's scale (anchored to the toes, so a phone that drifts or zooms does not move it). Positive as the
+    hips drop. When the toes are not seen in either landmark set (feet cropped), the hip y difference alone."""
     above = lambda m: R.cm(c.mid_xy(m, "lFoot", "rFoot")[1] - c.mid_xy(m, "lHip", "rHip")[1], c.ppm_of(m))
-    return (above(c.s) - above(lm)) / 100.0
+    try:
+        return (above(c.s) - above(lm)) / 100.0
+    except R.Missing:
+        return R.cm(c.mid_xy(lm, "lHip", "rHip")[1] - c.mid_xy(c.s, "lHip", "rHip")[1], c.ppm_of(lm)) / 100.0
 
 
 def _hip_below_knee(c, lm):
