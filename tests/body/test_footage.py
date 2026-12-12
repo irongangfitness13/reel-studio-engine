@@ -1,0 +1,65 @@
+import unittest
+from reel_engine import reps
+from reel_engine.body import fit, footage, frame
+from tests.body import synth, degrade
+
+SIZE = (1080, 1920)
+
+def run(d, view="front"):
+    r = reps.find_reps(d); w = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=w)
+    ff = frame.FootFrame(d, SIZE, view, w, f["px_per_m"])
+    return footage.check(d, SIZE, w, r, view, f, ff)
+
+class FootageCheckTests(unittest.TestCase):
+    def test_clean_clip_has_no_warnings(self):
+        c = run(synth.squat("front"))
+        self.assertEqual(c["warnings"], []); self.assertTrue(c["standing_still"]); self.assertEqual(c["scale_from"], "feet")
+        self.assertEqual(c["roll_deg"], 0); self.assertGreater(c["body_frac"], 0.5)
+
+    def test_tilt_warnings(self):
+        w = run(degrade.roll(synth.squat("front"), 5.0, SIZE))["warnings"]
+        self.assertEqual(len(w), 1); self.assertIn("Phone tilted about 5 degrees; angles are corrected from the feet.", w)
+        w = run(degrade.roll(synth.squat("front"), 12.0, SIZE))["warnings"]
+        self.assertTrue(any(x.startswith("Phone tilted about 12 degrees. Angles are corrected from the feet, but level the phone next time.") for x in w))
+        self.assertEqual(run(degrade.roll(synth.squat("front"), 2.0, SIZE))["warnings"], [])
+
+    def test_phone_moved_warning(self):
+        c = run(degrade.drift(synth.squat("front"), 0.06, 0.0))
+        self.assertTrue(any(x.startswith("The phone (or the feet) moved during the set by about") for x in c["warnings"]))
+        self.assertGreater(c["anchor_drift_in"], 1.0)
+        c = run(degrade.zoom(synth.squat("front"), 1.0, 1.8, SIZE))
+        self.assertGreater(c["scale_drift"], 0.10)
+        self.assertTrue(any("moved during the set" in x for x in c["warnings"]))
+
+    def test_feet_and_head_cut_warnings(self):
+        w = run(degrade.crop_feet(synth.squat("front"), 0.84))["warnings"]
+        self.assertTrue(any(x.startswith("The feet are cut off or hidden while standing.") for x in w))
+        w = run(degrade.crop_head(synth.squat("side"), 0.43), "side")["warnings"]
+        self.assertTrue(any(x.startswith("The head is cut off while standing.") for x in w))
+
+    def test_too_far_warning(self):
+        c = run(degrade.shrink(synth.squat("front"), 0.5, SIZE))
+        self.assertLess(c["body_frac"], 0.35)
+        self.assertTrue(any(x.startswith("Filmed from too far away: the body fills") and x.endswith("small shifts will be missed.") for x in c["warnings"]))
+
+    def test_tracking_lost_warning(self):
+        c = run(degrade.lose(synth.squat("front"), degrade.LEGS, 0.35, seed=5))
+        self.assertGreater(c["lost_frac"], 0.25)
+        self.assertTrue(any(x.startswith("Tracking lost the body for") and x.endswith("the affected reads are dropped.") for x in c["warnings"]))
+
+    def test_no_still_standing_moment_warns_and_reviews(self):
+        d = synth.squat("front", lead_in_s=0.3, walk_in=True)
+        c = run(d)
+        self.assertFalse(c["standing_still"])
+        self.assertTrue(any(x.startswith("No still standing moment before the first rep.") for x in c["warnings"]))
+
+    def test_body_found(self):
+        d = synth.squat("front")
+        self.assertTrue(footage.body_found(d))
+        gone = dict(d, frames=[None] * (len(d["frames"]) * 2 // 3) + d["frames"][: len(d["frames"]) // 3])
+        self.assertFalse(footage.body_found(gone))
+
+    def test_warnings_use_no_dashes(self):
+        for d in (degrade.roll(synth.squat("front"), 12.0, SIZE), degrade.shrink(synth.squat("front"), 0.5, SIZE)):
+            for w in run(d)["warnings"]:
+                self.assertNotIn("-", w); self.assertNotIn("—", w)

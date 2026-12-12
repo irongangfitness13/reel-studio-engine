@@ -34,7 +34,7 @@ test('loadReview: a missing or mismatched pose is rejected', async () => {
 test('loadReview: two reviews (a two-video folder) are rejected; none is too', async () => {
   await assert.rejects(loadReview([review('front.mov'), review('side.mov'), pose('front'), pose('side'), fit()]), /Several reviews/);
   await assert.rejects(loadReview([pose('front'), fit()]), /No <video>\.review\.json/);
-  await assert.rejects(loadReview([json('front.review.json', { schema: 3 }), pose('front'), fit()]), /schema 1 or 2/);
+  await assert.rejects(loadReview([json('front.review.json', { schema: 4 }), pose('front'), fit()]), /schema 1, 2 or 3/);
 });
 
 test('planShow: the page\'s Show follows the lesson plan loaded with the session', async () => {

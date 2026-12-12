@@ -1,0 +1,109 @@
+"""The footage check: what the filming cost, in plain words the coach can act on.
+
+  body_found(data) -> bool
+  check(data, size, window, found_reps, view, fit, frame) -> dict
+
+body_found is the one refusal: under MIN_BODY_FRAMES of the pose frames hold a visible hip, and the
+review stops with NO_BODY. Everything else reviews, and check() names what went wrong:
+
+  roll_deg         the standing roll from the feet frame (frame.FootFrame.standing_roll), whole degrees
+  body_frac        the standing body height in pixels (fit px_per_m * height_m) over the frame height
+  scale_drift      the largest change of the toe span against standing over the set (a ratio)
+  anchor_drift_in  the largest move of the toe anchor against standing over the set, in inches
+  lost_frac        the share of the set's pose frames missing any NEEDED landmark
+  standing_still   the fit's standing window held the hips still (fit._spread under fit.STABLE)
+  scale_from       where the fit's scale came from: "feet", "hips-head" or "hips-ankle"
+  warnings         one sentence per check that fired, in the order of the spec's table
+
+"The set" is from the first rep's start to the last rep's end (the whole clip with no reps). Warning
+text is inches, whole degrees and whole percents, with no dashes: it is coach copy and never reaches
+the lesson.
+"""
+from . import fit as fit_mod
+from . import geometry as g
+
+MIN_BODY_FRAMES = 0.5        # share of frames with a body (a visible hip) below which the review refuses
+TOO_FAR = 0.35               # standing body height under this share of the frame height
+TILT_DEG = 3.0               # standing roll from here to TILT_A_LOT_DEG: tilted (corrected)
+TILT_A_LOT_DEG = 10.0        # over this: tilted a lot
+MOVED_IN = 1.0               # toe anchor moved more than this many inches over the set
+MOVED_SCALE = 0.10           # or the toe span changed by more than this share
+LOST = 0.25                  # needed landmarks unseen in more than this share of the set's frames
+NEEDED = ("lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle", "lShoulder", "rShoulder")
+
+NO_BODY = "No body found in most of the clip; film the whole body with the phone still."
+FEET_CUT = ("The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less "
+            "exact, and the foot and heel reads are off.")
+HEAD_CUT = "The head is cut off while standing. Scale comes from the hips and ankles, which is less exact."
+TOO_FAR_TEXT = ("Filmed from too far away: the body fills {n}% of the frame. Move the phone closer or zoom in; "
+                "small shifts will be missed.")
+NOT_STILL = ("No still standing moment before the first rep. Stand still for a second before the set; scale and "
+             "posture are taken from the stillest second instead.")
+TILTED = "Phone tilted about {n} degrees; angles are corrected from the feet."
+TILTED_A_LOT = "Phone tilted about {n} degrees. Angles are corrected from the feet, but level the phone next time."
+MOVED = ("The phone (or the feet) moved during the set by about {n} inches. Distances are rescaled frame by frame, "
+         "but a side view's angles are not levelled again.")
+TRACKING_LOST = ("Tracking lost the body for {n}% of the set. Dark room, baggy clothes or something in front of the "
+                 "legs; the affected reads are dropped.")
+
+
+def _seen(fr, name):
+    q = (fr or {}).get(name)
+    return bool(q) and q[2] > g.VISIBLE
+
+
+def body_found(data):
+    """At least MIN_BODY_FRAMES of the pose frames are there and show a hip."""
+    frames = data["frames"]
+    found = sum(1 for fr in frames if fr and (_seen(fr, "lHip") or _seen(fr, "rHip")))
+    return bool(frames) and found >= MIN_BODY_FRAMES * len(frames)
+
+
+def _set_span(data, found_reps):
+    if found_reps:
+        return found_reps[0]["start"], found_reps[-1]["end"]
+    return data["start"], data["start"] + (len(data["frames"]) - 1) / data["fps"]
+
+
+def _lost_frac(data, t0, t1):
+    """Share of the pose frames in [t0, t1] that miss any NEEDED landmark (an empty frame counts as lost)."""
+    n = lost = 0
+    for k, fr in enumerate(data["frames"]):
+        t = data["start"] + k / data["fps"]
+        if t0 - 1e-9 <= t <= t1 + 1e-9:
+            n += 1
+            lost += not (fr and all(_seen(fr, name) for name in NEEDED))
+    return lost / n if n else 0.0
+
+
+def check(data, size, window, found_reps, view, fit, frame):
+    """The footage block of the review doc (see the module docstring)."""
+    H = size[1]
+    roll = frame.standing_roll
+    body_frac = fit["px_per_m"] * fit["height_m"] / H
+    t0, t1 = _set_span(data, found_reps)
+    drift = frame.drift(t0, t1)
+    lost = _lost_frac(data, t0, t1)
+    still = max(fit_mod._spread(data, *window)) < fit_mod.STABLE
+    scale_from = fit.get("scale_from")
+
+    warnings = []
+    if scale_from == "hips-head":
+        warnings.append(FEET_CUT)
+    if scale_from == "hips-ankle":
+        warnings.append(HEAD_CUT)
+    if body_frac < TOO_FAR:
+        warnings.append(TOO_FAR_TEXT.format(n=round(body_frac * 100)))
+    if not still:
+        warnings.append(NOT_STILL)
+    if abs(roll) > TILT_A_LOT_DEG:
+        warnings.append(TILTED_A_LOT.format(n=round(abs(roll))))
+    elif abs(roll) >= TILT_DEG:
+        warnings.append(TILTED.format(n=round(abs(roll))))
+    if drift["anchor_in"] > MOVED_IN or drift["scale"] > MOVED_SCALE:
+        warnings.append(MOVED.format(n=round(drift["anchor_in"])))
+    if lost > LOST:
+        warnings.append(TRACKING_LOST.format(n=round(lost * 100)))
+    return {"roll_deg": int(round(roll)), "body_frac": round(body_frac, 3), "scale_drift": round(drift["scale"], 3),
+            "anchor_drift_in": round(drift["anchor_in"], 1), "lost_frac": round(lost, 3),
+            "standing_still": bool(still), "scale_from": scale_from, "warnings": warnings}

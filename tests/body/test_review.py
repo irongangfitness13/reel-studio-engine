@@ -101,10 +101,33 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(rv["schedule"]["mode"], "live"); self.assertIsNone(rv["schedule"]["skeleton_in"])
 
 
+    def test_review_doc_carries_footage_and_schema_3(self):
+        review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=self.src, log=lambda *a: None)
+        rv = json.loads((self.session / "front.review.json").read_text())
+        self.assertEqual(rv["schema"], 3); self.assertIn("footage", rv)
+        for k in ("roll_deg", "body_frac", "scale_drift", "anchor_drift_in", "lost_frac", "standing_still", "scale_from", "warnings"):
+            self.assertIn(k, rv["footage"])
+        self.assertTrue(set(rv["footage"]["warnings"]) <= set(rv["warnings"]))
+
+    def test_no_body_refuses_with_the_footage_message(self):
+        from reel_engine.body import footage
+        self.data["front.mov"] = dict(self.data["front.mov"], frames=[None] * len(self.data["front.mov"]["frames"]))
+        with self.assertRaises(RuntimeError) as cm:
+            review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=self.src, log=lambda *a: None)
+        self.assertIn(footage.NO_BODY, str(cm.exception))
+
+    def test_run_review_logs_each_warning(self):
+        from tests.body import degrade
+        self.data["front.mov"] = degrade.roll(self.data["front.mov"], 6.0, (1080, 1920))
+        lines = []
+        review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=self.src, log=lines.append)
+        self.assertTrue(any("warning: Phone tilted about 6 degrees" in l for l in lines))
+
+
 class FixtureReviewTests(unittest.TestCase):
     FIXTURES = Path(__file__).parent / "fixtures"
     KEYS = ("schema", "video", "exercise", "view", "fps", "duration", "size", "camera", "load", "clean_reps",
-            "reps", "reads", "suggestion", "schedule", "thresholds", "warnings")
+            "reps", "reads", "suggestion", "schedule", "thresholds", "warnings", "footage")
 
     def test_fixture_reviews_still_validate(self):
         from reel_engine.body.cards import goblet_squat
@@ -114,8 +137,10 @@ class FixtureReviewTests(unittest.TestCase):
         for f in files:
             with self.subTest(fixture=f.name):
                 rv = json.loads(f.read_text())
-                self.assertEqual(rv.get("schema"), 2)
+                self.assertIn(rv.get("schema"), (2, 3))     # 3 only once Task 7 regenerates the fixtures
                 for k in self.KEYS:
+                    if k == "footage" and rv["schema"] == 2:   # schema 2 docs predate the footage block
+                        continue
                     self.assertIn(k, rv)
                 self.assertEqual(rv["exercise"], "goblet-squat")
                 self.assertIn(rv["view"], ("front", "side"))
@@ -133,7 +158,7 @@ class FixtureReviewTests(unittest.TestCase):
         from reel_engine.body.cards import goblet_squat
         side = json.loads((self.FIXTURES / "goblet-side.review.json").read_text())
         front = json.loads((self.FIXTURES / "goblet-front.review.json").read_text())
-        self.assertEqual(side["schema"], 2); self.assertEqual(front["schema"], 2)
+        self.assertIn(side["schema"], (2, 3)); self.assertIn(front["schema"], (2, 3))
         self.assertEqual(side["suggestion"]["pattern"], "Rib cage flares back")
         self.assertEqual(side["suggestion"]["ranked"][0][0], "Rib cage flares back")
         self.assertEqual(front["suggestion"]["pattern"], "Pelvis drops to one side")
@@ -151,7 +176,7 @@ class FixtureReviewTests(unittest.TestCase):
         for name in ("goblet-side.review.json", "goblet-front.review.json"):
             with self.subTest(fixture=name):
                 rv = json.loads((self.FIXTURES / name).read_text())
-                self.assertEqual(rv["schema"], 2)
+                self.assertIn(rv["schema"], (2, 3))
                 pattern = rv["suggestion"]["pattern"]; rid = goblet_squat.EVIDENCE[pattern][0]
                 key = goblet_squat.WORST_KEY_OF.get((pattern, rid), "worst")
                 s = rv["reads"]["summary"][rid]; s = s["left"] if "left" in s else s

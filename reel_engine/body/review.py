@@ -2,7 +2,7 @@
 
   run_review(videos, exercise, view, session, ...) writes, in the session folder,
     fit.json            the client's fit, merged across the videos reviewed so far
-    <stem>.review.json  reps, reads, suggestion, overlay schedule and warnings for one video
+    <stem>.review.json  reps, reads, suggestion, overlay schedule, the footage check and warnings for one video
     <stem>.pose.json    the pose data the review used (so a page can draw the skeleton)
 
 fit.json is the merged fit (see fit.merge_fits) plus what a later run needs to merge again: `px_per_m`
@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 from .. import media, reps as reps_mod
-from . import fit as fit_mod, schedule, suggest
+from . import fit as fit_mod, footage as footage_mod, schedule, suggest
+from .frame import FootFrame
 from .cards import get_card
 
 DEFAULT_SIZE = (1080, 1920)
@@ -88,12 +89,17 @@ def _review_one(video, data, size, card, exercise, view, fit_path, height, weigh
     stem = video.stem
     found = reps_mod.find_reps(data)
     window = fit_mod.standing_window(data, found)
+    if not footage_mod.body_found(data):
+        raise ValueError(footage_mod.NO_BODY)
     f = fit_mod.estimate_fit(data, size, height, weight, window)
     warnings = list(f["camera"]["warnings"])
     resolved, extra = _resolve_view(view, f["camera"], warnings)
     warnings += extra
     if len(found) < 2:
         warnings.append("Fewer than 2 reps found")
+    frame = FootFrame(data, size, resolved, window, f["px_per_m"])     # one feet frame for the check and the reads
+    footage = footage_mod.check(data, size, window, found, resolved, f, frame)
+    warnings += footage["warnings"]
 
     sess = json.loads(fit_path.read_text()) if fit_path.exists() else {}
     fits = [e for e in _load_session(fit_path) if e["stem"] != stem] + [dict(f, stem=stem)]
@@ -112,11 +118,11 @@ def _review_one(video, data, size, card, exercise, view, fit_path, height, weigh
 
     read_fit = dict(merged, px_per_m=f["px_per_m"], load_kg=load_kg)   # this video's own scale; the load for the COM
     reads = card.reads_front if resolved == "front" else card.reads_side
-    per_rep = reads(data, read_fit, found, size)
+    per_rep = reads(data, read_fit, found, size, frame=frame)
     summary = card.summarise(per_rep)
     suggestion = suggest.suggest(card, summary, merged, load_kg)
     duration = len(data["frames"]) / data["fps"]
-    doc = {"schema": 2, "video": video.name, "exercise": exercise, "view": resolved, "fps": data["fps"],
+    doc = {"schema": 3, "video": video.name, "exercise": exercise, "view": resolved, "fps": data["fps"],
            "duration": duration, "size": list(size),
            "camera": {"view": f["camera"]["view"], "yaw_deg": f["camera"]["yaw_deg"],
                       "warnings": list(f["camera"]["warnings"]) + extra},
@@ -124,7 +130,7 @@ def _review_one(video, data, size, card, exercise, view, fit_path, height, weigh
            "hip_levels": reps_mod.hip_levels(data, found, window),
            "reads": {"per_rep": per_rep, "summary": summary}, "suggestion": suggestion,
            "schedule": schedule.overlay_schedule(found, clean_reps, duration),
-           "thresholds": card.THRESHOLDS, "warnings": warnings}
+           "thresholds": card.THRESHOLDS, "warnings": warnings, "footage": footage}
     return doc, fit_doc
 
 
@@ -161,4 +167,6 @@ def run_review(videos, exercise, view, session, height_m=None, weight_kg=None, l
         fit_path.write_text(json.dumps(fit_doc, indent=1))
         reviews.append(out)
         log(f"  {video.name}: {len(doc['reps'])} reps, {doc['view']} view, suggests {doc['suggestion']['pattern']}")
+        for w in doc["warnings"]:
+            log(f"    warning: {w}")
     return {"fit": fit_path, "reviews": reviews}

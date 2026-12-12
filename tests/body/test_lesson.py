@@ -235,6 +235,20 @@ class BuildTests(unittest.TestCase):
         p = lesson.build(rv, FIT, "goblet-side.mov", dict(OPTS, slow=2))
         self.assertEqual([s["rep"] for s in p["stretches"] if s["kind"] == "slow"], [5, 4])
 
+    def test_schema_2_review_still_builds_a_lesson(self):
+        rv = json.loads((FIX / "goblet-side.review.json").read_text()); rv["schema"] = 2; rv.pop("footage", None)
+        plan = lesson.build(rv, FIT, "side.mov", OPTS)
+        self.assertNotIn("footage", json.dumps(plan))
+
+    def test_lesson_spec_never_carries_warnings(self):
+        rv = json.loads((FIX / "goblet-side.review.json").read_text())
+        rv["warnings"] = ["Phone tilted about 9 degrees; angles are corrected from the feet."]
+        rv.setdefault("footage", {})["warnings"] = list(rv["warnings"])
+        plan = lesson.build(rv, FIT, "side.mov", OPTS)
+        dumped = json.dumps(plan)
+        self.assertNotIn("Phone tilted", dumped); self.assertNotIn('"footage"', dumped); self.assertNotIn('"warnings"', dumped)
+
+
 class StageTests(unittest.TestCase):
     """plan_stage / compose_stage with no video and no model: they validate and build before touching either."""
     def setUp(self):
