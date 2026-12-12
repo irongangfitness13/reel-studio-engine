@@ -152,7 +152,8 @@ on the floor while the heel lifts, so a camera that drifts or zooms cancels. Sta
 
 **Hip drop and pelvis tilt** (found during the build, 2026-12-12). `_hip_drop` compared the hip's image y
 with its standing image y, so a camera that drifts or zooms landed straight in it; it becomes the hip's height
-above the toe anchor, now minus standing, each at that frame's scale. `_pelvis_tilt`'s trunk length was a pixel
+above the toe anchor, standing minus now, each at that frame's scale; without the toes in frame it keeps the old
+hip y difference, so a feet-cropped clip still has its depth. `_pelvis_tilt`'s trunk length was a pixel
 ratio of hold over standing, so a zoom pushed it past 1; each length is divided by its frame's scale first.
 
 **Everything else** (`_lateral_shift`, `_knee_travel`, `_com_over_midfoot`, `_load_over_midfoot`,
