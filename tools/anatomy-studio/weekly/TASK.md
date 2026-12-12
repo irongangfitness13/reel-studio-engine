@@ -121,7 +121,16 @@ no PR.
    (`python3 -m http.server 8791 --bind 127.0.0.1 --directory tools/anatomy-studio`), open the shot and check each
    pattern looks anatomically right at a glance. If no browser tool is available, say in the PR that the shot was
    not checked visually.
-8. Bump the minor version in both `pyproject.toml` and `reel_engine/__init__.py` (they must match), update the studio README and the CHANGELOG (list every earlier reading that moved, and why).
+8. Bump the version in both `pyproject.toml` and `reel_engine/__init__.py` (they must match) to the **next minor
+   above the highest version anywhere**: the base and every open pull request's head, so two open PRs never share a
+   number. Find the highest with:
+
+   ```bash
+   cd ~/Documents/reel-studio-engine && for r in <base> $(gh pr list --repo irongangfitness13/reel-studio-engine --state open --json headRefName -q '.[].headRefName'); do git show "origin/$r:pyproject.toml" 2>/dev/null | sed -n 's/^version = "\(.*\)"/\1/p'; done | sort -t. -k1,1n -k2,2n -k3,3n | tail -1
+   ```
+
+   (for example 1.13.0 → 1.14.0). Update the studio README and the CHANGELOG (list every earlier reading that moved,
+   and why).
 9. Commit as `irongangfitness13 <350854632+irongangfitness13@users.noreply.github.com>` (set author and committer),
    with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Push with
    `git push -u origin HEAD:refs/heads/<branch>` and open a PR targeting the base branch
