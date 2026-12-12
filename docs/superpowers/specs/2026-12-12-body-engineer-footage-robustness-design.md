@@ -126,10 +126,12 @@ fires.
   the same floor and the toes stay down through the squat, so this is the phone's roll. Per frame as well:
   `roll_of(lm)` is the centred 0.5 s median of the toe line tilt, so it tracks a phone that tilts mid set, and
   falls back to the standing roll when a foot is hidden.
-- side view `roll_deg`: angle of the standing shank (seen knee to its ankle) off the image vertical. A standing
-  shank is vertical within a degree in anyone standing normally, and the foot line cannot serve because the
-  heel lifts in the squat. Side view roll is corrected from standing only; a side view phone that tilts mid set
-  is not corrected, and the camera-moved warning covers it.
+- side view `roll_deg`: angle of the standing foot line (heel to foot index of the seen foot) off the image
+  horizontal, over the standing window only: the foot is flat on the floor while standing, and lifts only in
+  the squat, so the per-frame foot line cannot serve. (The standing shank was the first idea; it is not
+  vertical, since a standing body carries its hips ahead of its ankles, about 6 degrees of shank lean in the
+  synthetic figure. Found during the build, 2026-12-12.) Side view roll is corrected from standing only; a side
+  view phone that tilts mid set is not corrected, and the camera-moved warning covers it.
 
 **Where the correction happens: one place.** `Ctx.xy(lm, name)` returns the landmark rotated about the foot
 anchor by minus `roll_of(lm)`. Every read goes through `xy` and `mid_xy`, so `_line_tilt`, `_lean`,
@@ -139,7 +141,7 @@ and at 8 degrees the hip to ankle height (about 35 in) leaks 4.7 in into `latera
 `knee_travel` and `load_over_midfoot`. The sign is set by the degraded synth tests, not by reasoning here.
 
 **Dead zone.** Below 3 degrees of roll (the same value as the "phone tilted" warning) nothing is rotated. A
-standing shank or a toe line is level within a couple of degrees in anyone standing normally, so a correction
+standing foot line or toe line is level within a couple of degrees in anyone standing normally, so a correction
 that small would be as likely to add error as remove it, and the dead zone keeps the calibrated tripod values
 exactly as they are. The rule the coach can hold onto: angles are corrected only when the review says so.
 Reads already relative to standing (`_pelvis_lateral_tilt`, `_rib_tilt`, `_pelvis_tilt`) stay as they are.

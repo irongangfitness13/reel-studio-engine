@@ -4,7 +4,7 @@
 
 **Goal:** The goblet squat reads stay honest on phone footage that is tilted, drifting, zooming or missing the feet, and the review warns the coach in plain words about what the filming cost.
 
-**Architecture:** A new `reel_engine/body/frame.py` holds the feet frame: per-frame scale from the toe span, per-frame roll from the toe line (front) or the standing shank (side), the toe midpoint as anchor, with 0.5 s medians, a 3 degree dead zone and a clamp. `Ctx.xy` in the goblet card applies it, so every read is corrected in one place; `_heel_lift` measures the heel against its own toe. `fit.py` gains two scale fallbacks. A new `reel_engine/body/footage.py` turns the frame's numbers into warnings in the review doc (schema 3). Tests come from `tests/body/degrade.py`, pose-level transforms on the synthetic squat, and from ffmpeg-degraded copies of Josh's tripod clips committed as review fixtures.
+**Architecture:** A new `reel_engine/body/frame.py` holds the feet frame: per-frame scale from the toe span, per-frame roll from the toe line (front) or the standing foot line (side), the toe midpoint as anchor, with 0.5 s medians, a 3 degree dead zone and a clamp. `Ctx.xy` in the goblet card applies it, so every read is corrected in one place; `_heel_lift` measures the heel against its own toe. `fit.py` gains two scale fallbacks. A new `reel_engine/body/footage.py` turns the frame's numbers into warnings in the review doc (schema 3). Tests come from `tests/body/degrade.py`, pose-level transforms on the synthetic squat, and from ffmpeg-degraded copies of Josh's tripod clips committed as review fixtures.
 
 **Tech Stack:** Python 3.14 (`/Users/joshgangaware/.local/share/reel-engine/venv/bin/python3.14`, run from the worktree root; the venv's installed reel_engine is stale), unittest; ffmpeg 9 at `/opt/homebrew/bin/ffmpeg` for the real fixtures; one JS constant in `tools/body-engineer/review.js`. Branch `feature/body-engineer-lesson` (PR #9), worktree `/Users/joshgangaware/Documents/reel-studio-engine/.worktrees/week-6`. Every command below runs from that root.
 
@@ -141,7 +141,7 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
     - `span_at(t) -> float | None`; `ratio_at(t) -> float` (span / standing span, clamped to `CLAMP`; 1.0 when either is None); `ppm_at(t) -> float` (`px_per_m * ratio_at(t)`, or `px_per_m` when the raw ratio is outside `CLAMP`); `roll_at(t) -> float` (0.0 when not `corrected`; front, the median roll at t; side, `standing_roll`); `anchor_at(t) -> (x, y) | None`.
     - `xy(lm, name, t) -> (x, y)`: `reads.pt(lm, name)` scaled to pixels, rotated about `anchor_at(t)` (or the frame centre when None) by `-roll_at(t)`. `t` is `None` for the standing landmarks (uses `standing_roll`, standing anchor) and a float otherwise.
     - `drift(t0, t1) -> dict`: over frames in `[t0, t1]`, `{"anchor_in": max distance of the anchor from `standing_anchor` in inches at `px_per_m`, "scale": max abs(raw ratio minus 1), "roll_deg": max abs(median roll minus standing_roll)}`; zeros when unreadable.
-  - Raw per-frame definitions: front span is the `lFoot` to `rFoot` pixel distance, front roll the toe line's angle off the image horizontal in degrees (`atan2` of the y difference over the x difference, left foot first; the sign that `xy` must undo is fixed by Task 3's roll test); side span is heel to foot index of each side whose heel and foot are seen, averaged; side roll is the standing shank's angle off vertical (knee to ankle, each seen side, averaged) over the window; anchor is the foot index midpoint of the seen sides.
+  - Raw per-frame definitions: front span is the `lFoot` to `rFoot` pixel distance, front roll the toe line's angle off the image horizontal in degrees (`atan2` of the y difference over the x difference, left foot first; the sign that `xy` must undo is fixed by Task 3's roll test); side span is heel to foot index of each side whose heel and foot are seen, averaged; side roll is the standing foot line's angle off the image horizontal (heel to foot index, each seen side, averaged) over the window, the foot being flat on the floor while standing (the shank is not vertical: a standing body carries its hips ahead of its ankles, about 6 degrees of shank lean in the synth figure); anchor is the foot index midpoint of the seen sides.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -177,7 +177,7 @@ class FootFrameTests(unittest.TestCase):
         d = synth.squat("front"); z = degrade.zoom(d, 1.0, 1.2, SIZE)
         ff, r = make(z, "front")
         last = r[-1]["end"]
-        self.assertAlmostEqual(ff.ratio_at(last), 1.2, delta=0.02)
+        self.assertAlmostEqual(ff.ratio_at(last), 1.2, delta=0.03)        # the standing window is already zoomed about 1.02
         self.assertAlmostEqual(ff.ppm_at(last) / ff.ppm_at(r[0]["start"]), 1.2 / ff.ratio_at(r[0]["start"]), delta=0.03)
 
     def test_span_outside_the_clamp_uses_standing_scale(self):
@@ -186,7 +186,7 @@ class FootFrameTests(unittest.TestCase):
         self.assertAlmostEqual(ff.ppm_at(last), ff.px_per_m, delta=1e-6)
         self.assertGreater(ff.drift(r[0]["start"], last)["scale"], 0.10)
 
-    def test_side_roll_comes_from_the_standing_shank_only(self):
+    def test_side_roll_comes_from_the_standing_foot_line_only(self):
         ff, r = make(degrade.roll(synth.squat("side"), 5.0, SIZE), "side")
         self.assertAlmostEqual(abs(ff.standing_roll), 5.0, delta=0.5); self.assertTrue(ff.corrected)
         t = (r[1]["hold"][0] + r[1]["hold"][1]) / 2
