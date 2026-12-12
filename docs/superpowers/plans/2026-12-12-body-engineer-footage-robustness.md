@@ -15,7 +15,7 @@
 - Warnings and page text: inches and feet, whole degrees. Metres and centimetres inside the engine.
 - No dashes as punctuation in warnings or page copy. No "measured", "inferred", "confirmed" on anything a client sees; warnings never reach the lesson spec or video.
 - Thresholds (module constants, Josh's call): dead zone **3.0 deg**; span clamp **0.6 to 1.6**; median window **0.5 s**; too far **0.35** of the frame height; phone moved **1.0 in** anchor drift or **0.10** scale drift; tracking lost **0.25** of rep frames; dropped read **0.75** coverage; standing still **STABLE = 0.01**.
-- Scale fallbacks: hip to head top over **0.47** of the height; hip to ankle over **0.53**.
+- Scale fallbacks: hip to head top over **0.47** of the height; hip to ankle over **0.491** (thigh 0.245 + shank 0.246; the ankle landmark sits 0.039 above the floor, so the spec's 0.53 hip to floor is not the landmark distance).
 - Tolerances: synth degraded vs clean within **1 deg / 1 cm** (roll up to 8 deg, zoom 0.85 to 1.2, drift up to 3 % of the frame); degraded real fixtures vs clean within **2 deg / 2 cm**; heel lift under drift under **0.3 cm**.
 - Clean tripod fixtures keep their headlines ("Pelvis drops to one side" front, "Rib cage flares back" side). A flipped headline stops the build and goes to Josh. Values may move; the README says what moved.
 - Fixtures are regenerated, never hand edited. Footage, MP4s, `fit.json`, `*.pose.json` are never committed. The Dropbox folder `~/Library/CloudStorage/Dropbox/Iron Gang Content Engine/9 Body Engineer/Josh 2026-12-10/` is read only; ffmpeg writes to a scratch folder.
@@ -429,7 +429,7 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 - Test: `tests/body/test_fit.py`
 
 **Interfaces:**
-- Produces: `fit.HIP_TO_HEAD_TOP = 0.47`, `fit.HIP_TO_ANKLE = 0.53`; `_px_per_m(lms, size, height_m) -> (scale | None, source)` with `source` in `"feet"`, `"hips-head"`, `"hips-ankle"`: feet to head top first (as today); else the hip midpoint to the head top (both ears, one ear, or nose as today) over `HIP_TO_HEAD_TOP * height_m`; else the hip midpoint to the ankle midpoint over `HIP_TO_ANKLE * height_m`. `estimate_fit` returns `"scale_from": source` and raises `ValueError("cannot fit: the feet, head and hips are not visible in the standing window")` only when all three fail.
+- Produces: `fit.HIP_TO_HEAD_TOP = 0.47`, `fit.HIP_TO_ANKLE = 0.491`; `_px_per_m(lms, size, height_m) -> (scale | None, source)` with `source` in `"feet"`, `"hips-head"`, `"hips-ankle"`: feet to head top first (as today); else the hip midpoint to the head top (both ears, one ear, or nose as today) over `HIP_TO_HEAD_TOP * height_m`; else the hip midpoint to the ankle midpoint over `HIP_TO_ANKLE * height_m`. `estimate_fit` returns `"scale_from": source` and raises `ValueError("cannot fit: the feet, head and hips are not visible in the standing window")` only when all three fail.
 
 - [ ] **Step 1: Write the failing tests**
 

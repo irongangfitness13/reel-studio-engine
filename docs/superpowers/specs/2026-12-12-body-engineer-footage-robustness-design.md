@@ -155,8 +155,8 @@ roll. `yaw_cos` is unchanged.
 
 **Scale fallbacks in `fit.py`.** `_px_per_m` keeps heel to head top as the first choice. When the standing
 window has no feet, scale from hip to head top over 0.47 of the height (torso 0.30 + ear above shoulder 0.09
-+ head top above ear 0.08, the `synth.py` proportions). When it has no head, from hip to ankle over 0.53
-(thigh 0.245 + shank 0.246 + ankle 0.039). Each fallback adds its warning (below). `ValueError("cannot fit")`
++ head top above ear 0.08, the `synth.py` proportions). When it has no head, from hip to ankle over 0.491
+(thigh 0.245 + shank 0.246; the ankle landmark sits 0.039 above the floor, so hip to floor would be 0.53). Each fallback adds its warning (below). `ValueError("cannot fit")`
 remains only when none of the three is readable. In those fallbacks the per-frame span still works when the
 feet are seen in the reps and the standing frame; when the feet are never seen, `ppm_of` returns the standing
 scale and the feet reads are `Missing` as today.
