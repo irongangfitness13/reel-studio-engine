@@ -1,5 +1,5 @@
 """Reel Engine: headless Reel Studio renderer (video + JSON spec -> finished MP4)."""
-__version__ = "1.12.0"
+__version__ = "1.12.1"
 
 import os as _os
 _os.environ.setdefault("GLOG_minloglevel", "2")

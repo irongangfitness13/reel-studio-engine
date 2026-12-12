@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.1 (2026-12-12)
+
+- **Weekly anatomy builds read their instructions from main.** The scheduled task's prompt now only says to fetch
+  the repo and follow `tools/anatomy-studio/weekly/TASK.md` from `origin/main`, instead of carrying a frozen copy, so
+  improvements to `TASK.md` reach the Monday runs once merged.
+- **No two open pull requests share a version.** A weekly build now bumps to the next minor above the highest version
+  on the base and on every open pull request (before, Week 7 would have taken 1.13.0, which the open Body Engineer
+  pull request already uses).
+- **`CLAUDE.md`:** the coach's standing rules (branches and pull requests only, never merge, commit author, version
+  and CHANGELOG on every change, no Anthropic API, the tracker read only, the web app untouched), so every session
+  follows them, including the unattended Monday runs.
+- `build/` is ignored by git.
+- No engine or studio behaviour changes; no readings move.
+
 ## 1.12.0 (2026-12-08)
 
 - **One line of releases again.** Main carried background music as 1.6.0 while the Anatomy Studio line carried

@@ -186,15 +186,17 @@ full frame with `"backdrop": "dim"`; a side-by-side pair shrunk into a corner is
 
 ## Weekly builds
 
-`weekly/` holds a small picker (`ledger.mjs`) and the prompt (`TASK.md`) for a scheduled task on the coach's Mac that
-runs Mondays at 06:00. Each run:
+`weekly/` holds a small picker (`ledger.mjs`) and the instructions (`TASK.md`) for a scheduled task on the coach's Mac
+that runs Mondays at 06:00. The scheduled task itself only says to fetch the repo and follow `TASK.md` as it is on
+`origin/main`, so a change to `TASK.md` reaches the Monday runs once it is merged to main. Each run:
 
 1. Reads the Publishing Calendar in the Video Idea Tracker (read only) and picks the lowest week not yet handled
    whose Film By date is within 24 days.
 2. Reads that week's Video Ideas row and works out the shot: the movement, the ideal and the fault patterns, the
    camera, what glows and which muscles change. The row wins over the studio when they disagree.
 3. Builds it on a new branch (in a separate worktree, so your checkout is never touched), adds tests, updates the
-   README and CHANGELOG, bumps the minor version and opens **one pull request** for you to review. If a row needs no
+   README and CHANGELOG, bumps the version to the next minor above every open pull request's (so no two open pull
+   requests share a number) and opens **one pull request** for you to review. If a row needs no
    anatomy, it records that and stops.
 4. Records the week in the ledger, then sends a macOS notification with the result: the pull request link, "no
    anatomy needed", "nothing due", "waiting for the foundation", or what went wrong.
