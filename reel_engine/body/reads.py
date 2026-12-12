@@ -9,6 +9,9 @@ from . import fit as fit_mod
 from . import geometry as g
 
 
+COVERAGE = 0.75      # share of a hold's samples a landmark must be seen in to be averaged
+
+
 class Missing(Exception):
     """A landmark a read needs is not visible."""
 
@@ -36,18 +39,24 @@ def hold_times(data, rep):
 
 
 def hold_mean(data, rep):
-    """Landmarks averaged over the bottom hold: {name: (x, y, v[, z])} (names seen in any frame).
-    z is carried only when every contributing sample has one (as pose.at does)."""
+    """Landmarks averaged over the bottom hold: {name: (x, y, v[, z])}. Only samples where the landmark is
+    visible (above geometry.VISIBLE) count; a landmark seen in under COVERAGE of the hold's samples is left
+    out, and the visibility is the mean over the samples kept. z is carried only when every contributing
+    sample has one (as pose.at does)."""
     acc = {}
-    for t in hold_times(data, rep):
+    times = hold_times(data, rep)
+    for t in times:
         for k, q in (pose.at(data, t) or {}).items():
+            if q[2] <= g.VISIBLE:
+                continue
             a = acc.setdefault(k, [0.0, 0.0, 0.0, 0.0, 0, True])
             a[0] += q[0]; a[1] += q[1]; a[2] += q[2]; a[4] += 1
             if len(q) > 3:
                 a[3] += q[3]
             else:
                 a[5] = False
-    return {k: (a[0] / a[4], a[1] / a[4], a[2] / a[4]) + ((a[3] / a[4],) if a[5] else ()) for k, a in acc.items()}
+    return {k: (a[0] / a[4], a[1] / a[4], a[2] / a[4]) + ((a[3] / a[4],) if a[5] else ())
+            for k, a in acc.items() if a[4] >= COVERAGE * len(times) - 1e-9}
 
 
 def standing(data, found_reps):

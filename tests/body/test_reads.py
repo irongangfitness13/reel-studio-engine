@@ -463,3 +463,35 @@ class FeetFrameReadTests(unittest.TestCase):
         for x, y in zip(a, b):
             self.assertIsNotNone(y["hip_drop"]["value"])
             self.assertAlmostEqual(x["hip_drop"]["value"], y["hip_drop"]["value"], delta=0.01)
+
+    def test_a_read_lost_in_half_the_frames_is_dropped(self):
+        d = degrade.lose(synth.squat("front", knee_cm=3), degrade.LEGS, 0.5, seed=7)
+        f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        per = card.reads_front(d, f, r, SIZE)
+        self.assertTrue(all(row["knee_vs_toe_line"]["left"]["value"] is None for row in per))
+        self.assertTrue(all(row["knee_vs_toe_line"]["left"]["worst"] is None for row in per))
+        self.assertTrue(all(row["rib_lateral_tilt"]["value"] is not None for row in per))   # shoulders were seen
+
+    def test_a_read_lost_in_a_tenth_of_the_frames_survives(self):
+        d = degrade.lose(synth.squat("front", knee_cm=3), degrade.LEGS, 0.10, seed=7)
+        f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        per = card.reads_front(d, f, r, SIZE)
+        self.assertTrue(all(row["knee_vs_toe_line"]["left"]["value"] is not None for row in per))
+
+    def test_a_read_none_on_every_rep_scores_nothing_and_raises_nothing(self):
+        from reel_engine.body import suggest
+        d = degrade.lose(synth.squat("front", knee_cm=3), degrade.LEGS, 0.5, seed=7)
+        f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        summary = card.summarise(card.reads_front(d, f, r, SIZE))
+        self.assertIsNone(summary["knee_vs_toe_line"]["left"]["worst"])
+        ranked = dict(suggest.rank(card, summary))          # (pattern, score) pairs; read suggest.py for the exact call
+        self.assertEqual(ranked["Knees caving"], 0.0); self.assertEqual(ranked["Knees shoved out"], 0.0)
+
+    def test_hold_mean_skips_unseen_samples(self):
+        from reel_engine.body import reads as R
+        d = synth.squat("front"); r = reps.find_reps(d)[0]
+        lost = degrade.lose(d, ("lKnee",), 0.5, seed=2)
+        b = R.hold_mean(lost, r)
+        self.assertNotIn("lKnee", b)
+        half = degrade.lose(d, ("lKnee",), 0.2, seed=2)
+        self.assertGreater(R.hold_mean(half, r)["lKnee"][2], 0.9)

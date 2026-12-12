@@ -140,6 +140,7 @@ REP_LEVEL = {"stance_half", "toe_out", "bottom_tuck"}   # one number per rep (or
 YAW_COS_MIN = 0.2          # pelvis_tilt's yaw correction stops at a 78 deg turn (a front view is not a side view)
 # Judged in the hold only: the depth reads (standing is always their "worst") and heel_lift (the heel landmark
 # jumps as the body stands up; the heel's rise that matters is at the bottom).
+COVERAGE = 0.75      # a read under this share of readable samples is dropped
 HOLD_ONLY = {"hip_drop", "hip_below_knee", "heel_lift"}
 
 # Fractions of the way from the hip midpoint to the shoulder midpoint: the bottom of the rib cage, the top of
@@ -568,15 +569,19 @@ def _one(spec, fn, c, *args):
         further = (lambda a, b: a > b) if rid in UNSIGNED | FORWARD_WORST else (lambda a, b: abs(a) > abs(b))
         worst = None
         h0, h1 = c.rep["hold"]
-        series = []
+        series, tried = [], 0
         for t, lm in c.samples():
             if rid in HOLD_ONLY and not h0 <= t <= h1:
                 continue
+            tried += 1
             c.t = t
             v = _number(fn, c, lm, *args)
             if v is not None:
                 series.append((t, v))
         c.t = None
+        if tried and len(series) < COVERAGE * tried - 1e-9:
+            value = None                                  # tracking was lost for too much of the rep: no read
+            series = []
         smooth = _smoothed(series)
         lo, hi = c.rep["start"] + SMOOTH_S / 2 - 1e-9, c.rep["end"] - SMOOTH_S / 2 + 1e-9
         smooth = [(t, v) for t, v in smooth if lo <= t <= hi] or smooth
