@@ -15,7 +15,11 @@ once and stores, in pixels (x * width, y * height with size = (width_px, height_
   side:  span = heel to foot index of each seen side (heel and foot index both visible), averaged;
          roll = 0.0 for every readable frame, never read from the image: the side foot line slopes by
          perspective on a level camera (the lens sits above the floor), so it cannot tell a tilted phone
-         from a level one (Josh's ruling of 2026-12-13). A side view is never rotated and never warns tilt;
+         from a level one (Josh's ruling of 2026-12-13). A side view is never rotated and never warns tilt.
+         The span and anchor are measured for drift() only; a side view's scale is the standing scale
+         in every frame and its reads are taken against the standing positions (Josh's ruling 2026-12-13: on his
+         tripod clip the foot index sinks about 2.5 cm in the image at the bottom of a rep). per_frame is False:
+         ratio_at is 1.0, ppm_at is px_per_m and anchor_at is standing_anchor for every t;
   both:  anchor = the foot index midpoint of the seen sides (front: both toes).
 
 Roll sign: positive is clockwise on screen (y down), as tests/body/degrade.roll; xy undoes it by
@@ -81,6 +85,8 @@ class FootFrame:
         self.start, self.fps = data["start"], data["fps"]
         n = len(data["frames"])
         self.times = [self.start + k / self.fps for k in range(n)]
+        # Per-frame scale and anchor are applied to the front view with a feet reference only (module docstring).
+        self.per_frame = view == "front" and scale_from == "feet"
         if scale_from != "feet":          # no feet reference (module docstring): standing scale, no anchor, no roll
             self._span = self._roll = self._anchor = [None] * n
             self.standing_span = self.standing_anchor = None
@@ -151,13 +157,17 @@ class FootFrame:
         return None if span is None or not self.standing_span else span / self.standing_span
 
     def ratio_at(self, t):
-        """Span over the standing span, clamped to CLAMP; 1.0 when either is unreadable."""
+        """Span over the standing span, clamped to CLAMP; 1.0 when either is unreadable or not per_frame."""
+        if not self.per_frame:
+            return 1.0
         r = self._raw_ratio(t)
         return 1.0 if r is None else min(max(r, CLAMP[0]), CLAMP[1])
 
     def ppm_at(self, t):
         """Pixels per metre at t: the standing scale moved with the toe span, or the standing scale
-        itself when the span ratio is past the clamp."""
+        itself when the span ratio is past the clamp or the frame is not per_frame."""
+        if not self.per_frame:
+            return self.px_per_m
         r = self._raw_ratio(t)
         if r is not None and not CLAMP[0] <= r <= CLAMP[1]:
             return self.px_per_m
@@ -169,6 +179,9 @@ class FootFrame:
         return self.standing_roll if self.corrected else 0.0
 
     def anchor_at(self, t):
+        """The toe anchor at t; the standing anchor for every t when not per_frame (side view, or no feet reference)."""
+        if not self.per_frame:
+            return self.standing_anchor
         return self._anchor[self._k(t)] if self.times else None
 
     def xy(self, lm, name, t):

@@ -395,6 +395,7 @@ class ForwardWorstTests(unittest.TestCase):
 
 
 from tests.body import degrade
+from reel_engine.body import footage, frame
 
 CM_READS = {"knee_vs_toe_line", "lateral_shift", "load_drift", "com_over_midfoot", "hip_below_knee",
             "load_over_midfoot", "heel_lift", "knee_travel"}
@@ -435,19 +436,24 @@ class FeetFrameReadTests(unittest.TestCase):
         for rid in a:
             _close(self, a, b, rid)
 
-    def test_zoom_and_drift_within_tolerance(self):
+    def test_zoom_and_drift_within_tolerance(self):     # side view is not corrected (amended 2026-12-13): no side case
         self.check_all("front", lambda d: degrade.zoom(d, 0.85, 1.2, SIZE))
-        self.check_all("side", lambda d: degrade.zoom(d, 1.0, 1.15, SIZE))
         self.check_all("front", lambda d: degrade.drift(d, 0.03, -0.03))
-        self.check_all("side", lambda d: degrade.drift(d, -0.03, 0.02))
 
-    def test_heel_lift_ignores_camera_drift(self):
+    def test_side_drift_is_warned_not_removed(self):
         d = synth.squat("side"); s = degrade.drift(d, 0.0, 0.03)
         f = fit.estimate_fit(s, SIZE); r = reps.find_reps(s)
-        per = card.reads_side(s, f, r, SIZE)
-        for row in per:
-            for side in ("left", "right"):
-                self.assertLess(abs(row["heel_lift"][side]["value"]), 0.3)
+        w = fit.standing_window(s, r)
+        ff = frame.FootFrame(s, SIZE, "side", w, f["px_per_m"], f["scale_from"])
+        chk = footage.check(s, SIZE, w, r, "side", f, ff)
+        self.assertTrue(any("moved during the set" in x and "side view" in x for x in chk["warnings"]), chk["warnings"])
+
+    def test_side_hip_drop_and_heel_lift_read_against_standing(self):
+        d = synth.squat("side", heel_cm=2.0)
+        f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        per = card.reads_side(d, f, r, SIZE)
+        self.assertAlmostEqual(per[1]["heel_lift"]["left"]["value"], 2.0, delta=0.6)
+        self.assertGreater(per[1]["hip_drop"]["value"], 0.3)      # metres; the synth squats well past a foot
 
     def test_clean_synth_reads_unchanged_by_the_frame(self):
         per, _ = side(heel_cm=2.0)
@@ -462,6 +468,19 @@ class FeetFrameReadTests(unittest.TestCase):
         for x, y in zip(a, b):
             self.assertIsNotNone(y["hip_drop"]["value"])
             self.assertAlmostEqual(x["hip_drop"]["value"], y["hip_drop"]["value"], delta=0.01)
+
+    def test_side_heel_lift_needs_a_standing_feet_reference(self):
+        # the feet cropped off, but the heels still detected (the real feet-cut side clip shows a heel now and then)
+        d = synth.squat("side"); e = degrade.crop_feet(d, 0.84)
+        for src, out in zip(d["frames"], e["frames"]):
+            if src and out:
+                for name in ("lHeel", "rHeel"):
+                    out[name] = src[name]
+        f = fit.estimate_fit(e, SIZE); r = reps.find_reps(e)
+        self.assertNotEqual(f["scale_from"], "feet")
+        for row in card.reads_side(e, f, r, SIZE):
+            for side in ("left", "right"):
+                self.assertIsNone(row["heel_lift"][side]["value"], side)
 
     def test_a_read_lost_in_half_the_frames_is_dropped(self):
         d = degrade.lose(synth.squat("front", knee_cm=3), degrade.LEGS, 0.5, seed=7)

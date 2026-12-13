@@ -12,7 +12,9 @@ review stops with NO_BODY. Everything else reviews, and check() names what went 
   scale_drift      the largest change of the toe span against standing over the set (a ratio)
   anchor_drift_in  the largest move of the toe anchor against standing over the set, in inches
                    (the moved warning quotes the larger of this and scale_drift times the standing toe span,
-                   in inches, so a phone that moves straight toward the client never reads "about 0 inches")
+                   in inches, so a phone that moves straight toward the client never reads "about 0 inches");
+                   a side view's moved warning is MOVED_SIDE: it is read against its standing frame (frame.FootFrame
+                   per_frame False, Josh's ruling 2026-12-13), so its distances are not corrected, only warned
   lost_frac        the share of the set's pose frames missing any NEEDED landmark (front view); a side view's
                    reads take whichever leg is seen, so there a frame is lost only when neither side's
                    hip, knee, ankle and shoulder (SIDE_CHAIN) are all seen
@@ -50,6 +52,8 @@ TILTED = "Phone tilted about {n} degrees; angles are corrected from the feet."
 TILTED_A_LOT = "Phone tilted about {n} degrees. Angles are corrected from the feet, but level the phone next time."
 MOVED = ("The phone (or the feet) moved during the set by about {n} {inches}. Distances are rescaled frame by frame. "
          "Angles are not levelled again.")
+MOVED_SIDE = ("The phone (or the feet) moved during the set by about {n} {inches}. A side view is read against its "
+              "standing frame, so its distances are not corrected.")
 TRACKING_LOST = ("Tracking lost the body for {n}% of the set. Dark room, baggy clothes or something in front of the "
                  "legs; the affected reads are dropped.")
 
@@ -93,9 +97,11 @@ def _lost_frac(data, t0, t1, view="front"):
     return lost / n if n else 0.0
 
 
-def moved_text(n):
-    """The MOVED warning for n whole inches: "about 1 inch", else "about n inches"."""
-    return MOVED.format(n=n, inches="inch" if n == 1 else "inches")
+def moved_text(n, view):
+    """The moved warning for n whole inches: "about 1 inch", else "about n inches". MOVED_SIDE for a side view
+    (its reads are taken against the standing frame, so nothing was rescaled), else MOVED."""
+    text = MOVED_SIDE if view == "side" else MOVED
+    return text.format(n=n, inches="inch" if n == 1 else "inches")
 
 
 def check(data, size, window, found_reps, view, fit, frame):
@@ -126,7 +132,7 @@ def check(data, size, window, found_reps, view, fit, frame):
         span_in = 0.0
         if frame.standing_span and frame.px_per_m:      # the toe span change at the body's scale, in inches
             span_in = drift["scale"] * frame.standing_span / frame.px_per_m * M_TO_IN
-        warnings.append(moved_text(round(max(drift["anchor_in"], span_in))))
+        warnings.append(moved_text(round(max(drift["anchor_in"], span_in)), view))
     if lost > LOST:
         warnings.append(TRACKING_LOST.format(n=round(lost * 100)))
     return {"roll_deg": int(round(roll)), "body_frac": round(body_frac, 3), "scale_drift": round(drift["scale"], 3),

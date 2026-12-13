@@ -359,14 +359,21 @@ def _load_drift(c, lm):
 
 # side view (both sides averaged: they overlap in a side view)
 def _hip_drop(c, lm):
-    """How far the hips sink, metres: the hip midpoint's height above the toes, standing minus now, each at its
-    own frame's scale (anchored to the toes, so a phone that drifts or zooms does not move it). Positive as the
-    hips drop. When the toes are not seen in either landmark set (feet cropped), the hip y difference alone."""
+    """How far the hips sink, metres, positive as the hips drop.
+    Front view with a feet reference (c.frame.per_frame): the hip midpoint's height above the toes, standing minus
+    now, each at its own frame's scale (anchored to the toes, so a phone that drifts or zooms does not move it);
+    when the toes are not seen in either landmark set (feet cropped), the hip y difference alone.
+    Side view (and no feet reference): the hip midpoint's y now minus standing, at the standing scale. Josh's
+    ruling 2026-12-13: on his tripod side clip the foot index sinks about 2.5 cm in the image at the bottom of a
+    rep, so the toes cannot anchor a side read; a side phone that moves is warned (footage.MOVED_SIDE), not removed."""
+    hips = lambda: R.cm(c.mid_xy(lm, "lHip", "rHip")[1] - c.mid_xy(c.s, "lHip", "rHip")[1], c.ppm_of(lm)) / 100.0
+    if not c.frame.per_frame:
+        return hips()
     above = lambda m: R.cm(c.mid_xy(m, "lFoot", "rFoot")[1] - c.mid_xy(m, "lHip", "rHip")[1], c.ppm_of(m))
     try:
         return (above(c.s) - above(lm)) / 100.0
     except R.Missing:
-        return R.cm(c.mid_xy(lm, "lHip", "rHip")[1] - c.mid_xy(c.s, "lHip", "rHip")[1], c.ppm_of(lm)) / 100.0
+        return hips()
 
 
 def _hip_below_knee(c, lm):
@@ -490,8 +497,17 @@ def _load_over_midfoot(c, lm):
 
 
 def _heel_lift(c, lm, s):
-    """The heel's rise against its own toe (foot index), relative to standing: a camera that drifts moves the
-    heel and the toe together, so only the heel leaving the floor counts."""
+    """How far the heel rises, cm, positive as it leaves the floor.
+    Front view with a feet reference (c.frame.per_frame): the heel's rise against its own toe (foot index),
+    relative to standing: a camera that drifts moves the heel and the toe together.
+    Side view (and no feet reference): the heel's rise against its standing position, at the standing scale. The
+    side foot index sinks about 2.5 cm in the image at the bottom of a rep (Josh's ruling 2026-12-13), so it
+    cannot anchor the heel; a side phone that moves is warned, not removed. With no standing feet reference (the
+    feet never seen while standing, frame.FootFrame standing_anchor None) a heel landmark is an edge guess: Missing."""
+    if not c.frame.per_frame:
+        if c.frame.standing_anchor is None:
+            raise R.Missing("feet")
+        return R.cm(c.xy(c.s, s + "Heel")[1] - c.xy(lm, s + "Heel")[1], c.ppm_of(lm))
     rise = lambda m: c.xy(m, s + "Foot")[1] - c.xy(m, s + "Heel")[1]
     return R.cm(rise(lm) - rise(c.s), c.ppm_of(lm))
 

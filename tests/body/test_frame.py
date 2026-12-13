@@ -80,6 +80,19 @@ class FootFrameTests(unittest.TestCase):
         x, y = reads.pt(lm, "lHip")[:2]
         self.assertEqual(ff.xy(lm, "lHip", t), (x * SIZE[0], y * SIZE[1]))   # left as filmed
 
+    def test_side_view_applies_the_standing_scale_only(self):
+        d = degrade.zoom(synth.squat("side"), 1.0, 1.15, SIZE)
+        w = fit.standing_window(d, reps.find_reps(d)); f = fit.estimate_fit(d, SIZE, window=w)
+        ff = frame.FootFrame(d, SIZE, "side", w, f["px_per_m"], f["scale_from"])
+        self.assertFalse(ff.per_frame)
+        for t in ff.times:
+            self.assertEqual(ff.ratio_at(t), 1.0)
+            self.assertEqual(ff.ppm_at(t), f["px_per_m"])
+            self.assertEqual(ff.anchor_at(t), ff.standing_anchor)
+        self.assertGreater(ff.drift(ff.times[0], ff.times[-1])["scale"], 0.10)   # still measured, so the warning fires
+        e = synth.squat("front"); w2 = fit.standing_window(e, reps.find_reps(e)); g2 = fit.estimate_fit(e, SIZE, window=w2)
+        self.assertTrue(frame.FootFrame(e, SIZE, "front", w2, g2["px_per_m"], g2["scale_from"]).per_frame)
+
     def test_side_span_steady_when_the_far_foot_flickers(self):
         d = degrade.lose(synth.squat("side"), ("rHeel", "rFoot"), 0.4, seed=3)
         ff, r = make(d, "side")
