@@ -67,7 +67,10 @@ class FootageCheckTests(unittest.TestCase):
 
     def test_side_moved_ignores_a_toe_that_sinks_at_the_bottom(self):
         d = synth.squat("side"); r = reps.find_reps(d)
-        s = degrade.sink_toes(d, [x["hold"] for x in r], 2.5, 600, SIZE)
+        s = degrade.sink_toes(d, [x["hold"] for x in r], 6.0, 600, SIZE)   # 6 cm: the whole-set drift reads ~2 in here, so it would fire
+        w = fit.standing_window(s, r); f = fit.estimate_fit(s, SIZE, window=w)
+        ff = frame.FootFrame(s, SIZE, "side", w, f["px_per_m"], f["scale_from"])
+        self.assertGreater(ff.drift(*footage._set_span(s, r))["anchor_in"], footage.MOVED_IN)
         c = run(s, view="side")
         self.assertFalse(any("moved during the set" in w for w in c["warnings"]), c["warnings"])
         self.assertLess(c["anchor_drift_in"], 1.0)
