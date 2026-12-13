@@ -132,8 +132,9 @@ class FixtureReviewTests(unittest.TestCase):
     DEGRADED = ("roll5", "zoomin", "feetcut", "far")
     EXPECT = {"roll5": "Phone tilted about", "zoomin": "moved during the set", "feetcut": "The feet are cut off",
               "far": "Filmed from too far away"}
-    HELD = {("front", "roll5"), ("front", "zoomin"), ("side", "zoomin")}   # the engine corrects these: the reads must hold
-                                                                         # (the headline only with a clear clean margin)
+    HELD = {("front", "roll5"), ("front", "zoomin")}   # the engine corrects these: the reads must hold (the headline only with
+                                                     # a clear clean margin); the side view applies no correction, so side
+                                                     # zoomin is warning only (2026-12-13)
     DEPTH_READS = {"rib_twist", "hip_twist"}    # from the pose model's depth guess; a rotated image moves them and no 2D levelling holds them
     CLEAR_MARGIN = 0.1    # the headline is pinned on a HELD copy only when the clean clip's top pattern leads its second by this much:
                           # the front clip is a coin flip (0.455 vs 0.454) with two reads sitting at their 4 and 15 degree scoring starts,

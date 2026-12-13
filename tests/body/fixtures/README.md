@@ -7,7 +7,9 @@ view's roll is never read, corrected or warned (its foot line slopes by perspect
 view is corrected by its standing roll only, the same rotation on every frame, and only when that standing roll is
 past the 3 deg dead zone (the per-frame toe line swings about 4 deg with the squat itself on a tripod clip). The two
 feet-cut files were regenerated again the same day with the feet frame off when the fit's scale does not come from
-the feet (see "What moved on the feet-cut fixtures" below).
+the feet (see "What moved on the feet-cut fixtures" below). The five side files were regenerated once more the same
+day under Josh's third ruling: the side view reads against its standing frame (see "What moved on the side fixtures
+(standing frame only)" below); the five front files are byte identical.
 
 ## The files
 
@@ -16,7 +18,7 @@ the feet (see "What moved on the feet-cut fixtures" below).
 | `goblet-front.review.json` | clean tripod | Pelvis drops to one side (0.455, a coin flip with Knees shoved out at 0.454) | none |
 | `goblet-side.review.json` | clean tripod | Rib cage flares back (0.992 vs 0.5) | moved about 2 inches |
 | `goblet-<view>-roll5.review.json` | rotated 5 deg | front Rib cage leans or turns (reads hold); side flips to Centre of mass drifts forward | front: tilted about 3 degrees; side: moved about 2 inches |
-| `goblet-<view>-zoomin.review.json` | zoom 1.0 to 1.15 over the clip | front Rib cage leans or turns (reads hold); side holds | moved during the set |
+| `goblet-<view>-zoomin.review.json` | zoom 1.0 to 1.15 over the clip | front Rib cage leans or turns (reads hold); side warns only (headline holds) | moved during the set |
 | `goblet-<view>-feetcut.review.json` | bottom 31 % cropped off (2160 by 2650) | warning only | feet cut off, tracking lost (front 33 %, side 30 %) |
 | `goblet-<view>-far.review.json` | scaled to 0.45 in a black frame | warning only | too far away (side: and moved) |
 
@@ -26,16 +28,17 @@ Tests (`tests/body/test_review.py`, `FixtureReviewTests`):
   patterns, and the 2160 by 3840 frame size on the two clean files.
 - `test_fixture_headlines_follow_the_drivers` pins the clean headlines.
 - `test_degraded_fixtures_warn_and_the_corrected_ones_hold`: every degraded fixture carries its warning. The
-  three the engine corrects (`HELD`: front roll5, front zoomin, side zoomin) keep every read's worst within 2 deg /
+  two the engine corrects (`HELD`: front roll5, front zoomin) keep every read's worst within 2 deg /
   2 cm of the clean clip (size of the worst; `rib_twist` and `hip_twist` come from the pose model's depth guess and
   are left out). The headline is pinned too, but only when the clean clip's top pattern leads its second by
-  `CLEAR_MARGIN` (0.1). The side clip does (0.992 vs 0.5) and its zoomin copy keeps "Rib cage flares back". The
+  `CLEAR_MARGIN` (0.1). The side view applies no correction, so side zoomin is warning only (it still keeps "Rib
+  cage flares back", unpinned). The
   front clip is a coin flip (Pelvis drops to one side 0.455, Knees shoved out 0.454) with rib_lateral_tilt and
   rib_twist sitting at their 4 and 15 deg scoring starts, so its degraded labels move across three patterns tied
   within 0.1 (roll5: Rib cage leans or turns 0.554, Knees shoved out 0.553, Pelvis drops 0.443; zoomin: 0.493,
   0.492, 0.477) while every read holds (largest gaps 1.75 cm and 1.8 deg). The reads are the robust claim there.
-  The other five fixtures are warning only: a cut off or distant body and a tilted side view are exactly the cases
-  whose warning tells the coach the reads are off.
+  The other six fixtures are warning only: a cut off or distant body, a tilted side view and a side phone that zooms
+  are exactly the cases whose warning tells the coach the reads are off.
 - `test_side_fixtures_never_warn_tilt`: every side fixture has `footage.roll_deg` 0 and no tilt warning. The side
   roll5 clip therefore has no warning of its own and its headline flips (an uncorrected 5 deg tilt moves the centre
   of mass line); that is the ruling, not a bug.
@@ -70,6 +73,38 @@ to -25.8 deg, pelvis tilt 26.1 to 26.7 deg. No other fixture changed.
 `tests/body/test_lesson.py` moved with the side fixture: its heel freezes are rises on every rep, so the
 heel-below-standing test writes the schema 2 heels into reps 4 and 5, and the flare-back threshold test expects rep
 2's heels in the other freezes. The front lesson numbers (slow rep 4, knee freeze on the left shin) are unchanged.
+
+## What moved on the side fixtures (standing frame only)
+
+Josh's ruling of 2026-12-13: on the tripod side clip the foot index sinks about 2.5 cm in the image at the bottom of
+every rep, so the toe anchored heel lift read a 2.5 to 2.7 cm rise on both feet every rep and hip drop read low. A
+side view now takes the standing scale in every frame and reads against its standing positions: hip drop is the hip
+midpoint's drop from standing, heel lift the heel's rise from its standing position. The toe span and anchor are
+still measured, so the moved warning fires; its side copy says the distances are not corrected. With no standing
+feet reference (feet cut) there is no heel read.
+
+Clean side clip, before and after:
+
+| Read | Before (toe anchored, per-frame scale) | After (standing frame) |
+| --- | --- | --- |
+| heel lift mean, left / right | 2.743 / 2.487 cm | 0.221 / 0.123 cm |
+| heel lift worst, left / right | 5.138 / 3.389 cm | 3.750 / 0.587 cm |
+| hip drop mean / worst | 0.510 / 0.530 m | 0.542 / 0.549 m |
+
+The other side distances moved a little with the 6 % span wobble no longer applied: com over midfoot worst 3.12 to
+3.14 cm, hip below knee worst -4.52 to -4.33, load over midfoot worst 37.9 to 36.7 cm, knee travel worst 27.6 to
+26.9 cm. Pelvis tilt moved 26.7 to 28.8 deg (mean): it is a trunk length ratio taken through the scale, not an angle
+between landmarks. The angles (rib tilt, trunk, shin) and the headline (Rib cage flares back 0.992) are unchanged;
+the clean warning is now the side moved copy, "about 2 inches". The heel lift still swings per rep on the left (2.5
+to -1.7 cm, worst 3.75 cm on rep 1) though its mean is near zero.
+
+Degraded side copies (hip drop mean; heel lift mean left / right): roll5 0.495 to 0.537 m, 2.43 / 2.56 to -1.55 /
+-0.24 cm; zoomin 0.503 to 0.575 m, 1.73 / 2.52 to -6.07 / -5.80 cm (the zoom is warned, not removed); far 0.498 to
+0.546 m, 2.01 / 2.57 to -4.26 / -0.59 cm; feetcut hip drop 0.483 unchanged and heel lift still none (only rep 2's
+hip drop worst moment moved, 13.93 to 13.73 s). Every side headline holds.
+
+`tests/body/test_lesson.py`: rep 2's heel freeze goes with the toe anchored rise, so the flare-back threshold test
+picks rib_tilt alone at 7 deg back and nothing at 5 deg back.
 
 ## Regenerating
 

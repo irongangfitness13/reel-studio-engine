@@ -236,7 +236,7 @@
     "hip_drop": {
      "value": 0.484,
      "worst": 0.485,
-     "worst_t": 13.933333,
+     "worst_t": 13.733333,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"

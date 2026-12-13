@@ -193,12 +193,12 @@ class BuildTests(unittest.TestCase):
         self.assertIn("11°", f["text"]); self.assertNotIn("-", f["text"])
     def test_flare_back_uses_its_own_threshold(self):
         # 7 deg back is over the pattern's 6 deg (and under rib_tilt's 8): a rib_tilt freeze; 5 deg back: none.
-        # Rep 2's heels (4.3 cm up on the left, 3.2 on the right, in the fixture) fill the other freezes.
+        # Rep 2's heels stay near the floor in the fixture (read against the standing frame), so no heel freeze joins.
         rv = self.flare_back({1: (3.0, 5.0, -7.0, 5.6)})
         freezes = lesson.pick_freezes(rv, [1])
-        self.assertEqual([(f["read"], f["t"], f["value"]) for f in freezes], [("rib_tilt", 5.6, 7.0), ("heel_lift", 13.667, 4.289)])
+        self.assertEqual([(f["read"], f["t"], f["value"]) for f in freezes], [("rib_tilt", 5.6, 7.0)])
         self.assertEqual([(f["read"], f["side"]) for f in lesson.pick_freezes(self.flare_back({1: (3.0, 5.0, -5.0, 5.6)}), [1])],
-                         [("heel_lift", "left"), ("heel_lift", "right")])
+                         [])
     def test_a_near_tie_adds_an_also_line_and_three_seconds(self):
         rv = front(); rv["suggestion"]["pattern"] = "Pelvis drops to one side"; rv["suggestion"]["also"] = "Knees shoved out"
         bare = front(); bare["suggestion"]["also"] = None

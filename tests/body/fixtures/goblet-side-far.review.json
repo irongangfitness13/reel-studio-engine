@@ -94,13 +94,13 @@
   "per_rep": [
    {
     "com_over_midfoot": {
-     "value": -4.159,
-     "worst": 2.675,
+     "value": -4.169,
+     "worst": 2.567,
      "worst_t": 10.000333,
      "unit": "cm",
      "tag": "inferred",
      "at": "bottom",
-     "worst_back": -4.649,
+     "worst_back": -4.659,
      "worst_back_t": 9.133667
     },
     "rib_tilt": {
@@ -114,24 +114,24 @@
      "worst_back_t": 9.533667
     },
     "pelvis_tilt": {
-     "value": 28.942,
-     "worst": 29.914,
-     "worst_t": 9.133667,
+     "value": 28.685,
+     "worst": 29.755,
+     "worst_t": 9.067,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.508,
-     "worst": 0.516,
-     "worst_t": 9.133667,
+     "value": 0.537,
+     "worst": 0.539,
+     "worst_t": 9.067,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
     },
     "hip_below_knee": {
-     "value": -3.463,
-     "worst": -9.241,
+     "value": -3.472,
+     "worst": -9.107,
      "worst_t": 9.600333,
      "unit": "cm",
      "tag": "measured",
@@ -162,8 +162,8 @@
      "at": "bottom"
     },
     "load_over_midfoot": {
-     "value": 26.936,
-     "worst": 35.84,
+     "value": 27.002,
+     "worst": 34.468,
      "worst_t": 10.067,
      "unit": "cm",
      "tag": "measured",
@@ -171,26 +171,26 @@
     },
     "heel_lift": {
      "left": {
-      "value": 1.669,
-      "worst": 2.551,
-      "worst_t": 8.933667,
+      "value": -1.315,
+      "worst": -3.924,
+      "worst_t": 9.667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": 1.651,
-      "worst": 1.833,
-      "worst_t": 8.667,
+      "value": -1.378,
+      "worst": -1.525,
+      "worst_t": 8.867,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      }
     },
     "knee_travel": {
-     "value": 17.975,
-     "worst": 26.619,
-     "worst_t": 8.200333,
+     "value": 18.019,
+     "worst": 25.138,
+     "worst_t": 8.133667,
      "unit": "cm",
      "tag": "inferred",
      "at": "bottom"
@@ -206,13 +206,13 @@
    },
    {
     "com_over_midfoot": {
-     "value": -1.202,
-     "worst": 3.956,
+     "value": -1.198,
+     "worst": 3.865,
      "worst_t": 14.933,
      "unit": "cm",
      "tag": "inferred",
      "at": "bottom",
-     "worst_back": -1.526,
+     "worst_back": -1.517,
      "worst_back_t": 14.133
     },
     "rib_tilt": {
@@ -226,24 +226,24 @@
      "worst_back_t": 12.666333
     },
     "pelvis_tilt": {
-     "value": 27.497,
-     "worst": 27.761,
-     "worst_t": 13.999667,
+     "value": 27.857,
+     "worst": 28.088,
+     "worst_t": 14.533,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.492,
-     "worst": 0.493,
-     "worst_t": 14.199667,
+     "value": 0.547,
+     "worst": 0.548,
+     "worst_t": 13.799667,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
     },
     "hip_below_knee": {
-     "value": -3.344,
-     "worst": -3.747,
+     "value": -3.333,
+     "worst": -3.718,
      "worst_t": 14.199667,
      "unit": "cm",
      "tag": "measured",
@@ -274,34 +274,34 @@
      "at": "bottom"
     },
     "load_over_midfoot": {
-     "value": 31.374,
-     "worst": 38.503,
-     "worst_t": 14.866333,
+     "value": 31.271,
+     "worst": 37.541,
+     "worst_t": 14.933,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
     },
     "heel_lift": {
      "left": {
-      "value": 2.441,
-      "worst": 3.372,
-      "worst_t": 13.866333,
+      "value": -5.1,
+      "worst": -5.314,
+      "worst_t": 14.466333,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": 3.022,
-      "worst": 3.199,
-      "worst_t": 13.733,
+      "value": -0.164,
+      "worst": -0.291,
+      "worst_t": 14.133,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      }
     },
     "knee_travel": {
-     "value": 21.468,
-     "worst": 26.866,
+     "value": 21.397,
+     "worst": 26.302,
      "worst_t": 13.133,
      "unit": "cm",
      "tag": "inferred",
@@ -318,13 +318,13 @@
    },
    {
     "com_over_midfoot": {
-     "value": -2.223,
-     "worst": 3.393,
+     "value": -2.226,
+     "worst": 3.301,
      "worst_t": 19.933,
      "unit": "cm",
      "tag": "inferred",
      "at": "bottom",
-     "worst_back": -2.529,
+     "worst_back": -2.532,
      "worst_back_t": 18.999667
     },
     "rib_tilt": {
@@ -338,24 +338,24 @@
      "worst_back_t": 18.466333
     },
     "pelvis_tilt": {
-     "value": 27.443,
-     "worst": 27.859,
+     "value": 27.314,
+     "worst": 27.863,
      "worst_t": 19.199667,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.511,
-     "worst": 0.52,
-     "worst_t": 18.933,
+     "value": 0.55,
+     "worst": 0.552,
+     "worst_t": 18.866333,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
     },
     "hip_below_knee": {
-     "value": -6.454,
-     "worst": -8.138,
+     "value": -6.461,
+     "worst": -8.136,
      "worst_t": 19.466333,
      "unit": "cm",
      "tag": "measured",
@@ -386,8 +386,8 @@
      "at": "bottom"
     },
     "load_over_midfoot": {
-     "value": 30.646,
-     "worst": 38.097,
+     "value": 30.681,
+     "worst": 37.001,
      "worst_t": 19.866333,
      "unit": "cm",
      "tag": "measured",
@@ -395,25 +395,25 @@
     },
     "heel_lift": {
      "left": {
-      "value": 1.657,
-      "worst": 3.121,
+      "value": -3.238,
+      "worst": -4.861,
       "worst_t": 18.6,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": 2.413,
-      "worst": 2.732,
-      "worst_t": 18.6,
+      "value": -0.5,
+      "worst": -0.715,
+      "worst_t": 19.199667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      }
     },
     "knee_travel": {
-     "value": 17.856,
-     "worst": 27.436,
+     "value": 17.877,
+     "worst": 26.693,
      "worst_t": 18.066333,
      "unit": "cm",
      "tag": "inferred",
@@ -430,13 +430,13 @@
    },
    {
     "com_over_midfoot": {
-     "value": -3.094,
-     "worst": 1.427,
+     "value": -3.046,
+     "worst": 1.384,
      "worst_t": 22.400333,
      "unit": "cm",
      "tag": "inferred",
      "at": "bottom",
-     "worst_back": -3.433,
+     "worst_back": -3.381,
      "worst_back_t": 23.8
     },
     "rib_tilt": {
@@ -450,24 +450,24 @@
      "worst_back_t": 22.467
     },
     "pelvis_tilt": {
-     "value": 25.247,
-     "worst": 25.909,
-     "worst_t": 22.000333,
+     "value": 27.048,
+     "worst": 27.447,
+     "worst_t": 23.866667,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.488,
-     "worst": 0.496,
-     "worst_t": 24.066667,
+     "value": 0.55,
+     "worst": 0.551,
+     "worst_t": 23.533333,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
     },
     "hip_below_knee": {
-     "value": -6.025,
-     "worst": -7.606,
+     "value": -5.932,
+     "worst": -7.489,
      "worst_t": 23.866667,
      "unit": "cm",
      "tag": "measured",
@@ -498,35 +498,35 @@
      "at": "bottom"
     },
     "load_over_midfoot": {
-     "value": 28.018,
-     "worst": 35.454,
-     "worst_t": 22.333667,
+     "value": 27.588,
+     "worst": 34.241,
+     "worst_t": 22.400333,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
     },
     "heel_lift": {
      "left": {
-      "value": 1.892,
-      "worst": 4.718,
-      "worst_t": 24.266667,
+      "value": -6.025,
+      "worst": -6.379,
+      "worst_t": 23.6,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": 2.676,
-      "worst": 2.897,
-      "worst_t": 24.266667,
+      "value": -0.558,
+      "worst": -0.798,
+      "worst_t": 23.6,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      }
     },
     "knee_travel": {
-     "value": 20.852,
-     "worst": 25.509,
-     "worst_t": 22.467,
+     "value": 20.533,
+     "worst": 24.95,
+     "worst_t": 22.867,
      "unit": "cm",
      "tag": "inferred",
      "at": "bottom"
@@ -542,13 +542,13 @@
    },
    {
     "com_over_midfoot": {
-     "value": -2.353,
-     "worst": 3.622,
+     "value": -2.361,
+     "worst": 3.411,
      "worst_t": 28.000333,
      "unit": "cm",
      "tag": "inferred",
      "at": "bottom",
-     "worst_back": -2.668,
+     "worst_back": -2.643,
      "worst_back_t": 29.199667
     },
     "rib_tilt": {
@@ -562,24 +562,24 @@
      "worst_back_t": 28.400333
     },
     "pelvis_tilt": {
-     "value": 27.224,
-     "worst": 27.29,
-     "worst_t": 28.799667,
+     "value": 26.795,
+     "worst": 26.976,
+     "worst_t": 29.133,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.489,
-     "worst": 0.49,
-     "worst_t": 28.599667,
+     "value": 0.545,
+     "worst": 0.548,
+     "worst_t": 28.666333,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
     },
     "hip_below_knee": {
-     "value": -4.244,
-     "worst": -5.499,
+     "value": -4.26,
+     "worst": -5.482,
      "worst_t": 28.533,
      "unit": "cm",
      "tag": "measured",
@@ -610,34 +610,34 @@
      "at": "bottom"
     },
     "load_over_midfoot": {
-     "value": 28.455,
-     "worst": 37.376,
-     "worst_t": 27.933667,
+     "value": 28.563,
+     "worst": 35.243,
+     "worst_t": 29.933667,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
     },
     "heel_lift": {
      "left": {
-      "value": 2.404,
-      "worst": 3.919,
-      "worst_t": 28.799667,
+      "value": -5.628,
+      "worst": -5.913,
+      "worst_t": 28.933,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": 3.109,
-      "worst": 3.329,
-      "worst_t": 28.533,
+      "value": -0.354,
+      "worst": -0.48,
+      "worst_t": 29.199667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      }
     },
     "knee_travel": {
-     "value": 20.723,
-     "worst": 27.698,
+     "value": 20.802,
+     "worst": 26.091,
      "worst_t": 28.000333,
      "unit": "cm",
      "tag": "inferred",
@@ -655,14 +655,14 @@
   ],
   "summary": {
    "com_over_midfoot": {
-    "mean": -2.606,
-    "worst": 3.956,
+    "mean": -2.6,
+    "worst": 3.865,
     "worst_t": 14.933,
     "worst_rep": 2,
-    "trend": 1.806,
+    "trend": 1.808,
     "unit": "cm",
     "tag": "inferred",
-    "worst_back": -4.649,
+    "worst_back": -4.659,
     "worst_back_t": 9.133667,
     "worst_back_rep": 1
    },
@@ -679,29 +679,29 @@
     "worst_back_rep": 3
    },
    "pelvis_tilt": {
-    "mean": 27.271,
-    "worst": 29.914,
-    "worst_t": 9.133667,
+    "mean": 27.54,
+    "worst": 29.755,
+    "worst_t": 9.067,
     "worst_rep": 1,
-    "trend": -1.718,
+    "trend": -1.89,
     "unit": "deg",
     "tag": "inferred"
    },
    "hip_drop": {
-    "mean": 0.498,
-    "worst": 0.52,
-    "worst_t": 18.933,
+    "mean": 0.546,
+    "worst": 0.552,
+    "worst_t": 18.866333,
     "worst_rep": 3,
-    "trend": -0.019,
+    "trend": 0.008,
     "unit": "m",
     "tag": "measured"
    },
    "hip_below_knee": {
-    "mean": -4.706,
-    "worst": -9.241,
+    "mean": -4.692,
+    "worst": -9.107,
     "worst_t": 9.600333,
     "worst_rep": 1,
-    "trend": -0.781,
+    "trend": -0.788,
     "unit": "cm",
     "tag": "measured"
    },
@@ -733,40 +733,40 @@
     "tag": "measured"
    },
    "load_over_midfoot": {
-    "mean": 29.086,
-    "worst": 38.503,
-    "worst_t": 14.866333,
+    "mean": 29.021,
+    "worst": 37.541,
+    "worst_t": 14.933,
     "worst_rep": 2,
-    "trend": 1.519,
+    "trend": 1.561,
     "unit": "cm",
     "tag": "measured"
    },
    "heel_lift": {
     "left": {
-     "mean": 2.013,
-     "worst": 4.718,
-     "worst_t": 24.266667,
+     "mean": -4.261,
+     "worst": -6.379,
+     "worst_t": 23.6,
      "worst_rep": 4,
-     "trend": 0.735,
+     "trend": -4.313,
      "unit": "cm",
      "tag": "measured"
     },
     "right": {
-     "mean": 2.574,
-     "worst": 3.329,
-     "worst_t": 28.533,
-     "worst_rep": 5,
-     "trend": 1.458,
+     "mean": -0.591,
+     "worst": -1.525,
+     "worst_t": 8.867,
+     "worst_rep": 1,
+     "trend": 1.024,
      "unit": "cm",
      "tag": "measured"
     }
    },
    "knee_travel": {
-    "mean": 19.775,
-    "worst": 27.698,
-    "worst_t": 28.000333,
-    "worst_rep": 5,
-    "trend": 2.748,
+    "mean": 19.726,
+    "worst": 26.693,
+    "worst_t": 18.066333,
+    "worst_rep": 3,
+    "trend": 2.783,
     "unit": "cm",
     "tag": "inferred"
    },
@@ -791,7 +791,7 @@
    ],
    [
     "Centre of mass drifts forward",
-    0.5
+    0.0
    ],
    [
     "Rib cage tips forward",
@@ -922,7 +922,7 @@
  },
  "warnings": [
   "Filmed from too far away: the body fills 22% of the frame. Move the phone closer or zoom in; small shifts will be missed.",
-  "The phone (or the feet) moved during the set by about 2 inches. Distances are rescaled frame by frame. Angles are not levelled again."
+  "The phone (or the feet) moved during the set by about 2 inches. A side view is read against its standing frame, so its distances are not corrected."
  ],
  "footage": {
   "roll_deg": 0,
@@ -934,7 +934,7 @@
   "scale_from": "feet",
   "warnings": [
    "Filmed from too far away: the body fills 22% of the frame. Move the phone closer or zoom in; small shifts will be missed.",
-   "The phone (or the feet) moved during the set by about 2 inches. Distances are rescaled frame by frame. Angles are not levelled again."
+   "The phone (or the feet) moved during the set by about 2 inches. A side view is read against its standing frame, so its distances are not corrected."
   ]
  }
 }
