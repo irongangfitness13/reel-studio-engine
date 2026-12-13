@@ -42,6 +42,9 @@ class FootageCheckTests(unittest.TestCase):
         w = [x for x in c["warnings"] if "moved during the set" in x]
         self.assertEqual(len(w), 1)
         self.assertGreaterEqual(int(re.search(r"about (\d+) ", w[0]).group(1)), 1)
+        n = int(re.search(r"about (\d+) ", w[0]).group(1))
+        self.assertEqual(w[0], f"The phone (or the feet) moved during the set by about {n} inches. "
+                               "Distances are rescaled frame by frame. Angles are not levelled again.")
 
     def test_scale_only_drift_quotes_the_span_change(self):
         import re

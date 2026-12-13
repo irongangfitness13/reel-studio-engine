@@ -48,8 +48,8 @@ NOT_STILL = ("No still standing moment before the first rep. Stand still for a s
              "posture are taken from the stillest second instead.")
 TILTED = "Phone tilted about {n} degrees; angles are corrected from the feet."
 TILTED_A_LOT = "Phone tilted about {n} degrees. Angles are corrected from the feet, but level the phone next time."
-MOVED = ("The phone (or the feet) moved during the set by about {n} inches. Distances are rescaled frame by frame, "
-         "but a side view's angles are not levelled again.")
+MOVED = ("The phone (or the feet) moved during the set by about {n} inches. Distances are rescaled frame by frame. "
+         "Angles are not levelled again.")
 TRACKING_LOST = ("Tracking lost the body for {n}% of the set. Dark room, baggy clothes or something in front of the "
                  "legs; the affected reads are dropped.")
 

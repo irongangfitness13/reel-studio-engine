@@ -859,7 +859,7 @@
   "pelvis_tilt": 10.0
  },
  "warnings": [
-  "The phone (or the feet) moved during the set by about 4 inches. Distances are rescaled frame by frame, but a side view's angles are not levelled again."
+  "The phone (or the feet) moved during the set by about 4 inches. Distances are rescaled frame by frame. Angles are not levelled again."
  ],
  "footage": {
   "roll_deg": -2,
@@ -870,7 +870,7 @@
   "standing_still": true,
   "scale_from": "feet",
   "warnings": [
-   "The phone (or the feet) moved during the set by about 4 inches. Distances are rescaled frame by frame, but a side view's angles are not levelled again."
+   "The phone (or the feet) moved during the set by about 4 inches. Distances are rescaled frame by frame. Angles are not levelled again."
   ]
  }
 }

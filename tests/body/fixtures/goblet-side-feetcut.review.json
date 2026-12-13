@@ -922,7 +922,7 @@
  },
  "warnings": [
   "The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less exact, and the foot and heel reads are off.",
-  "The phone (or the feet) moved during the set by about 9 inches. Distances are rescaled frame by frame, but a side view's angles are not levelled again.",
+  "The phone (or the feet) moved during the set by about 9 inches. Distances are rescaled frame by frame. Angles are not levelled again.",
   "Tracking lost the body for 30% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped."
  ],
  "footage": {
@@ -935,7 +935,7 @@
   "scale_from": "hips-head",
   "warnings": [
    "The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less exact, and the foot and heel reads are off.",
-   "The phone (or the feet) moved during the set by about 9 inches. Distances are rescaled frame by frame, but a side view's angles are not levelled again.",
+   "The phone (or the feet) moved during the set by about 9 inches. Distances are rescaled frame by frame. Angles are not levelled again.",
    "Tracking lost the body for 30% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped."
   ]
  }
