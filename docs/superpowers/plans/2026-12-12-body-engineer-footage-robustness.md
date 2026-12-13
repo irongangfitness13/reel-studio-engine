@@ -4,7 +4,7 @@
 
 **Goal:** The goblet squat reads stay honest on phone footage that is tilted, drifting, zooming or missing the feet, and the review warns the coach in plain words about what the filming cost.
 
-**Architecture:** A new `reel_engine/body/frame.py` holds the feet frame: per-frame scale from the toe span, per-frame roll from the toe line (front) or the standing foot line (side), the toe midpoint as anchor, with 0.5 s medians, a 3 degree dead zone and a clamp. `Ctx.xy` in the goblet card applies it, so every read is corrected in one place; `_heel_lift` measures the heel against its own toe. `fit.py` gains two scale fallbacks. A new `reel_engine/body/footage.py` turns the frame's numbers into warnings in the review doc (schema 3). Tests come from `tests/body/degrade.py`, pose-level transforms on the synthetic squat, and from ffmpeg-degraded copies of Josh's tripod clips committed as review fixtures.
+**Architecture:** A new `reel_engine/body/frame.py` holds the feet frame: per-frame scale from the toe span, per-frame roll from the toe line (front view only; a side view's roll is never read or corrected, Josh's ruling of 2026-12-13, see the spec), the toe midpoint as anchor, with 0.5 s medians, a 3 degree dead zone and a clamp. `Ctx.xy` in the goblet card applies it, so every read is corrected in one place; `_heel_lift` measures the heel against its own toe. `fit.py` gains two scale fallbacks. A new `reel_engine/body/footage.py` turns the frame's numbers into warnings in the review doc (schema 3). Tests come from `tests/body/degrade.py`, pose-level transforms on the synthetic squat, and from ffmpeg-degraded copies of Josh's tripod clips committed as review fixtures.
 
 **Tech Stack:** Python 3.14 (`/Users/joshgangaware/.local/share/reel-engine/venv/bin/python3.14`, run from the worktree root; the venv's installed reel_engine is stale), unittest; ffmpeg 9 at `/opt/homebrew/bin/ffmpeg` for the real fixtures; one JS constant in `tools/body-engineer/review.js`. Branch `feature/body-engineer-lesson` (PR #9), worktree `/Users/joshgangaware/Documents/reel-studio-engine/.worktrees/week-6`. Every command below runs from that root.
 
@@ -137,11 +137,11 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
   - Constants `DEAD_ZONE_DEG = 3.0`, `WINDOW_S = 0.5`, `CLAMP = (0.6, 1.6)`.
   - `class FootFrame(data, size, view, window, px_per_m)`: `view` is `"front"` or `"side"`, `window` the standing `(t0, t1)`, `px_per_m` the standing scale. On construction it samples every pose frame (`data["start"] + k / fps`) and stores per frame the raw span, raw roll and anchor, then the centred medians over `WINDOW_S` (a frame with no readable value takes the nearest readable median within `WINDOW_S`, else None).
     - `standing_span: float | None`, `standing_roll: float` (degrees, 0.0 when unreadable), `standing_anchor: (x, y) | None` pixels: medians over the window.
-    - `corrected: bool`: front, any median roll over the clip has `abs >= DEAD_ZONE_DEG`; side, `abs(standing_roll) >= DEAD_ZONE_DEG`.
-    - `span_at(t) -> float | None`; `ratio_at(t) -> float` (span / standing span, clamped to `CLAMP`; 1.0 when either is None); `ppm_at(t) -> float` (`px_per_m * ratio_at(t)`, or `px_per_m` when the raw ratio is outside `CLAMP`); `roll_at(t) -> float` (0.0 when not `corrected`; front, the median roll at t; side, `standing_roll`); `anchor_at(t) -> (x, y) | None`.
+    - `corrected: bool`: front, any median roll over the clip has `abs >= DEAD_ZONE_DEG`; side, always False (amended 2026-12-13: a side view's roll is never corrected).
+    - `span_at(t) -> float | None`; `ratio_at(t) -> float` (span / standing span, clamped to `CLAMP`; 1.0 when either is None); `ppm_at(t) -> float` (`px_per_m * ratio_at(t)`, or `px_per_m` when the raw ratio is outside `CLAMP`); `roll_at(t) -> float` (0.0 when not `corrected`; front, the median roll at t; side, 0.0); `anchor_at(t) -> (x, y) | None`.
     - `xy(lm, name, t) -> (x, y)`: `reads.pt(lm, name)` scaled to pixels, rotated about `anchor_at(t)` (or the frame centre when None) by `-roll_at(t)`. `t` is `None` for the standing landmarks (uses `standing_roll`, standing anchor) and a float otherwise.
     - `drift(t0, t1) -> dict`: over frames in `[t0, t1]`, `{"anchor_in": max distance of the anchor from `standing_anchor` in inches at `px_per_m`, "scale": max abs(raw ratio minus 1), "roll_deg": max abs(median roll minus standing_roll)}`; zeros when unreadable.
-  - Raw per-frame definitions: front span is the `lFoot` to `rFoot` pixel distance, front roll the toe line's angle off the image horizontal in degrees (`atan2` of the y difference over the x difference, left foot first; the sign that `xy` must undo is fixed by Task 3's roll test); side span is heel to foot index of each side whose heel and foot are seen, averaged; side roll is the standing foot line's angle off the image horizontal (heel to foot index, each seen side, averaged) over the window, the foot being flat on the floor while standing (the shank is not vertical: a standing body carries its hips ahead of its ankles, about 6 degrees of shank lean in the synth figure); anchor is the foot index midpoint of the seen sides.
+  - Raw per-frame definitions: front span is the `lFoot` to `rFoot` pixel distance, front roll the toe line's angle off the image horizontal in degrees (`atan2` of the y difference over the x difference, left foot first; the sign that `xy` must undo is fixed by Task 3's roll test); side span is heel to foot index of each side whose heel and foot are seen, averaged; side roll is not read (0.0 in every frame, `standing_roll` 0.0: the side foot line slopes by perspective when the feet point toward the lens; amended 2026-12-13, see the spec); anchor is the foot index midpoint of the seen sides.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -186,11 +186,15 @@ class FootFrameTests(unittest.TestCase):
         self.assertAlmostEqual(ff.ppm_at(last), ff.px_per_m, delta=1e-6)
         self.assertGreater(ff.drift(r[0]["start"], last)["scale"], 0.10)
 
-    def test_side_roll_comes_from_the_standing_foot_line_only(self):
-        ff, r = make(degrade.roll(synth.squat("side"), 5.0, SIZE), "side")
-        self.assertAlmostEqual(abs(ff.standing_roll), 5.0, delta=0.5); self.assertTrue(ff.corrected)
+    def test_side_view_never_corrects_roll(self):          # amended 2026-12-13: the side foot line is perspective, not level
+        d = degrade.roll(synth.squat("side"), 5.0, SIZE)
+        ff, r = make(d, "side")
+        self.assertEqual(ff.standing_roll, 0.0); self.assertFalse(ff.corrected)
         t = (r[1]["hold"][0] + r[1]["hold"][1]) / 2
-        self.assertEqual(ff.roll_at(t), ff.standing_roll)
+        self.assertEqual(ff.roll_at(t), 0.0); self.assertEqual(ff.drift(r[0]["start"], r[-1]["end"])["roll_deg"], 0.0)
+        lm = d["frames"][int(round((t - d["start"]) * d["fps"]))]
+        x, y = reads.pt(lm, "lHip")
+        self.assertEqual(ff.xy(lm, "lHip", t), (x * SIZE[0], y * SIZE[1]))   # left as filmed
 
     def test_side_span_steady_when_the_far_foot_flickers(self):
         d = degrade.lose(synth.squat("side"), ("rHeel", "rFoot"), 0.4, seed=3)
@@ -283,9 +287,8 @@ class FeetFrameReadTests(unittest.TestCase):
         for rid in a:
             _close(self, a, b, rid); _close(self, a, b, rid, "worst")
 
-    def test_roll_8_front_and_side_within_tolerance(self):
+    def test_roll_8_front_within_tolerance(self):           # side view roll is not corrected (amended 2026-12-13): no side case
         self.check_all("front", lambda d: degrade.roll(d, 8.0, SIZE))
-        self.check_all("side", lambda d: degrade.roll(d, 8.0, SIZE))
 
     def test_roll_corrects_in_landscape_too(self):
         size = (1920, 1080)
@@ -334,7 +337,7 @@ Expected: the new tests FAIL (reads off by several degrees or centimetres; `KeyE
 
 - [ ] **Step 3: Implement the `Ctx` changes, `_one`'s `c.t` bookkeeping, `ppm_of` at every `c.ppm` read site, the new `_heel_lift`, and the `estimate_fit` rotation**
 
-The rotation sign in `FootFrame.xy` is whichever makes `test_roll_8_front_and_side_within_tolerance` pass; fix it there, not in the card. `_one` sets `c.t = t` inside its sample loop and `c.t = None` before and after.
+The rotation sign in `FootFrame.xy` is whichever makes `test_roll_8_front_within_tolerance` pass; fix it there, not in the card. `_one` sets `c.t = t` inside its sample loop and `c.t = None` before and after.
 
 - [ ] **Step 4: Run the whole Python suite**
 
@@ -660,6 +663,45 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 - Consumes: the CLI `python3.14 -m reel_engine review ... --assets assets`, ffmpeg, the two clips in the Dropbox folder (read only).
 - Produces: eight degraded fixtures named `goblet-<view>-<kind>.review.json`; `FixtureReviewTests.DEGRADED = ("roll5", "zoomin", "feetcut", "far")`.
 
+**Amended 2026-12-13 (Josh's ruling after the first real-footage pass: "No side correction").** The side view's
+roll is never read, corrected or warned; the spec's "Level and vertical" section says why (the side foot line
+slopes by perspective on a level camera). Step 0 lands that in the engine first, in its own commit. The test in
+Step 1 then asserts the warning on every degraded fixture, and the headline plus tolerance only where the engine
+corrects; the three cases whose own warning text says the reads are off are warning-only.
+
+- [ ] **Step 0: Side view: no roll correction**
+
+Files: `reel_engine/body/frame.py`, `reel_engine/body/footage.py` (docstring only), `tests/body/test_frame.py`,
+`tests/body/test_reads.py`, `tests/body/test_footage.py`.
+
+- `FootFrame`, view `"side"`: `_raw` returns roll `0.0` for every readable frame (span and anchor as before), so
+  `standing_roll` is `0.0`, `corrected` is False, `roll_at(t)` is `0.0` for every t, `drift(...)["roll_deg"]` is
+  `0.0`, and `xy` rotates nothing. Update the module docstring (the side line) and the `roll_at` and `drift`
+  docstrings. `fit.estimate_fit` needs no change (`roll_deg` reads `frame.standing_roll`, now 0.0 in a side fit).
+- `footage.py` docstring: `roll_deg` is the front view's standing roll; a side view's is 0 and never warns.
+- `tests/body/test_frame.py`: replace `test_side_roll_comes_from_the_standing_foot_line_only` with
+  `test_side_view_never_corrects_roll` (Task 2, as amended above).
+- `tests/body/test_reads.py`: `test_roll_8_front_and_side_within_tolerance` becomes `test_roll_8_front_within_tolerance`
+  (front only, as amended in Task 3).
+- `tests/body/test_footage.py`: add
+
+```python
+    def test_side_view_has_no_tilt_warning(self):           # the side foot line is perspective, not level (2026-12-13)
+        c = run(degrade.roll(synth.squat("side"), 5.0, SIZE), view="side")
+        self.assertEqual(c["roll_deg"], 0)
+        self.assertFalse(any("Phone tilted" in w for w in c["warnings"]), c["warnings"])
+```
+
+Run: `/Users/joshgangaware/.local/share/reel-engine/venv/bin/python3.14 -m unittest tests.body.test_frame tests.body.test_reads tests.body.test_footage tests.body.test_fit tests.body.test_cards -v`
+Expected: OK.
+
+```bash
+git add reel_engine/body/frame.py reel_engine/body/footage.py tests/body/test_frame.py tests/body/test_reads.py tests/body/test_footage.py
+git commit -m "Side view: no roll correction; the side foot line is perspective, not level
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
+```
+
 - [ ] **Step 1: Write the failing tests**
 
 ```python
@@ -667,6 +709,8 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 DEGRADED = ("roll5", "zoomin", "feetcut", "far")
 EXPECT = {"roll5": "Phone tilted about", "zoomin": "moved during the set", "feetcut": "The feet are cut off",
           "far": "Filmed from too far away"}
+HELD = {("front", "roll5"), ("front", "zoomin"), ("side", "zoomin")}   # the engine corrects these: headline and reads must hold
+DEPTH_READS = {"rib_twist", "hip_twist"}    # from the pose model's depth guess; a rotated image moves them and no 2D levelling holds them
 
 def _flat(self, summary):
     out = {}
@@ -675,22 +719,36 @@ def _flat(self, summary):
             out[(rid, side)] = (row["worst"], row["unit"])
     return out
 
-def test_degraded_fixtures_keep_the_headline_within_tolerance(self):
+def test_degraded_fixtures_warn_and_the_corrected_ones_hold(self):
     for view in ("front", "side"):
         clean = json.loads((self.FIXTURES / f"goblet-{view}.review.json").read_text())
         for kind in self.DEGRADED:
             with self.subTest(view=view, kind=kind):
                 rv = json.loads((self.FIXTURES / f"goblet-{view}-{kind}.review.json").read_text())
                 self.assertEqual(rv["schema"], 3)
+                if (view, kind) == ("side", "roll5"):       # no side roll correction (2026-12-13): the engine must not claim one
+                    self.assertFalse(any("Phone tilted" in w for w in rv["warnings"]), rv["warnings"])
+                else:
+                    self.assertTrue(any(self.EXPECT[kind] in w for w in rv["warnings"]), rv["warnings"])
+                if (view, kind) not in self.HELD:
+                    continue                          # feet cut, too far and a tilted side view: the warning says the reads are off
                 self.assertEqual(rv["suggestion"]["pattern"], clean["suggestion"]["pattern"])
-                self.assertTrue(any(self.EXPECT[kind] in w for w in rv["warnings"]), rv["warnings"])
                 a, b = self._flat(clean["reads"]["summary"]), self._flat(rv["reads"]["summary"])
                 for key, (va, unit) in a.items():
+                    if key[0] in self.DEPTH_READS:
+                        continue
                     vb = b.get(key, (None, unit))[0]
                     if va is None or vb is None:
                         continue                      # a dropped read is allowed to be missing on the degraded clip
                     tol = {"deg": 2.0, "cm": 2.0, "m": 0.02}.get(unit, 0.2)
-                    self.assertAlmostEqual(vb, va, delta=tol, msg=key)
+                    self.assertAlmostEqual(abs(vb), abs(va), delta=tol, msg=key)   # the size of the worst read; a near tie between sides may swap its sign
+
+def test_side_fixtures_never_warn_tilt(self):
+    for f in sorted(self.FIXTURES.glob("goblet-side*.review.json")):
+        with self.subTest(fixture=f.name):
+            rv = json.loads(f.read_text())
+            self.assertEqual(rv["footage"]["roll_deg"], 0)
+            self.assertFalse(any("Phone tilted" in w for w in rv["warnings"]), rv["warnings"])
 
 def test_feetcut_fixture_has_no_heel_read(self):
     rv = json.loads((self.FIXTURES / "goblet-side-feetcut.review.json").read_text())
@@ -717,7 +775,7 @@ Then: `python3.14 -m unittest tests.body.test_review -k headlines -v`. Expected:
 For each view (`V` in front, side), from `$F/goblet-$V.mov` into `$S/$V-<kind>.mp4`, 2160 by 3840, `-c:v libx264 -crf 18 -an`:
 - `roll5`: `rotate=5*PI/180:ow=iw:oh=ih:c=black`
 - `zoomin`: `zoompan` from zoom 1.0 to 1.15 across the clip's frames, output size `2160x3840`, fps kept
-- `feetcut`: `crop=iw:ih*0.80:0:0,pad=2160:3840:0:0` (feet leave the frame; adjust 0.80 until the standing feet are gone and the knees remain)
+- `feetcut`: `crop=iw:ih*0.69:0:0` with no pad (amended 2026-12-13: a black pad band makes the pose model invent feet in it, so the feet never leave; a phone framed too high has no band). The factor 0.69 was found on the first pass: the standing feet sit at y 0.73 to 0.77 of the frame. The output keeps the clip's width and the cropped height; the fixture test checks the frame size on the clean clips only.
 - `far`: `scale=iw*0.45:ih*0.45,pad=2160:3840:(ow-iw)/2:(oh-ih)/2` (adjust 0.45 until `footage.body_frac` is under 0.35)
 
 Review each with the same CLI line as Step 2, one session folder per kind (`--session "$S/$kind"`, both views in one call), and copy each `goblet-<view>.review.json` to `tests/body/fixtures/goblet-<view>-<kind>.review.json`. Record every ffmpeg line and the factors used in the README.
@@ -725,11 +783,11 @@ Review each with the same CLI line as Step 2, one session folder per kind (`--se
 - [ ] **Step 4: Run the fixture tests**
 
 Run: `/Users/joshgangaware/.local/share/reel-engine/venv/bin/python3.14 -m unittest tests.body.test_review -v`
-Expected: OK. A degraded fixture outside the 2 deg / 2 cm tolerance or with a changed headline is reported with the numbers, not tuned away; the plan's cap on fix rounds applies.
+Expected: OK. A HELD fixture outside the 2 deg / 2 cm tolerance or with a changed headline is reported with the numbers, not tuned away; the plan's cap on fix rounds applies. The clean side fixture carries the "moved about 2 inches" warning (the far toe wanders 1.9 in on a tripod; the 1.0 in threshold is Josh's and stays); no test asserts the clean fixtures have no warnings, and none is added. The regenerated clean fixtures move five tests in `tests/body/test_lesson.py`: where an assertion pins a schema 2 fixture number, update it to the new fixture's value; where an assertion encodes a rule of the lesson and still fails, report it as a regression, do not tune.
 
 - [ ] **Step 5: Update `tests/body/fixtures/README.md`**
 
-Add: the regeneration date and what moved on the clean fixtures (heel lift formula, hold mean coverage, per-frame scale), the eight degraded fixtures with their ffmpeg lines, and that the clean clips' `.mov` files are read only.
+Add: the regeneration date and what moved on the clean fixtures (heel lift formula, hold mean coverage, per-frame scale), the eight degraded fixtures with their ffmpeg lines, which fixtures are HELD and why the other three are warning-only, that the side roll5 headline flips (a 5 degree side tilt is not corrected, by Josh's ruling) and the clean side clip's moved warning, and that the clean clips' `.mov` files are read only.
 
 - [ ] **Step 6: Run both suites, then commit**
 
@@ -738,7 +796,7 @@ Run: `export PATH="$HOME/.cache/reel-engine-dev/node/bin:$PATH"; node --import .
 Expected: both OK.
 
 ```bash
-git add tests/body/fixtures/*.review.json tests/body/fixtures/README.md tests/body/test_review.py
+git add tests/body/fixtures/*.review.json tests/body/fixtures/README.md tests/body/test_review.py tests/body/test_lesson.py
 git commit -m "Fixtures: clean tripod reviews regenerated; eight degraded clips (roll, zoom, feet cut, far)
 
 Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"

@@ -47,7 +47,7 @@ Josh's decision: the check lives in the engine only (CLI and review page). Nothi
 - A warning the coach cannot act on ("low confidence"). Every warning names what went wrong in the filming
   and what it costs.
 - Refusing a reviewable clip. Josh's time is the scarce thing; a review with warnings beats an error.
-- Correcting a read by a guess. When the correction cannot be made (side view roll mid set, say), the read
+- Correcting a read by a guess. When the correction cannot be made (a side view's roll, say), the read
   stays as it was and the warning says so.
 - Words like "measured", "inferred", "confirmed" on anything a client sees. Warnings are coach-only and never
   reach the lesson video or its spec.
@@ -126,12 +126,16 @@ fires.
   the same floor and the toes stay down through the squat, so this is the phone's roll. Per frame as well:
   `roll_of(lm)` is the centred 0.5 s median of the toe line tilt, so it tracks a phone that tilts mid set, and
   falls back to the standing roll when a foot is hidden.
-- side view `roll_deg`: angle of the standing foot line (heel to foot index of the seen foot) off the image
-  horizontal, over the standing window only: the foot is flat on the floor while standing, and lifts only in
-  the squat, so the per-frame foot line cannot serve. (The standing shank was the first idea; it is not
-  vertical, since a standing body carries its hips ahead of its ankles, about 6 degrees of shank lean in the
-  synthetic figure. Found during the build, 2026-12-12.) Side view roll is corrected from standing only; a side
-  view phone that tilts mid set is not corrected, and the camera-moved warning covers it.
+- side view `roll_deg`: 0. The side view has no level reference in the feet, so its roll is not read, not
+  corrected and not warned. On Josh's tripod side clip, with the camera level (ceiling beams, rack rail and
+  window verticals square in the frame), the standing heel to foot index line reads a 4 degree slope: the feet
+  point part way toward the lens, and perspective tilts that line in the image. Correcting from it moved every
+  side angle read by about 4 degrees and centre of mass over midfoot from 3.1 to 9.4 cm, and a real 5 degree
+  tilt cancelled against the slope and read as 1. (Found on the real footage 2026-12-12. The standing shank was
+  the first idea; it is not vertical, since a standing body carries its hips ahead of its ankles, about 6
+  degrees of shank lean in the synthetic figure. The standing foot line was the second. Josh ruled 2026-12-13:
+  no side correction.) A side view phone that is tilted is left as filmed; one that moves gets the camera-moved
+  warning.
 
 **Where the correction happens: one place.** `Ctx.xy(lm, name)` returns the landmark rotated about the foot
 anchor by minus `roll_of(lm)`. Every read goes through `xy` and `mid_xy`, so `_line_tilt`, `_lean`,
@@ -192,8 +196,8 @@ defaults, each a module constant):
 | Head while standing | no ear or nose in the standing window | "The head is cut off while standing. Scale comes from the hips and ankles, which is less exact." |
 | Too far | standing body height under 0.35 of the frame height | "Filmed from too far away: the body fills N% of the frame. Move the phone closer or zoom in; small shifts will be missed." |
 | Standing moment | standing window spread over `STABLE` (0.01) | "No still standing moment before the first rep. Stand still for a second before the set; scale and posture are taken from the stillest second instead." |
-| Phone tilted | abs(roll_deg) 3 to 10 | "Phone tilted about N degrees; angles are corrected from the feet." |
-| Phone tilted a lot | abs(roll_deg) over 10 | "Phone tilted about N degrees. Angles are corrected from the feet, but level the phone next time." |
+| Phone tilted | front view, abs(roll_deg) 3 to 10 | "Phone tilted about N degrees; angles are corrected from the feet." |
+| Phone tilted a lot | front view, abs(roll_deg) over 10 | "Phone tilted about N degrees. Angles are corrected from the feet, but level the phone next time." |
 | Phone moved | anchor drift over the set above 1.0 in (at the body's scale) or scale drift above 0.10; N is the larger of the anchor move and the toe span change (|scale drift| × standing span, at the body's scale), in whole inches, so a scale only drift never reads "about 0 inches" (ruled during the build, 2026-12-12) | "The phone (or the feet) moved during the set by about N inches. Distances are rescaled frame by frame, but a side view's angles are not levelled again." |
 | Tracking lost | needed landmarks (hips, knees, ankles, shoulders) under `VISIBLE` in over 0.25 of rep frames | "Tracking lost the body for N% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped." |
 
@@ -232,7 +236,8 @@ the `pose.analyze` shape, each returning a new data dict:
 
 Applied to `synth.squat(...)`: every front and side read on the degraded data lands within tolerance of the
 clean read. Proposed tolerances: angles within 1 degree, distances within 1 cm (0.4 in), depth reads within
-1 cm, for roll up to 8 degrees, zoom 0.85 to 1.2 across the set and drift up to 3 % of the frame. The footage
+1 cm, for roll up to 8 degrees (front view only: a side view's roll is not corrected, see above), zoom 0.85 to
+1.2 across the set and drift up to 3 % of the frame. The footage
 check fires exactly the warnings each transform earns and none on the clean synth. Heel lift under `drift`
 stays under 0.3 cm.
 
