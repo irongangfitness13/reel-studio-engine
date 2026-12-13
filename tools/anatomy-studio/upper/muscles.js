@@ -64,7 +64,7 @@ const PIECE = 0.012;       // m: wrapped segments are split into pieces this sho
 const PIN_ON = 0.35;       // k past this: pinned (rhomboids / middle trap locked on, serratus / lower trap weak)
 const WING_GREY = 0.2;     // push-up: grey while the blade wings at least this much (winging = k * (1 - phase))
 const WRIST_GREY = 15;     // deg: skull crusher wrist bent back past this, the wrist flexors read grey
-const RAISED = 30;        // deg thoraco-humeral elevation past which overhead asks for upward rotation
+const RAISED = 30;         // deg thoraco-humeral elevation past which overhead asks for upward rotation
 const STRETCH_OK = 0.12;   // stretch past rest that costs no effort
 const STIFF = 0.5;         // passive stiffness of a normal muscle (the lat and pec minor add 3 * uLat)
 const UP = V(0, 1, 0);

@@ -191,6 +191,9 @@ test('rig: bench, two dumbbells and the pressure dot, which moves to the pinky s
     const a = US.sides[0].arm, th = toward(a.handQ, [0, 0, 1]);
     const dot = dots.map(d => d.position).find(q => q.x > 0);
     const along = dot.clone().sub(a.hand).dot(th);
+    // On the palm side of the handle (the left palm faces hand-local -x), where the hand presses it.
+    const palm = toward(a.handQ, [-1, 0, 0]);
+    assert.ok(Math.abs(dot.clone().sub(a.hand).dot(palm) - (DB.r + 0.003)) < 1e-9, `${pre}: the dot is on the palm side`);
     assert.ok(Math.abs(along - pressureAlong(US.angles.pinky)) < 1e-9);
     if (pre === 'Pinky-side pressure') assert.ok(along < -0.01, 'under the little finger');
     else assert.ok(along > 0.015, 'between the index finger and thumb');

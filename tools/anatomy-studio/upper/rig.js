@@ -291,7 +291,7 @@ export class UpperRig {
     const at = d => c.clone().addScaledVector(th, d);
     this.cap(DB.r, at(-DB.handle), at(DB.handle), MATS.bar);
     for (const s of [1, -1]) this.cap(DB.head, at(s * DB.inner), at(s * DB.outer), MATS.bar);
-    this.sph(0.013, at(pressureAlong(pinky)).addScaledVector(back, DB.r + 0.003), MATS.pressure).renderOrder = 10;
+    this.sph(0.013, at(pressureAlong(pinky)).addScaledVector(back, -(DB.r + 0.003)), MATS.pressure).renderOrder = 10;   // the palm faces -back
   }
   contact(p, r) {
     const m = this.bones.mesh(`d${r}`, () => new THREE.CircleGeometry(r, 32), MATS.contact);
