@@ -366,7 +366,21 @@ test('Lower and Upper feet (and Upper\'s lumbar vertebrae) are drawn exactly as 
   const { capture } = await import('./feet-capture.mjs');
   const { readFileSync } = await import('node:fs');
   const fixture = JSON.parse(readFileSync(new URL('./fixtures/lower-upper-feet.json', import.meta.url), 'utf8'));
-  assert.deepEqual(JSON.parse(JSON.stringify(await capture())), fixture);
+  // The capture rounds to 1e-6, and a value sitting on a rounding edge can land one unit either way on a different
+  // CPU (Apple silicon vs the x86 Linux runner on GitHub). Same structure and names exactly; numbers within 1.5e-6.
+  const close = (a, e, path) => {
+    if (typeof e === 'number' && typeof a === 'number') {
+      assert.ok(Math.abs(a - e) <= 1.5e-6, `${path}: ${a} vs ${e}`);
+    } else if (e && typeof e === 'object') {
+      assert.equal(typeof a, 'object', `${path}: not an object`);
+      assert.ok(a !== null && Array.isArray(a) === Array.isArray(e), `${path}: array/object mismatch`);
+      assert.deepEqual(Object.keys(a), Object.keys(e), `${path}: keys`);
+      for (const k of Object.keys(e)) close(a[k], e[k], `${path}.${k}`);
+    } else {
+      assert.equal(a, e, path);
+    }
+  };
+  close(JSON.parse(JSON.stringify(await capture())), fixture, 'feet');
 });
 
 test('lumbar curve: the drawn low back bends by the solved lumbar extension (arched in Low back arching, flat in Ideal)', async () => {
