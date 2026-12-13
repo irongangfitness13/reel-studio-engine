@@ -121,3 +121,43 @@ class FootFrameTests(unittest.TestCase):
         lm = d["frames"][int(round((t1 - d["start"]) * d["fps"]))]
         x, y = reads.pt(lm, "lHip")[:2]
         self.assertEqual(ff.xy(lm, "lHip", t1), (x * SIZE[0], y * SIZE[1]))    # left as filmed
+
+    def test_near_side_is_the_side_facing_the_camera(self):
+        ff, _ = make(synth.squat("side"), "side")                      # camera on the client's left
+        self.assertEqual(ff.near_side, "l")
+        ff, _ = make(synth.squat("side", side="right"), "side")
+        self.assertEqual(ff.near_side, "r")
+        ff, _ = make(synth.squat("front"), "front")
+        self.assertIsNone(ff.near_side); self.assertIsNone(ff.standing_lean)
+
+    def test_near_side_follows_visibility_before_depth(self):
+        # the left (depth-near) foot dimmed to 0.3 in every frame: the right foot is the one the camera sees
+        d = synth.squat("side")
+        for fr in d["frames"]:
+            if fr:
+                for name in ("lHeel", "lFoot", "lAnkle"):
+                    fr[name] = (fr[name][0], fr[name][1], 0.3) + tuple(fr[name][3:])
+        # fit.estimate_fit drops to a hips-head scale with one foot dimmed, so the frame is built on the clean clip's fit
+        clean = synth.squat("side")
+        r = reps.find_reps(clean); w = fit.standing_window(clean, r); f = fit.estimate_fit(clean, SIZE, window=w)
+        ff = frame.FootFrame(d, SIZE, "side", w, f["px_per_m"], "feet")
+        self.assertEqual(ff.near_side, "r")
+
+    def test_near_side_ties_go_to_the_smaller_depth(self):
+        # equal visibility (the synth's 1.0 everywhere): depth decides, and the mirrored synth flips it
+        ff, _ = make(synth.squat("side"), "side"); self.assertEqual(ff.near_side, "l")
+        ff, _ = make(synth.squat("side", side="right"), "side"); self.assertEqual(ff.near_side, "r")
+
+    def test_standing_lean_is_level_clean_and_reads_a_roll(self):
+        ff, _ = make(synth.squat("side", balanced=False), "side")
+        self.assertAlmostEqual(ff.standing_lean, 0.0, delta=1.0)
+        ff, _ = make(degrade.roll(synth.squat("side", balanced=False), 5.0, SIZE), "side")
+        self.assertAlmostEqual(abs(ff.standing_lean), 5.0, delta=0.5)
+        # the balanced synth stands its hips about 6 cm back of the ankles: that is its stance, not a camera roll
+        ff, _ = make(synth.squat("side"), "side")
+        self.assertAlmostEqual(ff.standing_lean, -6.5, delta=0.5)
+
+    def test_no_feet_reference_has_no_near_side_or_lean(self):
+        d = synth.squat("side"); e = degrade.crop_feet(d, 0.84)
+        ff, _ = make(e, "side")
+        self.assertIsNone(ff.near_side); self.assertIsNone(ff.standing_lean)

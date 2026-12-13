@@ -20,6 +20,10 @@ once and stores, in pixels (x * width, y * height with size = (width_px, height_
          in every frame and its reads are taken against the standing positions (Josh's ruling 2026-12-13: on his
          tripod clip the foot index sinks about 2.5 cm in the image at the bottom of a rep). per_frame is False:
          ratio_at is 1.0, ppm_at is px_per_m and anchor_at is standing_anchor for every t;
+         near_side is the side facing the camera over the standing window: the higher mean visibility of its
+         heel, foot index and ankle, a tie (under NEAR_VIS_MARGIN) going to the smaller median ankle z, else "r";
+         standing_lean is that side's ankle to hip line off the image vertical in degrees over the standing window
+         (median, positive when the hip sits to the image right of the ankle). Both are None for a front view;
   both:  anchor = the foot index midpoint of the seen sides (front: both toes).
 
 Roll sign: positive is clockwise on screen (y down), as tests/body/degrade.roll; xy undoes it by
@@ -48,6 +52,7 @@ from .reads import pt
 DEAD_ZONE_DEG = 3.0          # rolls smaller than this are not corrected
 WINDOW_S = 0.5               # centred median window for span, roll and anchor
 CLAMP = (0.6, 1.6)           # span / standing span outside this falls back to the standing scale
+NEAR_VIS_MARGIN = 0.02       # side view: visibility gap under this is a tie, and depth picks the near side
 M_TO_IN = 39.3701           # inches per metre
 
 
@@ -91,6 +96,7 @@ class FootFrame:
             self._span = self._roll = self._anchor = [None] * n
             self.standing_span = self.standing_anchor = None
             self.standing_roll, self.corrected = 0.0, False
+            self.near_side = self.standing_lean = None
             return
         raw = [self._raw(pose.at(data, t)) for t in self.times]
         raw_span = [r[0] for r in raw]
@@ -107,6 +113,38 @@ class FootFrame:
         self.standing_anchor = _median_xy([raw_anchor[k] for k in inside])
         # Only the front view's standing roll is corrected; a side view's roll is never read (see _raw).
         self.corrected = view == "front" and abs(self.standing_roll) >= DEAD_ZONE_DEG
+        self.near_side = self.standing_lean = None
+        if view == "side":
+            lms = [pose.at(data, self.times[k]) for k in inside]
+            self.near_side = self._near_side(lms)
+            self.standing_lean = self._lean(lms, self.near_side)
+
+    @staticmethod
+    def _near_side(lms):
+        """The side facing the camera: higher mean visibility of heel, foot index and ankle over the frames
+        (a landmark or frame that is absent counts 0.0), a tie going to the smaller median ankle z, else "r"."""
+        vis = {}
+        for c in "lr":
+            vals = [((lm or {}).get(c + n) or (0, 0, 0.0))[2] for lm in lms for n in ("Heel", "Foot", "Ankle")]
+            vis[c] = sum(vals) / len(vals) if vals else 0.0
+        if abs(vis["l"] - vis["r"]) >= NEAR_VIS_MARGIN:
+            return "l" if vis["l"] > vis["r"] else "r"
+        z = {c: _median([q[3] for lm in lms for q in [(lm or {}).get(c + "Ankle")] if q and len(q) > 3])
+             for c in "lr"}
+        if z["l"] is None or z["r"] is None:
+            return "r"
+        return "l" if z["l"] < z["r"] else "r"
+
+    def _lean(self, lms, side):
+        """Degrees the near ankle to hip line leans off the image vertical, median over the frames where both
+        are seen; positive when the hip is to the image right of the ankle. None when nothing is readable."""
+        W, H = self.size
+        vals = []
+        for lm in lms:
+            a, h = _seen(lm, side + "Ankle"), _seen(lm, side + "Hip")
+            if a and h:
+                vals.append(math.degrees(math.atan2((h[0] - a[0]) * W, -(h[1] - a[1]) * H)))
+        return _median(vals)
 
     def _raw(self, lm):
         """(span px, roll deg, anchor (x, y) px) for one frame, each None when it cannot be read.

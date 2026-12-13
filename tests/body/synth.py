@@ -86,14 +86,15 @@ def _com_z(lm, H):
 
 
 def _body(H, phase, depth, knee_cm, trunk_deg, heel_cm, rib_deg=0.0, tuck_cm=0.0, com_cm=0.0,
-          twist_deg=0.0, hip_twist_deg=0.0):
+          twist_deg=0.0, hip_twist_deg=0.0, balanced=True):
     """Landmarks in the body frame (metres) at squat phase 0 (standing) .. 1 (bottom), balanced: the hips (and
     everything above them) sit where the clean figure's whole-body centre of mass is over the midfoot. The extra
     knobs then act on top of that, unbalanced (com_cm moves the hips toward the toes by that much); they scale
-    with the phase (0 standing, full at the bottom); see squat()."""
+    with the phase (0 standing, full at the bottom); see squat(). balanced=False skips the settling and stands the
+    hips over the ankles like a real client's (the balanced figure stands them about 6 cm back)."""
     base = (H, phase, depth, knee_cm, trunk_deg, heel_cm)
     shift = 0.0
-    for _ in range(4):                             # the knee IK follows the hips, so settle in a few passes
+    for _ in range(4 if balanced else 0):          # the knee IK follows the hips, so settle in a few passes
         com, mid = _com_z(_pose(*base, 0.0, 0.0, 0.0, 0.0, 0.0, shift), H)
         shift += mid - com
     return _pose(*base, rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg, shift)
@@ -178,14 +179,14 @@ def _phi(view, yaw_deg, side):
 
 
 def standing_frame(view, height_m=1.78, px_per_m=600, size=(1080, 1920), yaw_deg=0, side="left", cx=0.5,
-                   rib_deg=0.0, tuck_cm=0.0, com_cm=0.0, twist_deg=0.0, hip_twist_deg=0.0):
+                   rib_deg=0.0, tuck_cm=0.0, com_cm=0.0, twist_deg=0.0, hip_twist_deg=0.0, balanced=True):
     """One standing frame {name: (x, y, 1.0, z)} for the view (the knobs scale with the phase, so they do nothing standing)."""
-    return _frame(_body(height_m, 0.0, 0.85, 0.0, 0.0, 0.0, rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg), _phi(view, yaw_deg, side), height_m, px_per_m, size, cx)
+    return _frame(_body(height_m, 0.0, 0.85, 0.0, 0.0, 0.0, rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg, balanced), _phi(view, yaw_deg, side), height_m, px_per_m, size, cx)
 
 
 def squat(view, reps=5, fps=15, height_m=1.78, px_per_m=600, size=(1080, 1920), knee_cm=0.0, trunk_deg=None,
           heel_cm=0.0, lead_in_s=2.0, walk_in=False, yaw_deg=0, side="left", depth=0.85, rep_s=3.0,
-          rib_deg=0.0, tuck_cm=0.0, com_cm=0.0, twist_deg=0.0, hip_twist_deg=0.0):
+          rib_deg=0.0, tuck_cm=0.0, com_cm=0.0, twist_deg=0.0, hip_twist_deg=0.0, balanced=True):
     """Synthetic pose.analyze output: [walk-in 1.5 s] + lead_in_s standing + `reps` raised-cosine
     reps of rep_s seconds (hip drop 0.40 H x depth, bottom at mid-rep).
 
@@ -201,12 +202,14 @@ def squat(view, reps=5, fps=15, height_m=1.78, px_per_m=600, size=(1080, 1920), 
     com_cm: hips and everything above move toward the toes by this much; the feet stay.
     twist_deg: shoulders, ears, nose and arms turn about the vertical through the hip midpoint
     (positive = the subject's left shoulder forward). hip_twist_deg: hips, legs and feet turn the
-    same way (positive = left knee forward). Frames carry (x, y, visibility, z)."""
+    same way (positive = left knee forward).
+    balanced=False stands the hips over the ankles like a real client's (the balanced figure stands them about
+    6 cm back, which reads as a 6 degree standing lean on the side view). Frames carry (x, y, visibility, z)."""
     phi = _phi(view, yaw_deg, side)
     if trunk_deg is None:
         trunk_deg = 8 + 38 * depth
     H = height_m
-    knobs = (rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg)
+    knobs = (rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg, balanced)
     frames = []
     if walk_in:
         n = round(1.5 * fps)
