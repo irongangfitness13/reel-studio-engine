@@ -122,9 +122,9 @@
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.544,
-     "worst": 0.547,
-     "worst_t": 9.000333,
+     "value": null,
+     "worst": null,
+     "worst_t": null,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
@@ -171,17 +171,17 @@
     },
     "heel_lift": {
      "left": {
-      "value": 0.831,
-      "worst": 2.154,
-      "worst_t": 9.267,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": -2.152,
-      "worst": -2.854,
-      "worst_t": 9.200333,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -234,9 +234,9 @@
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.563,
-     "worst": 0.565,
-     "worst_t": 14.066333,
+     "value": null,
+     "worst": null,
+     "worst_t": null,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
@@ -283,17 +283,17 @@
     },
     "heel_lift": {
      "left": {
-      "value": -4.977,
-      "worst": -5.655,
-      "worst_t": 13.733,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": -3.427,
-      "worst": -3.552,
-      "worst_t": 13.999667,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -346,9 +346,9 @@
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.582,
-     "worst": 0.584,
-     "worst_t": 18.999667,
+     "value": null,
+     "worst": null,
+     "worst_t": null,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
@@ -395,17 +395,17 @@
     },
     "heel_lift": {
      "left": {
-      "value": -4.722,
-      "worst": -6.924,
-      "worst_t": 18.667,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": -5.717,
-      "worst": -6.116,
-      "worst_t": 19.199667,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -458,9 +458,9 @@
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.591,
-     "worst": 0.592,
-     "worst_t": 23.533333,
+     "value": null,
+     "worst": null,
+     "worst_t": null,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
@@ -507,17 +507,17 @@
     },
     "heel_lift": {
      "left": {
-      "value": -9.576,
-      "worst": -9.908,
-      "worst_t": 24.266667,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": -7.915,
-      "worst": -8.374,
-      "worst_t": 24.133333,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -570,9 +570,9 @@
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.596,
-     "worst": 0.599,
-     "worst_t": 28.999667,
+     "value": null,
+     "worst": null,
+     "worst_t": null,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
@@ -619,17 +619,17 @@
     },
     "heel_lift": {
      "left": {
-      "value": -11.895,
-      "worst": -12.845,
-      "worst_t": 29.466333,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": -9.791,
-      "worst": -9.943,
-      "worst_t": 29.333,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -688,11 +688,11 @@
     "tag": "inferred"
    },
    "hip_drop": {
-    "mean": 0.575,
-    "worst": 0.599,
-    "worst_t": 28.999667,
-    "worst_rep": 5,
-    "trend": 0.052,
+    "mean": null,
+    "worst": null,
+    "worst_t": null,
+    "worst_rep": null,
+    "trend": null,
     "unit": "m",
     "tag": "measured"
    },
@@ -743,20 +743,20 @@
    },
    "heel_lift": {
     "left": {
-     "mean": -6.068,
-     "worst": -12.845,
-     "worst_t": 29.466333,
-     "worst_rep": 5,
-     "trend": -12.726,
+     "mean": null,
+     "worst": null,
+     "worst_t": null,
+     "worst_rep": null,
+     "trend": null,
      "unit": "cm",
      "tag": "measured"
     },
     "right": {
-     "mean": -5.8,
-     "worst": -9.943,
-     "worst_t": 29.333,
-     "worst_rep": 5,
-     "trend": -7.639,
+     "mean": null,
+     "worst": null,
+     "worst_t": null,
+     "worst_rep": null,
+     "trend": null,
      "unit": "cm",
      "tag": "measured"
     }
@@ -836,7 +836,7 @@
    "lean": 0.0,
    "hipShift": 0.0,
    "hipDrop": 0.0,
-   "uDepthMax": 1.0,
+   "uDepthMax": 0.85,
    "uLoad": 0.131
   },
   "studio_fault": {
@@ -850,10 +850,10 @@
    "heel": 0.42,
    "big": 0.42,
    "little": 0.16,
-   "lean": -15.0,
+   "lean": -11.579,
    "hipShift": 0.0,
    "hipDrop": 0.0,
-   "uDepthMax": 1.0,
+   "uDepthMax": 0.85,
    "uLoad": 0.131
   },
   "studio": {
@@ -867,10 +867,10 @@
    "heel": 0.42,
    "big": 0.42,
    "little": 0.16,
-   "lean": -15.0,
+   "lean": -11.579,
    "hipShift": 0.0,
    "hipDrop": 0.0,
-   "uDepthMax": 1.0,
+   "uDepthMax": 0.85,
    "uLoad": 0.131
   },
   "presets": {
@@ -921,18 +921,20 @@
   "pelvis_tilt": 10.0
  },
  "warnings": [
-  "The phone (or the feet) moved during the set by about 6 inches. A side view is read against its standing frame, so its distances are not corrected."
+  "The phone (or the feet) moved during the set by about 3 inches. The hip drop and heel lift reads are dropped; angles are kept."
  ],
  "footage": {
   "roll_deg": 0,
   "body_frac": 0.498,
-  "scale_drift": 0.119,
-  "anchor_drift_in": 5.5,
+  "scale_drift": 0.099,
+  "anchor_drift_in": 2.6,
   "lost_frac": 0.0,
   "standing_still": true,
+  "staggered": false,
+  "lean_deg": 1,
   "scale_from": "feet",
   "warnings": [
-   "The phone (or the feet) moved during the set by about 6 inches. A side view is read against its standing frame, so its distances are not corrected."
+   "The phone (or the feet) moved during the set by about 3 inches. The hip drop and heel lift reads are dropped; angles are kept."
   ]
  }
 }

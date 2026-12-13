@@ -171,9 +171,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": 2.534,
-      "worst": 3.75,
-      "worst_t": 9.200333,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -283,9 +283,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -0.487,
-      "worst": -1.517,
-      "worst_t": 13.667,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -395,9 +395,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": 1.903,
-      "worst": 2.961,
-      "worst_t": 19.133,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -507,9 +507,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -1.168,
-      "worst": -1.391,
-      "worst_t": 23.4,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -619,9 +619,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -1.679,
-      "worst": -2.203,
-      "worst_t": 28.533,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -743,11 +743,11 @@
    },
    "heel_lift": {
     "left": {
-     "mean": 0.221,
-     "worst": 3.75,
-     "worst_t": 9.200333,
-     "worst_rep": 1,
-     "trend": -4.213,
+     "mean": null,
+     "worst": null,
+     "worst_t": null,
+     "worst_rep": null,
+     "trend": null,
      "unit": "cm",
      "tag": "measured"
     },
@@ -790,12 +790,12 @@
     0.992
    ],
    [
-    "Centre of mass drifts forward",
-    0.5
-   ],
-   [
     "Ideal",
     0.008
+   ],
+   [
+    "Centre of mass drifts forward",
+    0.0
    ],
    [
     "Rib cage tips forward",
@@ -920,19 +920,17 @@
   "rib_tilt": 8.0,
   "pelvis_tilt": 10.0
  },
- "warnings": [
-  "The phone (or the feet) moved during the set by about 2 inches. A side view is read against its standing frame, so its distances are not corrected."
- ],
+ "warnings": [],
  "footage": {
   "roll_deg": 0,
   "body_frac": 0.488,
-  "scale_drift": 0.06,
-  "anchor_drift_in": 1.9,
+  "scale_drift": 0.033,
+  "anchor_drift_in": 0.7,
   "lost_frac": 0.0,
   "standing_still": true,
+  "staggered": false,
+  "lean_deg": 1,
   "scale_from": "feet",
-  "warnings": [
-   "The phone (or the feet) moved during the set by about 2 inches. A side view is read against its standing frame, so its distances are not corrected."
-  ]
+  "warnings": []
  }
 }

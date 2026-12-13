@@ -867,6 +867,8 @@
   "anchor_drift_in": 0.7,
   "lost_frac": 0.0,
   "standing_still": true,
+  "staggered": false,
+  "lean_deg": null,
   "scale_from": "feet",
   "warnings": []
  }

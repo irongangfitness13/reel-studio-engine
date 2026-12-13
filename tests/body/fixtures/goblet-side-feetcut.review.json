@@ -931,6 +931,8 @@
   "anchor_drift_in": 0.0,
   "lost_frac": 0.303,
   "standing_still": true,
+  "staggered": false,
+  "lean_deg": null,
   "scale_from": "hips-head",
   "warnings": [
    "The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less exact, and the foot and heel reads are off.",

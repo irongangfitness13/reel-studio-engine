@@ -25,11 +25,14 @@ class BuildTests(unittest.TestCase):
     def test_side_fixture_builds_a_45_to_60_s_lesson(self):
         p = lesson.build(side(), FIT, "goblet-side.mov", {"name": "Josh", "slow": None, "freezes": 2, "show": "ideal", "size": "1080x1920"})
         kinds = [s["kind"] for s in p["stretches"]]
-        self.assertEqual(kinds, ["clean", "clean", "speed", "speed", "speed", "slow"])   # one slow rep (rep 3) and two freezes reach 45 s
-        self.assertEqual(p["stretches"][-1]["rep"], 3)            # rep 3 flares furthest back (15 deg)
+        # near foot, standing-moment drift (2026-12-13): the clean side clip no longer reads a heel lift past 1 cm, so both freezes are
+        # rib_tilt (reps 3 and 5) and the two of them need two slow reps (they cannot share one) to reach 45 s
+        self.assertEqual(kinds, ["clean", "clean", "speed", "speed", "speed", "slow", "slow"])
+        self.assertEqual(p["stretches"][5]["rep"], 3)             # rep 3 flares furthest back (15 deg)
+        self.assertEqual(p["stretches"][-1]["rep"], 5)            # the second slow rep (near foot, 2026-12-13: the heel freeze is gone, so a second rib_tilt freeze takes rep 5)
         self.assertEqual([s["speed"] for s in p["stretches"]][-1], 0.5); self.assertEqual(p["stretches"][-1]["fps"], 60)
         self.assertFalse(p["stretches"][0]["overlay"]); self.assertTrue(p["stretches"][2]["overlay"])
-        self.assertEqual([f["read"] for f in p["freezes"]], ["rib_tilt", "heel_lift"])   # the headline's flare-back first
+        self.assertEqual([f["read"] for f in p["freezes"]], ["rib_tilt", "rib_tilt"])   # the headline's flare-back first; the heel freeze went with the left heel (near foot, 2026-12-13)
         f0, rv = p["freezes"][0], side(); rep3 = rv["reps"][2]
         self.assertEqual((f0["read"], f0["rep"]), ("rib_tilt", 3)); self.assertTrue(rep3["start"] <= f0["t"] <= rep3["end"])
         self.assertEqual(f0["value"], abs(rv["reads"]["per_rep"][2]["rib_tilt"]["worst_back"]))   # rep 3's worst_back

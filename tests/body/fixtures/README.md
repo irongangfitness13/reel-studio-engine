@@ -9,18 +9,20 @@ past the 3 deg dead zone (the per-frame toe line swings about 4 deg with the squ
 feet-cut files were regenerated again the same day with the feet frame off when the fit's scale does not come from
 the feet (see "What moved on the feet-cut fixtures" below). The five side files were regenerated once more the same
 day under Josh's third ruling: the side view reads against its standing frame (see "What moved on the side fixtures
-(standing frame only)" below); the five front files are byte identical.
+(standing frame only)" below); the five front files are byte identical. The side files and the footage block were
+regenerated a fourth time the same day (see "What moved on the side fixtures (near foot, standing moments)" below);
+the five front files then gained two footage keys and nothing else.
 
 ## The files
 
 | File | Clip | Headline | Footage warnings |
 | --- | --- | --- | --- |
 | `goblet-front.review.json` | clean tripod | Pelvis drops to one side (0.455, a coin flip with Knees shoved out at 0.454) | none |
-| `goblet-side.review.json` | clean tripod | Rib cage flares back (0.992 vs 0.5) | moved about 2 inches |
-| `goblet-<view>-roll5.review.json` | rotated 5 deg | front Rib cage leans or turns (reads hold); side flips to Centre of mass drifts forward | front: tilted about 3 degrees; side: moved about 2 inches |
-| `goblet-<view>-zoomin.review.json` | zoom 1.0 to 1.15 over the clip | front Rib cage leans or turns (reads hold); side warns only (headline holds) | moved during the set |
+| `goblet-side.review.json` | clean tripod | Rib cage flares back (0.992 vs 0.008) | none |
+| `goblet-<view>-roll5.review.json` | rotated 5 deg | front Rib cage leans or turns (reads hold); side flips to Centre of mass drifts forward | front: tilted about 3 degrees; side: may be tilted about 6 degrees |
+| `goblet-<view>-zoomin.review.json` | zoom 1.0 to 1.15 over the clip | front Rib cage leans or turns (reads hold); side warns only (headline holds) | moved during the set (side: about 3 inches, hip drop and heel lift dropped) |
 | `goblet-<view>-feetcut.review.json` | bottom 31 % cropped off (2160 by 2650) | warning only | feet cut off, tracking lost (front 33 %, side 30 %) |
-| `goblet-<view>-far.review.json` | scaled to 0.45 in a black frame | warning only | too far away (side: and moved) |
+| `goblet-<view>-far.review.json` | scaled to 0.45 in a black frame | warning only | too far away |
 
 Tests (`tests/body/test_review.py`, `FixtureReviewTests`):
 
@@ -39,9 +41,14 @@ Tests (`tests/body/test_review.py`, `FixtureReviewTests`):
   0.492, 0.477) while every read holds (largest gaps 1.75 cm and 1.8 deg). The reads are the robust claim there.
   The other six fixtures are warning only: a cut off or distant body, a tilted side view and a side phone that zooms
   are exactly the cases whose warning tells the coach the reads are off.
-- `test_side_fixtures_never_warn_tilt`: every side fixture has `footage.roll_deg` 0 and no tilt warning. The side
-  roll5 clip therefore has no warning of its own and its headline flips (an uncorrected 5 deg tilt moves the centre
-  of mass line); that is the ruling, not a bug.
+- `test_side_fixtures_never_warn_tilt`: every side fixture has `footage.roll_deg` 0 and no front style "Phone tilted
+  about" warning. The side roll5 clip carries the side copy instead, "The phone may be tilted about 6 degrees", and
+  its headline flips (an uncorrected 5 deg tilt moves the centre of mass line); that is the ruling, not a bug.
+- `test_side_zoomin_drops_the_standing_relative_reads_and_the_others_keep_them`: side zoomin has no hip drop or heel
+  lift on any rep and the moved warning; the other side copies keep hip drop and the near (right) heel, never read the
+  left, and do not warn moved.
+- `test_clean_side_fixture_has_no_warnings_and_roll5_warns_a_side_tilt`: the clean side clip has no footage warnings;
+  only roll5 warns a side tilt.
 - `test_feetcut_fixture_has_no_heel_read`: with the feet out of frame the side heel read is dropped on every rep.
 
 ## What moved on the clean fixtures (schema 2 to 3)
@@ -107,6 +114,53 @@ On side zoomin and side far, "Centre of mass drifts forward" fell from 0.5 to 0.
 
 `tests/body/test_lesson.py`: rep 2's heel freeze goes with the toe anchored rise, so the flare-back threshold test
 picks rib_tilt alone at 7 deg back and nothing at 5 deg back.
+
+## What moved on the side fixtures (near foot, standing moments)
+
+Regenerated 2026-12-13 from the session pose caches under four more rulings of Josh's: the side heel is read on the
+foot the camera sees (the near foot, the right one on these clips) and the far foot is never read; the side moved
+warning measures drift across the standing moments only, not across the squats; when it fires, `hip_drop` and
+`heel_lift` are dropped (angles are kept); and a side phone tilt is named in a warning from the standing lean
+(`footage.lean_deg`, 4 deg and over). The front view also gets a stagger guard (`footage.staggered`) and a 2 to 3 deg
+ramp in place of the dead zone step; no front read moved.
+
+Clean side clip, before and after:
+
+| Read | Before | After |
+| --- | --- | --- |
+| heel lift mean, left / right | 0.221 / 0.123 cm | none (far foot) / 0.123 cm |
+| heel lift worst, left / right | 3.750 / 0.587 cm | none / 0.587 cm |
+| hip drop mean / worst | 0.542 / 0.549 m | 0.542 / 0.549 m |
+| warnings | moved about 2 inches | none |
+| `footage.anchor_drift_in` | 1.9 | 0.7 |
+| `footage.scale_drift` | 0.06 | 0.033 |
+| `footage.lean_deg` | absent | 1 |
+
+The left heel's 3.75 cm worst was the far foot's depth guess, not a lift; the right heel never passes 0.59 cm, under
+the 1 cm band. The headline holds (Rib cage flares back 0.992); in the ranked suggestions "Centre of mass drifts
+forward" falls from 0.5 to 0.0 (the left heel fed it) and "Ideal" (0.008) moves to second. Nothing else in the file
+moved.
+
+Degraded side copies:
+
+- roll5: the moved warning is gone (drift 2.3 to 0.3 in) and the side tilt warning replaces it, "The phone may be
+  tilted about 6 degrees (or the body leans while standing)", with `lean_deg` 6. The left heel is none; the right
+  heel (mean -0.242 cm) and hip drop (mean 0.537 m) are unchanged. The headline holds (Centre of mass drifts forward
+  1.0, Rib cage flares back 0.988) and the studio numbers are unchanged.
+- far: the moved warning is gone (drift 2.4 to 0.3 in), leaving only "too far away"; `lean_deg` 0. The left heel is
+  none; the right heel (mean -0.591 cm) and hip drop (mean 0.546 m) are unchanged.
+- zoomin: the moved warning stays but reads about 3 inches where it read about 6 (drift 5.5 to 2.6 in) and now says
+  the hip drop and heel lift reads are dropped. Both heels and hip drop are none on every rep (before: hip drop mean
+  0.575 m, heels -6.07 / -5.80 cm). The ranking holds (0.98 and 0.02); studio `uDepthMax` 1.0 to 0.85 and lean -15.0
+  to -11.579 as the hip drop it was taken from is gone.
+- feetcut: nothing moved beyond the two new footage keys (`lean_deg` null, `staggered` false).
+
+Front, all five: `footage.staggered` false and `footage.lean_deg` null were added, and nothing else changed (checked
+with a diff of each file against its pre-change copy).
+
+`tests/body/test_lesson.py`: the clean side fixture's heel freeze goes with the left heel, so its two freezes are both
+rib_tilt (reps 3 and 5) and the lesson takes a second slow rep to hold them (kinds end slow, slow; last stretch
+rep 5).
 
 ## Regenerating
 

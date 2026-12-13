@@ -171,9 +171,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -1.315,
-      "worst": -3.924,
-      "worst_t": 9.667,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -283,9 +283,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -5.1,
-      "worst": -5.314,
-      "worst_t": 14.466333,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -395,9 +395,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -3.238,
-      "worst": -4.861,
-      "worst_t": 18.6,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -507,9 +507,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -6.025,
-      "worst": -6.379,
-      "worst_t": 23.6,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -619,9 +619,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -5.628,
-      "worst": -5.913,
-      "worst_t": 28.933,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -743,11 +743,11 @@
    },
    "heel_lift": {
     "left": {
-     "mean": -4.261,
-     "worst": -6.379,
-     "worst_t": 23.6,
-     "worst_rep": 4,
-     "trend": -4.313,
+     "mean": null,
+     "worst": null,
+     "worst_t": null,
+     "worst_rep": null,
+     "trend": null,
      "unit": "cm",
      "tag": "measured"
     },
@@ -921,20 +921,20 @@
   "pelvis_tilt": 10.0
  },
  "warnings": [
-  "Filmed from too far away: the body fills 22% of the frame. Move the phone closer or zoom in; small shifts will be missed.",
-  "The phone (or the feet) moved during the set by about 2 inches. A side view is read against its standing frame, so its distances are not corrected."
+  "Filmed from too far away: the body fills 22% of the frame. Move the phone closer or zoom in; small shifts will be missed."
  ],
  "footage": {
   "roll_deg": 0,
   "body_frac": 0.218,
-  "scale_drift": 0.062,
-  "anchor_drift_in": 2.4,
+  "scale_drift": 0.036,
+  "anchor_drift_in": 0.3,
   "lost_frac": 0.0,
   "standing_still": true,
+  "staggered": false,
+  "lean_deg": 0,
   "scale_from": "feet",
   "warnings": [
-   "Filmed from too far away: the body fills 22% of the frame. Move the phone closer or zoom in; small shifts will be missed.",
-   "The phone (or the feet) moved during the set by about 2 inches. A side view is read against its standing frame, so its distances are not corrected."
+   "Filmed from too far away: the body fills 22% of the frame. Move the phone closer or zoom in; small shifts will be missed."
   ]
  }
 }

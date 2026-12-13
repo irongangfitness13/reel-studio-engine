@@ -179,7 +179,28 @@ class FixtureReviewTests(unittest.TestCase):
             with self.subTest(fixture=f.name):
                 rv = json.loads(f.read_text())
                 self.assertEqual(rv["footage"]["roll_deg"], 0)
-                self.assertFalse(any("Phone tilted" in w for w in rv["warnings"]), rv["warnings"])
+                # the front copy only; the side copy is "The phone may be tilted" (SIDE_TILTED), pinned in the test below
+                self.assertFalse(any(w.startswith("Phone tilted about") for w in rv["warnings"]), rv["warnings"])
+
+    def test_side_zoomin_drops_the_standing_relative_reads_and_the_others_keep_them(self):
+        for kind, kept in (("zoomin", False), ("roll5", True), ("far", True), ("", True)):
+            name = f"goblet-side-{kind}.review.json" if kind else "goblet-side.review.json"
+            rv = json.loads((self.FIXTURES / name).read_text())
+            with self.subTest(fixture=name):
+                for row in rv["reads"]["per_rep"]:
+                    self.assertEqual(row["hip_drop"]["value"] is not None, kept)
+                    self.assertEqual(row["heel_lift"]["right"]["value"] is not None, kept)   # the near foot (camera on Josh's right)
+                    self.assertIsNone(row["heel_lift"]["left"]["value"])                    # the far foot is never read
+                self.assertEqual(any("moved during the set" in w for w in rv["warnings"]), not kept, rv["warnings"])
+
+    def test_clean_side_fixture_has_no_warnings_and_roll5_warns_a_side_tilt(self):
+        clean = json.loads((self.FIXTURES / "goblet-side.review.json").read_text())
+        self.assertEqual(clean["footage"]["warnings"], [])
+        roll5 = json.loads((self.FIXTURES / "goblet-side-roll5.review.json").read_text())
+        self.assertTrue(any(w.startswith("The phone may be tilted about") for w in roll5["warnings"]), roll5["warnings"])
+        for kind in ("", "-zoomin", "-far", "-feetcut"):
+            rv = json.loads((self.FIXTURES / f"goblet-side{kind}.review.json").read_text())
+            self.assertFalse(any("may be tilted" in w for w in rv["warnings"]), (kind, rv["warnings"]))
 
     def test_feetcut_fixture_has_no_heel_read(self):
         rv = json.loads((self.FIXTURES / "goblet-side-feetcut.review.json").read_text())

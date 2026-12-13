@@ -868,6 +868,8 @@
   "anchor_drift_in": 4.0,
   "lost_frac": 0.0,
   "standing_still": true,
+  "staggered": false,
+  "lean_deg": null,
   "scale_from": "feet",
   "warnings": [
    "The phone (or the feet) moved during the set by about 4 inches. Distances are rescaled frame by frame. Angles are not levelled again."

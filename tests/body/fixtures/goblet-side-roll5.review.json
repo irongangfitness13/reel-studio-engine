@@ -171,9 +171,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": 1.153,
-      "worst": 2.73,
-      "worst_t": 9.133333,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -283,9 +283,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -2.101,
-      "worst": -3.213,
-      "worst_t": 13.667,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -395,9 +395,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -0.458,
-      "worst": -3.088,
-      "worst_t": 18.6,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -507,9 +507,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -2.804,
-      "worst": -3.503,
-      "worst_t": 23.399667,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -619,9 +619,9 @@
     },
     "heel_lift": {
      "left": {
-      "value": -3.537,
-      "worst": -4.579,
-      "worst_t": 28.467,
+      "value": null,
+      "worst": null,
+      "worst_t": null,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
@@ -743,11 +743,11 @@
    },
    "heel_lift": {
     "left": {
-     "mean": -1.549,
-     "worst": -4.579,
-     "worst_t": 28.467,
-     "worst_rep": 5,
-     "trend": -4.69,
+     "mean": null,
+     "worst": null,
+     "worst_t": null,
+     "worst_rep": null,
+     "trend": null,
      "unit": "cm",
      "tag": "measured"
     },
@@ -922,18 +922,20 @@
   "pelvis_tilt": 10.0
  },
  "warnings": [
-  "The phone (or the feet) moved during the set by about 2 inches. A side view is read against its standing frame, so its distances are not corrected."
+  "The phone may be tilted about 6 degrees (or the body leans while standing). A side view's angles are not corrected; level the phone next time."
  ],
  "footage": {
   "roll_deg": 0,
   "body_frac": 0.481,
-  "scale_drift": 0.053,
-  "anchor_drift_in": 2.3,
+  "scale_drift": 0.044,
+  "anchor_drift_in": 0.3,
   "lost_frac": 0.0,
   "standing_still": true,
+  "staggered": false,
+  "lean_deg": 6,
   "scale_from": "feet",
   "warnings": [
-   "The phone (or the feet) moved during the set by about 2 inches. A side view is read against its standing frame, so its distances are not corrected."
+   "The phone may be tilted about 6 degrees (or the body leans while standing). A side view's angles are not corrected; level the phone next time."
   ]
  }
 }
