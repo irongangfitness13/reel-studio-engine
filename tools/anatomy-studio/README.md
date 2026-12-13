@@ -1,7 +1,7 @@
 # Anatomy Studio
 
 A 3D teaching model for reels with three regions: Lower, Upper and Full. Change how the foot loads the ground, how the hip
-controls the knee and keeps the pelvis level on one leg, how the shoulder blades and shoulder joint share a movement, or how the rib cage and pelvis stack
+controls the knee and keeps the pelvis level on one leg, how the shoulder blades and shoulder joint share a movement, how the hand and wrist carry a dumbbell, or how the rib cage and pelvis stack
 in a hip extension, and watch what the bones, joints and muscles do, then export the shot as transparent frames for a cutaway.
 
 It is a single HTML page (Three.js). Nothing to install; it needs an internet connection the first time to load
@@ -94,14 +94,17 @@ Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the s
     (hand from the middle, .36 to .60 m) and *High bar* or *Low bar*.
   - *Overhead* is the arms going from down to overhead.
   - *Push-up* goes from the top to the bottom. Extra control: elbow flare (15 to 80°).
-- **Shoulder sliders:** *Shoulder joint ER available* (external rotation in the joint itself), *Shoulder blade
+  - *Skull crusher* is a dumbbell skull crusher lying on a bench (see below).
+- **Shoulder sliders** (not shown for the skull crusher): *Shoulder joint ER available* (external rotation in the joint itself), *Shoulder blade
   freedom*, and *Lat / pec minor stiffness*.
 - **Patterns:** each position offers the ones that tell its story. If you change position and your pattern isn't
-  offered there, it becomes *Ideal* (*Limited ER + pinned blades* becomes *Pinned shoulder blades*).
+  offered there, it becomes *Ideal* (*Limited ER + pinned blades* becomes *Pinned shoulder blades* where that is
+  offered).
   - Bar hold: *Ideal*, *Limited shoulder ER*, *Pinned shoulder blades*, *Limited ER + pinned blades*.
   - Overhead: the same four plus *Tight lats*.
   - Push-up: *Ideal*, *Pinned shoulder blades*, *Elbows flared* (the push-up asks little ER, so there are no
     limited-ER patterns).
+  - Skull crusher: *Ideal*, *Pinky-side pressure*, *Wrist bent back*.
 - **What it shows:** where the shoulder blades, shoulder joint, elbow and wrist take the movement, the range each one
   still has, joint load glow (inner elbow, wrist, front of the shoulder, under the acromion, lower back), and the
   muscles coloured by effort or length. The panel lists the numbers.
@@ -110,8 +113,33 @@ Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the s
   takes more load. With limited shoulder ER the elbows and wrists take the range instead (inner elbow, wrist loads).
 - **Side by side** works in every position: a comparison figure on the left (any pattern the position offers) and your
   settings on the right.
-- **Cameras for Upper:** front, side, 45°, back, shoulder blades (behind) and elbow close-up, plus mouse orbit / zoom.
-  The whole-figure views back off until the whole movement fits.
+- **Cameras for Upper:** front, side, 45°, back, shoulder blades (behind), elbow close-up and wrist close-up (side),
+  plus mouse orbit / zoom. The whole-figure views back off until the whole movement fits.
+
+### Skull crusher
+
+Pick **Position: Skull crusher**. Dumbbells in an overhand grip, lying on your back on a flat bench (legs along the
+pad); **Skull crusher: lockout → bottom** takes it from arms straight up to the elbows bent 100° with the dumbbells
+beside and behind the head, and *Play the rep* lowers and lifts it.
+
+- **Patterns:** *Ideal* (pressure between the index finger and thumb, wrists stacked; the coach cues: pressure between
+  the index finger and thumb, strong stacked wrists), *Pinky-side pressure* (the pressure sits on the little-finger side and
+  the hand tips toward it) and *Wrist bent back* (35°: the dumbbell hangs behind the forearm).
+- **Sliders** under Position options, shown for the skull crusher only: *Hand pressure: index + thumb ↔ pinky side*
+  and *Wrist bent back (°)*.
+- **What it shows:** a gold dot where the hand presses the handle (drawn over the hand, like a pressure map); the
+  elbow bend, the wrist angle and the hand tipped to the pinky side; the inner elbow and wrist loads (Pinky-side
+  pressure lights the inner elbow, Wrist bent back the wrist and the inner elbow). Muscles: the triceps work hardest
+  at the bottom; with pinky-side pressure the wrist flexors / pronators (on the inner elbow) work harder; with the
+  wrist bent back they read grey, not holding the wrist stacked. This is a coaching model of where the load goes, not
+  a measurement or a diagnosis.
+- **Camera:** *Wrist close-up (side)*, the left hand and wrist from the side, a little toward the feet so the near
+  dumbbell head does not hide the wrist. It frames the pose as it stands: export it with *Hold this pose* and *Fit
+  figure to frame* off.
+
+**Week 7 shot** (Elbow Pain on Skull Crushers? Check Your Hands First): *Wrist close-up (side)*, *Hold this pose*, Fit
+off, exported once with *Ideal* and once with *Wrist bent back* (then *Pinky-side pressure*), at lockout or the
+bottom, and put side by side afterwards. For the whole rep, *Side* or *45°* with *One rep*.
 
 ## Full body
 

@@ -1,5 +1,5 @@
 // The Upper region: what main.js needs to run the upper-body studio (the Region contract is documented at the top of
-// core/state.js; lower/region.js is the reference). Positions: the back squat bar hold, the overhead reach, the push-up.
+// core/state.js; lower/region.js is the reference). Positions: the back squat bar hold, the overhead reach, the push-up, the dumbbell skull crusher.
 //
 // Beyond the contract it offers two optional members main.js uses when present:
 //   compareOptions(P) -> the pattern names the Left figure may show (only the current position's patterns);
@@ -11,17 +11,20 @@ import { U_DEFAULTS, U_PRESETS, U_POSITIONS, U_BARS, presetsFor, applyPreset, so
 import { UpperRig, renderUpperReadout, headCentre, PUSH_SHIFT, BAR_HALF } from './rig.js';
 
 // When a position doesn't offer the Left figure's pattern: a pinned pattern becomes plain Pinned shoulder blades
-// (offered everywhere); anything else becomes the position's own story (the push-up's is the pinned blades).
-const STORY = { 'Bar hold': 'Limited shoulder ER', 'Overhead': 'Tight lats', 'Push-up': 'Pinned shoulder blades' };
+// (offered in every shoulder position); anything else becomes the position's own story (the push-up's is the pinned
+// blades, the skull crusher's the wrist bent back).
+const STORY = { 'Bar hold': 'Limited shoulder ER', 'Overhead': 'Tight lats', 'Push-up': 'Pinned shoulder blades',
+  'Skull crusher': 'Wrist bent back' };
+const offers = (position, name) => presetsFor(position).includes(name);
 export function fallbackPattern(name, position) {
-  if (presetsFor(position).includes(name)) return name;
-  return /pinned/i.test(name) ? 'Pinned shoulder blades' : STORY[position];
+  if (offers(position, name)) return name;
+  return /pinned/i.test(name) && offers(position, 'Pinned shoulder blades') ? 'Pinned shoulder blades' : STORY[position];
 }
 // When a position doesn't offer your (right-hand) pattern: Ideal, except Limited ER + pinned blades, which keeps its
-// pinning as Pinned shoulder blades (offered everywhere).
+// pinning as Pinned shoulder blades where that is offered (the shoulder positions).
 export function presetFallback(name, position) {
-  if (presetsFor(position).includes(name)) return name;
-  return name === 'Limited ER + pinned blades' ? 'Pinned shoulder blades' : 'Ideal';
+  if (offers(position, name)) return name;
+  return name === 'Limited ER + pinned blades' && offers(position, 'Pinned shoulder blades') ? 'Pinned shoulder blades' : 'Ideal';
 }
 // Make P's patterns fit its position: an offered pattern is kept as it is; one that isn't is replaced by its fallback
 // (presetFallback for the right-hand figure, whose sliders take the fallback's values so the label says what the
@@ -34,18 +37,24 @@ export function fitPatterns(P) {
   return P;
 }
 
-// A link's unknown position or bar becomes the default (solveUpper can't draw it), then the patterns fit the position.
+// A link's unknown position or bar becomes the default (solveUpper can't draw it), the skull crusher's hand and wrist
+// sliders are pulled into range (a link from before they existed gets Ideal's), then the patterns fit the position.
+const inRange = (v, lo, hi, dflt) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
 export function sanitize(P) {
   if (!U_POSITIONS.includes(P.uPosition)) P.uPosition = U_DEFAULTS.uPosition;
   if (!U_BARS.includes(P.uBar)) P.uBar = U_DEFAULTS.uBar;
+  P.uPinky = inRange(P.uPinky, 0, 1, U_DEFAULTS.uPinky);
+  P.uWristBack = inRange(P.uWristBack, 0, 40, U_DEFAULTS.uWristBack);
   return fitPatterns(P);
 }
 
 // Side by side, each figure stands this far from the middle (m): the bar is 1.6 m long and the flared push-up's elbows
 // reach ~0.52 m out, so those pairs stand further apart than Phase 1's 0.55 (tested: nothing crosses the middle).
-export const COMPARE_GAP = { 'Bar hold': 0.9, 'Overhead': 0.55, 'Push-up': 0.6 };
+// The skull crusher's dumbbells reach ~.36 m out from the middle (tested).
+export const COMPARE_GAP = { 'Bar hold': 0.9, 'Overhead': 0.55, 'Push-up': 0.6, 'Skull crusher': 0.6 };
 
-const PHASE_NAME = { 'Bar hold': 'Squat depth', 'Overhead': 'Arms: down → overhead', 'Push-up': 'Push-up: top → bottom' };
+const PHASE_NAME = { 'Bar hold': 'Squat depth', 'Overhead': 'Arms: down → overhead', 'Push-up': 'Push-up: top → bottom',
+  'Skull crusher': 'Skull crusher: lockout → bottom' };
 
 // Cameras: the same names in every position, aimed at that position's figure for the current settings (the push-up
 // lies along z, shifted PUSH_SHIFT by the rig, so its targets sit low). The four whole-figure views frame everything
@@ -94,10 +103,15 @@ function cams(P) {
     '45°': whole(V(2.2, push ? 0.9 : 0.35, 2.2)), 'Back': whole(V(0, push ? 0.6 : 0.25, -3.1)),
     'Shoulder blades (behind)': at(blades, back.multiplyScalar(1.05).addScaledVector(up, 0.25)),
     'Elbow close-up': at(elbow, push ? V(0.6, 0.35, 0.55) : V(0.55, 0.05, 0.7)),
+    // The left hand and wrist from the subject's left, a little toward the feet and up (straight side on, the near end
+    // of a dumbbell would hide the hand), as the pose stands: a close-up of a held pose, so export it with Hold this
+    // pose and Fit figure to frame off.
+    'Wrist close-up (side)': at(a.wrist.clone().lerp(a.hand, 0.5).add(shift), V(0.75, 0.12, 0.42)),
   };
 }
 
-// Folders in order: Position, Shoulder, Position options (hidden when the position has none), View.
+// Folders in order: Position, Shoulder (hidden for the skull crusher, which does not read it), Position options
+// (hidden when the position has none), View.
 function buildGui(gui, P, touch, hooks = {}) {
   fitPatterns(P);
   const refresh = () => gui.controllersRecursive().forEach(c => c.updateDisplay());
@@ -125,18 +139,22 @@ function buildGui(gui, P, touch, hooks = {}) {
   const grip = fo.add(P, 'uGrip', .36, .60, .005).name('Grip (hand from the middle, m)').onChange(touch);
   const barKind = fo.add(P, 'uBar', U_BARS).name('Bar').onChange(touch);
   const flare = fo.add(P, 'uFlare', 15, 80, 1).name('Elbow flare (°)').onChange(touch);
+  const pinky = fo.add(P, 'uPinky', 0, 1, .01).name('Hand pressure: index + thumb ↔ pinky side').onChange(touch);
+  const wristBack = fo.add(P, 'uWristBack', 0, 40, 1).name('Wrist bent back (°)').onChange(touch);
   function showOptions() {
-    const pos = P.uPosition;
+    const pos = P.uPosition, sc = pos === 'Skull crusher';
     grip.show(pos === 'Bar hold'); barKind.show(pos === 'Bar hold'); flare.show(pos === 'Push-up');
+    pinky.show(sc); wristBack.show(sc);
     fo.show(pos !== 'Overhead');
+    fs.show(!sc);
   }
   showOptions();
   const vw = gui.addFolder('View');
   vw.add(P, 'colorBy', ['Activity', 'Length']).name('Muscle colour').onChange(touch);
   for (const [k, n] of [['bones', 'Bones'], ['muscles', 'Muscles'], ['ghost', 'Body outline'], ['loads', 'Joint load glow'], ['ground', 'Floor']])
     vw.add(P, k).name(n).onChange(touch);
-  // `fo` is shown/hidden with the position as well as with the region: main.js's region switch shows every folder,
-  // so it calls `afterShow` to hide it again where the position has no options.
+  // `fo` and `fs` are shown/hidden with the position as well as with the region: main.js's region switch shows every
+  // folder, so it calls `afterShow` to hide them again where the position has no use for them.
   return { folders: [fp, fs, fo, vw], view: vw, afterShow: showOptions };
 }
 
@@ -146,7 +164,7 @@ export const upper = {
   id: 'Upper', DEFAULTS: U_DEFAULTS, PRESETS: U_PRESETS,
   presetKey: 'uPreset', compareKey: 'uCompareTo', phaseKey: 'uPhase',
   cams, defaultCam: '45°',
-  labelY: P => ({ 'Bar hold': 1.9, 'Overhead': 2.3, 'Push-up': 0.8 })[P.uPosition] ?? 1.9,
+  labelY: P => ({ 'Bar hold': 1.9, 'Overhead': 2.3, 'Push-up': 0.8, 'Skull crusher': 1.5 })[P.uPosition] ?? 1.9,
   makeRig: scene => new UpperRig(scene),
   // The left figure: the compared pattern's sliders on the same position, phase, grip and bar.
   paramsFor: (P, which) => which === 'A' ? applyPreset(P, P.uCompareTo) : P,
