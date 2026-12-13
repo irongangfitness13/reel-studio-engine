@@ -59,6 +59,12 @@ class FootageCheckTests(unittest.TestCase):
         self.assertEqual(w, ["The phone (or the feet) moved during the set by about 2 inches. "
                              "Distances are rescaled frame by frame. Angles are not levelled again."])
 
+    def test_side_moved_copy_quotes_inches(self):
+        self.assertEqual(footage.moved_text(1, "side"),
+                         "The phone (or the feet) moved during the set by about 1 inch. "
+                         "A side view is read against its standing frame, so its distances are not corrected.")
+        self.assertIn("2 inches", footage.moved_text(2, "side"))
+
     def test_scale_only_drift_quotes_the_span_change(self):
         import re
         d = synth.squat("front"); r = reps.find_reps(d); win = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=win)

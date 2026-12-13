@@ -103,6 +103,8 @@ Degraded side copies (hip drop mean; heel lift mean left / right): roll5 0.495 t
 0.546 m, 2.01 / 2.57 to -4.26 / -0.59 cm; feetcut hip drop 0.483 unchanged and heel lift still none (only rep 2's
 hip drop worst moment moved, 13.93 to 13.73 s). Every side headline holds.
 
+On side zoomin and side far, "Centre of mass drifts forward" fell from 0.5 to 0.0 in the ranked suggestions (the heel lift that fed it is gone; on zoomin "Ideal" moves up to second), and side roll5's studio numbers moved (uDepthMax 0.984 to 1.0, lean minus 11.747 to minus 12.362); no headline flips.
+
 `tests/body/test_lesson.py`: rep 2's heel freeze goes with the toe anchored rise, so the flare-back threshold test
 picks rib_tilt alone at 7 deg back and nothing at 5 deg back.
 

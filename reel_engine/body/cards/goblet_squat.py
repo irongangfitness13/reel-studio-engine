@@ -163,7 +163,7 @@ class Ctx:
     `overlap` (a side view): the left/right pairs line up, so a midpoint takes whichever of the two is seen
     (the far knee, ankle and foot usually hide behind the near leg).
     `frame` (a frame.FootFrame): every landmark goes through it, so a tilted, zooming or drifting phone does
-    not move a read. None builds one for the set (standing window, the view, fit["px_per_m"],
+    not move a read (front view with a feet reference; a side view is read against its standing frame, see frame.FootFrame.per_frame). None builds one for the set (standing window, the view, fit["px_per_m"],
     fit["scale_from"]) and keeps it in cache["frame"]. `t` is the time of the sample a read is looking at
     (_one sets it; None on the hold mean); `ppm` stays the standing scale for callers outside the card."""
 
@@ -242,7 +242,7 @@ class Ctx:
 
     def ppm_of(self, lm):
         """Pixels per metre for lm: the standing scale for the standing landmarks, else the feet frame's
-        scale at lm's time (it follows a phone that zooms or a client who steps toward it)."""
+        scale at lm's time (it follows a phone that zooms or a client who steps toward it (front view with a feet reference; a side view is read against its standing frame, see frame.FootFrame.per_frame))."""
         t = self._frame_t(lm)
         return self.frame.px_per_m if t is None else self.frame.ppm_at(t)
 
@@ -365,7 +365,8 @@ def _hip_drop(c, lm):
     when the toes are not seen in either landmark set (feet cropped), the hip y difference alone.
     Side view (and no feet reference): the hip midpoint's y now minus standing, at the standing scale. Josh's
     ruling 2026-12-13: on his tripod side clip the foot index sinks about 2.5 cm in the image at the bottom of a
-    rep, so the toes cannot anchor a side read; a side phone that moves is warned (footage.MOVED_SIDE), not removed."""
+    rep, so the toes cannot anchor a side read; a side phone that moves is warned (footage.MOVED_SIDE), not removed.
+    reads_side builds a side frame, which is never per_frame, so the toe anchored path runs only for a front FootFrame passed in by a caller."""
     hips = lambda: R.cm(c.mid_xy(lm, "lHip", "rHip")[1] - c.mid_xy(c.s, "lHip", "rHip")[1], c.ppm_of(lm)) / 100.0
     if not c.frame.per_frame:
         return hips()
@@ -503,7 +504,8 @@ def _heel_lift(c, lm, s):
     Side view (and no feet reference): the heel's rise against its standing position, at the standing scale. The
     side foot index sinks about 2.5 cm in the image at the bottom of a rep (Josh's ruling 2026-12-13), so it
     cannot anchor the heel; a side phone that moves is warned, not removed. With no standing feet reference (the
-    feet never seen while standing, frame.FootFrame standing_anchor None) a heel landmark is an edge guess: Missing."""
+    feet never seen while standing, frame.FootFrame standing_anchor None) a heel landmark is an edge guess: Missing.
+    reads_side builds a side frame, which is never per_frame, so the toe anchored path runs only for a front FootFrame passed in by a caller."""
     if not c.frame.per_frame:
         if c.frame.standing_anchor is None:
             raise R.Missing("feet")

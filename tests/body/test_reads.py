@@ -272,6 +272,21 @@ class SignTests(unittest.TestCase):
             self.assertLess(abs(heel[s]["worst"]), 1, msg=s)
             self.assertTrue(h0 <= heel[s]["worst_t"] <= h1, msg=s)
 
+    def test_side_heel_lift_ignores_a_toe_that_sinks_at_the_bottom(self):
+        # Josh's tripod side clip: the foot index sinks about 2.5 cm in the image at the bottom of every rep.
+        # The side heel is read against its standing position, so that toe must not show up as heel lift.
+        from tests.body import degrade
+        d = synth.squat("side"); r = reps.find_reps(d)
+        d = degrade.sink_toes(d, [x["hold"] for x in r], 2.5, 600, SIZE)
+        f = fit.estimate_fit(d, SIZE)
+        per_rep = card.reads_side(d, f, r, SIZE)
+        self.assertEqual(len(per_rep), len(r))
+        for i, b in enumerate(per_rep):
+            for s in ("left", "right"):
+                v = b["heel_lift"][s]["value"]
+                self.assertIsNotNone(v, msg=(i, s))
+                self.assertLess(abs(v), 0.5, msg=(i, s))
+
     def test_front_set_reads_and_pronation(self):
         per_rep, _ = front()
         b = per_rep[0]

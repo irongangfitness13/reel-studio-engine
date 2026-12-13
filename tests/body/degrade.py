@@ -80,3 +80,17 @@ def shrink(data, factor, size):
     cx = sum(first[k][0] for k in TOES) / 2 * w
     cy = sum(first[k][1] for k in TOES) / 2 * h
     return _map(data, lambda _, lm, i, n: _with(lm, ((lm[0] * w - cx) * factor + cx) / w, ((lm[1] * h - cy) * factor + cy) / h))
+
+
+def sink_toes(data, windows, cm, px_per_m, size):
+    """Move both foot index landmarks down by cm (image space) in every frame whose time falls in one of the
+    (t0, t1) windows: the side clip's toe that sinks at the bottom of a rep. Frame time is index / fps."""
+    dy = cm / 100.0 * px_per_m / size[1]
+    fps = data["fps"]
+
+    def fn(k, lm, i, n):
+        t = i / fps
+        if k in TOES and any(a <= t <= b for a, b in windows):
+            return _with(lm, y=lm[1] + dy)
+        return lm
+    return _map(data, fn)
