@@ -32,8 +32,9 @@ These are read-quality fixes to the engine. No new reads, no new patterns, no cl
 - A front view does not level itself from a staggered stance; it says so instead.
 - A tilted side phone is named in a warning, in whole degrees, with no correction (Josh's ruling of 2026-12-13
   stands: no side correction).
-- The front five fixtures stay byte-identical; the side five are regenerated and the README records what moved.
-  Every side headline stays "Rib cage flares back" on the clean clip.
+- The front five fixtures keep every read, warning, rep and suggestion byte for byte; their footage block gains
+  one key (`staggered`, section 4) and nothing else. The side five are regenerated and the README records what
+  moved. Every side headline stays "Rib cage flares back" on the clean clip.
 
 ## Non-goals
 
@@ -95,6 +96,17 @@ the toes on a level phone). Front roll5: toes 3.1, hips 3.7, shoulders 5.9. Toe 
 right, is 0.25 in on both: a forward foot lowers its toe and its ankle almost equally in perspective, so that
 difference cannot see a stagger; the hip and shoulder lines can, because a stagger leaves them level.
 
+How a stagger tilts the toe line: a foot `d` closer to a phone that looks down at the floor from height `h` at
+distance `D` sits lower in the image by about `d * h / D`. A phone at hip height, 3 feet up and 10 feet back, gives
+0.3 in of image drop per inch of stagger (`LOOK_DOWN = 0.3`); over Josh's 17 in stance a 2 in stagger tilts the
+toe line about 2 degrees, a 3 in stagger about 3. The synthetic squat stands 11.9 in wide (feet at plus and minus
+0.085 of the height), so there 4 in of stagger is about 5.8 degrees and 1 in about 1.4.
+
+Side synth (`tests/body/synth.py`): the camera on the client's left (`side="left"`, the default) puts the left
+ankle at z minus 0.084 and the right at plus 0.084, camera yaw plus 87; `side="right"` mirrors both. Josh's
+side clip: right ankle z minus 0.36, left plus 0.73, yaw minus 82. Smaller z is the near side in both. Synth reps
+are 3.0 s raised cosines with 0.8 s of standing between them (`find_reps` gaps 4.6 to 5.4 s and so on).
+
 Side heel visibility over the clean clip: right (near) heel 0.92 mean, left (far) heel 0.65; camera yaw minus
 82 degrees (camera on the client's right).
 
@@ -133,9 +145,11 @@ hip to shoulder is 4.7 to 5.0).
 
 `FootFrame` gains `near_side`: `"l"` or `"r"` for a side view, None for a front view or when the feet frame is
 off. Picked once per set: the side whose heel, foot index and ankle have the higher mean visibility over the
-standing window (frames where the landmark is present; a landmark absent from a frame counts 0). Tie: the side
-the camera estimate says is near (`fit.estimate_camera` yaw sign: negative yaw, nose right of the shoulders,
-camera on the client's right, so `"r"`); with no camera estimate, `"r"`.
+standing window (frames where the landmark is present; a landmark absent from a frame counts 0). The standing
+window is the fit's stillest second (`fit.standing_window`), so a stepping foot is already outside it. Tie, a
+visibility difference under `NEAR_VIS_MARGIN = 0.02`: the side whose ankle has the smaller median z over the
+window (the pose model's depth, nearer is smaller; it agrees with the camera estimate's yaw sign on Josh's clip
+and on both synths); no z on either: `"r"`.
 
 `Ctx` exposes it as `c.near` (from `c.frame.near_side`). Used by heel lift (2) and the lean (5).
 
@@ -164,6 +178,11 @@ moment take the median smoothed anchor and the median smoothed span over its fra
 `standing_anchor` in inches, `scale` the largest `abs(median span / standing_span - 1)`. Fired on the same
 thresholds. Side view with fewer than 2 reps: as the front (whole set), since there are no gaps.
 
+A standing moment counts when it holds at least `MOMENT_MIN_FRAMES = 3` frames with a readable anchor (0.2 s at
+15 fps; the synth gaps hold 12, Josh's clips about 25). When no moment counts (every gap too short), the side
+falls back to the whole set as the front does; the sinking toe can then warn again, which the fallback accepts
+rather than fail silent.
+
 `check` uses `moved` for the warning and for `anchor_drift_in` and `scale_drift` in the footage block, so the side
 block's numbers are the ones the warning fired on. The side copy becomes:
 
@@ -178,9 +197,15 @@ runs once per set and is kept in `c.cache["moved"]` (`footage.moved(c.frame, c.d
 side view only; a front view never drops on moved because its reads are rescaled). `footage` does not import the
 cards, so the card may import `footage`.
 
+Every consumer of the two reads already tolerates None (`_vals` skips None; the studio `uDepthMax` falls back to
+0.85 with no hip drop; the pattern rules score a missing read as no evidence), and the builder adds one end to end
+test (reads, `summarise`, `suggest`, `lesson.build`) on a drifted side synth to pin that.
+
 Expected on the fixtures: side clean, roll5 and far lose their moved warning (0.67, 0.24, 0.26 in) and keep every
-read; side zoomin keeps a moved warning (2.4 in) and its `hip_drop` and `heel_lift` become None in every rep;
-side feetcut is unchanged (feet frame off, drift zero). Clean side headline stays "Rib cage flares back".
+read; side zoomin keeps a moved warning (2.4 in) and its `hip_drop` and `heel_lift` become None in every rep, so
+its ranking and studio numbers may move (recorded in the README; zoomin is warning only and no fixture test pins
+its ranking); side feetcut is unchanged (feet frame off, drift zero). Clean side headline stays "Rib cage flares
+back".
 
 ### 4. The front level guard and the ramp
 
@@ -188,7 +213,7 @@ side feetcut is unchanged (feet frame off, drift zero). Clean side headline stay
 (`lHip` to `rHip`, as `_raw` folds the toe line) and the shoulder line angle, each a median over the window's
 frames where both landmarks are seen: `standing_hip_roll`, `standing_shoulder_roll` (None when unreadable).
 
-`STAGGER_DEG = 2.0`. The guard: when `abs(standing_roll) >= DEAD_ZONE_DEG` and both
+`STAGGER_DEG = 2.0`. The guard: when a correction would apply (`abs(standing_roll) >= RAMP_FROM_DEG`, below) and both
 `abs(standing_roll - standing_hip_roll) > STAGGER_DEG` and `abs(standing_roll - standing_shoulder_roll) > STAGGER_DEG`
 (with both lines readable), the feet are not trusted for level: `corrected` is False, `roll_at` is 0.0 for every t,
 and `staggered` is True. Either line unreadable: no guard, the feet are trusted as today. A side view: `staggered`
@@ -211,7 +236,8 @@ New warning, after the tilt warnings in the table order:
                  "feet. Angles are not corrected. Line the toes up before the set.")
 
 Fires when `frame.staggered`; the tilt warnings do not fire with it (nothing was corrected). The footage block
-gains `"staggered": bool`.
+gains `"staggered": bool` (every view; False on a side view) and `roll_deg` keeps reporting the toe line's standing
+roll as read, since that is what the image shows.
 
 ### 5. The side tilt warning
 
@@ -233,28 +259,33 @@ warning ("about 6 degrees") and the other four do not.
 
 ### 6. Fixtures and tests
 
-Front five: byte-identical to HEAD (asserted by diffing before and after regeneration; a difference stops the
-build). Side five: regenerated from the scratch pose caches; the README gains "What moved on the side fixtures
+Front five: identical to HEAD except the new `footage.staggered` key (asserted by diffing with that key removed
+before and after regeneration; any other difference stops the build). Side five: regenerated from the scratch pose caches; the README gains "What moved on the side fixtures
 (near foot, standing moments)" with the per-read moves and the warning changes.
 
 `tests/body/test_review.py`: side zoomin stays warning-only; the fixture test asserts `hip_drop` and `heel_lift`
 are None on it and present on side clean, roll5, far; the side roll5 fixture carries `SIDE_TILTED`; no side
-fixture carries `TILTED` or `TILTED_A_LOT`; the clean side footage block has no warnings.
+fixture carries the front tilt copy (`test_side_fixtures_never_warn_tilt` checks for `TILTED`'s own opening, "Phone
+tilted about", which `SIDE_TILTED`, "The phone may be tilted", does not contain); the clean side footage block has
+no warnings. The front diff: each front fixture, with `footage.staggered` removed, is byte-identical to the
+committed file.
 
 Synth and degrade tests (pose-level, `tests/body/degrade.py` and `synth.py`):
 
 - A side synth with the toes sunk at every bottom (`degrade.sink_toes`) and nothing else: `moved` does not fire.
   The same with a 1.5 in drift across the whole clip (`degrade.drift`): fires, and `hip_drop` and `heel_lift` are
   None in every rep while `trunk_angle` is not.
-- A side synth with the far heel perturbed (new `degrade.wobble`, a per-frame y offset on named landmarks with a
-  seed): the far side reads None, the near side's heel lift is within 0.3 cm of the clean read.
-- A front synth with one foot staggered (new `degrade.stagger(data, side, inches, px_per_m, size)`: lowers that
-  foot's heel, foot index and ankle by `inches` times `tan` of the camera's look-down, taken as 0.25 in of image
-  drop per inch of stagger (the ratio measured on the clips, 2.4 degrees per 2 inches over a 17 inch stance),
-  with the hips and shoulders untouched) at 3 inches: `staggered` True, `corrected` False, `STAGGERED` in the
-  warnings, no `TILTED`. The same synth rolled 5 degrees with no stagger: corrected as today, `staggered` False.
-  Rolled 5 degrees with a 3 degree hip hike (`degrade.wobble` on one hip, constant): corrected (one line
-  disagreeing is not a guard).
+- A side synth with the far heel perturbed (new `degrade.wobble(data, names, cm, seed, px_per_m, size)`: a
+  per-frame uniform random image y offset within plus or minus `cm` on the named landmarks): the far side reads
+  None, the near side's heel lift is within 0.3 cm of the clean read. `near_side` is `"l"` on `synth.squat("side")`
+  and `"r"` with `side="right"`; a far heel with visibility 0.3 in every frame makes the other side near.
+- A front synth with one foot staggered (new `degrade.stagger(data, side, inches, px_per_m, size, look_down=0.3)`:
+  lowers that foot's heel, foot index and ankle in image y by `inches * look_down` inches at `px_per_m`, hips and
+  shoulders untouched; the geometry is in "How it works today") at 4 inches: `staggered` True, `corrected` False,
+  `STAGGERED` in the warnings, no `TILTED`. At 1 inch: nothing (under the ramp). The same synth rolled 5 degrees
+  with no stagger: corrected as today, `staggered` False. Rolled 5 degrees with one hip 3 degrees high (new
+  `degrade.offset(data, names, cm, px_per_m, size)`, a constant image y offset on named landmarks; 3 degrees over the
+  synth's 0.115 of height hip landmark spacing is about 1.1 cm): corrected (one line disagreeing is not a guard).
 - Ramp: rolls of 1.9, 2.5 and 3.0 degrees give `roll_at` 0.0, 1.25 and 3.0 (within 0.05).
 - Side lean: a side synth rolled 5 degrees warns `SIDE_TILTED` with "about 5 degrees"; clean does not.
 - `test_warnings_use_no_dashes` covers the new constants (it iterates the module's string constants).
