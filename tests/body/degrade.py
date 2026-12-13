@@ -94,3 +94,11 @@ def sink_toes(data, windows, cm, px_per_m, size):
             return _with(lm, y=lm[1] + dy)
         return lm
     return _map(data, fn)
+
+
+def wobble(data, names, cm, seed, px_per_m, size):
+    """Offset the image y of the named landmarks by a uniform random amount in [-cm, cm] (centimetres at px_per_m),
+    a fresh draw per frame and landmark: a landmark the pose model guesses, like the far heel hidden behind the near leg."""
+    band = cm / 100.0 * px_per_m / size[1]
+    rng = random.Random(seed)
+    return _map(data, lambda k, lm, i, n: _with(lm, y=lm[1] + rng.uniform(-band, band)) if k in names else lm)

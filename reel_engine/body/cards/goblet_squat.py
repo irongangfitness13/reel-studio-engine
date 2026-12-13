@@ -186,6 +186,11 @@ class Ctx:
         self.b = R.hold_mean(data, rep)
         self.s = R.standing(data, found_reps)
 
+    @property
+    def near(self):
+        """The side view's near foot ("l" or "r", the one the camera sees), from the frame; None without one."""
+        return self.frame.near_side
+
     def samples(self):
         """(t, landmarks) for every pose sample across the whole rep (start..end, at the frame rate, plus the
         hold's own frames), so a read can be judged at its worst moment and not only at the bottom."""
@@ -505,8 +510,11 @@ def _heel_lift(c, lm, s):
     side foot index sinks about 2.5 cm in the image at the bottom of a rep (Josh's ruling 2026-12-13), so it
     cannot anchor the heel; a side phone that moves is warned, not removed. With no standing feet reference (the
     feet never seen while standing, frame.FootFrame standing_anchor None) a heel landmark is an edge guess: Missing.
-    reads_side builds a side frame, which is never per_frame, so the toe anchored path runs only for a front FootFrame passed in by a caller."""
+    reads_side builds a side frame, which is never per_frame, so the toe anchored path runs only for a front FootFrame passed in by a caller.
+    The side view reads the near foot only: the far heel hides behind the near leg and the pose model guesses it."""
     if not c.frame.per_frame:
+        if c.overlap and s != c.near:
+            raise R.Missing("far heel")
         if c.frame.standing_anchor is None:
             raise R.Missing("feet")
         return R.cm(c.xy(c.s, s + "Heel")[1] - c.xy(lm, s + "Heel")[1], c.ppm_of(lm))

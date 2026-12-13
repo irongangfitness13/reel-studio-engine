@@ -268,9 +268,8 @@ class SignTests(unittest.TestCase):
                 spike_t = t
         self.assertIsNotNone(spike_t)
         heel = card.reads_side(d, f, r, SIZE)[0]["heel_lift"]
-        for s in ("left", "right"):
-            self.assertLess(abs(heel[s]["worst"]), 1, msg=s)
-            self.assertTrue(h0 <= heel[s]["worst_t"] <= h1, msg=s)
+        self.assertLess(abs(heel["left"]["worst"]), 1)                 # the near foot; the far heel is not read
+        self.assertTrue(h0 <= heel["left"]["worst_t"] <= h1)
 
     def test_side_heel_lift_ignores_a_toe_that_sinks_at_the_bottom(self):
         # Josh's tripod side clip: the foot index sinks about 2.5 cm in the image at the bottom of every rep.
@@ -282,10 +281,11 @@ class SignTests(unittest.TestCase):
         per_rep = card.reads_side(d, f, r, SIZE)
         self.assertEqual(len(per_rep), len(r))
         for i, b in enumerate(per_rep):
-            for s in ("left", "right"):
+            for s in ("left",):
                 v = b["heel_lift"][s]["value"]
                 self.assertIsNotNone(v, msg=(i, s))
                 self.assertLess(abs(v), 0.5, msg=(i, s))
+            self.assertIsNone(b["heel_lift"]["right"]["value"], msg=i)
 
     def test_front_set_reads_and_pronation(self):
         per_rep, _ = front()
@@ -469,6 +469,29 @@ class FeetFrameReadTests(unittest.TestCase):
         per = card.reads_side(d, f, r, SIZE)
         self.assertAlmostEqual(per[1]["heel_lift"]["left"]["value"], 2.0, delta=0.6)
         self.assertGreater(per[1]["hip_drop"]["value"], 0.3)      # metres; the synth squats well past a foot
+
+    def test_side_heel_lift_reads_the_near_foot_only(self):
+        d = synth.squat("side", heel_cm=2.0)
+        f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        per = card.reads_side(d, f, r, SIZE)
+        for row in per:
+            self.assertAlmostEqual(row["heel_lift"]["left"]["value"], 2.0, delta=0.6)
+            self.assertIsNone(row["heel_lift"]["right"]["value"]); self.assertIsNone(row["heel_lift"]["right"]["worst"])
+        d = synth.squat("side", heel_cm=2.0, side="right")
+        per = card.reads_side(d, fit.estimate_fit(d, SIZE), reps.find_reps(d), SIZE)
+        self.assertIsNone(per[1]["heel_lift"]["left"]["value"])
+        self.assertAlmostEqual(per[1]["heel_lift"]["right"]["value"], 2.0, delta=0.6)
+
+    def test_a_wobbling_far_heel_does_not_reach_the_read(self):
+        d = synth.squat("side", heel_cm=1.0)
+        w = degrade.wobble(d, ("rHeel",), 3.0, 3, 600, SIZE)          # the far heel jumps up to 3 cm per frame
+        f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        a, b = card.reads_side(d, f, r, SIZE), card.reads_side(w, f, r, SIZE)
+        for x, y in zip(a, b):
+            self.assertIsNone(y["heel_lift"]["right"]["value"])
+            self.assertAlmostEqual(x["heel_lift"]["left"]["value"], y["heel_lift"]["left"]["value"], delta=0.3)
+        s = card.summarise(b)
+        self.assertIsNone(s["heel_lift"]["right"]["mean"]); self.assertIsNone(s["heel_lift"]["right"]["worst"])
 
     def test_clean_synth_reads_unchanged_by_the_frame(self):
         per, _ = side(heel_cm=2.0)

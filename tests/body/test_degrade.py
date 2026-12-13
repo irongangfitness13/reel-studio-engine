@@ -43,3 +43,15 @@ class DegradeTests(unittest.TestCase):
         toes = lambda d: ((d["frames"][0]["lFoot"][0] + d["frames"][0]["rFoot"][0]) / 2, (d["frames"][0]["lFoot"][1] + d["frames"][0]["rFoot"][1]) / 2)
         self.assertAlmostEqual(toes(s)[1], toes(self.d)[1], delta=1e-9)
         self.assertAlmostEqual((toes(s)[1] - s["frames"][0]["nose"][1]) / (toes(self.d)[1] - self.d["frames"][0]["nose"][1]), 0.5, delta=1e-6)
+
+    def test_wobble_moves_only_the_named_landmarks_within_the_band(self):
+        d = synth.squat("side"); w = degrade.wobble(d, ("lHeel",), 2.0, 7, 600, SIZE)
+        band = 2.0 / 100.0 * 600 / SIZE[1]
+        moved = 0
+        for a, b in zip(d["frames"], w["frames"]):
+            if not a:
+                continue
+            self.assertEqual(a["rHeel"], b["rHeel"]); self.assertEqual(a["lFoot"], b["lFoot"])
+            self.assertLessEqual(abs(b["lHeel"][1] - a["lHeel"][1]), band + 1e-9)
+            moved += b["lHeel"][1] != a["lHeel"][1]
+        self.assertGreater(moved, len(d["frames"]) // 2)
