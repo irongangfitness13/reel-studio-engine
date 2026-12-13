@@ -705,6 +705,10 @@ python -m unittest discover tests      # unit tests; no video or models needed
 REEL_ENGINE_E2E=1 python -m unittest tests.test_parody_e2e tests.test_voiceover_e2e   # real renders, measured
 ```
 
+GitHub runs the unit tests and the Anatomy Studio model tests (`node --import ./tests/anatomy/register.mjs --test
+tests/anatomy/*.test.mjs`) on every pull request and every push to main
+([`.github/workflows/tests.yml`](.github/workflows/tests.yml)). The end-to-end renders run only on your Mac.
+
 ## How it works
 
 | Step | Tool |
@@ -745,6 +749,7 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.12.0** joins background music (`"music"` in the spec) with the
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.12.2** runs the tests on GitHub for every pull request. 1.12.1 made the
+weekly task read its instructions from main, and 1.12.0 joined background music (`"music"` in the spec) with the
 Anatomy Studio line. 1.11.0 added the single-leg stance, 1.10.0 a Full-body region (hip extension) and a weekly build
 task, 1.9.0 the upper body, and 1.8.0 Anatomy Studio itself and `reel-engine alpha-clip`.

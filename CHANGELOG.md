@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.2 (2026-12-13)
+
+- **Tests run on GitHub.** A new workflow, `.github/workflows/tests.yml`, runs on every pull request and every push
+  to main: the Anatomy Studio model tests under Node 22 with Three.js 0.170.0, and the engine unit tests under
+  Python 3.14 with the pinned packages from `requirements.txt`. A pull request now shows whether both pass before
+  anyone opens it, including the unattended weekly builds. The end-to-end renders stay on the Mac.
+- **The Lower and Upper feet check allows a last-digit difference.** It compared the drawn feet to saved numbers
+  rounded to 6 decimals, and on GitHub's Linux machines a few land one unit away (0.202495 against 0.202496) from
+  floating-point rounding on a different processor. It now allows 0.0000015 (about a thousandth of a millimetre);
+  any real change still fails it.
+- No engine or studio behaviour changes; no readings move.
+
 ## 1.12.1 (2026-12-12)
 
 - **Weekly anatomy builds read their instructions from main.** The scheduled task's prompt now only says to fetch
