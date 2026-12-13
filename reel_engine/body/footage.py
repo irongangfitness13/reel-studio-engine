@@ -22,6 +22,8 @@ review stops with NO_BODY. Everything else reviews, and check() names what went 
                    hip, knee, ankle and shoulder (SIDE_CHAIN) are all seen
   staggered        the front view's toe line disagrees with both the hip and shoulder lines (one foot ahead of the
                    other): the roll is not applied and STAGGERED warns in place of the tilt warnings
+  lean_deg         the side view's standing lean: the near side's ankle to hip line off the image vertical, whole
+                   signed degrees (frame.FootFrame.standing_lean); None for a front view or when unreadable
   standing_still   the fit's standing window held the hips still (fit._spread under fit.STABLE)
   scale_from       where the fit's scale came from: "feet", "hips-head" or "hips-ankle"
   warnings         one sentence per check that fired, in the order of the spec's table
@@ -40,6 +42,7 @@ MIN_BODY_FRAMES = 0.5        # share of frames with a body (a visible hip) below
 TOO_FAR = 0.35               # standing body height under this share of the frame height
 TILT_DEG = 3.0               # standing roll from here to TILT_A_LOT_DEG: tilted (corrected)
 TILT_A_LOT_DEG = 10.0        # over this: tilted a lot
+SIDE_LEAN_DEG = 4.0          # side view: the near side's standing ankle to hip line past this many degrees off vertical
 MOVED_IN = 1.0               # toe anchor moved more than this many inches over the set
 MOVED_SCALE = 0.10           # or the toe span changed by more than this share
 MOMENT_MIN_FRAMES = 3        # a side view's standing moment (a gap between reps) needs this many readable anchors
@@ -59,6 +62,8 @@ TILTED = "Phone tilted about {n} degrees; angles are corrected from the feet."
 STAGGERED = ("One foot is ahead of the other while standing, so the phone's level could not be read from the "
              "feet. Angles are not corrected. Line the toes up before the set.")
 TILTED_A_LOT = "Phone tilted about {n} degrees. Angles are corrected from the feet, but level the phone next time."
+SIDE_TILTED = ("The phone may be tilted about {n} degrees (or the body leans while standing). A side view's angles "
+               "are not corrected; level the phone next time.")
 MOVED = ("The phone (or the feet) moved during the set by about {n} {inches}. Distances are rescaled frame by frame. "
          "Angles are not levelled again.")
 MOVED_SIDE = ("The phone (or the feet) moved during the set by about {n} {inches}. The hip drop and heel lift reads "
@@ -148,6 +153,7 @@ def check(data, size, window, found_reps, view, fit, frame):
     """The footage block of the review doc (see the module docstring)."""
     H = size[1]
     roll = frame.standing_roll
+    lean = frame.standing_lean
     body_frac = fit["px_per_m"] * fit["height_m"] / H
     t0, t1 = _set_span(data, found_reps)
     drift = moved(frame, data, found_reps)
@@ -170,6 +176,8 @@ def check(data, size, window, found_reps, view, fit, frame):
         warnings.append(TILTED_A_LOT.format(n=round(abs(roll))))
     elif abs(roll) >= TILT_DEG:
         warnings.append(TILTED.format(n=round(abs(roll))))
+    if view == "side" and lean is not None and abs(lean) > SIDE_LEAN_DEG:
+        warnings.append(SIDE_TILTED.format(n=round(abs(lean))))
     if drift["fired"]:
         span_in = 0.0
         if frame.standing_span and frame.px_per_m:      # the toe span change at the body's scale, in inches
@@ -179,4 +187,5 @@ def check(data, size, window, found_reps, view, fit, frame):
         warnings.append(TRACKING_LOST.format(n=round(lost * 100)))
     return {"roll_deg": int(round(roll)), "body_frac": round(body_frac, 3), "scale_drift": round(drift["scale"], 3),
             "anchor_drift_in": round(drift["anchor_in"], 1), "lost_frac": round(lost, 3),
-            "standing_still": bool(still), "staggered": bool(frame.staggered), "scale_from": scale_from, "warnings": warnings}
+            "standing_still": bool(still), "staggered": bool(frame.staggered), "lean_deg": None if lean is None else int(round(lean)),
+            "scale_from": scale_from, "warnings": warnings}

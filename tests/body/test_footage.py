@@ -33,9 +33,28 @@ class FootageCheckTests(unittest.TestCase):
         self.assertFalse(run(synth.squat("front"))["staggered"])
 
     def test_side_view_has_no_tilt_warning(self):           # the side foot line is perspective, not level (2026-12-13)
-        c = run(degrade.roll(synth.squat("side"), 5.0, SIZE), view="side")
+        # balanced=False: the balanced synth stands its hips back of the ankles, which reads as a 6 degree lean
+        c = run(degrade.roll(synth.squat("side", balanced=False), 5.0, SIZE), view="side")
         self.assertEqual(c["roll_deg"], 0)
         self.assertFalse(any("Phone tilted" in w for w in c["warnings"]), c["warnings"])
+        self.assertTrue(any(w.startswith("The phone may be tilted") for w in c["warnings"]), c["warnings"])
+
+    def test_side_tilt_warns_from_the_standing_lean(self):
+        # balanced=False: hips over the ankles like a real client; the balanced synth reads a 6 degree lean on its own
+        c = run(degrade.roll(synth.squat("side", balanced=False), 5.0, SIZE), view="side")
+        self.assertEqual(c["roll_deg"], 0)
+        self.assertEqual(abs(c["lean_deg"]), 5)
+        self.assertIn(footage.SIDE_TILTED.format(n=5), c["warnings"])
+        self.assertFalse(any(w.startswith("Phone tilted") for w in c["warnings"]), c["warnings"])
+        clean = run(synth.squat("side", balanced=False), view="side")
+        self.assertFalse(any("tilted" in w for w in clean["warnings"]), clean["warnings"]); self.assertEqual(clean["lean_deg"], 0)
+        self.assertIsNone(run(synth.squat("front"))["lean_deg"])
+
+    def test_side_lean_with_no_reps(self):
+        d = synth.squat("side", reps=0); w = fit.standing_window(d, []); f = fit.estimate_fit(d, SIZE, window=w)
+        ff = frame.FootFrame(d, SIZE, "side", w, f["px_per_m"], f["scale_from"])
+        c = footage.check(d, SIZE, w, [], "side", f, ff)
+        self.assertIn("lean_deg", c)
 
     def test_phone_moved_warning(self):
         c = run(degrade.drift(synth.squat("front"), 0.06, 0.0))

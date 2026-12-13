@@ -105,7 +105,7 @@ class ReviewTests(unittest.TestCase):
         review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=self.src, log=lambda *a: None)
         rv = json.loads((self.session / "front.review.json").read_text())
         self.assertEqual(rv["schema"], 3); self.assertIn("footage", rv)
-        for k in ("roll_deg", "body_frac", "scale_drift", "anchor_drift_in", "lost_frac", "standing_still", "staggered", "scale_from", "warnings"):
+        for k in ("roll_deg", "body_frac", "scale_drift", "anchor_drift_in", "lost_frac", "standing_still", "staggered", "lean_deg", "scale_from", "warnings"):
             self.assertIn(k, rv["footage"])
         self.assertTrue(set(rv["footage"]["warnings"]) <= set(rv["warnings"]))
 
