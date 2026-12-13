@@ -50,7 +50,7 @@ class BuildTests(unittest.TestCase):
     def test_front_fixture_builds_a_45_to_60_s_lesson(self):
         p = lesson.build(front(), FIT, "goblet-front.mov", OPTS)
         self.assertEqual(p["title"], "Goblet squat · Front view"); self.assertEqual(p["pattern"], "Pelvis drops to one side")
-        self.assertEqual(p["stretches"][-1]["rep"], 4)            # rep 4 has the largest pelvis drop
+        self.assertEqual(p["stretches"][-1]["rep"], 2)            # rep 2 has the largest pelvis drop (6.5 deg)
         self.assertEqual(len(p["freezes"]), 2)
         self.assertEqual(p["freezes"][0]["read"], "pelvis_lateral_tilt")   # the headline's primary read is freeze 1
         self.assertTrue(43.5 <= lesson.total(p) <= 58.5)
@@ -86,7 +86,8 @@ class BuildTests(unittest.TestCase):
         self.assertAlmostEqual(lesson.out_time(st, fz, 1, 11.0), 2 + 4 + 2.0)             # slow: 1 s of source is 2 s out
         self.assertAlmostEqual(lesson.out_time(st, fz, 1, 13.0), 2 + 4 + 6.0 + 3)         # past the freeze at 12 s
     def test_freeze_line_y_follows_the_head_in_the_pose(self):
-        # The front fixture freezes the pelvis (a trunk read: its box goes above the head) and then the knee (on the head).
+        # The front fixture freezes the pelvis (a trunk read: its box goes above the head) and then the knee (on the head):
+        # rep 2's right knee, as its left knee's worst is 0.27 s from the pelvis freeze (under MIN_GAP_S).
         lines = lambda p: [o for o in p["spec"]["overlays"] if o["type"] == "headline" and o.get("anim") == "fade"]
         bare = lines(lesson.build(front(), FIT, "goblet-front.mov", OPTS))
         self.assertEqual([o["y"] for o in bare], [0.30, 0.12])
@@ -95,7 +96,7 @@ class BuildTests(unittest.TestCase):
         for fr in data["frames"]:                   # up 0.1, so the head at the front freeze is clear of the 0.45 clamp
             for k, q in fr.items(): fr[k] = (q[0], q[1] - 0.1, *q[2:])
         p = lesson.build(front(), FIT, "goblet-front.mov", OPTS, pose=data)
-        self.assertEqual([f["segments"][0] for f in p["freezes"]][:2], ["trunk", "shin-left"])
+        self.assertEqual([f["segments"][0] for f in p["freezes"]][:2], ["trunk", "shin-right"])
         lm = pose_mod.at(data, p["freezes"][1]["t"] - 0.10)
         head = min(lm[k][1] for k in ("lEar", "rEar", "lShoulder", "rShoulder"))
         self.assertAlmostEqual(lines(p)[1]["y"], max(0.06, min(0.45, head)), places=3)
@@ -123,9 +124,13 @@ class BuildTests(unittest.TestCase):
         rv = front(); rv["size"] = [3840, 2160]
         self.assertTrue(all(c["fit"] == "blur" for c in lesson.build(rv, FIT, "x.mov", OPTS)["spec"]["clips"]))
     def test_a_heel_below_standing_never_freezes(self):
-        # reps 4 and 5 of the side set have the left heel 1.4 and 2.2 cm below standing (over the 1 cm band): no freeze;
-        # a heel freeze the plans do pick (rep 3's left heel, 3 cm up) is always a rise
+        # reps 4 and 5 with the left heel 1.4 and 2.2 cm below standing (over the 1 cm band): no freeze; a heel freeze
+        # the plans do pick is always a rise. The schema 3 side fixture reads every heel as a rise (heel against its
+        # own toe), so reps 4 and 5 carry the schema 2 fixture's heels, the ones that went below standing.
         rv = side()
+        for i, (left, right) in ((3, (-1.391, -0.325)), (4, (-2.203, 0.587))):
+            rv["reads"]["per_rep"][i]["heel_lift"]["left"]["worst"] = left
+            rv["reads"]["per_rep"][i]["heel_lift"]["right"]["worst"] = right
         self.assertTrue(all(f["read"] != "heel_lift" for f in lesson.pick_freezes(rv, [3, 4], 4)))
         for slow in (None, 1, 2):
             p = lesson.build(rv, FIT, "goblet-side.mov", dict(OPTS, slow=slow))
@@ -188,11 +193,13 @@ class BuildTests(unittest.TestCase):
         self.assertEqual((f["read"], f["rep"], f["t"], f["value"]), ("rib_tilt", 2, 5.6, 11.0))
         self.assertIn("11°", f["text"]); self.assertNotIn("-", f["text"])
     def test_flare_back_uses_its_own_threshold(self):
-        # 7 deg back is over the pattern's 6 deg (and under rib_tilt's 8): one freeze; 5 deg back: none
+        # 7 deg back is over the pattern's 6 deg (and under rib_tilt's 8): a rib_tilt freeze; 5 deg back: none.
+        # Rep 2's heels (4.3 cm up on the left, 3.2 on the right, in the fixture) fill the other freezes.
         rv = self.flare_back({1: (3.0, 5.0, -7.0, 5.6)})
         freezes = lesson.pick_freezes(rv, [1])
-        self.assertEqual([(f["read"], f["t"], f["value"]) for f in freezes], [("rib_tilt", 5.6, 7.0)])
-        self.assertEqual(lesson.pick_freezes(self.flare_back({1: (3.0, 5.0, -5.0, 5.6)}), [1]), [])
+        self.assertEqual([(f["read"], f["t"], f["value"]) for f in freezes], [("rib_tilt", 5.6, 7.0), ("heel_lift", 13.667, 4.289)])
+        self.assertEqual([(f["read"], f["side"]) for f in lesson.pick_freezes(self.flare_back({1: (3.0, 5.0, -5.0, 5.6)}), [1])],
+                         [("heel_lift", "left"), ("heel_lift", "right")])
     def test_a_near_tie_adds_an_also_line_and_three_seconds(self):
         rv = front(); rv["suggestion"]["pattern"] = "Pelvis drops to one side"; rv["suggestion"]["also"] = "Knees shoved out"
         bare = front(); bare["suggestion"]["also"] = None
