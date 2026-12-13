@@ -37,7 +37,7 @@ class FootFrameTests(unittest.TestCase):
         ff, r = make(d, "front")
         t = (r[2]["hold"][0] + r[2]["hold"][1]) / 2
         self.assertGreater(max(abs(x) for x in ff._roll if x is not None), 60)    # the stepping frames do read far
-        self.assertEqual(ff.roll_at(t), 0.0)                    # corrected is still True: the stepping frames themselves are past the dead zone
+        self.assertEqual(ff.roll_at(t), 0.0); self.assertFalse(ff.corrected)
         lm = d["frames"][int(round((t - d["start"]) * d["fps"]))]
         x, y = reads.pt(lm, "lHip")[:2]
         self.assertEqual(ff.xy(lm, "lHip", t), (x * W, y * H))   # left as filmed
