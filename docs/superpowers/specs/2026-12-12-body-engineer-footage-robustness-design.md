@@ -122,10 +122,16 @@ fires.
 
 **Level and vertical.** Two body-frame angles from the standing window, both the median over its frames:
 
-- front view `roll_deg`: tilt of the toe line (`lFoot` to `rFoot`) off the image horizontal. Both feet are on
-  the same floor and the toes stay down through the squat, so this is the phone's roll. Per frame as well:
-  `roll_of(lm)` is the centred 0.5 s median of the toe line tilt, so it tracks a phone that tilts mid set, and
-  falls back to the standing roll when a foot is hidden.
+- front view `roll_deg`: tilt of the standing toe line (`lFoot` to `rFoot`) off the image horizontal, the median
+  over the standing window. Both feet are on the same floor and still while standing, so this is the phone's
+  roll. It is the only roll applied: every frame of the clip is rotated by the standing roll (0 inside the dead
+  zone). The per-frame toe line was the first idea (a 0.5 s median, to track a phone that tilts mid set); on
+  Josh's level tripod clip it swings from -4.6 to -0.4 degrees across the squat with the standing line at -1.6,
+  the bottoms of the reps at -3.3 to -4.5, because the toe landmarks shift as the weight moves. A per-frame
+  correction fed that swing into the bottom-of-rep reads (pelvis drop 4.6 to 8.1 degrees on a level camera) and
+  made a 5 degree rolled copy of the clip disagree with the clean one by 3 degrees. Found 2026-12-13, ruled
+  during the build: standing roll only. A front phone that tilts mid set is not re-levelled; the frame's
+  `drift` carries the roll change, and whether to warn on it is Josh's call (no copy exists for it).
 - side view `roll_deg`: 0. The side view has no level reference in the feet, so its roll is not read, not
   corrected and not warned. On Josh's tripod side clip, with the camera level (ceiling beams, rack rail and
   window verticals square in the frame), the standing heel to foot index line reads a 4 degree slope: the feet
@@ -138,7 +144,7 @@ fires.
   warning.
 
 **Where the correction happens: one place.** `Ctx.xy(lm, name)` returns the landmark rotated about the foot
-anchor by minus `roll_of(lm)`. Every read goes through `xy` and `mid_xy`, so `_line_tilt`, `_lean`,
+anchor by minus the standing roll. Every read goes through `xy` and `mid_xy`, so `_line_tilt`, `_lean`,
 `_shin_angle`, `_trunk_angle` and all the distance reads are corrected at once, with no change to their
 formulas. The distance reads need it as much as the angle reads: a tilt mixes height into sideways distance,
 and at 8 degrees the hip to ankle height (about 35 in) leaks 4.7 in into `lateral_shift`, `com_over_midfoot`,
