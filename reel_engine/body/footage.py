@@ -6,7 +6,8 @@
 body_found is the one refusal: under MIN_BODY_FRAMES of the pose frames hold a visible hip, and the
 review stops with NO_BODY. Everything else reviews, and check() names what went wrong:
 
-  roll_deg         the standing roll from the feet frame (frame.FootFrame.standing_roll), whole degrees
+  roll_deg         the front view's standing roll from the feet frame (frame.FootFrame.standing_roll), whole
+                   degrees; a side view's is 0 and never warns (its foot line slopes by perspective, 2026-12-13)
   body_frac        the standing body height in pixels (fit px_per_m * height_m) over the frame height
   scale_drift      the largest change of the toe span against standing over the set (a ratio)
   anchor_drift_in  the largest move of the toe anchor against standing over the set, in inches

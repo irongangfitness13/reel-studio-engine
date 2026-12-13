@@ -10,9 +10,9 @@ once and stores, in pixels (x * width, y * height with size = (width_px, height_
          atan2(lFoot.y - rFoot.y, lFoot.x - rFoot.x) in degrees (the client's left foot is on the
          image right, so a level line reads 0), folded into (-90, 90];
   side:  span = heel to foot index of each seen side (heel and foot index both visible), averaged;
-         roll = the foot line's angle off the image horizontal (heel to foot index of each seen side,
-         folded into (-90, 90], averaged), used over the standing window only: the foot is flat on the
-         floor while standing (the shank is not vertical, so it cannot be the reference);
+         roll = 0.0 for every readable frame, never read from the image: the side foot line slopes by
+         perspective on a level camera (the lens sits above the floor), so it cannot tell a tilted phone
+         from a level one (Josh's ruling of 2026-12-13). A side view is never rotated and never warns tilt;
   both:  anchor = the foot index midpoint of the seen sides (front: both toes).
 
 Roll sign: positive is clockwise on screen (y down), as tests/body/degrade.roll; xy undoes it by
@@ -82,13 +82,12 @@ class FootFrame:
         roll = _median([raw_roll[k] for k in inside])
         self.standing_roll = 0.0 if roll is None else roll
         self.standing_anchor = _median_xy([raw_anchor[k] for k in inside])
-        if view == "front":
-            self.corrected = any(r is not None and abs(r) >= DEAD_ZONE_DEG for r in self._roll)
-        else:
-            self.corrected = abs(self.standing_roll) >= DEAD_ZONE_DEG
+        # Only the front view's roll is corrected; a side view's roll series is all zeros (see _raw).
+        self.corrected = view == "front" and any(r is not None and abs(r) >= DEAD_ZONE_DEG for r in self._roll)
 
     def _raw(self, lm):
-        """(span px, roll deg, anchor (x, y) px) for one frame, each None when it cannot be read."""
+        """(span px, roll deg, anchor (x, y) px) for one frame, each None when it cannot be read.
+        A side view's roll is 0.0 whenever the span is readable: its foot line is not read for level."""
         W, H = self.size
         px = lambda q: (q[0] * W, q[1] * H)
         if self.view == "front":
@@ -98,17 +97,16 @@ class FootFrame:
             l, r = px(l), px(r)
             roll = _fold(math.degrees(math.atan2(l[1] - r[1], l[0] - r[0])))
             return math.dist(l, r), roll, _mean((l, r))
-        spans, rolls, toes = [], [], []
+        spans, toes = [], []
         for c in "lr":
             heel, toe = _seen(lm, c + "Heel"), _seen(lm, c + "Foot")
             if heel and toe:
                 (hx, hy), (tx, ty) = px(heel), px(toe)
                 spans.append(math.dist((hx, hy), (tx, ty)))
-                rolls.append(_fold(math.degrees(math.atan2(ty - hy, tx - hx))))
                 toes.append((tx, ty))
         if not spans:
             return None, None, None
-        return sum(spans) / len(spans), sum(rolls) / len(rolls), _mean(toes)
+        return sum(spans) / len(spans), 0.0, _mean(toes)
 
     def _smooth(self, vals, med):
         """Centred medians over WINDOW_S; an empty window takes the nearest median within WINDOW_S."""
@@ -149,11 +147,9 @@ class FootFrame:
         return self.px_per_m * self.ratio_at(t)
 
     def roll_at(self, t):
-        """Degrees to undo at t: 0.0 inside the dead zone; front, the median roll at t; side, the standing roll."""
-        if not self.corrected:
+        """Degrees to undo at t: front, the median roll at t (0.0 inside the dead zone); side, always 0.0."""
+        if self.view != "front" or not self.corrected:
             return 0.0
-        if self.view != "front":
-            return self.standing_roll
         roll = self._roll[self._k(t)] if self.times else None
         return self.standing_roll if roll is None else roll
 
@@ -181,7 +177,7 @@ class FootFrame:
     def drift(self, t0, t1):
         """How far the camera moved against the standing frame over [t0, t1]: the anchor's largest
         distance in inches, the largest raw span ratio change and (front) the largest roll change.
-        A side view's roll is read standing only, so its roll_deg is 0.0. Zeros when unreadable."""
+        A side view's roll is never read, so its roll_deg is 0.0. Zeros when unreadable."""
         anchor_in = scale = roll_deg = 0.0
         for k, t in enumerate(self.times):
             if not t0 - 1e-9 <= t <= t1 + 1e-9:

@@ -424,9 +424,8 @@ class FeetFrameReadTests(unittest.TestCase):
         for rid in a:
             _close(self, a, b, rid); _close(self, a, b, rid, "worst")
 
-    def test_roll_8_front_and_side_within_tolerance(self):
+    def test_roll_8_front_within_tolerance(self):           # side view roll is not corrected (amended 2026-12-13): no side case
         self.check_all("front", lambda d: degrade.roll(d, 8.0, SIZE))
-        self.check_all("side", lambda d: degrade.roll(d, 8.0, SIZE))
 
     def test_roll_corrects_in_landscape_too(self):
         size = (1920, 1080)

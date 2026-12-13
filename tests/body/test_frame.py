@@ -1,6 +1,6 @@
 # tests/body/test_frame.py
 import unittest
-from reel_engine.body import fit, frame
+from reel_engine.body import fit, frame, reads
 from reel_engine import reps
 from tests.body import synth, degrade
 
@@ -38,11 +38,15 @@ class FootFrameTests(unittest.TestCase):
         self.assertAlmostEqual(ff.ppm_at(last), ff.px_per_m, delta=1e-6)
         self.assertGreater(ff.drift(r[0]["start"], last)["scale"], 0.10)
 
-    def test_side_roll_comes_from_the_standing_foot_line_only(self):
-        ff, r = make(degrade.roll(synth.squat("side"), 5.0, SIZE), "side")
-        self.assertAlmostEqual(abs(ff.standing_roll), 5.0, delta=0.5); self.assertTrue(ff.corrected)
+    def test_side_view_never_corrects_roll(self):          # amended 2026-12-13: the side foot line is perspective, not level
+        d = degrade.roll(synth.squat("side"), 5.0, SIZE)
+        ff, r = make(d, "side")
+        self.assertEqual(ff.standing_roll, 0.0); self.assertFalse(ff.corrected)
         t = (r[1]["hold"][0] + r[1]["hold"][1]) / 2
-        self.assertEqual(ff.roll_at(t), ff.standing_roll)
+        self.assertEqual(ff.roll_at(t), 0.0); self.assertEqual(ff.drift(r[0]["start"], r[-1]["end"])["roll_deg"], 0.0)
+        lm = d["frames"][int(round((t - d["start"]) * d["fps"]))]
+        x, y = reads.pt(lm, "lHip")[:2]
+        self.assertEqual(ff.xy(lm, "lHip", t), (x * SIZE[0], y * SIZE[1]))   # left as filmed
 
     def test_side_span_steady_when_the_far_foot_flickers(self):
         d = degrade.lose(synth.squat("side"), ("rHeel", "rFoot"), 0.4, seed=3)

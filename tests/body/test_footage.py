@@ -23,6 +23,11 @@ class FootageCheckTests(unittest.TestCase):
         self.assertTrue(any(x.startswith("Phone tilted about 12 degrees. Angles are corrected from the feet, but level the phone next time.") for x in w))
         self.assertEqual(run(degrade.roll(synth.squat("front"), 2.0, SIZE))["warnings"], [])
 
+    def test_side_view_has_no_tilt_warning(self):           # the side foot line is perspective, not level (2026-12-13)
+        c = run(degrade.roll(synth.squat("side"), 5.0, SIZE), view="side")
+        self.assertEqual(c["roll_deg"], 0)
+        self.assertFalse(any("Phone tilted" in w for w in c["warnings"]), c["warnings"])
+
     def test_phone_moved_warning(self):
         c = run(degrade.drift(synth.squat("front"), 0.06, 0.0))
         self.assertTrue(any(x.startswith("The phone (or the feet) moved during the set by about") for x in c["warnings"]))
