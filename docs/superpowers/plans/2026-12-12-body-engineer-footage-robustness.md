@@ -709,8 +709,11 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 DEGRADED = ("roll5", "zoomin", "feetcut", "far")
 EXPECT = {"roll5": "Phone tilted about", "zoomin": "moved during the set", "feetcut": "The feet are cut off",
           "far": "Filmed from too far away"}
-HELD = {("front", "roll5"), ("front", "zoomin"), ("side", "zoomin")}   # the engine corrects these: headline and reads must hold
+HELD = {("front", "roll5"), ("front", "zoomin"), ("side", "zoomin")}   # the engine corrects these: the reads must hold
 DEPTH_READS = {"rib_twist", "hip_twist"}    # from the pose model's depth guess; a rotated image moves them and no 2D levelling holds them
+CLEAR_MARGIN = 0.1    # the headline is pinned on a HELD copy only when the clean clip's top pattern leads its second by this much:
+                      # the front clip is a coin flip (0.455 vs 0.454) with two reads sitting at their 4 and 15 degree scoring starts,
+                      # so a nudge inside the read tolerance moves its label; the reads are the robust claim there (ruled 2026-12-13)
 
 def _flat(self, summary):
     out = {}
@@ -732,7 +735,9 @@ def test_degraded_fixtures_warn_and_the_corrected_ones_hold(self):
                     self.assertTrue(any(self.EXPECT[kind] in w for w in rv["warnings"]), rv["warnings"])
                 if (view, kind) not in self.HELD:
                     continue                          # feet cut, too far and a tilted side view: the warning says the reads are off
-                self.assertEqual(rv["suggestion"]["pattern"], clean["suggestion"]["pattern"])
+                ranked = clean["suggestion"]["ranked"]
+                if len(ranked) < 2 or ranked[0][1] - ranked[1][1] >= self.CLEAR_MARGIN:
+                    self.assertEqual(rv["suggestion"]["pattern"], clean["suggestion"]["pattern"])
                 a, b = self._flat(clean["reads"]["summary"]), self._flat(rv["reads"]["summary"])
                 for key, (va, unit) in a.items():
                     if key[0] in self.DEPTH_READS:
@@ -787,7 +792,7 @@ Expected: OK. A HELD fixture outside the 2 deg / 2 cm tolerance or with a change
 
 - [ ] **Step 5: Update `tests/body/fixtures/README.md`**
 
-Add: the regeneration date and what moved on the clean fixtures (heel lift formula, hold mean coverage, per-frame scale), the eight degraded fixtures with their ffmpeg lines, which fixtures are HELD and why the other three are warning-only, that the side roll5 headline flips (a 5 degree side tilt is not corrected, by Josh's ruling) and the clean side clip's moved warning, and that the clean clips' `.mov` files are read only.
+Add: the regeneration date and what moved on the clean fixtures (heel lift formula, hold mean coverage, per-frame scale), the eight degraded fixtures with their ffmpeg lines, which fixtures are HELD and why the other three are warning-only, that the clean front clip is a coin flip between two patterns (0.455 vs 0.454) with its degraded copies' labels moving across three patterns tied within 0.1 while every read holds, that the side roll5 headline flips (a 5 degree side tilt is not corrected, by Josh's ruling) and the clean side clip's moved warning, and that the clean clips' `.mov` files are read only.
 
 - [ ] **Step 6: Run both suites, then commit**
 
