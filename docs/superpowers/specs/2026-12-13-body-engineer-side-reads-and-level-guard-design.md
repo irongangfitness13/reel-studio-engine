@@ -171,12 +171,13 @@ New in `footage.py`:
 
 Front view: as today (`frame.drift` over the set; fired when `anchor_in > MOVED_IN` or `scale > MOVED_SCALE`).
 
-Side view with 2 or more reps: the standing moments are the standing window and each gap
-`(found_reps[i]["end"], found_reps[i + 1]["start"])`; nothing after the last rep (the client walks off). For each
-moment take the median smoothed anchor and the median smoothed span over its frames (`frame._anchor`,
-`frame._span`; a moment with no readable value is skipped); `anchor_in` is the largest median anchor distance from
-`standing_anchor` in inches, `scale` the largest `abs(median span / standing_span - 1)`. Fired on the same
-thresholds. Side view with fewer than 2 reps: as the front (whole set), since there are no gaps.
+Side view with 2 or more reps: the standing moments are the gaps between reps,
+`(found_reps[i]["end"], found_reps[i + 1]["start"])`, measured against the standing window (the reference; its own
+median is the standing anchor by construction); nothing after the last rep (the client walks off). For each moment
+take the median smoothed anchor and the median smoothed span over its frames (`frame._anchor`, `frame._span`; a
+moment with no readable value is skipped); `anchor_in` is the largest median anchor distance from `standing_anchor`
+in inches, `scale` the largest `abs(median span / standing_span - 1)`. Fired on the same thresholds. Side view with
+fewer than 2 reps: as the front (whole set), since there are no gaps.
 
 A standing moment counts when it holds at least `MOMENT_MIN_FRAMES = 3` frames with a readable anchor (0.2 s at
 15 fps; the synth gaps hold 12, Josh's clips about 25). When no moment counts (every gap too short), the side
