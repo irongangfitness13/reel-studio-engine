@@ -9,12 +9,14 @@ review stops with NO_BODY. Everything else reviews, and check() names what went 
   roll_deg         the front view's standing roll from the feet frame (frame.FootFrame.standing_roll), whole
                    degrees; a side view's is 0 and never warns (its foot line slopes by perspective, 2026-12-13)
   body_frac        the standing body height in pixels (fit px_per_m * height_m) over the frame height
-  scale_drift      the largest change of the toe span against standing over the set (a ratio)
+  scale_drift      the largest change of the toe span against standing over the set (a ratio); side view: over the
+                   standing moments
   anchor_drift_in  the largest move of the toe anchor against standing over the set, in inches
                    (the moved warning quotes the larger of this and scale_drift times the standing toe span,
                    in inches, so a phone that moves straight toward the client never reads "about 0 inches");
-                   a side view's moved warning is MOVED_SIDE: it is read against its standing frame (frame.FootFrame
-                   per_frame False, Josh's ruling 2026-12-13), so its distances are not corrected, only warned
+                   a side view is measured by moved(): the toe anchor only in the standing moments between reps
+                   (the toes sink at the bottom of every rep), and its warning is MOVED_SIDE: the hip drop and heel
+                   lift reads are dropped, the angles are kept (a side view is never corrected, Josh 2026-12-13)
   lost_frac        the share of the set's pose frames missing any NEEDED landmark (front view); a side view's
                    reads take whichever leg is seen, so there a frame is lost only when neither side's
                    hip, knee, ankle and shoulder (SIDE_CHAIN) are all seen
@@ -26,9 +28,11 @@ review stops with NO_BODY. Everything else reviews, and check() names what went 
 text is inches, whole degrees and whole percents, with no dashes: it is coach copy and never reaches
 the lesson.
 """
+import math
+
 from . import fit as fit_mod
 from . import geometry as g
-from .frame import M_TO_IN
+from .frame import M_TO_IN, _median, _median_xy
 
 MIN_BODY_FRAMES = 0.5        # share of frames with a body (a visible hip) below which the review refuses
 TOO_FAR = 0.35               # standing body height under this share of the frame height
@@ -36,6 +40,7 @@ TILT_DEG = 3.0               # standing roll from here to TILT_A_LOT_DEG: tilted
 TILT_A_LOT_DEG = 10.0        # over this: tilted a lot
 MOVED_IN = 1.0               # toe anchor moved more than this many inches over the set
 MOVED_SCALE = 0.10           # or the toe span changed by more than this share
+MOMENT_MIN_FRAMES = 3        # a side view's standing moment (a gap between reps) needs this many readable anchors
 LOST = 0.25                  # needed landmarks unseen in more than this share of the set's frames
 NEEDED = ("lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle", "lShoulder", "rShoulder")
 SIDE_CHAIN = ("Hip", "Knee", "Ankle", "Shoulder")    # side view: one side's chain, "l" or "r", is enough
@@ -52,8 +57,8 @@ TILTED = "Phone tilted about {n} degrees; angles are corrected from the feet."
 TILTED_A_LOT = "Phone tilted about {n} degrees. Angles are corrected from the feet, but level the phone next time."
 MOVED = ("The phone (or the feet) moved during the set by about {n} {inches}. Distances are rescaled frame by frame. "
          "Angles are not levelled again.")
-MOVED_SIDE = ("The phone (or the feet) moved during the set by about {n} {inches}. A side view is read against its "
-              "standing frame, so its distances are not corrected.")
+MOVED_SIDE = ("The phone (or the feet) moved during the set by about {n} {inches}. The hip drop and heel lift reads "
+              "are dropped; angles are kept.")
 TRACKING_LOST = ("Tracking lost the body for {n}% of the set. Dark room, baggy clothes or something in front of the "
                  "legs; the affected reads are dropped.")
 
@@ -104,13 +109,44 @@ def moved_text(n, view):
     return text.format(n=n, inches="inch" if n == 1 else "inches")
 
 
+def moved(frame, data, found_reps):
+    """Did the phone (or the feet) move: {"fired", "anchor_in", "scale"}. Front view: frame.drift over the set.
+    Side view with 2 or more reps: the standing moments (each gap between reps, nothing after the last rep; the
+    standing window is the reference, not a moment); each moment's median smoothed anchor and span, against
+    standing, over the moments holding at least MOMENT_MIN_FRAMES readable anchors. No such moment (fewer than 2
+    reps, or reps that touch): the whole set, as the front does."""
+    t0, t1 = _set_span(data, found_reps)
+    anchor_in = scale = 0.0
+    sa = frame.standing_anchor
+    if sa is None:
+        return {"fired": False, "anchor_in": 0.0, "scale": 0.0}
+    seen = False
+    if frame.view == "side":
+        for i in range(len(found_reps) - 1):
+            a, b = found_reps[i]["end"], found_reps[i + 1]["start"]
+            ks = [k for k, t in enumerate(frame.times) if a - 1e-9 <= t <= b + 1e-9 and frame._anchor[k] is not None]
+            if len(ks) < MOMENT_MIN_FRAMES:
+                continue
+            seen = True
+            med = _median_xy([frame._anchor[k] for k in ks])
+            if frame.px_per_m:
+                anchor_in = max(anchor_in, math.dist(med, sa) / frame.px_per_m * M_TO_IN)
+            span = _median([frame._span[k] for k in ks])
+            if span is not None and frame.standing_span:
+                scale = max(scale, abs(span / frame.standing_span - 1))
+    if not seen:
+        d = frame.drift(t0, t1)
+        anchor_in, scale = d["anchor_in"], d["scale"]
+    return {"fired": bool(anchor_in > MOVED_IN or scale > MOVED_SCALE), "anchor_in": anchor_in, "scale": scale}
+
+
 def check(data, size, window, found_reps, view, fit, frame):
     """The footage block of the review doc (see the module docstring)."""
     H = size[1]
     roll = frame.standing_roll
     body_frac = fit["px_per_m"] * fit["height_m"] / H
     t0, t1 = _set_span(data, found_reps)
-    drift = frame.drift(t0, t1)
+    drift = moved(frame, data, found_reps)
     lost = _lost_frac(data, t0, t1, view)
     still = max(fit_mod._spread(data, *window)) < fit_mod.STABLE
     scale_from = fit.get("scale_from")
@@ -128,7 +164,7 @@ def check(data, size, window, found_reps, view, fit, frame):
         warnings.append(TILTED_A_LOT.format(n=round(abs(roll))))
     elif abs(roll) >= TILT_DEG:
         warnings.append(TILTED.format(n=round(abs(roll))))
-    if drift["anchor_in"] > MOVED_IN or drift["scale"] > MOVED_SCALE:
+    if drift["fired"]:
         span_in = 0.0
         if frame.standing_span and frame.px_per_m:      # the toe span change at the body's scale, in inches
             span_in = drift["scale"] * frame.standing_span / frame.px_per_m * M_TO_IN

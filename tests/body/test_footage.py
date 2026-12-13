@@ -62,8 +62,44 @@ class FootageCheckTests(unittest.TestCase):
     def test_side_moved_copy_quotes_inches(self):
         self.assertEqual(footage.moved_text(1, "side"),
                          "The phone (or the feet) moved during the set by about 1 inch. "
-                         "A side view is read against its standing frame, so its distances are not corrected.")
+                         "The hip drop and heel lift reads are dropped; angles are kept.")
         self.assertIn("2 inches", footage.moved_text(2, "side"))
+
+    def test_side_moved_ignores_a_toe_that_sinks_at_the_bottom(self):
+        d = synth.squat("side"); r = reps.find_reps(d)
+        s = degrade.sink_toes(d, [x["hold"] for x in r], 2.5, 600, SIZE)
+        c = run(s, view="side")
+        self.assertFalse(any("moved during the set" in w for w in c["warnings"]), c["warnings"])
+        self.assertLess(c["anchor_drift_in"], 1.0)
+
+    def test_side_moved_fires_on_a_drift_between_standing_moments(self):
+        s = degrade.drift(synth.squat("side"), 0.0, 0.03)
+        c = run(s, view="side")
+        self.assertTrue(any(w.startswith("The phone (or the feet) moved during the set by about") and
+                            "hip drop and heel lift reads are dropped" in w for w in c["warnings"]), c["warnings"])
+        self.assertGreater(c["anchor_drift_in"], 1.0)
+
+    def test_side_moved_falls_back_to_the_whole_set_without_standing_moments(self):
+        d = synth.squat("side"); r = reps.find_reps(d); w = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=w)
+        ff = frame.FootFrame(d, SIZE, "side", w, f["px_per_m"], f["scale_from"])
+        # reps that touch: every gap is empty, so the detector reads the whole set, where the toes sit still
+        touching = [dict(x, end=r[i + 1]["start"]) if i + 1 < len(r) else x for i, x in enumerate(r)]
+        m = footage.moved(ff, d, touching)
+        self.assertFalse(m["fired"])
+        s = degrade.drift(d, 0.0, 0.03)
+        ff2 = frame.FootFrame(s, SIZE, "side", w, f["px_per_m"], f["scale_from"])
+        self.assertTrue(footage.moved(ff2, s, touching)["fired"])
+
+    def test_side_moved_with_no_reps_reads_the_whole_clip(self):
+        d = synth.squat("side", reps=0); w = fit.standing_window(d, []); f = fit.estimate_fit(d, SIZE, window=w)
+        ff = frame.FootFrame(d, SIZE, "side", w, f["px_per_m"], f["scale_from"])
+        self.assertFalse(footage.moved(ff, d, [])["fired"])
+
+    def test_front_moved_is_unchanged(self):
+        d = degrade.drift(synth.squat("front"), 0.06, 0.0); r = reps.find_reps(d); w = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=w)
+        ff = frame.FootFrame(d, SIZE, "front", w, f["px_per_m"], f["scale_from"])
+        m = footage.moved(ff, d, r); t0, t1 = footage._set_span(d, r); drift = ff.drift(t0, t1)
+        self.assertTrue(m["fired"]); self.assertEqual(m["anchor_in"], drift["anchor_in"]); self.assertEqual(m["scale"], drift["scale"])
 
     def test_scale_only_drift_quotes_the_span_change(self):
         import re

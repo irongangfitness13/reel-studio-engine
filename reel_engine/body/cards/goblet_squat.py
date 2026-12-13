@@ -15,6 +15,7 @@ import statistics
 
 from ... import pose
 from .. import fit as fit_mod
+from .. import footage as footage_mod
 from .. import geometry as g
 from .. import reads as R
 from ..frame import FootFrame
@@ -142,6 +143,7 @@ YAW_COS_MIN = 0.2          # pelvis_tilt's yaw correction stops at a 78 deg turn
 # jumps as the body stands up; the heel's rise that matters is at the bottom).
 COVERAGE = 0.75      # a read under this share of readable samples is dropped
 HOLD_ONLY = {"hip_drop", "hip_below_knee", "heel_lift"}
+SIDE_STANDING_RELATIVE = {"hip_drop", "heel_lift"}   # read against the standing frame: dropped when the side set moved
 
 # Fractions of the way from the hip midpoint to the shoulder midpoint: the bottom of the rib cage, the top of
 # the pelvis and the belly button.
@@ -185,6 +187,13 @@ class Ctx:
         self.weight_kg, self.load_kg = fit.get("weight_kg"), fit.get("load_kg")   # review.py adds load_kg
         self.b = R.hold_mean(data, rep)
         self.s = R.standing(data, found_reps)
+
+    @property
+    def moved(self):
+        """Side view: did the phone (or the feet) move during the set (footage.moved), once per set."""
+        if "moved" not in self.cache:
+            self.cache["moved"] = bool(self.overlap and footage_mod.moved(self.frame, self.data, self.found_reps)["fired"])
+        return self.cache["moved"]
 
     @property
     def near(self):
@@ -586,6 +595,8 @@ def _one(spec, fn, c, *args):
     searched for the worst (their window would be one-sided, and the client stands there), unless nothing else is.
     A FORWARD_WORST read also gets "worst_back" and "worst_back_t": the signed minimum, found the same way."""
     rid = spec["id"]
+    if rid in SIDE_STANDING_RELATIVE and c.moved:
+        return {"value": None, "worst": None, "worst_t": None, "unit": spec["unit"], "tag": spec["tag"], "at": "bottom"}
     c.t = None
     value = _number(fn, c, c.b, *args)
     worst, worst_t = value, None

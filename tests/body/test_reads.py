@@ -455,13 +455,32 @@ class FeetFrameReadTests(unittest.TestCase):
         self.check_all("front", lambda d: degrade.zoom(d, 0.85, 1.2, SIZE))
         self.check_all("front", lambda d: degrade.drift(d, 0.03, -0.03))
 
-    def test_side_drift_is_warned_not_removed(self):
-        d = synth.squat("side"); s = degrade.drift(d, 0.0, 0.03)
+    def test_side_drift_drops_the_standing_relative_reads_and_keeps_the_angles(self):
+        d = synth.squat("side", heel_cm=2.0); s = degrade.drift(d, 0.0, 0.03)
         f = fit.estimate_fit(s, SIZE); r = reps.find_reps(s)
-        w = fit.standing_window(s, r)
-        ff = frame.FootFrame(s, SIZE, "side", w, f["px_per_m"], f["scale_from"])
-        chk = footage.check(s, SIZE, w, r, "side", f, ff)
-        self.assertTrue(any("moved during the set" in x and "side view" in x for x in chk["warnings"]), chk["warnings"])
+        per = card.reads_side(s, f, r, SIZE)
+        for row in per:
+            self.assertIsNone(row["hip_drop"]["value"]); self.assertIsNone(row["hip_drop"]["worst"])
+            for side in ("left", "right"):
+                self.assertIsNone(row["heel_lift"][side]["value"])
+            self.assertIsNotNone(row["trunk_angle"]["value"]); self.assertIsNotNone(row["rib_tilt"]["value"])
+        clean = card.reads_side(d, fit.estimate_fit(d, SIZE), reps.find_reps(d), SIZE)
+        self.assertIsNotNone(clean[1]["hip_drop"]["value"])      # the same set with no drift keeps them
+
+    def test_a_moved_side_set_still_suggests_and_plans_a_lesson(self):
+        import json, tempfile
+        from pathlib import Path
+        from reel_engine.body import review, lesson
+        s = degrade.drift(synth.squat("side", heel_cm=2.0), 0.0, 0.03)
+        tmp = Path(tempfile.mkdtemp()); clip = tmp / "side.mov"; clip.write_bytes(b"")
+        review.run_review([clip], "goblet-squat", "side", tmp / "s", pose_source=lambda p: s, log=lambda *a: None)
+        rv = json.loads((tmp / "s" / "side.review.json").read_text())
+        self.assertTrue(any("hip drop and heel lift reads are dropped" in w for w in rv["warnings"]), rv["warnings"])
+        self.assertTrue(all(row["hip_drop"]["value"] is None for row in rv["reads"]["per_rep"]))
+        self.assertIn("pattern", rv["suggestion"])
+        fitd = {"height_m": 1.78, "weight_kg": None, "height_typed": False, "px_per_m": {"goblet-side": 600}}
+        p = lesson.build(rv, fitd, "side.mov", {"name": None, "slow": None, "freezes": 2, "show": "ideal", "size": "1080x1920"})
+        self.assertIn("freezes", p)
 
     def test_side_hip_drop_and_heel_lift_read_against_standing(self):
         d = synth.squat("side", heel_cm=2.0)
