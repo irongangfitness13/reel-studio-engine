@@ -109,10 +109,23 @@ class FootageCheckTests(unittest.TestCase):
         self.assertTrue(any(x.startswith("Tracking lost the body for") and x.endswith("the affected reads are dropped.") for x in c["warnings"]))
 
     def test_no_still_standing_moment_warns_and_reviews(self):
+        from reel_engine.body.cards import goblet_squat as card
         d = synth.squat("front", lead_in_s=0.3, walk_in=True)
         c = run(d)
         self.assertFalse(c["standing_still"])
         self.assertTrue(any(x.startswith("No still standing moment before the first rep.") for x in c["warnings"]))
+        # and the review still reads every rep: every read the card defines, on every rep and in the summary
+        r = reps.find_reps(d); w = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=w)
+        per = card.reads_front(d, f, r, SIZE, frame=frame.FootFrame(d, SIZE, "front", w, f["px_per_m"], f["scale_from"]))
+        specs = {x["id"]: x for x in card.VIEWS["front"]["reads"]}
+        self.assertEqual(len(per), len(r)); self.assertGreaterEqual(len(r), 2)
+        self.assertEqual(c["lost_frac"], 0.0)      # tracked throughout, so the coverage rule keeps every value
+        for row in per:
+            self.assertEqual(set(row), set(specs))
+            for rid, read in row.items():
+                for side in (read.values() if specs[rid]["per_side"] else (read,)):
+                    self.assertIsNotNone(side["value"], rid)
+        self.assertEqual(set(card.summarise(per)), set(specs))
 
     def test_body_found(self):
         d = synth.squat("front")
@@ -124,3 +137,9 @@ class FootageCheckTests(unittest.TestCase):
         for d in (degrade.roll(synth.squat("front"), 12.0, SIZE), degrade.shrink(synth.squat("front"), 0.5, SIZE)):
             for w in run(d)["warnings"]:
                 self.assertNotIn("-", w); self.assertNotIn("—", w)
+        # every warning template (the module's upper case str constants): no hyphen at all, since none of them has
+        # a hyphenated word today, so any "-" would be a dash used as punctuation
+        templates = {k: v for k, v in vars(footage).items() if k.isupper() and isinstance(v, str)}
+        self.assertGreaterEqual(len(templates), 9)
+        for name, text in templates.items():
+            self.assertNotIn("-", text, name); self.assertNotIn("—", text, name)

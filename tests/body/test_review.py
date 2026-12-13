@@ -132,7 +132,8 @@ class FixtureReviewTests(unittest.TestCase):
     DEGRADED = ("roll5", "zoomin", "feetcut", "far")
     EXPECT = {"roll5": "Phone tilted about", "zoomin": "moved during the set", "feetcut": "The feet are cut off",
               "far": "Filmed from too far away"}
-    HELD = {("front", "roll5"), ("front", "zoomin"), ("side", "zoomin")}   # the engine corrects these: headline and reads must hold
+    HELD = {("front", "roll5"), ("front", "zoomin"), ("side", "zoomin")}   # the engine corrects these: the reads must hold
+                                                                         # (the headline only with a clear clean margin)
     DEPTH_READS = {"rib_twist", "hip_twist"}    # from the pose model's depth guess; a rotated image moves them and no 2D levelling holds them
     CLEAR_MARGIN = 0.1    # the headline is pinned on a HELD copy only when the clean clip's top pattern leads its second by this much:
                           # the front clip is a coin flip (0.455 vs 0.454) with two reads sitting at their 4 and 15 degree scoring starts,
@@ -166,8 +167,9 @@ class FixtureReviewTests(unittest.TestCase):
                         if key[0] in self.DEPTH_READS:
                             continue
                         vb = b.get(key, (None, unit))[0]
-                        if va is None or vb is None:
-                            continue                      # a dropped read is allowed to be missing on the degraded clip
+                        if va is None:
+                            continue                      # nothing to hold: the clean clip has no read here
+                        self.assertIsNotNone(vb, key)     # a corrected copy keeps every read the clean clip has
                         tol = {"deg": 2.0, "cm": 2.0, "m": 0.02}.get(unit, 0.2)
                         self.assertAlmostEqual(abs(vb), abs(va), delta=tol, msg=key)   # the size of the worst read; a near tie between sides may swap its sign
 

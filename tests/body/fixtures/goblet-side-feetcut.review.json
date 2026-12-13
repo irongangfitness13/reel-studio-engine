@@ -114,25 +114,25 @@
      "worst_back_t": 9.133
     },
     "pelvis_tilt": {
-     "value": 0.0,
-     "worst": 26.136,
-     "worst_t": 9.266333,
+     "value": 24.031,
+     "worst": 26.374,
+     "worst_t": 9.199667,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.703,
-     "worst": 0.704,
-     "worst_t": 8.733,
+     "value": 0.48,
+     "worst": 0.481,
+     "worst_t": 8.533,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
     },
     "hip_below_knee": {
-     "value": -21.02,
-     "worst": -25.439,
-     "worst_t": 9.066333,
+     "value": -14.366,
+     "worst": -17.808,
+     "worst_t": 9.133,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
@@ -226,24 +226,24 @@
      "worst_back_t": 12.667
     },
     "pelvis_tilt": {
-     "value": 0.0,
-     "worst": 2.441,
-     "worst_t": 12.200333,
+     "value": 25.233,
+     "worst": 26.035,
+     "worst_t": 13.8,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.62,
-     "worst": 0.645,
-     "worst_t": 14.4,
+     "value": 0.484,
+     "worst": 0.485,
+     "worst_t": 13.933333,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
     },
     "hip_below_knee": {
-     "value": -18.987,
-     "worst": -21.617,
+     "value": -14.824,
+     "worst": -17.04,
      "worst_t": 13.8,
      "unit": "cm",
      "tag": "measured",
@@ -338,24 +338,24 @@
      "worst_back_t": 18.999667
     },
     "pelvis_tilt": {
-     "value": 0.0,
-     "worst": 0.0,
-     "worst_t": 17.066333,
+     "value": 25.833,
+     "worst": 26.274,
+     "worst_t": 19.266333,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.613,
-     "worst": 0.616,
+     "value": 0.485,
+     "worst": 0.488,
      "worst_t": 19.133,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
     },
     "hip_below_knee": {
-     "value": -24.995,
-     "worst": -26.468,
+     "value": -19.801,
+     "worst": -21.884,
      "worst_t": 19.399667,
      "unit": "cm",
      "tag": "measured",
@@ -450,24 +450,24 @@
      "worst_back_t": 24.2
     },
     "pelvis_tilt": {
-     "value": 0.0,
-     "worst": 8.519,
-     "worst_t": 24.066667,
+     "value": 26.131,
+     "worst": 26.68,
+     "worst_t": 23.733333,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.555,
-     "worst": 0.563,
-     "worst_t": 23.533333,
+     "value": 0.485,
+     "worst": 0.488,
+     "worst_t": 23.666667,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
     },
     "hip_below_knee": {
-     "value": -23.39,
-     "worst": -26.218,
+     "value": -20.463,
+     "worst": -22.034,
      "worst_t": 23.4,
      "unit": "cm",
      "tag": "measured",
@@ -562,24 +562,24 @@
      "worst_back_t": 28.466667
     },
     "pelvis_tilt": {
-     "value": 0.0,
-     "worst": 24.454,
-     "worst_t": 29.333333,
+     "value": 24.114,
+     "worst": 24.593,
+     "worst_t": 29.133333,
      "unit": "deg",
      "tag": "inferred",
      "at": "bottom"
     },
     "hip_drop": {
-     "value": 0.574,
-     "worst": 0.588,
-     "worst_t": 28.666667,
+     "value": 0.482,
+     "worst": 0.484,
+     "worst_t": 28.866667,
      "unit": "m",
      "tag": "measured",
      "at": "bottom"
     },
     "hip_below_knee": {
-     "value": -28.045,
-     "worst": -30.678,
+     "value": -23.572,
+     "worst": -25.785,
      "worst_t": 28.866667,
      "unit": "cm",
      "tag": "measured",
@@ -679,29 +679,29 @@
     "worst_back_rep": 1
    },
    "pelvis_tilt": {
-    "mean": 0.0,
-    "worst": 26.136,
-    "worst_t": 9.266333,
-    "worst_rep": 1,
-    "trend": 0.0,
+    "mean": 25.068,
+    "worst": 26.68,
+    "worst_t": 23.733333,
+    "worst_rep": 4,
+    "trend": 0.083,
     "unit": "deg",
     "tag": "inferred"
    },
    "hip_drop": {
-    "mean": 0.613,
-    "worst": 0.704,
-    "worst_t": 8.733,
-    "worst_rep": 1,
-    "trend": -0.129,
+    "mean": 0.483,
+    "worst": 0.488,
+    "worst_t": 19.133,
+    "worst_rep": 3,
+    "trend": 0.002,
     "unit": "m",
     "tag": "measured"
    },
    "hip_below_knee": {
-    "mean": -23.287,
-    "worst": -30.678,
+    "mean": -18.605,
+    "worst": -25.785,
     "worst_t": 28.866667,
     "worst_rep": 5,
-    "trend": -7.025,
+    "trend": -9.206,
     "unit": "cm",
     "tag": "measured"
    },
@@ -922,20 +922,18 @@
  },
  "warnings": [
   "The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less exact, and the foot and heel reads are off.",
-  "The phone (or the feet) moved during the set by about 9 inches. Distances are rescaled frame by frame. Angles are not levelled again.",
   "Tracking lost the body for 30% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped."
  ],
  "footage": {
   "roll_deg": 0,
   "body_frac": 0.786,
-  "scale_drift": 0.366,
-  "anchor_drift_in": 8.6,
+  "scale_drift": 0.0,
+  "anchor_drift_in": 0.0,
   "lost_frac": 0.303,
   "standing_still": true,
   "scale_from": "hips-head",
   "warnings": [
    "The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less exact, and the foot and heel reads are off.",
-   "The phone (or the feet) moved during the set by about 9 inches. Distances are rescaled frame by frame. Angles are not levelled again.",
    "Tracking lost the body for 30% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped."
   ]
  }

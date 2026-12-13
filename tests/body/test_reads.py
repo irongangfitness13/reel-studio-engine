@@ -483,7 +483,7 @@ class FeetFrameReadTests(unittest.TestCase):
         f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
         summary = card.summarise(card.reads_front(d, f, r, SIZE))
         self.assertIsNone(summary["knee_vs_toe_line"]["left"]["worst"])
-        ranked = dict(suggest.rank(card, summary))          # (pattern, score) pairs; read suggest.py for the exact call
+        ranked = dict(suggest.rank(card, summary))          # suggest.rank gives (pattern, score) pairs, highest first
         self.assertEqual(ranked["Knees caving"], 0.0); self.assertEqual(ranked["Knees shoved out"], 0.0)
 
     def test_hold_mean_skips_unseen_samples(self):

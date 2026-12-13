@@ -187,7 +187,7 @@
     },
     "load_drift": {
      "value": 1.403,
-     "worst": 3.722,
+     "worst": 3.789,
      "worst_t": 6.533667,
      "unit": "cm",
      "tag": "measured",
@@ -493,7 +493,7 @@
     },
     "load_drift": {
      "value": 2.915,
-     "worst": 3.675,
+     "worst": 3.77,
      "worst_t": 22.200333,
      "unit": "cm",
      "tag": "measured",
@@ -595,7 +595,7 @@
     },
     "load_drift": {
      "value": 3.119,
-     "worst": 3.928,
+     "worst": 4.004,
      "worst_t": 27.533333,
      "unit": "cm",
      "tag": "measured",
@@ -860,20 +860,18 @@
  },
  "warnings": [
   "The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less exact, and the foot and heel reads are off.",
-  "The phone (or the feet) moved during the set by about 4 inches. Distances are rescaled frame by frame. Angles are not levelled again.",
   "Tracking lost the body for 33% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped."
  ],
  "footage": {
-  "roll_deg": 1,
+  "roll_deg": 0,
   "body_frac": 0.781,
-  "scale_drift": 0.057,
-  "anchor_drift_in": 4.5,
+  "scale_drift": 0.0,
+  "anchor_drift_in": 0.0,
   "lost_frac": 0.328,
   "standing_still": true,
   "scale_from": "hips-head",
   "warnings": [
    "The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less exact, and the foot and heel reads are off.",
-   "The phone (or the feet) moved during the set by about 4 inches. Distances are rescaled frame by frame. Angles are not levelled again.",
    "Tracking lost the body for 33% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped."
   ]
  }

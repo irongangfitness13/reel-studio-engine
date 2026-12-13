@@ -5,7 +5,9 @@ Real-footage regression files, review doc schema 3, from Josh's goblet sets of 2
 landmark depth z from pose VERSION 4). Last regenerated 2026-12-13 under Josh's two rulings of that day: the side
 view's roll is never read, corrected or warned (its foot line slopes by perspective on a level camera), and the front
 view is corrected by its standing roll only, the same rotation on every frame, and only when that standing roll is
-past the 3 deg dead zone (the per-frame toe line swings about 4 deg with the squat itself on a tripod clip).
+past the 3 deg dead zone (the per-frame toe line swings about 4 deg with the squat itself on a tripod clip). The two
+feet-cut files were regenerated again the same day with the feet frame off when the fit's scale does not come from
+the feet (see "What moved on the feet-cut fixtures" below).
 
 ## The files
 
@@ -15,7 +17,7 @@ past the 3 deg dead zone (the per-frame toe line swings about 4 deg with the squ
 | `goblet-side.review.json` | clean tripod | Rib cage flares back (0.992 vs 0.5) | moved about 2 inches |
 | `goblet-<view>-roll5.review.json` | rotated 5 deg | front Rib cage leans or turns (reads hold); side flips to Centre of mass drifts forward | front: tilted about 3 degrees; side: moved about 2 inches |
 | `goblet-<view>-zoomin.review.json` | zoom 1.0 to 1.15 over the clip | front Rib cage leans or turns (reads hold); side holds | moved during the set |
-| `goblet-<view>-feetcut.review.json` | bottom 31 % cropped off (2160 by 2650) | warning only | feet cut off, moved, tracking lost |
+| `goblet-<view>-feetcut.review.json` | bottom 31 % cropped off (2160 by 2650) | warning only | feet cut off, tracking lost (front 33 %, side 30 %) |
 | `goblet-<view>-far.review.json` | scaled to 0.45 in a black frame | warning only | too far away (side: and moved) |
 
 Tests (`tests/body/test_review.py`, `FixtureReviewTests`):
@@ -53,6 +55,17 @@ The headlines held, with the same pattern scores as schema 2.
 - Schema 3 adds the `footage` block and its `warnings`. The clean side clip carries "moved during the set by about
   2 inches": the toe anchor wanders 1.9 in on a tripod (the far toe), over the 1.0 in threshold, which is Josh's and
   stays. No test asserts the clean fixtures have no warnings.
+
+## What moved on the feet-cut fixtures (feet frame off)
+
+With the feet cropped off, the fit takes its scale from the hips and head (`scale_from` "hips-head"), but the pose
+model still reports a toe at the frame edge now and then. Those toes used to drive the feet frame: the side copy
+read `scale_drift` 0.366 and "moved during the set by about 9 inches", the front copy "about 4 inches", on tripod
+clips. The feet frame is now off whenever the fit's scale did not come from the feet (standing scale in every frame,
+no anchor, no roll, zero drift), so both copies read `scale_drift` 0 and `anchor_drift_in` 0 and carry only the
+feet-cut and tracking-lost warnings. Front: no read moved and the headline holds (Rib cage leans or turns 0.69).
+Side: the headline holds (Rib cage flares back 1.0); hip drop 0.704 to 0.488 m (clean 0.53), hip below knee -30.7
+to -25.8 deg, pelvis tilt 26.1 to 26.7 deg. No other fixture changed.
 
 `tests/body/test_lesson.py` moved with the side fixture: its heel freezes are rises on every rep, so the
 heel-below-standing test writes the schema 2 heels into reps 4 and 5, and the flare-back threshold test expects rep
