@@ -807,3 +807,132 @@ git commit -m "Fixtures: clean tripod reviews regenerated; eight degraded clips 
 
 Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 ```
+
+### Task 8: The side view reads against its standing frame (Josh's ruling, 2026-12-13)
+
+Added after the whole-branch review. Its Critical finding: on Josh's fixed tripod side clip the foot index
+landmark sinks about 2.5 cm in the image at the bottom of every rep, so the toe anchored heel lift reads a 2.5 to
+2.7 cm rise on both feet every rep (schema 2: 0.1 to 0.2 cm) and hip drop reads 2.5 to 3.9 cm low; the heel rise
+reaches the lesson. Josh ruled: the side view is anchored and scaled from standing only. The side toe series is
+still measured so the moved warning fires on a side phone that zooms or drifts; nothing is applied. The front
+view is unchanged.
+
+**Files:**
+- Modify: `reel_engine/body/frame.py` (FootFrame: `per_frame`; `ratio_at`, `ppm_at`, `anchor_at`; docstring)
+- Modify: `reel_engine/body/cards/goblet_squat.py` (`_hip_drop`, `_heel_lift`)
+- Modify: `reel_engine/body/footage.py` (`MOVED_SIDE`, `moved_text(n, view)`, `check`)
+- Modify: `tests/body/test_frame.py`, `tests/body/test_reads.py`, `tests/body/test_footage.py`,
+  `tests/body/test_review.py`, `tests/body/test_lesson.py` (fixture numbers only), `tests/body/fixtures/README.md`
+- Regenerate: the ten `tests/body/fixtures/goblet-*.review.json`
+
+**Interfaces:**
+- Consumes: Task 2's `FootFrame(data, size, view, window, px_per_m, scale_from="feet")`; the card's `Ctx.frame`,
+  `Ctx.xy`, `Ctx.mid_xy`, `Ctx.ppm_of`, `Ctx.s` (standing landmarks); `footage.check(...)`.
+- Produces: `FootFrame.per_frame: bool`, True only for `view == "front"` with `scale_from == "feet"`. When False:
+  `ratio_at(t)` is 1.0, `ppm_at(t)` is `px_per_m`, `anchor_at(t)` is `standing_anchor`, for every t. `drift()` is
+  unchanged (it still reports the measured span ratio and anchor move; zeros when there is no feet reference).
+  `xy` is unchanged (a side view's roll is already 0.0). `footage.moved_text(n, view)`.
+
+- [ ] **Step 1: Failing frame test** in `tests/body/test_frame.py`
+
+```python
+def test_side_view_applies_the_standing_scale_only(self):
+    d = degrade.zoom(synth.squat("side"), 1.0, 1.15, SIZE)
+    f = fit.estimate_fit(d, SIZE)
+    ff = frame.FootFrame(d, SIZE, "side", f["standing_window"], f["px_per_m"], f["scale_from"])
+    self.assertFalse(ff.per_frame)
+    for t in ff.times:
+        self.assertEqual(ff.ratio_at(t), 1.0)
+        self.assertEqual(ff.ppm_at(t), f["px_per_m"])
+        self.assertEqual(ff.anchor_at(t), ff.standing_anchor)
+    self.assertGreater(ff.drift(ff.times[0], ff.times[-1])["scale"], 0.10)   # still measured, so the warning fires
+    g2 = fit.estimate_fit(synth.squat("front"), SIZE)
+    self.assertTrue(frame.FootFrame(synth.squat("front"), SIZE, "front", g2["standing_window"], g2["px_per_m"], g2["scale_from"]).per_frame)
+```
+(Use the module's existing names for the standing window key and the frame constructor call as the other tests
+in that file do; the values above are the assertions.)
+
+- [ ] **Step 2: Run it: FAIL** (`per_frame` does not exist).
+
+- [ ] **Step 3: `FootFrame.per_frame`** in `frame.py`: set in `__init__` as `view == "front" and scale_from == "feet"`
+(False on the no-feet early return too). `ratio_at` returns 1.0 and `ppm_at` returns `self.px_per_m` when not
+`per_frame`; `anchor_at` returns `self.standing_anchor` when not `per_frame`. `drift` unchanged. Docstring: the
+"side:" line gains "the span and anchor are measured for drift() only; a side view's scale is the standing scale
+in every frame and its reads are taken against the standing positions (Josh's ruling 2026-12-13: on his tripod
+clip the foot index sinks about 2.5 cm in the image at the bottom of a rep)".
+
+- [ ] **Step 4: Run it: PASS.**
+
+- [ ] **Step 5: Failing read tests** in `tests/body/test_reads.py`
+
+Replace `test_heel_lift_ignores_camera_drift` with:
+```python
+def test_side_drift_is_warned_not_removed(self):
+    d = synth.squat("side"); s = degrade.drift(d, 0.0, 0.03)
+    f = fit.estimate_fit(s, SIZE); r = reps.find_reps(s)
+    ff = frame.FootFrame(s, SIZE, "side", f["standing_window"], f["px_per_m"], f["scale_from"])
+    chk = footage.check(s, SIZE, f["standing_window"], r, "side", f, ff)
+    self.assertTrue(any("moved during the set" in w and "side view" in w for w in chk["warnings"]), chk["warnings"])
+```
+In `test_zoom_and_drift_within_tolerance` delete the two `"side"` lines (the side view is not corrected; comment:
+amended 2026-12-13). Add:
+```python
+def test_side_hip_drop_and_heel_lift_read_against_standing(self):
+    d = synth.squat("side", heel_cm=2.0)
+    f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+    per = card.reads_side(d, f, r, SIZE)
+    self.assertAlmostEqual(per[1]["heel_lift"]["left"]["value"], 2.0, delta=0.6)
+    self.assertGreater(per[1]["hip_drop"]["value"], 0.3)      # metres; the synth squats well past a foot
+```
+(Keep `test_hip_drop_falls_back_to_the_hips_when_the_feet_are_cropped` and `test_clean_synth_reads_unchanged_by_the_frame`;
+they must still pass.)
+
+- [ ] **Step 6: Run them: the drift test FAILS** (no side text in the warning); the others may pass already.
+
+- [ ] **Step 7: Card and footage**
+
+`_hip_drop(c, lm)`: when `c.frame.per_frame`, the toe anchored height as now (with its Missing fallback); else the
+hip midpoint y now minus standing, at `c.ppm_of(lm)`, divided by 100 (the existing fallback expression). Docstring
+says which view takes which path and why (Josh's ruling 2026-12-13).
+`_heel_lift(c, lm, s)`: when `c.frame.per_frame`, the heel's rise against its own toe as now; else the heel's rise
+against its standing position: `R.cm(c.xy(c.s, s + "Heel")[1] - c.xy(lm, s + "Heel")[1], c.ppm_of(lm))`, positive
+as the heel rises.
+`footage.py`: add
+```python
+MOVED_SIDE = ("The phone (or the feet) moved during the set by about {n} {inches}. A side view is read against its "
+              "standing frame, so its distances are not corrected.")
+```
+`moved_text(n, view)` picks `MOVED_SIDE` for `view == "side"`, else `MOVED`; `check` passes its view. Docstring at
+the top of footage.py: the side moved copy.
+
+- [ ] **Step 8: Run the frame, reads and footage modules: PASS.** Also `test_warnings_use_no_dashes` now covers
+`MOVED_SIDE` (it iterates the constants) and `test_moved_by_one_inch_says_inch` still passes.
+
+- [ ] **Step 9: Fixture test** in `tests/body/test_review.py`: `HELD = {("front", "roll5"), ("front", "zoomin")}`
+with the comment "the engine corrects these: the reads must hold (the headline only with a clear clean margin);
+the side view applies no correction, so side zoomin is warning only (2026-12-13)". Side zoomin's `EXPECT` text stays.
+
+- [ ] **Step 10: Regenerate the ten fixtures** with the scratch regen.py (`--copy`). Expected: the five front
+fixtures byte identical; the five side fixtures change in `hip_drop`, `heel_lift` and the other side distance
+reads (the 6 % span wobble is no longer applied); the clean side heel lift returns to about 0.1 to 0.2 cm; the
+clean side headline stays "Rib cage flares back" (angles are untouched); the side clean "moved about 2 inches"
+warning now carries the side copy. If the clean side headline moves, STOP and report the numbers; tune nothing.
+`tests/body/test_lesson.py`: update fixture numbers only (the rep 2 heel freeze goes); an assertion that encodes a
+rule and still fails is a regression to report. README: the zoomin row ("side warns only"), the HELD list, and a
+new section "What moved on the side fixtures (standing frame only)" with the before and after heel lift and hip
+drop on the clean side clip.
+
+- [ ] **Step 11: Full Python and Node suites: PASS.**
+
+- [ ] **Step 12: Commit** (two commits)
+
+```bash
+git add reel_engine/body/frame.py reel_engine/body/cards/goblet_squat.py reel_engine/body/footage.py tests/body/test_frame.py tests/body/test_reads.py tests/body/test_footage.py
+git commit -m "Side view: read against the standing frame; the toe span and anchor feed the moved warning only
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
+git add tests/body/fixtures/*.review.json tests/body/fixtures/README.md tests/body/test_review.py tests/body/test_lesson.py
+git commit -m "Fixtures: side copies regenerated against the standing frame; side zoomin is warning only
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
+```

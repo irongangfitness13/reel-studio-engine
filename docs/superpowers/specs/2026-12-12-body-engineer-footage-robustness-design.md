@@ -47,8 +47,9 @@ Josh's decision: the check lives in the engine only (CLI and review page). Nothi
 - A warning the coach cannot act on ("low confidence"). Every warning names what went wrong in the filming
   and what it costs.
 - Refusing a reviewable clip. Josh's time is the scarce thing; a review with warnings beats an error.
-- Correcting a read by a guess. When the correction cannot be made (a side view's roll, say), the read
-  stays as it was and the warning says so.
+- Correcting a read by a guess. When the correction cannot be made (a side view's zoom or drift, say), the read
+  stays as it was and the warning says so. A side view's roll is not read at all, so a tilted side phone gets no
+  warning; whether it should is open for Josh (2026-12-13).
 - Words like "measured", "inferred", "confirmed" on anything a client sees. Warnings are coach-only and never
   reach the lesson video or its spec.
 
@@ -103,14 +104,21 @@ every read picks it up without changing its own formula.
 **Foot anchor.** Per frame, `anchor(lm)`: the foot index midpoint (`mid_xy(lm, "lFoot", "rFoot")`, which on a
 side view takes the seen foot). The toes, not the ankles: Josh's own fixtures show the ankles move in a squat
 (a heel lift raises one ankle, pronation drifts both toward the midline) while the toes stay planted. The
-anchor moving across the set is the camera moving, or the client shuffling; both get the same warning.
+anchor moving across the set is the camera moving, or the client shuffling; both get the same warning. The anchor
+is applied in the front view only; the side view measures it for the footage check and reads against its standing
+frame (Scale per frame, below).
 
 **Scale per frame.** `span(lm)`:
 
 - front view: foot index to foot index distance in pixels (the toes stay put; the ankles do not, see above);
 - side view: heel to foot index of the seen foot (the near foot; whichever side has both landmarks visible,
   averaged when both do). A lifted heel foreshortens this by about 1 % (a 1.5 in lift on an 11 in foot), which
-  is below the tolerances here.
+  is below the tolerances here. This span is measured for the footage check only: the side view's scale is the
+  standing scale in every frame, and its hip drop and heel lift are read against the standing positions. Josh
+  ruled this 2026-12-13, after the whole-branch review: on his tripod side clip the foot index landmark sinks
+  about 2.5 cm in the image at the bottom of every rep and the heel to toe span wobbles 6 %, so the toe anchored
+  heel lift read about 1 in of rise the footage does not show and hip drop read 2.5 to 3.9 cm low. A side phone
+  that zooms or drifts gets the moved warning and no correction.
 
 `ppm_of(lm) = fit["px_per_m"] * span(lm) / span_standing`, where `span_standing` is the median span over the
 standing window frames, and `span(lm)` is the centred median of the raw span over 0.5 s around the frame (so
@@ -206,7 +214,7 @@ defaults, each a module constant):
 | Standing moment | standing window spread over `STABLE` (0.01) | "No still standing moment before the first rep. Stand still for a second before the set; scale and posture are taken from the stillest second instead." |
 | Phone tilted | front view, abs(roll_deg) 3 to 10 | "Phone tilted about N degrees; angles are corrected from the feet." |
 | Phone tilted a lot | front view, abs(roll_deg) over 10 | "Phone tilted about N degrees. Angles are corrected from the feet, but level the phone next time." |
-| Phone moved | anchor drift over the set above 1.0 in (at the body's scale) or scale drift above 0.10; N is the larger of the anchor move and the toe span change (|scale drift| × standing span, at the body's scale), in whole inches, so a scale only drift never reads "about 0 inches" (ruled during the build, 2026-12-12) | "The phone (or the feet) moved during the set by about N inches. Distances are rescaled frame by frame. Angles are not levelled again." (reworded 2026-12-13 after the two roll rulings: no view re-levels mid set, so the old "but a side view's angles" contrast was misleading on a front clip) |
+| Phone moved | anchor drift over the set above 1.0 in (at the body's scale) or scale drift above 0.10; N is the larger of the anchor move and the toe span change (|scale drift| × standing span, at the body's scale), in whole inches, so a scale only drift never reads "about 0 inches" (ruled during the build, 2026-12-12) | "The phone (or the feet) moved during the set by about N inches. Distances are rescaled frame by frame. Angles are not levelled again." (reworded 2026-12-13 after the two roll rulings: no view re-levels mid set, so the old "but a side view's angles" contrast was misleading on a front clip). Side view: "The phone (or the feet) moved during the set by about N inches. A side view is read against its standing frame, so its distances are not corrected." (2026-12-13, the side view applies no per-frame scale or anchor) |
 | Tracking lost | needed landmarks (hips, knees, ankles, shoulders) under `VISIBLE` in over 0.25 of rep frames | "Tracking lost the body for N% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped." |
 
 Existing warnings (camera fallback, oblique, view mismatch, fewer than 2 reps) stay where they are.
@@ -245,9 +253,10 @@ the `pose.analyze` shape, each returning a new data dict:
 Applied to `synth.squat(...)`: every front and side read on the degraded data lands within tolerance of the
 clean read. Proposed tolerances: angles within 1 degree, distances within 1 cm (0.4 in), depth reads within
 1 cm, for roll up to 8 degrees (front view only: a side view's roll is not corrected, see above), zoom 0.85 to
-1.2 across the set and drift up to 3 % of the frame. The footage
-check fires exactly the warnings each transform earns and none on the clean synth. Heel lift under `drift`
-stays under 0.3 cm.
+1.2 across the set and drift up to 3 % of the frame (front view; the side view is read against its standing
+frame, so zoom and drift move its distance reads and earn the moved warning instead, 2026-12-13). The footage
+check fires exactly the warnings each transform earns and none on the clean synth. Heel lift under `drift` on a
+side view is not removed: the drift is warned.
 
 The same transforms on the cached real poses (`*.pose.json` from a session, not committed) are a local check
 the builder runs, not a committed test.
