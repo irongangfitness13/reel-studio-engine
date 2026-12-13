@@ -379,7 +379,7 @@ def _hip_drop(c, lm):
     when the toes are not seen in either landmark set (feet cropped), the hip y difference alone.
     Side view (and no feet reference): the hip midpoint's y now minus standing, at the standing scale. Josh's
     ruling 2026-12-13: on his tripod side clip the foot index sinks about 2.5 cm in the image at the bottom of a
-    rep, so the toes cannot anchor a side read; a side phone that moves is warned (footage.MOVED_SIDE), not removed.
+    rep, so the toes cannot anchor a side read; a side phone that moves (Ctx.moved, footage.MOVED_SIDE) drops this read to None.
     reads_side builds a side frame, which is never per_frame, so the toe anchored path runs only for a front FootFrame passed in by a caller."""
     hips = lambda: R.cm(c.mid_xy(lm, "lHip", "rHip")[1] - c.mid_xy(c.s, "lHip", "rHip")[1], c.ppm_of(lm)) / 100.0
     if not c.frame.per_frame:
@@ -517,7 +517,7 @@ def _heel_lift(c, lm, s):
     relative to standing: a camera that drifts moves the heel and the toe together.
     Side view (and no feet reference): the heel's rise against its standing position, at the standing scale. The
     side foot index sinks about 2.5 cm in the image at the bottom of a rep (Josh's ruling 2026-12-13), so it
-    cannot anchor the heel; a side phone that moves is warned, not removed. With no standing feet reference (the
+    cannot anchor the heel; a side phone that moves (Ctx.moved, footage.MOVED_SIDE) drops this read to None. With no standing feet reference (the
     feet never seen while standing, frame.FootFrame standing_anchor None) a heel landmark is an edge guess: Missing.
     reads_side builds a side frame, which is never per_frame, so the toe anchored path runs only for a front FootFrame passed in by a caller.
     The side view reads the near foot only: the far heel hides behind the near leg and the pose model guesses it."""

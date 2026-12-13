@@ -109,6 +109,18 @@ class FootageCheckTests(unittest.TestCase):
                             "hip drop and heel lift reads are dropped" in w for w in c["warnings"]), c["warnings"])
         self.assertGreater(c["anchor_drift_in"], 1.0)
 
+    def test_side_moved_fires_just_past_the_threshold(self):
+        # drift moves landmarks linearly over the clip, so the last gap between reps (rep 4 to rep 5) sees less
+        # than the full drift: measured footage.moved anchor_in there is 1.486 in at dy 0.016, 0.743 in at 0.008
+        dy = 0.016
+        c = run(degrade.drift(synth.squat("side"), 0.0, dy), view="side")
+        self.assertTrue(any("hip drop and heel lift reads are dropped" in w for w in c["warnings"]), c["warnings"])
+        self.assertGreater(c["anchor_drift_in"], 1.0)
+        self.assertLess(c["anchor_drift_in"], 2.0)
+        h = run(degrade.drift(synth.squat("side"), 0.0, dy / 2), view="side")
+        self.assertFalse(any("moved during the set" in w for w in h["warnings"]), h["warnings"])
+        self.assertLess(h["anchor_drift_in"], 1.0)
+
     def test_side_moved_falls_back_to_the_whole_set_without_standing_moments(self):
         d = synth.squat("side"); r = reps.find_reps(d); w = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=w)
         ff = frame.FootFrame(d, SIZE, "side", w, f["px_per_m"], f["scale_from"])

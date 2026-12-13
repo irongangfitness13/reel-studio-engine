@@ -121,7 +121,7 @@ Regenerated 2026-12-13 from the session pose caches under four more rulings of J
 foot the camera sees (the near foot, the right one on these clips) and the far foot is never read; the side moved
 warning measures drift across the standing moments only, not across the squats; when it fires, `hip_drop` and
 `heel_lift` are dropped (angles are kept); and a side phone tilt is named in a warning from the standing lean
-(`footage.lean_deg`, 4 deg and over). The front view also gets a stagger guard (`footage.staggered`) and a 2 to 3 deg
+(`footage.lean_deg`, over 4 deg). The front view also gets a stagger guard (`footage.staggered`) and a 2 to 3 deg
 ramp in place of the dead zone step; no front read moved.
 
 Clean side clip, before and after:

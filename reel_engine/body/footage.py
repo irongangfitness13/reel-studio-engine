@@ -10,7 +10,7 @@ review stops with NO_BODY. Everything else reviews, and check() names what went 
                    degrees; a side view's is 0 and never warns (its foot line slopes by perspective, 2026-12-13)
   body_frac        the standing body height in pixels (fit px_per_m * height_m) over the frame height
   scale_drift      the largest change of the toe span against standing over the set (a ratio); side view: over the
-                   standing moments
+                   standing moments between reps (else the whole set, with fewer than 2 reps or no usable gap)
   anchor_drift_in  the largest move of the toe anchor against standing over the set, in inches
                    (the moved warning quotes the larger of this and scale_drift times the standing toe span,
                    in inches, so a phone that moves straight toward the client never reads "about 0 inches");
@@ -113,7 +113,7 @@ def _lost_frac(data, t0, t1, view="front"):
 
 def moved_text(n, view):
     """The moved warning for n whole inches: "about 1 inch", else "about n inches". MOVED_SIDE for a side view
-    (its reads are taken against the standing frame, so nothing was rescaled), else MOVED."""
+    (it tells the coach the hip drop and heel lift reads are dropped and the angles kept), else MOVED."""
     text = MOVED_SIDE if view == "side" else MOVED
     return text.format(n=n, inches="inch" if n == 1 else "inches")
 

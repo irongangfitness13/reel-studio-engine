@@ -15,7 +15,7 @@ once and stores, in pixels (x * width, y * height with size = (width_px, height_
   side:  span = heel to foot index of each seen side (heel and foot index both visible), averaged;
          roll = 0.0 for every readable frame, never read from the image: the side foot line slopes by
          perspective on a level camera (the lens sits above the floor), so it cannot tell a tilted phone
-         from a level one (Josh's ruling of 2026-12-13). A side view is never rotated and never warns tilt.
+         from a level one (Josh's ruling of 2026-12-13). A side view is never rotated; its tilt warning comes from standing_lean (footage.SIDE_TILTED).
          The span and anchor are measured for drift() only; a side view's scale is the standing scale
          in every frame and its reads are taken against the standing positions (Josh's ruling 2026-12-13: on his
          tripod clip the foot index sinks about 2.5 cm in the image at the bottom of a rep). per_frame is False:
@@ -23,7 +23,7 @@ once and stores, in pixels (x * width, y * height with size = (width_px, height_
          near_side is the side facing the camera over the standing window: the higher mean visibility of its
          heel, foot index and ankle, a tie (under NEAR_VIS_MARGIN) going to the smaller median ankle z, else "r";
          standing_lean is that side's ankle to hip line off the image vertical in degrees over the standing window
-         (median, positive when the hip sits to the image right of the ankle). Both are None for a front view;
+         (median, positive when the hip sits to the image right of the ankle). Both are None for a front view and when scale_from != "feet";
   both:  anchor = the foot index midpoint of the seen sides (front: both toes).
 
 Roll sign: positive is clockwise on screen (y down), as tests/body/degrade.roll; xy undoes it by

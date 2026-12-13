@@ -165,7 +165,7 @@ class FootFrameTests(unittest.TestCase):
     def test_ramp_between_two_and_three_degrees(self):
         for deg, want in ((1.9, 0.0), (2.5, 1.25), (3.0, 3.0), (6.0, 6.0)):
             ff, r = make(degrade.roll(synth.squat("front"), deg, SIZE), "front")
-            self.assertAlmostEqual(abs(ff.applied_roll()), want, delta=0.3, msg=deg)
+            self.assertAlmostEqual(abs(ff.applied_roll()), want, delta=0.05, msg=deg)
             self.assertEqual(ff.corrected, want > 0, msg=deg)
             self.assertEqual(ff.roll_at(r[0]["start"]), ff.applied_roll())
 
