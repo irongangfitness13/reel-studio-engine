@@ -97,7 +97,7 @@ def _review_one(video, data, size, card, exercise, view, fit_path, height, weigh
     warnings += extra
     if len(found) < 2:
         warnings.append("Fewer than 2 reps found")
-    frame = FootFrame(data, size, resolved, window, f["px_per_m"])     # one feet frame for the check and the reads
+    frame = FootFrame(data, size, resolved, window, f["px_per_m"], f["scale_from"])   # one feet frame for the check and the reads
     footage = footage_mod.check(data, size, window, found, resolved, f, frame)
     warnings += footage["warnings"]
 

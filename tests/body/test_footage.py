@@ -2,12 +2,13 @@ import unittest
 from reel_engine import reps
 from reel_engine.body import fit, footage, frame
 from tests.body import synth, degrade
+from tests.body.test_frame import feet_cut_with_a_few_toes
 
 SIZE = (1080, 1920)
 
 def run(d, view="front"):
     r = reps.find_reps(d); w = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=w)
-    ff = frame.FootFrame(d, SIZE, view, w, f["px_per_m"])
+    ff = frame.FootFrame(d, SIZE, view, w, f["px_per_m"], f["scale_from"])
     return footage.check(d, SIZE, w, r, view, f, ff)
 
 class FootageCheckTests(unittest.TestCase):
@@ -46,13 +47,25 @@ class FootageCheckTests(unittest.TestCase):
         self.assertEqual(w[0], f"The phone (or the feet) moved during the set by about {n} inches. "
                                "Distances are rescaled frame by frame. Angles are not levelled again.")
 
+    def test_moved_by_one_inch_says_inch(self):
+        d = synth.squat("front"); r = reps.find_reps(d); win = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=win)
+        ff = frame.FootFrame(d, SIZE, "front", win, f["px_per_m"], f["scale_from"])
+        ff.drift = lambda t0, t1: {"anchor_in": 1.2, "scale": 0.0, "roll_deg": 0.0}      # rounds to 1 inch
+        w = [x for x in footage.check(d, SIZE, win, r, "front", f, ff)["warnings"] if "moved during the set" in x]
+        self.assertEqual(w, ["The phone (or the feet) moved during the set by about 1 inch. "
+                             "Distances are rescaled frame by frame. Angles are not levelled again."])
+        ff.drift = lambda t0, t1: {"anchor_in": 2.4, "scale": 0.0, "roll_deg": 0.0}      # rounds to 2 inches
+        w = [x for x in footage.check(d, SIZE, win, r, "front", f, ff)["warnings"] if "moved during the set" in x]
+        self.assertEqual(w, ["The phone (or the feet) moved during the set by about 2 inches. "
+                             "Distances are rescaled frame by frame. Angles are not levelled again."])
+
     def test_scale_only_drift_quotes_the_span_change(self):
         import re
         d = synth.squat("front"); r = reps.find_reps(d); win = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=win)
-        ff = frame.FootFrame(d, SIZE, "front", win, f["px_per_m"])
+        ff = frame.FootFrame(d, SIZE, "front", win, f["px_per_m"], f["scale_from"])
         ff.drift = lambda t0, t1: {"anchor_in": 0.0, "scale": 0.2, "roll_deg": 0.0}     # the toes stay put, the span grows
         w = [x for x in footage.check(d, SIZE, win, r, "front", f, ff)["warnings"] if "moved during the set" in x]
-        n = round(0.2 * ff.standing_span / ff.px_per_m * 39.3701)
+        n = round(0.2 * ff.standing_span / ff.px_per_m * frame.M_TO_IN)
         self.assertGreaterEqual(n, 1); self.assertEqual(int(re.search(r"about (\d+) ", w[0]).group(1)), n)
 
     def test_feet_and_head_cut_warnings(self):
@@ -60,6 +73,13 @@ class FootageCheckTests(unittest.TestCase):
         self.assertTrue(any(x.startswith("The feet are cut off or hidden while standing.") for x in w))
         w = run(degrade.crop_head(synth.squat("side"), 0.43), "side")["warnings"]
         self.assertTrue(any(x.startswith("The head is cut off while standing.") for x in w))
+
+    def test_feet_cut_with_a_few_toes_left_has_no_moved_warning(self):
+        c = run(feet_cut_with_a_few_toes())
+        self.assertEqual(c["scale_from"], "hips-head")
+        self.assertEqual(c["scale_drift"], 0.0); self.assertEqual(c["anchor_drift_in"], 0.0)
+        self.assertFalse(any("moved during the set" in x for x in c["warnings"]), c["warnings"])
+        self.assertTrue(any(x.startswith("The feet are cut off or hidden while standing.") for x in c["warnings"]))
 
     def test_too_far_warning(self):
         c = run(degrade.shrink(synth.squat("front"), 0.5, SIZE))

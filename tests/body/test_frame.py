@@ -9,7 +9,22 @@ SIZE = (1080, 1920)
 
 def make(d, view):
     r = reps.find_reps(d); w = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=w)
-    return frame.FootFrame(d, SIZE, view, w, f["px_per_m"]), r
+    return frame.FootFrame(d, SIZE, view, w, f["px_per_m"], f["scale_from"]), r
+
+def feet_cut_with_a_few_toes():
+    """A front clip with the feet cropped off, but a toe pair still detected on every 8th frame: at the
+    filmed place while standing, and 0.05 of the frame width to the side once the set starts (toes at the
+    frame edge, read here and there). Heels stay hidden, so the fit's scale comes from the hips and head."""
+    d = synth.squat("front"); c = degrade.crop_feet(d, 0.84)
+    t_set = reps.find_reps(d)[0]["start"]
+    for k in range(0, len(d["frames"]), 8):
+        src, out = d["frames"][k], c["frames"][k]
+        if not (src and out):
+            continue
+        dx = 0.05 if d["start"] + k / d["fps"] >= t_set else 0.0
+        for name in degrade.TOES:
+            out[name] = (src[name][0] + dx, *src[name][1:])
+    return c
 
 class FootFrameTests(unittest.TestCase):
     def test_clean_front_is_level_uncorrected_and_unit_scale(self):
@@ -75,5 +90,21 @@ class FootFrameTests(unittest.TestCase):
     def test_drift_reports_the_anchor_move_in_inches(self):
         d = synth.squat("front"); s = degrade.drift(d, 0.03, 0.0)
         ff, r = make(s, "front")
-        expected_in = 0.03 * 1080 / ff.px_per_m * 39.37
+        expected_in = 0.03 * 1080 / ff.px_per_m * frame.M_TO_IN
         self.assertAlmostEqual(ff.drift(r[0]["start"], r[-1]["end"])["anchor_in"], expected_in, delta=0.3)
+
+    def test_no_feet_reference_when_the_fit_scale_is_not_from_the_feet(self):
+        d = feet_cut_with_a_few_toes()
+        r = reps.find_reps(d); w = fit.standing_window(d, r); f = fit.estimate_fit(d, SIZE, window=w)
+        self.assertEqual(f["scale_from"], "hips-head")
+        ff = frame.FootFrame(d, SIZE, "front", w, f["px_per_m"], "hips-head")
+        t0, t1 = r[0]["start"], r[-1]["end"]
+        for t in (t0, (t0 + t1) / 2, t1):
+            self.assertEqual(ff.ratio_at(t), 1.0); self.assertEqual(ff.ppm_at(t), ff.px_per_m)
+            self.assertIsNone(ff.anchor_at(t)); self.assertEqual(ff.roll_at(t), 0.0)
+        self.assertIsNone(ff.standing_span); self.assertIsNone(ff.standing_anchor)
+        self.assertEqual(ff.standing_roll, 0.0); self.assertFalse(ff.corrected)
+        self.assertEqual(ff.drift(t0, t1), {"anchor_in": 0.0, "scale": 0.0, "roll_deg": 0.0})
+        lm = d["frames"][int(round((t1 - d["start"]) * d["fps"]))]
+        x, y = reads.pt(lm, "lHip")[:2]
+        self.assertEqual(ff.xy(lm, "lHip", t1), (x * SIZE[0], y * SIZE[1]))    # left as filmed

@@ -26,6 +26,7 @@ the lesson.
 """
 from . import fit as fit_mod
 from . import geometry as g
+from .frame import M_TO_IN
 
 MIN_BODY_FRAMES = 0.5        # share of frames with a body (a visible hip) below which the review refuses
 TOO_FAR = 0.35               # standing body height under this share of the frame height
@@ -34,7 +35,6 @@ TILT_A_LOT_DEG = 10.0        # over this: tilted a lot
 MOVED_IN = 1.0               # toe anchor moved more than this many inches over the set
 MOVED_SCALE = 0.10           # or the toe span changed by more than this share
 LOST = 0.25                  # needed landmarks unseen in more than this share of the set's frames
-M_TO_IN = 39.3701
 NEEDED = ("lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle", "lShoulder", "rShoulder")
 SIDE_CHAIN = ("Hip", "Knee", "Ankle", "Shoulder")    # side view: one side's chain, "l" or "r", is enough
 
@@ -48,7 +48,7 @@ NOT_STILL = ("No still standing moment before the first rep. Stand still for a s
              "posture are taken from the stillest second instead.")
 TILTED = "Phone tilted about {n} degrees; angles are corrected from the feet."
 TILTED_A_LOT = "Phone tilted about {n} degrees. Angles are corrected from the feet, but level the phone next time."
-MOVED = ("The phone (or the feet) moved during the set by about {n} inches. Distances are rescaled frame by frame. "
+MOVED = ("The phone (or the feet) moved during the set by about {n} {inches}. Distances are rescaled frame by frame. "
          "Angles are not levelled again.")
 TRACKING_LOST = ("Tracking lost the body for {n}% of the set. Dark room, baggy clothes or something in front of the "
                  "legs; the affected reads are dropped.")
@@ -93,6 +93,11 @@ def _lost_frac(data, t0, t1, view="front"):
     return lost / n if n else 0.0
 
 
+def moved_text(n):
+    """The MOVED warning for n whole inches: "about 1 inch", else "about n inches"."""
+    return MOVED.format(n=n, inches="inch" if n == 1 else "inches")
+
+
 def check(data, size, window, found_reps, view, fit, frame):
     """The footage block of the review doc (see the module docstring)."""
     H = size[1]
@@ -121,7 +126,7 @@ def check(data, size, window, found_reps, view, fit, frame):
         span_in = 0.0
         if frame.standing_span and frame.px_per_m:      # the toe span change at the body's scale, in inches
             span_in = drift["scale"] * frame.standing_span / frame.px_per_m * M_TO_IN
-        warnings.append(MOVED.format(n=round(max(drift["anchor_in"], span_in))))
+        warnings.append(moved_text(round(max(drift["anchor_in"], span_in))))
     if lost > LOST:
         warnings.append(TRACKING_LOST.format(n=round(lost * 100)))
     return {"roll_deg": int(round(roll)), "body_frac": round(body_frac, 3), "scale_drift": round(drift["scale"], 3),

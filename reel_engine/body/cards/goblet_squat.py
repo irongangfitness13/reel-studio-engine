@@ -163,9 +163,9 @@ class Ctx:
     `overlap` (a side view): the left/right pairs line up, so a midpoint takes whichever of the two is seen
     (the far knee, ankle and foot usually hide behind the near leg).
     `frame` (a frame.FootFrame): every landmark goes through it, so a tilted, zooming or drifting phone does
-    not move a read. None builds one for the set (standing window, the view, fit["px_per_m"]) and keeps it in
-    cache["frame"]. `t` is the time of the sample a read is looking at (_one sets it; None on the hold mean);
-    `ppm` stays the standing scale for callers outside the card."""
+    not move a read. None builds one for the set (standing window, the view, fit["px_per_m"],
+    fit["scale_from"]) and keeps it in cache["frame"]. `t` is the time of the sample a read is looking at
+    (_one sets it; None on the hold mean); `ppm` stays the standing scale for callers outside the card."""
 
     def __init__(self, data, fit, rep, found_reps, size, overlap=False, cache=None, frame=None):
         self.data, self.fit, self.rep, self.size, self.overlap = data, fit, rep, size, overlap
@@ -178,7 +178,8 @@ class Ctx:
             frame = self.cache.get("frame")
         if frame is None:
             frame = FootFrame(data, size, "side" if overlap else "front",
-                              fit_mod.standing_window(data, found_reps), fit["px_per_m"])
+                              fit_mod.standing_window(data, found_reps), fit["px_per_m"],
+                              fit.get("scale_from") or "feet")      # a fit without scale_from took it from the feet
         self.cache["frame"] = self.frame = frame
         self.height_m = fit.get("height_m") or 1.78
         self.weight_kg, self.load_kg = fit.get("weight_kg"), fit.get("load_kg")   # review.py adds load_kg

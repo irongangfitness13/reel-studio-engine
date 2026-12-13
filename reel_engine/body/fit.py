@@ -236,7 +236,7 @@ def estimate_fit(data, size, height_m=1.78, weight_kg=None, window=None, camera=
 
     from .frame import FootFrame      # lazy: a cycle (frame imports reads, reads imports fit)
     side_on = camera["view"] == "side" or (camera["view"] == "oblique" and abs(camera["yaw_deg"]) >= 45)
-    frame = FootFrame(data, size, "side" if side_on else "front", window, scale)
+    frame = FootFrame(data, size, "side" if side_on else "front", window, scale, scale_from)
     P = lambda lm, name: frame.xy(lm, name, None)      # pixels, the standing roll undone
 
     stance = toe_out = None

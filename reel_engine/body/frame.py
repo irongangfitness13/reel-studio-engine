@@ -1,6 +1,6 @@
 """The feet as the reference frame: per-frame scale, roll and anchor from the feet.
 
-  FootFrame(data, size, view, window, px_per_m)
+  FootFrame(data, size, view, window, px_per_m, scale_from="feet")
 
 A phone that tilts, zooms or drifts moves every landmark together; the feet stay planted on the
 floor, so they tell us what the camera did. Every pose frame (data["start"] + k / fps) is sampled
@@ -26,6 +26,13 @@ exact and a small rotation would only add noise); frames outside the standing wi
 on the walk in) never switch the correction on. The per-frame roll series feeds drift() only. The span
 ratio is clamped to CLAMP; past it the reads fall back to the standing scale and drift() still reports
 the raw ratio, so the moved warning can fire.
+
+No feet reference: when the fit's scale did not come from the feet (scale_from "hips-head" or "hips-ankle",
+fit.estimate_fit), the feet are cut off or hidden while standing, and the toes it does see now and then sit at
+the frame edge, so they cannot tell what the camera did. The feet frame is then off: ratio_at is 1.0 and
+ppm_at is px_per_m for every t; standing_span, standing_anchor and anchor_at are None; standing_roll is 0.0,
+corrected False and roll_at 0.0; drift is all zeros; xy returns the landmark as filmed. The feet-cut warning
+(footage.FEET_CUT) stands alone.
 """
 import math
 import statistics
@@ -37,7 +44,7 @@ from .reads import pt
 DEAD_ZONE_DEG = 3.0          # rolls smaller than this are not corrected
 WINDOW_S = 0.5               # centred median window for span, roll and anchor
 CLAMP = (0.6, 1.6)           # span / standing span outside this falls back to the standing scale
-M_TO_IN = 39.37
+M_TO_IN = 39.3701           # inches per metre
 
 
 def _seen(lm, name):
@@ -69,11 +76,16 @@ def _median_xy(pts):
 
 
 class FootFrame:
-    def __init__(self, data, size, view, window, px_per_m):
+    def __init__(self, data, size, view, window, px_per_m, scale_from="feet"):
         self.size, self.view, self.window, self.px_per_m = size, view, window, px_per_m
         self.start, self.fps = data["start"], data["fps"]
         n = len(data["frames"])
         self.times = [self.start + k / self.fps for k in range(n)]
+        if scale_from != "feet":          # no feet reference (module docstring): standing scale, no anchor, no roll
+            self._span = self._roll = self._anchor = [None] * n
+            self.standing_span = self.standing_anchor = None
+            self.standing_roll, self.corrected = 0.0, False
+            return
         raw = [self._raw(pose.at(data, t)) for t in self.times]
         raw_span = [r[0] for r in raw]
         raw_roll = [r[1] for r in raw]

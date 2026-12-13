@@ -118,7 +118,9 @@ one frame's jitter does not move a read). Every `R.cm(px, c.ppm)` becomes `R.cm(
 landmarks of the same frame; the bottom-hold mean `b` uses its own span. When the span cannot be read in a
 frame (a foot hidden), `ppm_of` falls back to the nearest frame's value within 0.5 s, else the standing scale.
 The span ratio is clamped to 0.6 to 1.6; outside that the standing scale is used and the camera-moved warning
-fires.
+fires. When the fit's scale did not come from the feet (`scale_from` "hips-head" or "hips-ankle") the feet frame
+is off: the standing scale in every frame, no anchor, no roll and zero drift, so the feet-cut warning stands alone
+(amended 2026-12-13: toes caught now and then at the frame edge moved the scale and fired the moved warning).
 
 **Level and vertical.** Two body-frame angles from the standing window, both the median over its frames:
 
