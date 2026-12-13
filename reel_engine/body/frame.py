@@ -18,8 +18,9 @@ once and stores, in pixels (x * width, y * height with size = (width_px, height_
 Roll sign: positive is clockwise on screen (y down), as tests/body/degrade.roll; xy undoes it by
 rotating each landmark about the anchor by -roll. Each raw series is smoothed by a centred median
 over WINDOW_S; a frame whose window holds no readable value takes the nearest median within
-WINDOW_S, else None. A roll under DEAD_ZONE_DEG is left alone (camera levels are not that exact and
-a small rotation would only add noise). The span ratio is clamped to CLAMP; past it the reads fall
+WINDOW_S, else None. The dead zone is judged per frame: a roll under DEAD_ZONE_DEG is left alone in
+that frame (camera levels are not that exact and a small rotation would only add noise), so a few
+far frames (a stepping foot on the walk in) never switch the correction on for the rest of the clip. The span ratio is clamped to CLAMP; past it the reads fall
 back to the standing scale and drift() still reports the raw ratio, so the moved warning can fire.
 """
 import math
@@ -82,8 +83,8 @@ class FootFrame:
         roll = _median([raw_roll[k] for k in inside])
         self.standing_roll = 0.0 if roll is None else roll
         self.standing_anchor = _median_xy([raw_anchor[k] for k in inside])
-        # Only the front view's roll is corrected; a side view's roll series is all zeros (see _raw).
-        self.corrected = view == "front" and any(r is not None and abs(r) >= DEAD_ZONE_DEG for r in self._roll)
+        # Only the front view's roll is corrected, frame by frame (roll_at); a side view's is never read (see _raw).
+        self.corrected = view == "front" and any(self.roll_at(t) for t in self.times)
 
     def _raw(self, lm):
         """(span px, roll deg, anchor (x, y) px) for one frame, each None when it cannot be read.
@@ -147,23 +148,27 @@ class FootFrame:
         return self.px_per_m * self.ratio_at(t)
 
     def roll_at(self, t):
-        """Degrees to undo at t: front, the median roll at t (0.0 inside the dead zone); side, always 0.0."""
-        if self.view != "front" or not self.corrected:
+        """Degrees to undo at t: front, the median roll at t (the standing roll when that is None), 0.0 when
+        under DEAD_ZONE_DEG, the dead zone judged per frame on the value about to be applied; side, always 0.0."""
+        if self.view != "front":
             return 0.0
         roll = self._roll[self._k(t)] if self.times else None
-        return self.standing_roll if roll is None else roll
+        roll = self.standing_roll if roll is None else roll
+        return 0.0 if abs(roll) < DEAD_ZONE_DEG else roll
 
     def anchor_at(self, t):
         return self._anchor[self._k(t)] if self.times else None
 
     def xy(self, lm, name, t):
         """The landmark in pixels with the roll undone: rotated about the anchor at t by -roll.
-        t None means the standing landmarks (standing roll and anchor; 0 roll inside the dead zone)."""
+        t None means the standing landmarks: the standing roll (0.0 when under DEAD_ZONE_DEG, and always 0.0
+        for a side view) about the standing anchor. The dead zone is judged per frame, as in roll_at."""
         W, H = self.size
         q = pt(lm, name)
         x, y = q[0] * W, q[1] * H
         if t is None:
-            roll, anchor = (self.standing_roll if self.corrected else 0.0), self.standing_anchor
+            roll = self.standing_roll if abs(self.standing_roll) >= DEAD_ZONE_DEG else 0.0
+            anchor = self.standing_anchor
         else:
             roll, anchor = self.roll_at(t), self.anchor_at(t)
         if not roll:

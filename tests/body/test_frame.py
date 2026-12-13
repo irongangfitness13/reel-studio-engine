@@ -1,4 +1,5 @@
 # tests/body/test_frame.py
+import math
 import unittest
 from reel_engine.body import fit, frame, reads
 from reel_engine import reps
@@ -24,6 +25,22 @@ class FootFrameTests(unittest.TestCase):
     def test_small_roll_stays_in_the_dead_zone(self):
         ff, r = make(degrade.roll(synth.squat("front"), 2.0, SIZE), "front")
         self.assertFalse(ff.corrected); self.assertEqual(ff.roll_at(r[0]["start"]), 0.0)
+
+    def test_a_stepping_foot_before_the_set_does_not_switch_the_correction_on(self):
+        # a level clip (2 deg, inside the dead zone) whose first 0.5 s has a stepping foot: a toe line near 70 deg
+        d = degrade.roll(synth.squat("front"), 2.0, SIZE)
+        W, H = SIZE
+        for fr in d["frames"][:int(0.5 * d["fps"])]:
+            lx, ly = fr["lFoot"][0] * W, fr["lFoot"][1] * H
+            rx = lx - 100; ry = ly - 100 * math.tan(math.radians(70))
+            fr["rFoot"] = (rx / W, ry / H, *fr["rFoot"][2:])
+        ff, r = make(d, "front")
+        t = (r[2]["hold"][0] + r[2]["hold"][1]) / 2
+        self.assertGreater(max(abs(x) for x in ff._roll if x is not None), 60)    # the stepping frames do read far
+        self.assertEqual(ff.roll_at(t), 0.0)                    # corrected is still True: the stepping frames themselves are past the dead zone
+        lm = d["frames"][int(round((t - d["start"]) * d["fps"]))]
+        x, y = reads.pt(lm, "lHip")[:2]
+        self.assertEqual(ff.xy(lm, "lHip", t), (x * W, y * H))   # left as filmed
 
     def test_zoom_moves_the_scale_with_the_toes(self):
         d = synth.squat("front"); z = degrade.zoom(d, 1.0, 1.2, SIZE)
