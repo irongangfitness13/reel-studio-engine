@@ -825,7 +825,7 @@
   "studio_ideal": {
    "uPosition": "Goblet",
    "preset": "Ideal",
-   "stance": 0.209,
+   "stance": 0.208,
    "toeOut": 14.3,
    "pronation": 0.3,
    "gluteMed": 0.0,
@@ -842,7 +842,7 @@
   "studio_fault": {
    "uPosition": "Goblet",
    "preset": "Rib cage flares back",
-   "stance": 0.209,
+   "stance": 0.208,
    "toeOut": 14.3,
    "pronation": 0.3,
    "gluteMed": 0.0,
@@ -859,7 +859,7 @@
   "studio": {
    "uPosition": "Goblet",
    "preset": "Rib cage flares back",
-   "stance": 0.209,
+   "stance": 0.208,
    "toeOut": 14.3,
    "pronation": 0.3,
    "gluteMed": 0.0,

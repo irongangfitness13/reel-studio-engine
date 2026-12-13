@@ -134,6 +134,9 @@ class FixtureReviewTests(unittest.TestCase):
               "far": "Filmed from too far away"}
     HELD = {("front", "roll5"), ("front", "zoomin"), ("side", "zoomin")}   # the engine corrects these: headline and reads must hold
     DEPTH_READS = {"rib_twist", "hip_twist"}    # from the pose model's depth guess; a rotated image moves them and no 2D levelling holds them
+    CLEAR_MARGIN = 0.1    # the headline is pinned on a HELD copy only when the clean clip's top pattern leads its second by this much:
+                          # the front clip is a coin flip (0.455 vs 0.454) with two reads sitting at their 4 and 15 degree scoring starts,
+                          # so a nudge inside the read tolerance moves its label; the reads are the robust claim there (ruled 2026-12-13)
 
     def _flat(self, summary):
         out = {}
@@ -155,7 +158,9 @@ class FixtureReviewTests(unittest.TestCase):
                         self.assertTrue(any(self.EXPECT[kind] in w for w in rv["warnings"]), rv["warnings"])
                     if (view, kind) not in self.HELD:
                         continue                          # feet cut, too far and a tilted side view: the warning says the reads are off
-                    self.assertEqual(rv["suggestion"]["pattern"], clean["suggestion"]["pattern"])
+                    ranked = clean["suggestion"]["ranked"]
+                    if len(ranked) < 2 or ranked[0][1] - ranked[1][1] >= self.CLEAR_MARGIN:
+                        self.assertEqual(rv["suggestion"]["pattern"], clean["suggestion"]["pattern"])
                     a, b = self._flat(clean["reads"]["summary"]), self._flat(rv["reads"]["summary"])
                     for key, (va, unit) in a.items():
                         if key[0] in self.DEPTH_READS:

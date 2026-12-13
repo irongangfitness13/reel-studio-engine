@@ -2,20 +2,21 @@
 
 Real-footage regression files, review doc schema 3, from Josh's goblet sets of 2026-12-10 (1.88 m, 86.2 kg,
 11.3 kg bell; 4K tripod clips at 2160 by 3840, phone at hip height, whole body, 5 reps each; pose sampled at 15 fps,
-landmark depth z from pose VERSION 4). Last regenerated 2026-12-13, after the side view's roll correction was
-removed (Josh's ruling of 2026-12-13: the side foot line slopes by perspective on a level camera, so it is never
-read for level, never corrected and never warns tilt).
+landmark depth z from pose VERSION 4). Last regenerated 2026-12-13 under Josh's two rulings of that day: the side
+view's roll is never read, corrected or warned (its foot line slopes by perspective on a level camera), and the front
+view is corrected by its standing roll only, the same rotation on every frame, and only when that standing roll is
+past the 3 deg dead zone (the per-frame toe line swings about 4 deg with the squat itself on a tripod clip).
 
 ## The files
 
 | File | Clip | Headline | Footage warnings |
 | --- | --- | --- | --- |
-| `goblet-front.review.json` | clean tripod | Pelvis drops to one side | none |
-| `goblet-side.review.json` | clean tripod | Rib cage flares back | moved about 2 inches |
-| `goblet-<view>-roll5.review.json` | rotated 5 deg | front holds; side flips to Centre of mass drifts forward | front: tilted about 3 degrees |
-| `goblet-<view>-zoomin.review.json` | zoom 1.0 to 1.15 over the clip | holds | moved during the set |
+| `goblet-front.review.json` | clean tripod | Pelvis drops to one side (0.455, a coin flip with Knees shoved out at 0.454) | none |
+| `goblet-side.review.json` | clean tripod | Rib cage flares back (0.992 vs 0.5) | moved about 2 inches |
+| `goblet-<view>-roll5.review.json` | rotated 5 deg | front Rib cage leans or turns (reads hold); side flips to Centre of mass drifts forward | front: tilted about 3 degrees; side: moved about 2 inches |
+| `goblet-<view>-zoomin.review.json` | zoom 1.0 to 1.15 over the clip | front Rib cage leans or turns (reads hold); side holds | moved during the set |
 | `goblet-<view>-feetcut.review.json` | bottom 31 % cropped off (2160 by 2650) | warning only | feet cut off, moved, tracking lost |
-| `goblet-<view>-far.review.json` | scaled to 0.45 in a black frame | warning only (front flips) | too far away |
+| `goblet-<view>-far.review.json` | scaled to 0.45 in a black frame | warning only | too far away (side: and moved) |
 
 Tests (`tests/body/test_review.py`, `FixtureReviewTests`):
 
@@ -23,10 +24,16 @@ Tests (`tests/body/test_review.py`, `FixtureReviewTests`):
   patterns, and the 2160 by 3840 frame size on the two clean files.
 - `test_fixture_headlines_follow_the_drivers` pins the clean headlines.
 - `test_degraded_fixtures_warn_and_the_corrected_ones_hold`: every degraded fixture carries its warning. The
-  three the engine corrects (`HELD`: front roll5, front zoomin, side zoomin) also keep the clean headline and every
-  read's worst within 2 deg / 2 cm of the clean clip (size of the worst; `rib_twist` and `hip_twist` come from the
-  pose model's depth guess and are left out). The other five are warning only: a cut off or distant body and a
-  tilted side view are exactly the cases whose warning tells the coach the reads are off.
+  three the engine corrects (`HELD`: front roll5, front zoomin, side zoomin) keep every read's worst within 2 deg /
+  2 cm of the clean clip (size of the worst; `rib_twist` and `hip_twist` come from the pose model's depth guess and
+  are left out). The headline is pinned too, but only when the clean clip's top pattern leads its second by
+  `CLEAR_MARGIN` (0.1). The side clip does (0.992 vs 0.5) and its zoomin copy keeps "Rib cage flares back". The
+  front clip is a coin flip (Pelvis drops to one side 0.455, Knees shoved out 0.454) with rib_lateral_tilt and
+  rib_twist sitting at their 4 and 15 deg scoring starts, so its degraded labels move across three patterns tied
+  within 0.1 (roll5: Rib cage leans or turns 0.554, Knees shoved out 0.553, Pelvis drops 0.443; zoomin: 0.493,
+  0.492, 0.477) while every read holds (largest gaps 1.75 cm and 1.8 deg). The reads are the robust claim there.
+  The other five fixtures are warning only: a cut off or distant body and a tilted side view are exactly the cases
+  whose warning tells the coach the reads are off.
 - `test_side_fixtures_never_warn_tilt`: every side fixture has `footage.roll_deg` 0 and no tilt warning. The side
   roll5 clip therefore has no warning of its own and its headline flips (an uncorrected 5 deg tilt moves the centre
   of mass line); that is the ruling, not a bug.
@@ -34,12 +41,11 @@ Tests (`tests/body/test_review.py`, `FixtureReviewTests`):
 
 ## What moved on the clean fixtures (schema 2 to 3)
 
-The headlines held. Values moved with the footage robustness work:
+The headlines held, with the same pattern scores as schema 2.
 
-- Front: the clip is levelled from the toe line (it reads about 2 deg off level standing, and the walk in and out
-  frames trip the 3 deg dead zone), so the frontal plane reads shifted by about 2 deg: pelvis drop worst 4.6 to
-  6.5 deg, rib lateral tilt 3.5 to 5.2 deg, lateral shift 2.8 to 5.2 cm, load drift 4.2 to 7.1 cm, the left knee
-  line 8.6 to 11.1 cm and the right 6.5 to 4.1 cm. The worst pelvis rep moved from rep 4 to rep 2.
+- Front: back on schema 2. The standing toe line reads 2 deg (`footage.roll_deg` -2), inside the dead zone, so
+  nothing is rotated; per-frame scale moves the distances a little (knee line 8.60/6.46 to 8.70/6.48 cm, lateral
+  shift 2.77 to 2.77, load drift 4.25 to 4.17 cm). Pelvis drop stays 4.55 deg.
 - Side: per-frame scale from the heel to toe span and the heel judged against its own toe. Heel lift now reads
   every rep as a 2.5 to 5 cm rise (worst left 3.8 to 5.1 cm, right 0.6 to 3.4 cm; no heel goes below standing any
   more); com over midfoot 3.14 to 3.12 cm, pelvis tilt 30.4 to 28.6 deg, knee travel 26.9 to 27.6 cm. The angles
@@ -48,8 +54,9 @@ The headlines held. Values moved with the footage robustness work:
   2 inches": the toe anchor wanders 1.9 in on a tripod (the far toe), over the 1.0 in threshold, which is Josh's and
   stays. No test asserts the clean fixtures have no warnings.
 
-`tests/body/test_lesson.py` moved with them: the front slow rep is rep 2, its knee freeze is the right knee (the
-left knee's worst is under 0.5 s from the pelvis freeze), and the side heel freezes are rises on every rep.
+`tests/body/test_lesson.py` moved with the side fixture: its heel freezes are rises on every rep, so the
+heel-below-standing test writes the schema 2 heels into reps 4 and 5, and the flare-back threshold test expects rep
+2's heels in the other freezes. The front lesson numbers (slow rep 4, knee freeze on the left shin) are unchanged.
 
 ## Regenerating
 

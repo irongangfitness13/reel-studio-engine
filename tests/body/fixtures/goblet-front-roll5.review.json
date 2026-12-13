@@ -94,16 +94,16 @@
   "per_rep": [
    {
     "pelvis_lateral_tilt": {
-     "value": 1.765,
-     "worst": 4.99,
+     "value": 1.092,
+     "worst": 3.605,
      "worst_t": 6.466667,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
     },
     "rib_lateral_tilt": {
-     "value": -1.101,
-     "worst": 5.315,
+     "value": -1.774,
+     "worst": 3.839,
      "worst_t": 6.533333,
      "unit": "deg",
      "tag": "measured",
@@ -127,16 +127,16 @@
     },
     "knee_vs_toe_line": {
      "left": {
-      "value": 9.74,
-      "worst": 9.911,
-      "worst_t": 7.666667,
+      "value": 9.225,
+      "worst": 9.94,
+      "worst_t": 7.733333,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": 1.689,
-      "worst": 3.532,
+      "value": 2.243,
+      "worst": 3.709,
       "worst_t": 7.533333,
       "unit": "cm",
       "tag": "measured",
@@ -144,8 +144,8 @@
      }
     },
     "lateral_shift": {
-     "value": 3.955,
-     "worst": 5.544,
+     "value": 3.625,
+     "worst": 4.428,
      "worst_t": 9.466667,
      "unit": "cm",
      "tag": "measured",
@@ -186,9 +186,9 @@
      }
     },
     "load_drift": {
-     "value": 2.821,
-     "worst": 6.614,
-     "worst_t": 6.533333,
+     "value": 2.334,
+     "worst": 5.404,
+     "worst_t": 6.466667,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
@@ -196,17 +196,17 @@
    },
    {
     "pelvis_lateral_tilt": {
-     "value": 4.356,
-     "worst": 5.079,
+     "value": 2.058,
+     "worst": 2.661,
      "worst_t": 14.133,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
     },
     "rib_lateral_tilt": {
-     "value": 3.919,
-     "worst": 4.32,
-     "worst_t": 14.066333,
+     "value": 1.621,
+     "worst": 3.205,
+     "worst_t": 12.399667,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
@@ -229,25 +229,25 @@
     },
     "knee_vs_toe_line": {
      "left": {
-      "value": 9.363,
-      "worst": 9.363,
-      "worst_t": 13.4,
+      "value": 7.645,
+      "worst": 8.198,
+      "worst_t": 13.133,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": 0.042,
-      "worst": 2.314,
-      "worst_t": 14.666333,
+      "value": 1.971,
+      "worst": 3.091,
+      "worst_t": 13.066333,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      }
     },
     "lateral_shift": {
-     "value": 3.241,
-     "worst": 4.101,
+     "value": 2.058,
+     "worst": 3.364,
      "worst_t": 12.399667,
      "unit": "cm",
      "tag": "measured",
@@ -273,7 +273,7 @@
      "left": {
       "value": 1.0,
       "worst": 1.0,
-      "worst_t": 11.733,
+      "worst_t": 11.799667,
       "unit": "",
       "tag": "inferred",
       "at": "bottom"
@@ -288,9 +288,9 @@
      }
     },
     "load_drift": {
-     "value": 5.259,
-     "worst": 5.46,
-     "worst_t": 13.999667,
+     "value": 3.66,
+     "worst": 4.549,
+     "worst_t": 12.733,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
@@ -298,17 +298,17 @@
    },
    {
     "pelvis_lateral_tilt": {
-     "value": 2.005,
-     "worst": 4.965,
+     "value": 0.679,
+     "worst": 3.734,
      "worst_t": 20.133,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
     },
     "rib_lateral_tilt": {
-     "value": 2.026,
-     "worst": 3.643,
-     "worst_t": 20.133,
+     "value": 0.701,
+     "worst": -2.656,
+     "worst_t": 17.866333,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
@@ -331,26 +331,26 @@
     },
     "knee_vs_toe_line": {
      "left": {
-      "value": 10.11,
-      "worst": 10.386,
+      "value": 9.122,
+      "worst": 9.41,
       "worst_t": 19.333,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": 1.686,
-      "worst": 3.758,
-      "worst_t": 18.199667,
+      "value": 2.776,
+      "worst": 4.739,
+      "worst_t": 19.799667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      }
     },
     "lateral_shift": {
-     "value": 3.844,
-     "worst": 5.273,
-     "worst_t": 17.333,
+     "value": 3.175,
+     "worst": 4.321,
+     "worst_t": 16.866333,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
@@ -390,8 +390,8 @@
      }
     },
     "load_drift": {
-     "value": 3.615,
-     "worst": 5.324,
+     "value": 2.729,
+     "worst": 4.375,
      "worst_t": 20.133,
      "unit": "cm",
      "tag": "measured",
@@ -400,17 +400,17 @@
    },
    {
     "pelvis_lateral_tilt": {
-     "value": 2.119,
-     "worst": 4.766,
+     "value": 0.686,
+     "worst": 3.931,
      "worst_t": 24.933667,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
     },
     "rib_lateral_tilt": {
-     "value": 3.759,
-     "worst": 4.264,
-     "worst_t": 24.199667,
+     "value": 2.326,
+     "worst": 3.356,
+     "worst_t": 24.800333,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
@@ -433,26 +433,26 @@
     },
     "knee_vs_toe_line": {
      "left": {
-      "value": 10.864,
-      "worst": 11.207,
-      "worst_t": 24.466333,
+      "value": 9.797,
+      "worst": 10.162,
+      "worst_t": 24.533667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": 2.253,
-      "worst": 3.764,
-      "worst_t": 23.333667,
+      "value": 3.41,
+      "worst": 4.437,
+      "worst_t": 23.533667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      }
     },
     "lateral_shift": {
-     "value": 4.142,
-     "worst": 4.856,
-     "worst_t": 22.733667,
+     "value": 3.379,
+     "worst": 3.635,
+     "worst_t": 23.999667,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
@@ -492,9 +492,9 @@
      }
     },
     "load_drift": {
-     "value": 4.555,
-     "worst": 6.496,
-     "worst_t": 22.333667,
+     "value": 3.592,
+     "worst": 5.772,
+     "worst_t": 22.200333,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
@@ -502,17 +502,17 @@
    },
    {
     "pelvis_lateral_tilt": {
-     "value": 2.237,
-     "worst": 4.51,
+     "value": 0.442,
+     "worst": 3.113,
      "worst_t": 30.466333,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
     },
     "rib_lateral_tilt": {
-     "value": 4.136,
-     "worst": 4.136,
-     "worst_t": 28.733,
+     "value": 2.34,
+     "worst": 2.638,
+     "worst_t": 28.999667,
      "unit": "deg",
      "tag": "measured",
      "at": "bottom"
@@ -535,16 +535,16 @@
     },
     "knee_vs_toe_line": {
      "left": {
-      "value": 10.248,
-      "worst": 10.261,
+      "value": 8.885,
+      "worst": 9.407,
       "worst_t": 28.799667,
       "unit": "cm",
       "tag": "measured",
       "at": "bottom"
      },
      "right": {
-      "value": 0.451,
-      "worst": 2.347,
+      "value": 1.944,
+      "worst": 3.255,
       "worst_t": 30.199667,
       "unit": "cm",
       "tag": "measured",
@@ -552,9 +552,9 @@
      }
     },
     "lateral_shift": {
-     "value": 4.03,
-     "worst": 5.312,
-     "worst_t": 30.666333,
+     "value": 3.057,
+     "worst": 3.765,
+     "worst_t": 27.266333,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
@@ -594,9 +594,9 @@
      }
     },
     "load_drift": {
-     "value": 5.449,
-     "worst": 6.683,
-     "worst_t": 27.533,
+     "value": 4.297,
+     "worst": 5.488,
+     "worst_t": 27.466333,
      "unit": "cm",
      "tag": "measured",
      "at": "bottom"
@@ -605,20 +605,20 @@
   ],
   "summary": {
    "pelvis_lateral_tilt": {
-    "mean": 2.496,
-    "worst": 5.079,
-    "worst_t": 14.133,
-    "worst_rep": 2,
-    "trend": 0.472,
+    "mean": 0.991,
+    "worst": 3.931,
+    "worst_t": 24.933667,
+    "worst_rep": 4,
+    "trend": -0.65,
     "unit": "deg",
     "tag": "measured"
    },
    "rib_lateral_tilt": {
-    "mean": 2.548,
-    "worst": 5.315,
+    "mean": 1.043,
+    "worst": 3.839,
     "worst_t": 6.533333,
     "worst_rep": 1,
-    "trend": 5.237,
+    "trend": 4.114,
     "unit": "deg",
     "tag": "measured"
    },
@@ -642,30 +642,30 @@
    },
    "knee_vs_toe_line": {
     "left": {
-     "mean": 10.065,
-     "worst": 11.207,
-     "worst_t": 24.466333,
+     "mean": 8.935,
+     "worst": 10.162,
+     "worst_t": 24.533667,
      "worst_rep": 4,
-     "trend": 0.508,
+     "trend": -0.34,
      "unit": "cm",
      "tag": "measured"
     },
     "right": {
-     "mean": 1.224,
-     "worst": 3.764,
-     "worst_t": 23.333667,
-     "worst_rep": 4,
-     "trend": -1.238,
+     "mean": 2.469,
+     "worst": 4.739,
+     "worst_t": 19.799667,
+     "worst_rep": 3,
+     "trend": -0.299,
      "unit": "cm",
      "tag": "measured"
     }
    },
    "lateral_shift": {
-    "mean": 3.842,
-    "worst": 5.544,
+    "mean": 3.059,
+    "worst": 4.428,
     "worst_t": 9.466667,
     "worst_rep": 1,
-    "trend": 0.075,
+    "trend": -0.568,
     "unit": "cm",
     "tag": "measured"
    },
@@ -708,24 +708,20 @@
     }
    },
    "load_drift": {
-    "mean": 4.34,
-    "worst": 6.683,
-    "worst_t": 27.533,
-    "worst_rep": 5,
-    "trend": 2.628,
+    "mean": 3.322,
+    "worst": 5.772,
+    "worst_t": 22.200333,
+    "worst_rep": 4,
+    "trend": 1.963,
     "unit": "cm",
     "tag": "measured"
    }
   }
  },
  "suggestion": {
-  "pattern": "Pelvis drops to one side",
-  "also": "Rib cage leans or turns",
+  "pattern": "Rib cage leans or turns",
+  "also": "Knees shoved out",
   "ranked": [
-   [
-    "Pelvis drops to one side",
-    0.554
-   ],
    [
     "Rib cage leans or turns",
     0.554
@@ -733,6 +729,10 @@
    [
     "Knees shoved out",
     0.553
+   ],
+   [
+    "Pelvis drops to one side",
+    0.443
    ],
    [
     "Centre of mass drifts forward",
@@ -778,15 +778,15 @@
   },
   "studio_fault": {
    "uPosition": "Goblet",
-   "preset": "Pelvis drops to one side",
+   "preset": "Rib cage leans or turns",
    "stance": 0.211,
    "toeOut": 14.7,
-   "pronation": 0.2,
-   "gluteMed": 0.9,
+   "pronation": 0.3,
+   "gluteMed": 0.0,
    "knee": 1.0,
-   "heel": 0.4,
-   "big": 0.4,
-   "little": 0.2,
+   "heel": 0.42,
+   "big": 0.42,
+   "little": 0.16,
    "lean": 0.0,
    "hipShift": 0.0,
    "hipDrop": 0.0,
@@ -795,15 +795,15 @@
   },
   "studio": {
    "uPosition": "Goblet",
-   "preset": "Pelvis drops to one side",
+   "preset": "Rib cage leans or turns",
    "stance": 0.211,
    "toeOut": 14.7,
-   "pronation": 0.2,
-   "gluteMed": 0.9,
+   "pronation": 0.3,
+   "gluteMed": 0.0,
    "knee": 1.0,
-   "heel": 0.4,
-   "big": 0.4,
-   "little": 0.2,
+   "heel": 0.42,
+   "big": 0.42,
+   "little": 0.16,
    "lean": 0.0,
    "hipShift": 0.0,
    "hipDrop": 0.0,
@@ -822,18 +822,17 @@
    "Knees shoved out": "Knees shoved out"
   },
   "cue": {
-   "headline": "Your pelvis drops to one side.",
-   "cost": "One hip does the work for both, and the knee under the other one pays for it.",
+   "headline": "Your rib cage leans or turns.",
+   "cost": "The bell pulls your trunk around and one side of your back takes the load.",
    "fix": [
-    "Push both feet through the floor evenly, big toe and heel.",
-    "Keep your belt line level as you sit down."
+    "Hold the bell in the middle of your chest, both elbows even.",
+    "Keep your chest facing straight ahead the whole way down."
    ],
    "freeze": {
-    "pelvis_lateral_tilt": "Pelvis drops {value} to one side. One hip is doing both jobs.",
-    "knee_vs_toe_line": "Knee drifts {value} off the toe line. That's the hip above it letting go.",
-    "hip_twist": "Hips turn {value}. One knee runs ahead and the pelvis follows it."
+    "rib_lateral_tilt": "Rib cage leans {value} to one side. One side of your back is holding the bell.",
+    "rib_twist": "Rib cage turns {value}. The bell is pulling you around instead of straight down."
    },
-   "also": "Your pelvis also drops to one side."
+   "also": "Your rib cage also leans or turns on the way down."
   }
  },
  "schedule": {
