@@ -161,3 +161,32 @@ class FootFrameTests(unittest.TestCase):
         d = synth.squat("side"); e = degrade.crop_feet(d, 0.84)
         ff, _ = make(e, "side")
         self.assertIsNone(ff.near_side); self.assertIsNone(ff.standing_lean)
+
+    def test_ramp_between_two_and_three_degrees(self):
+        for deg, want in ((1.9, 0.0), (2.5, 1.25), (3.0, 3.0), (6.0, 6.0)):
+            ff, r = make(degrade.roll(synth.squat("front"), deg, SIZE), "front")
+            self.assertAlmostEqual(abs(ff.applied_roll()), want, delta=0.3, msg=deg)
+            self.assertEqual(ff.corrected, want > 0, msg=deg)
+            self.assertEqual(ff.roll_at(r[0]["start"]), ff.applied_roll())
+
+    def test_a_staggered_stance_is_not_levelled(self):
+        ff, _ = make(degrade.stagger(synth.squat("front"), "l", 4.0, 600, SIZE), "front")
+        self.assertGreater(abs(ff.standing_roll), frame.DEAD_ZONE_DEG)      # the toe line alone says tilted
+        self.assertTrue(ff.staggered); self.assertFalse(ff.corrected); self.assertEqual(ff.applied_roll(), 0.0)
+        self.assertAlmostEqual(ff.standing_hip_roll, 0.0, delta=0.5); self.assertAlmostEqual(ff.standing_shoulder_roll, 0.0, delta=0.5)
+        ff, _ = make(degrade.stagger(synth.squat("front"), "l", 1.0, 600, SIZE), "front")
+        self.assertFalse(ff.staggered); self.assertFalse(ff.corrected)      # under the ramp: nothing
+
+    def test_a_rolled_phone_still_corrects_with_the_guard_in_place(self):
+        ff, _ = make(degrade.roll(synth.squat("front"), 5.0, SIZE), "front")
+        self.assertFalse(ff.staggered); self.assertTrue(ff.corrected)
+        self.assertAlmostEqual(abs(ff.standing_hip_roll), 5.0, delta=0.5); self.assertAlmostEqual(abs(ff.standing_shoulder_roll), 5.0, delta=0.5)
+
+    def test_a_hiked_hip_alone_does_not_trip_the_guard(self):
+        d = degrade.offset(degrade.roll(synth.squat("front"), 5.0, SIZE), ("lHip",), 1.1, 600, SIZE)   # about 3 deg of hip line
+        ff, _ = make(d, "front")
+        self.assertFalse(ff.staggered); self.assertTrue(ff.corrected)
+
+    def test_side_view_is_never_staggered(self):
+        ff, _ = make(degrade.stagger(synth.squat("side"), "l", 4.0, 600, SIZE), "side")
+        self.assertFalse(ff.staggered); self.assertIsNone(ff.standing_hip_roll)

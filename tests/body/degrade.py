@@ -102,3 +102,14 @@ def wobble(data, names, cm, seed, px_per_m, size):
     band = cm / 100.0 * px_per_m / size[1]
     rng = random.Random(seed)
     return _map(data, lambda k, lm, i, n: _with(lm, y=lm[1] + rng.uniform(-band, band)) if k in names else lm)
+
+
+def offset(data, names, cm, px_per_m, size):
+    """Offset the image y of the named landmarks down by cm centimetres at px_per_m, every frame."""
+    dy = cm / 100.0 * px_per_m / size[1]
+    return _map(data, lambda k, lm, i, n: _with(lm, y=lm[1] + dy) if k in names else lm)
+
+
+def stagger(data, side, inches, px_per_m, size, look_down=0.3):
+    """One foot ahead of the other: the side's heel, foot index and ankle sit lower in the image by inches * look_down."""
+    return offset(data, (side + "Heel", side + "Foot", side + "Ankle"), inches * look_down * 2.54, px_per_m, size)

@@ -24,6 +24,14 @@ class FootageCheckTests(unittest.TestCase):
         self.assertTrue(any(x.startswith("Phone tilted about 12 degrees. Angles are corrected from the feet, but level the phone next time.") for x in w))
         self.assertEqual(run(degrade.roll(synth.squat("front"), 2.0, SIZE))["warnings"], [])
 
+    def test_staggered_stance_warns_and_is_not_corrected(self):
+        c = run(degrade.stagger(synth.squat("front"), "l", 4.0, 600, SIZE))
+        self.assertTrue(c["staggered"])
+        self.assertIn(footage.STAGGERED, c["warnings"])
+        self.assertFalse(any(w.startswith("Phone tilted") for w in c["warnings"]), c["warnings"])
+        self.assertGreater(abs(c["roll_deg"]), 3)                        # the toe line as read, still reported
+        self.assertFalse(run(synth.squat("front"))["staggered"])
+
     def test_side_view_has_no_tilt_warning(self):           # the side foot line is perspective, not level (2026-12-13)
         c = run(degrade.roll(synth.squat("side"), 5.0, SIZE), view="side")
         self.assertEqual(c["roll_deg"], 0)

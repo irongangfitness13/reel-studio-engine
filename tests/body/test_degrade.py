@@ -55,3 +55,20 @@ class DegradeTests(unittest.TestCase):
             self.assertLessEqual(abs(b["lHeel"][1] - a["lHeel"][1]), band + 1e-9)
             moved += b["lHeel"][1] != a["lHeel"][1]
         self.assertGreater(moved, len(d["frames"]) // 2)
+
+    def test_offset_moves_the_named_landmarks_down_by_cm(self):
+        d = synth.squat("front"); o = degrade.offset(d, ("lHip",), 1.1, 600, SIZE)
+        dy = 1.1 / 100.0 * 600 / SIZE[1]
+        for a, b in zip(d["frames"], o["frames"]):
+            if a:
+                self.assertAlmostEqual(b["lHip"][1] - a["lHip"][1], dy, places=9); self.assertEqual(a["rHip"], b["rHip"])
+
+    def test_stagger_lowers_one_foot_and_nothing_else(self):
+        d = synth.squat("front"); s = degrade.stagger(d, "l", 4.0, 600, SIZE)
+        dy = 4.0 * 0.3 / 39.3701 * 600 / SIZE[1]
+        for a, b in zip(d["frames"], s["frames"]):
+            if a:
+                for name in ("lHeel", "lFoot", "lAnkle"):
+                    self.assertAlmostEqual(b[name][1] - a[name][1], dy, places=7)
+                for name in ("rFoot", "lHip", "lShoulder", "lKnee"):
+                    self.assertEqual(a[name], b[name])

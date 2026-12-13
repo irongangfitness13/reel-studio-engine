@@ -29,8 +29,13 @@ once and stores, in pixels (x * width, y * height with size = (width_px, height_
 Roll sign: positive is clockwise on screen (y down), as tests/body/degrade.roll; xy undoes it by
 rotating each landmark about the anchor by -roll. Each raw series is smoothed by a centred median
 over WINDOW_S; a frame whose window holds no readable value takes the nearest median within
-WINDOW_S, else None. A standing roll under DEAD_ZONE_DEG is left alone (camera levels are not that
-exact and a small rotation would only add noise); frames outside the standing window (a stepping foot
+WINDOW_S, else None. A standing roll under RAMP_FROM_DEG is left alone (camera levels are not that
+exact and a small rotation would only add noise); from RAMP_FROM_DEG to DEAD_ZONE_DEG the roll is applied in
+proportion (applied_roll: roll * (|roll| - RAMP_FROM_DEG) / (DEAD_ZONE_DEG - RAMP_FROM_DEG)), and at DEAD_ZONE_DEG
+and past it in full. A client standing with one foot ahead of the other makes the toe line read as a roll, so
+the front view also reads the standing hip and shoulder lines (standing_hip_roll, standing_shoulder_roll); when
+both differ from the toe line by more than STAGGER_DEG the stance is staggered and no roll is applied (the hips
+and shoulders may veto the toe line, never replace it). Frames outside the standing window (a stepping foot
 on the walk in) never switch the correction on. The per-frame roll series feeds drift() only. The span
 ratio is clamped to CLAMP; past it the reads fall back to the standing scale and drift() still reports
 the raw ratio, so the moved warning can fire.
@@ -50,6 +55,8 @@ from . import geometry as g
 from .reads import pt
 
 DEAD_ZONE_DEG = 3.0          # rolls smaller than this are not corrected
+RAMP_FROM_DEG = 2.0          # a standing roll under this is not corrected; from here to DEAD_ZONE_DEG it ramps in
+STAGGER_DEG = 2.0            # front: the toe line is not applied when the hip and shoulder lines both differ by more
 WINDOW_S = 0.5               # centred median window for span, roll and anchor
 CLAMP = (0.6, 1.6)           # span / standing span outside this falls back to the standing scale
 NEAR_VIS_MARGIN = 0.02       # side view: visibility gap under this is a tie, and depth picks the near side
@@ -96,6 +103,8 @@ class FootFrame:
             self._span = self._roll = self._anchor = [None] * n
             self.standing_span = self.standing_anchor = None
             self.standing_roll, self.corrected = 0.0, False
+            self.standing_hip_roll = self.standing_shoulder_roll = None
+            self.staggered = False
             self.near_side = self.standing_lean = None
             return
         raw = [self._raw(pose.at(data, t)) for t in self.times]
@@ -111,13 +120,43 @@ class FootFrame:
         roll = _median([raw_roll[k] for k in inside])
         self.standing_roll = 0.0 if roll is None else roll
         self.standing_anchor = _median_xy([raw_anchor[k] for k in inside])
+        lms = [pose.at(data, self.times[k]) for k in inside]
+        self.standing_hip_roll = self.standing_shoulder_roll = None
+        if view == "front":
+            self.standing_hip_roll = self._body_roll(lms, "lHip", "rHip")
+            self.standing_shoulder_roll = self._body_roll(lms, "lShoulder", "rShoulder")
+        h, sh = self.standing_hip_roll, self.standing_shoulder_roll
+        self.staggered = (view == "front" and abs(self.standing_roll) >= RAMP_FROM_DEG
+                          and h is not None and sh is not None
+                          and abs(self.standing_roll - h) > STAGGER_DEG and abs(self.standing_roll - sh) > STAGGER_DEG)
         # Only the front view's standing roll is corrected; a side view's roll is never read (see _raw).
-        self.corrected = view == "front" and abs(self.standing_roll) >= DEAD_ZONE_DEG
+        self.corrected = view == "front" and self.applied_roll() != 0.0
         self.near_side = self.standing_lean = None
         if view == "side":
-            lms = [pose.at(data, self.times[k]) for k in inside]
             self.near_side = self._near_side(lms)
             self.standing_lean = self._lean(lms, self.near_side)
+
+    def _body_roll(self, lms, left, right):
+        """Median angle (degrees, folded, pixels) of the line from the right to the left landmark over the frames."""
+        W, H = self.size
+        out = []
+        for lm in lms:
+            a, b = _seen(lm, left), _seen(lm, right)
+            if a and b:
+                out.append(_fold(math.degrees(math.atan2((a[1] - b[1]) * H, (a[0] - b[0]) * W))))
+        return _median(out)
+
+    def applied_roll(self):
+        """Degrees roll_at and xy undo: 0.0 when staggered or under RAMP_FROM_DEG, the full standing roll at or
+        past DEAD_ZONE_DEG, a linear ramp between."""
+        if self.view != "front" or self.staggered:
+            return 0.0
+        a = abs(self.standing_roll)
+        if a < RAMP_FROM_DEG:
+            return 0.0
+        if a >= DEAD_ZONE_DEG:
+            return self.standing_roll
+        return self.standing_roll * (a - RAMP_FROM_DEG) / (DEAD_ZONE_DEG - RAMP_FROM_DEG)
 
     @staticmethod
     def _near_side(lms):
@@ -212,9 +251,9 @@ class FootFrame:
         return self.px_per_m * self.ratio_at(t)
 
     def roll_at(self, t):
-        """Degrees to undo at t: front, the standing roll for every t when corrected (past DEAD_ZONE_DEG), else
-        0.0; side, always 0.0. The per-frame toe line is not applied: it moves with the squat itself."""
-        return self.standing_roll if self.corrected else 0.0
+        """Degrees to undo at t: front, applied_roll() for every t; side, always 0.0. The per-frame toe line is
+        not applied: it moves with the squat itself."""
+        return self.applied_roll()
 
     def anchor_at(self, t):
         """The toe anchor at t; the standing anchor for every t when not per_frame (side view, or no feet reference)."""
@@ -229,7 +268,7 @@ class FootFrame:
         W, H = self.size
         q = pt(lm, name)
         x, y = q[0] * W, q[1] * H
-        roll = self.standing_roll if self.corrected else 0.0
+        roll = self.applied_roll()
         anchor = self.standing_anchor if t is None else self.anchor_at(t)
         if not roll:
             return x, y

@@ -20,6 +20,8 @@ review stops with NO_BODY. Everything else reviews, and check() names what went 
   lost_frac        the share of the set's pose frames missing any NEEDED landmark (front view); a side view's
                    reads take whichever leg is seen, so there a frame is lost only when neither side's
                    hip, knee, ankle and shoulder (SIDE_CHAIN) are all seen
+  staggered        the front view's toe line disagrees with both the hip and shoulder lines (one foot ahead of the
+                   other): the roll is not applied and STAGGERED warns in place of the tilt warnings
   standing_still   the fit's standing window held the hips still (fit._spread under fit.STABLE)
   scale_from       where the fit's scale came from: "feet", "hips-head" or "hips-ankle"
   warnings         one sentence per check that fired, in the order of the spec's table
@@ -54,6 +56,8 @@ TOO_FAR_TEXT = ("Filmed from too far away: the body fills {n}% of the frame. Mov
 NOT_STILL = ("No still standing moment before the first rep. Stand still for a second before the set; scale and "
              "posture are taken from the stillest second instead.")
 TILTED = "Phone tilted about {n} degrees; angles are corrected from the feet."
+STAGGERED = ("One foot is ahead of the other while standing, so the phone's level could not be read from the "
+             "feet. Angles are not corrected. Line the toes up before the set.")
 TILTED_A_LOT = "Phone tilted about {n} degrees. Angles are corrected from the feet, but level the phone next time."
 MOVED = ("The phone (or the feet) moved during the set by about {n} {inches}. Distances are rescaled frame by frame. "
          "Angles are not levelled again.")
@@ -160,7 +164,9 @@ def check(data, size, window, found_reps, view, fit, frame):
         warnings.append(TOO_FAR_TEXT.format(n=round(body_frac * 100)))
     if not still:
         warnings.append(NOT_STILL)
-    if abs(roll) > TILT_A_LOT_DEG:
+    if frame.staggered:
+        warnings.append(STAGGERED)
+    elif abs(roll) > TILT_A_LOT_DEG:
         warnings.append(TILTED_A_LOT.format(n=round(abs(roll))))
     elif abs(roll) >= TILT_DEG:
         warnings.append(TILTED.format(n=round(abs(roll))))
@@ -173,4 +179,4 @@ def check(data, size, window, found_reps, view, fit, frame):
         warnings.append(TRACKING_LOST.format(n=round(lost * 100)))
     return {"roll_deg": int(round(roll)), "body_frac": round(body_frac, 3), "scale_drift": round(drift["scale"], 3),
             "anchor_drift_in": round(drift["anchor_in"], 1), "lost_frac": round(lost, 3),
-            "standing_still": bool(still), "scale_from": scale_from, "warnings": warnings}
+            "standing_still": bool(still), "staggered": bool(frame.staggered), "scale_from": scale_from, "warnings": warnings}
