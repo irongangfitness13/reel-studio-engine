@@ -109,18 +109,20 @@
     subacromial with flare (x phase); innerElbow with depth; wrist with the wrist bend; lowBack (holding the plank)
     a little with depth.
 
-  Skull crusher (dumbbells, overhand grip; lockout = phase 0, bottom = phase 1):
+  Skull crusher (dumbbells, the coach's semi-pronated grip; lockout = phase 0, bottom = phase 1):
     Lying on the back on a flat bench (pad top BENCH_H), legs straight along it, heels on the pad: the standing body
     (hip-joint midpoint at the origin) turned SUPINE (head toward -z, chest up, left still +x), the back of the rib
     cage on the pad. US.plank carries the lying pelvis and legs (as the push-up's, so the drawing and the lat's
     pelvis frame use it); US.bench = { y, halfWidth, z0, z1 } is the pad.
     The upper arm sits in the trunk's sagittal plane at SC_ELEV (92 at lockout, tipping back to 104 at the bottom, eased
     in and out); the elbow bends 0 -> SC_FLEX (100), folding the forearm toward the head (er found by a scan); the
-    palm faces the feet side, square to the forearm (toward the feet at lockout, up at the bottom). The blade lies on
-    the bench: a little protraction, upward rotation a third of the arm's elevation.
+    palms are semi-pronated: turned SC_GRIP (45) from facing each other toward the feet side, square to the forearm.
+    The blade lies on the bench: a little protraction, upward rotation a third of the arm's elevation.
     The two sliders the patterns set: uWristBack (0..40 deg, the wrist bent back, so the dumbbell sits behind the
     forearm) and uPinky (0 pressure between the index finger and thumb .. 1 on the pinky side; the hand tips SC_DEV
-    deg toward the little finger, arm.wristDev). angles.wristDev and angles.pinky report them.
+    deg toward the little finger, arm.wristDev). angles.wristDev and angles.pinky report them. US.hand = { thumb,
+    index, pinky } is how the pressure is shared (handPressure: HAND_IDEAL at uPinky 0, as the foot's model keeps a
+    little on the little-toe side; the pinky side takes .70 more at uPinky 1).
     Loads (a coaching model): innerElbow grows with the elbow bend, with pinky-side pressure (the weight on the ulnar
     side of the forearm) and a little with the wrist bent back (the dumbbell's lever); wrist with the wrist bent back
     and a little with pinky-side pressure; the shoulder and lower back stay low.
@@ -666,6 +668,16 @@ export const BENCH_H = 0.43;                                    // m: the bench 
 export const SC_ELEV = [92, 104];                               // deg upper arm vs trunk: lockout, bottom
 export const SC_FLEX = 100;                                     // deg elbow bend at the bottom
 export const SC_DEV = 18;                                       // deg the hand tips to the pinky side at uPinky 1
+// The coach's dumbbell grip: semi-pronated, the palms turned this far from facing each other toward facing the feet
+// (a barbell would be overhand, 90).
+export const SC_GRIP = 45;
+// Hand pressure, shared as the foot's is (the coach: the hand and the foot handle pressure the same way): the weight
+// between the index finger and thumb, with just enough on the pinky side. uPinky moves it to the pinky side.
+export const HAND_IDEAL = { thumb: 0.40, index: 0.45, pinky: 0.15 };
+export function handPressure(uPinky) {
+  const u = clamp(Number(uPinky) || 0, 0, 1), pinky = HAND_IDEAL.pinky + 0.70 * u, rest = (1 - pinky) / (HAND_IDEAL.thumb + HAND_IDEAL.index);
+  return { thumb: HAND_IDEAL.thumb * rest, index: HAND_IDEAL.index * rest, pinky };
+}
 const SUPINE = new THREE.Quaternion().setFromAxisAngle(X, -Math.PI / 2);   // standing (x, y, z) -> lying (x, z, -y)
 const HEEL_UP = 0.07;                                           // m: the ankle centre above the pad (heels on it)
 const sagittal = (T, phi) => dirThorax(T, V(0, -Math.cos(phi * DEG), Math.sin(phi * DEG)));   // phi from the trunk's down axis
@@ -695,9 +707,11 @@ function skullSide(T, side, e, uPinky, wristBack) {
   }
   a.er = erFolding(sc, side, a, sagittal(T, elev + 90));
   a.elbowFlex = flex;
-  // Overhand grip: the palm faces the feet side, square to the forearm (toward the feet at lockout).
+  // Semi-pronated grip: the palm turned SC_GRIP from facing the other hand toward the feet side (square to the forearm).
   a.wristExt = 0; a.pronation = 0;
-  a.pronation = palmToward(sc.glenoid, sc.q, side, a, sagittal(T, elev + flex - 90));
+  const facing = dirThorax(T, V(-side, 0, 0)).multiplyScalar(Math.cos(SC_GRIP * DEG))
+    .addScaledVector(sagittal(T, elev + flex - 90), Math.sin(SC_GRIP * DEG));
+  a.pronation = palmToward(sc.glenoid, sc.q, side, a, facing.normalize());
   // The patterns: the wrist bent back (toward the back of the hand, so the dumbbell sits behind the forearm) and the
   // pressure on the pinky side (the hand tips toward the little finger).
   a.wristExt = wristBack;
@@ -752,7 +766,7 @@ function solveSkullCrusher(p) {
   };
   return { position: 'Skull crusher', phase, T,
     sides: sides.map(({ side, scap, clav, blade, arm: a }) => ({ side, scap, clav, blade, arm: a })),
-    plank, bench, trunk: { lumbarBase: toW(lumbar0), t12, dir }, angles, loads, winging: 0 };
+    plank, bench, hand: handPressure(uPinky), trunk: { lumbarBase: toW(lumbar0), t12, dir }, angles, loads, winging: 0 };
 }
 
 // ---------- entry point ------------------------------------------------------------------------------------------

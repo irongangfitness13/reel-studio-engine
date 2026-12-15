@@ -118,7 +118,8 @@ Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the s
 
 ### Skull crusher
 
-Pick **Position: Skull crusher**. Dumbbells in an overhand grip, lying on your back on a flat bench (legs along the
+Pick **Position: Skull crusher**. Dumbbells in a semi-pronated grip (palms turned 45°, halfway
+between facing each other and facing the feet), lying on your back on a flat bench (legs along the
 pad); **Skull crusher: lockout → bottom** takes it from arms straight up to the elbows bent 100° with the dumbbells
 beside and behind the head, and *Play the rep* lowers and lifts it.
 
@@ -127,14 +128,17 @@ beside and behind the head, and *Play the rep* lowers and lifts it.
   the hand tips toward it) and *Wrist bent back* (35°: the dumbbell hangs behind the forearm).
 - **Sliders** under Position options, shown for the skull crusher only: *Hand pressure: index + thumb ↔ pinky side*
   and *Wrist bent back (°)*.
-- **What it shows:** a gold dot where the hand presses the handle (drawn over the hand, like a pressure map); the
-  elbow bend, the wrist angle and the hand tipped to the pinky side; the inner elbow and wrist loads (Pinky-side
+- **Hand pressure** works like the foot's: shared between the thumb, the index-finger knuckle and the pinky side. Ideal
+  keeps it between the index finger and thumb with just enough on the pinky side (40 · 45 · 15). It shows as gold
+  spots on the handle, sized by their share and drawn over the hand, and as numbers in the panel.
+- **What it shows:** the elbow bend, the wrist angle and the hand tipped to the pinky side; the inner elbow and wrist loads (Pinky-side
   pressure lights the inner elbow, Wrist bent back the wrist and the inner elbow). Muscles: the triceps work hardest
   at the bottom; with pinky-side pressure the wrist flexors / pronators (on the inner elbow) work harder; with the
   wrist bent back they read grey, not holding the wrist stacked. This is a coaching model of where the load goes, not
   a measurement or a diagnosis.
-- **Camera:** *Wrist close-up (side)*, the left hand and wrist from the side, a little toward the feet so the near
-  dumbbell head does not hide the wrist. It frames the pose as it stands: export it with *Hold this pose* and *Fit
+- **Camera:** *Wrist close-up (side)*, the left hand and wrist, all but straight side on, leaning toward the
+  back of the hand so the near dumbbell head does not hide it. It frames the pose as it stands when you pick it, so set
+  the pattern and the depth first (to re-aim it, pick another camera and come back): export it with *Hold this pose* and *Fit
   figure to frame* off.
 
 **Week 7 shot** (Elbow Pain on Skull Crushers? Check Your Hands First): *Wrist close-up (side)*, *Hold this pose*, Fit

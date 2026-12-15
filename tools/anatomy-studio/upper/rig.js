@@ -21,8 +21,9 @@
   - The push-up hand is drawn from arm.hand / arm.handQ (the planted hand bends further than arm() would allow).
   - Push-up winging lifts the blade's inner border (wingLift along wingDir), fading to none 8 cm out, as the muscles do.
   - Skull crusher: the lying legs come from US.plank as the push-up's (heels on the pad, not lifted), the bench from
-    US.bench (a pad on two posts), a dumbbell in each hand (handle along the thumb axis through arm.hand) and a gold dot
-    where the hand presses the handle: between the index finger and thumb (Ideal) or on the pinky side (uPinky).
+    US.bench (a pad on two posts), a dumbbell in each hand (handle along the thumb axis through arm.hand) and gold spots
+    where the hand presses the handle: three spots (thumb, index-finger knuckle, pinky side), each sized by its share of
+    US.hand, as the foot's pressure map: between the index finger and thumb (Ideal) or on the pinky side (uPinky).
 */
 import * as THREE from 'three';
 import { V, clamp } from '../core/math.js';
@@ -49,7 +50,7 @@ export const MATS = {
   bar: new THREE.MeshStandardMaterial({ color: 0x9a9ca3, roughness: .35, metalness: .8 }),
   contact: new THREE.MeshBasicMaterial({ color: 0xd4b896, transparent: true, opacity: .35, depthWrite: false }),
   bench: new THREE.MeshStandardMaterial({ color: 0x3a3d44, roughness: .8, transparent: true, opacity: .55, depthWrite: false }),
-  // Drawn over everything (it sits where the palm meets the handle, inside the fist): an overlay, like a pressure map.
+  // Drawn over everything (the spots sit where the palm meets the handle, inside the fist): an overlay, like a pressure map.
   pressure: new THREE.MeshBasicMaterial({ color: 0xffc34d, depthTest: false, transparent: true, opacity: .95 }),
 };
 // A load above its position's threshold glows. Each sits above everything Ideal reaches in that position and below
@@ -82,7 +83,7 @@ class Pool {
     const m = it.mesh;
     if (it.key !== key) { m.geometry.dispose(); m.geometry = makeGeometry(); it.key = key; }
     if (!this.ownMat) m.material = mat;
-    m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1); m.renderOrder = 0;   // (the pressure dot sets it)
+    m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1); m.renderOrder = 0;   // (the pressure spots set it)
     if (m.parent !== this.group) this.group.add(m);
     return m;
   }
@@ -147,7 +148,7 @@ export class UpperRig {
     }
     if (US.bench) {
       this.benchMesh(US.bench);
-      for (const s of US.sides) this.dumbbell(s.arm, s.side, US.angles.pinky);
+      for (const s of US.sides) this.dumbbell(s.arm, s.side, US.hand);
     }
     // ---- muscles
     this.ms = upperMuscleState(p, US);
@@ -285,13 +286,16 @@ export class UpperRig {
     for (const z of [b.z0 + 0.15, b.z1 - 0.15]) this.cap(0.025, V(0, b.y - T, z), V(0, 0.025, z), MATS.bench);
   }
   // A dumbbell in the hand: the handle along the thumb axis through the grip centre, a head at each end, and the
-  // pressure dot on the palm side of the handle (thumb side at uPinky 0, pinky side at 1).
-  dumbbell(a, side, pinky) {
+  // pressure spots on the palm side of the handle, one per part of the hand, sized by its share (hand: US.hand).
+  dumbbell(a, side, hand) {
     const c = a.hand, th = V(0, 0, 1).applyQuaternion(a.handQ), back = V(side, 0, 0).applyQuaternion(a.handQ);
     const at = d => c.clone().addScaledVector(th, d);
     this.cap(DB.r, at(-DB.handle), at(DB.handle), MATS.bar);
     for (const s of [1, -1]) this.cap(DB.head, at(s * DB.inner), at(s * DB.outer), MATS.bar);
-    this.sph(0.013, at(pressureAlong(pinky)).addScaledVector(back, -(DB.r + 0.003)), MATS.pressure).renderOrder = 10;   // the palm faces -back
+    for (const k of HAND_KEYS) {                                    // the palm faces -back
+      const r = spotRadius(hand[k]);
+      this.sph(1, at(HAND_SPOT[k]).addScaledVector(back, -(DB.r + 0.003)), MATS.pressure, V(r, r, r)).renderOrder = 10;
+    }
   }
   contact(p, r) {
     const m = this.bones.mesh(`d${r}`, () => new THREE.CircleGeometry(r, 32), MATS.contact);
@@ -311,7 +315,11 @@ export class UpperRig {
 // ---------- drawing helpers ------------------------------------------------------------------------------------------
 // Where the hand presses the dumbbell handle, along the thumb axis from the grip centre (m): between the index finger
 // and the thumb (+.022) at uPinky 0, under the little finger (-.03) at 1.
-export const pressureAlong = pinky => 0.022 - 0.052 * clamp(pinky || 0, 0, 1);
+// Where each part of the hand presses the handle, along the thumb axis from the grip centre (m), and the spot's radius
+// for a share of the pressure (0 .. 1): 4 mm with none, 20 mm with all of it.
+export const HAND_KEYS = ['thumb', 'index', 'pinky'];
+export const HAND_SPOT = { thumb: 0.034, index: 0.014, pinky: -0.032 };
+export const spotRadius = share => 0.004 + 0.016 * clamp(share || 0, 0, 1);
 export const frontZ = (x, y) => RC * Math.sqrt(Math.max(0, 1 - (x / RA) ** 2 - (y / RB) ** 2));
 // Rib hoop i (0 the lowest .. 9) in the rib cage's local coordinates: sloping down toward the front, just inside the
 // surface.
@@ -452,6 +460,8 @@ export function upperReadoutRows(US) {
     rows.push(['Wrist bent back', A.wristExt < 0.5 ? 'stacked' : `${fmt(A.wristExt)}°`]);
     rows.push(['Hand tipped to the pinky side', A.wristDev < 0.5 ? 'no' : `${fmt(A.wristDev)}°`]);
     rows.push(['Hand pressure', pressureWords(A.pinky)]);
+    const h = US.hand;
+    rows.push(['Thumb · index knuckle · pinky side', `${fmt(h.thumb * 100)} · ${fmt(h.index * 100)} · ${fmt(h.pinky * 100)}`]);
     return rows;
   }
   rows.push(['Arm raised (vs trunk)', `${fmt(A.elevation)}°`]);

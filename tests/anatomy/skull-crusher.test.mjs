@@ -1,6 +1,6 @@
 // Upper region, dumbbell skull crusher (week 7, "Elbow Pain on Skull Crushers? Check Your Hands First"): lying on the
 // bench, the patterns move their readings the right way against Ideal, the earlier positions are untouched, links,
-// cameras and the drawing (bench, dumbbells, the pressure dot). The rig is built headless with the scene stub.
+// cameras and the drawing (bench, dumbbells, the pressure spots). The rig is built headless with the scene stub.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
@@ -9,12 +9,13 @@ register('./scene-stub-resolver.mjs', import.meta.url);
 const R = '../../tools/anatomy-studio/';
 const THREE = await import('three');
 const { V } = await import(R + 'core/math.js');
-const { U_DEFAULTS, U_PRESETS, U_POSITIONS, presetsFor, applyPreset, solveUpper, BENCH_H, SC_ELEV, SC_FLEX, SC_DEV }
+const { U_DEFAULTS, U_PRESETS, U_POSITIONS, presetsFor, applyPreset, solveUpper, BENCH_H, SC_ELEV, SC_FLEX, SC_DEV, SC_GRIP,
+  HAND_IDEAL, handPressure }
   = await import(R + 'upper/model.js');
 const { upperMuscleState } = await import(R + 'upper/muscles.js');
 const { upper, fallbackPattern, presetFallback, sanitize } = await import(R + 'upper/region.js');
 const { lower } = await import(R + 'lower/region.js');
-const { UpperRig, GLOW_ON, DB, glowSpots, headCentre, upperReadoutRows, pressureAlong } = await import(R + 'upper/rig.js');
+const { UpperRig, GLOW_ON, DB, glowSpots, headCentre, upperReadoutRows, HAND_KEYS, HAND_SPOT, spotRadius } = await import(R + 'upper/rig.js');
 const { SHARED_DEFAULTS, loadState, saveState } = await import(R + 'core/state.js');
 const { ribDistance } = await import(R + 'upper/skeleton.js');
 const { scene } = await import(R + 'core/scene.js');
@@ -58,7 +59,7 @@ test('output: finite, both sides mirror, lying face up on the bench (head toward
   }
 });
 
-test('Ideal: arms straight up at lockout, the elbow bends toward the head, overhand grip, wrist stacked, low loads', () => {
+test('Ideal: arms straight up at lockout, the elbow bends toward the head, semi-pronated grip, wrist stacked, low loads', () => {
   const top = solve('Ideal', 0), bottom = solve('Ideal', 1);
   const a0 = top.sides[0].arm, a1 = bottom.sides[0].arm;
   assert.ok(a0.elbowFlex < 0.5, 'straight at lockout');
@@ -67,9 +68,17 @@ test('Ideal: arms straight up at lockout, the elbow bends toward the head, overh
   assert.ok(Math.abs(a1.elbowFlex - SC_FLEX) < 0.5, 'the bottom elbow bend');
   const fore = a1.wrist.clone().sub(a1.elbow).normalize();
   assert.ok(fore.z < -0.8, 'at the bottom the forearm points toward the head');
-  // Overhand: the palm (hand local -x on the left) faces the feet (+z) at lockout; the thumb points to the midline.
-  assert.ok(toward(a0.handQ, [-1, 0, 0]).z > 0.99, 'palm toward the feet at lockout');
-  assert.ok(toward(a0.handQ, [0, 0, 1]).x < -0.99, 'thumb toward the midline');
+  // The coach's dumbbell grip, semi-pronated: the palm (hand local -x on the left) is turned SC_GRIP (45°) from facing
+  // the other hand (-x) toward the feet side (+z at lockout), halfway between the two, all through the rep.
+  assert.equal(SC_GRIP, 45);
+  for (const ph of PHASES) {
+    const a = solve('Ideal', ph).sides[0].arm, palm = toward(a.handQ, [-1, 0, 0]);
+    const feetSide = V(1, 0, 0).cross(toward(a.handQ, [0, -1, 0])).normalize();   // square to the hand, in the sagittal plane
+    const turned = Math.atan2(palm.dot(feetSide), -palm.x) * 180 / Math.PI;
+    assert.ok(Math.abs(turned - SC_GRIP) < 1.5, `palm turned ${turned.toFixed(1)}° from facing the other hand at ${ph}`);
+  }
+  const palm0 = toward(a0.handQ, [-1, 0, 0]);
+  assert.ok(palm0.x < -0.6 && palm0.z > 0.6, 'at lockout halfway between the other hand and the feet');
   // Wrist stacked: the hand carries straight on from the forearm.
   for (const ph of PHASES) {
     const a = solve('Ideal', ph).sides[0].arm;
@@ -155,12 +164,19 @@ test('region: fallbacks to and from the skull crusher, cameras, gap, export name
   const a = solve('Ideal', 1).sides[0].arm;
   assert.ok(t.distanceTo(a.wrist.clone().lerp(a.hand, 0.5)) < 1e-9, 'aims at the left wrist and hand');
   const from = p.clone().sub(t).normalize();
-  assert.ok(from.x > 0.8 && from.z > 0.3 && from.y > 0, 'from the subject\'s left, a little toward the feet and up');
-  // Straight side on, the near dumbbell head would sit between the camera and the wrist; from here it does not.
-  const dir = t.clone().sub(p), toWrist = a.wrist.clone().sub(p), seg = dir.clone().normalize();
-  const nearHead = a.hand.clone().addScaledVector(toward(a.handQ, [0, 0, 1]), -(DB.inner + DB.outer) / 2);
-  const off = nearHead.clone().sub(p), miss = off.clone().addScaledVector(seg, -off.dot(seg)).length();
-  assert.ok(miss > DB.head && toWrist.length() > 0.5, `the near head is off the line of sight (${miss.toFixed(3)} m)`);
+  assert.ok(from.x > 0.95, 'from the subject\'s left, all but straight side on');
+  // Neither end of the near dumbbell covers the wrist or the middle of the grip, in any pattern, all through the rep.
+  for (const pre of PATTERNS) for (const ph of PHASES) {
+    const [eye] = upper.cams(at(pre, ph))['Wrist close-up (side)'], b = solve(pre, ph).sides[0].arm;
+    const th = toward(b.handQ, [0, 0, 1]);
+    for (const [name, q] of [['wrist', b.wrist], ['grip', b.hand]]) for (const end of [-1, 1]) for (const d of [DB.inner, DB.outer]) {
+      const sight = q.clone().sub(eye), len = sight.length(), off = b.hand.clone().addScaledVector(th, end * d).sub(eye);
+      const along = off.dot(sight) / len;
+      if (along > len) continue;                                        // behind what we look at: hides nothing
+      const miss = off.addScaledVector(sight, -along / len).length();
+      assert.ok(miss > DB.head, `${pre} ${ph}: the dumbbell is ${(miss * 100).toFixed(1)} cm off the line to the ${name}`);
+    }
+  }
   assert.equal(upper.compareGap(at('Ideal', 0)), 0.6);
   assert.equal(upper.exportName(at('Wrist bent back', 1), 1080, 1920), 'anatomy_skull-crusher_wrist-bent-back_1080x1920.zip');
 });
@@ -177,7 +193,17 @@ test('links: a skull crusher link round-trips; old links and bad sliders open wi
   assert.deepEqual([bad.uPinky, bad.uWristBack], [0, 40]);
 });
 
-test('rig: bench, two dumbbells and the pressure dot, which moves to the pinky side; readout words', () => {
+test("hand pressure is shared as the foot's: Ideal between the index finger and thumb, Pinky-side pressure moves it", () => {
+  const I = handPressure(0), F = solve('Pinky-side pressure', 0.5).hand;
+  for (const k of HAND_KEYS) assert.ok(Math.abs(I[k] - HAND_IDEAL[k]) < 1e-12, k);
+  assert.ok(I.thumb + I.index > 0.8 && I.pinky > 0 && I.pinky < 0.2, 'Ideal: mostly index and thumb, just enough pinky side');
+  for (const h of [I, F, handPressure(1)]) assert.ok(Math.abs(h.thumb + h.index + h.pinky - 1) < 1e-12, 'shares add to 1');
+  assert.ok(F.pinky > 0.7, 'the pinky side takes most of it');
+  assert.ok(Math.abs(F.thumb / F.index - I.thumb / I.index) < 1e-12, 'thumb and index keep their ratio');
+  for (const pre of ['Ideal', 'Wrist bent back']) assert.deepEqual(solve(pre, 0.5).hand, I, pre);
+});
+
+test('rig: bench, two dumbbells and the pressure spots, which move to the pinky side; readout words', () => {
   const rig = new UpperRig(scene), gold = rig => {
     const dots = [];
     rig.root.traverse(o => { if (o.isMesh && o.material?.color?.getHex?.() === 0xffc34d && o.parent) dots.push(o); });
@@ -187,16 +213,18 @@ test('rig: bench, two dumbbells and the pressure dot, which moves to the pinky s
     const US = rig.update({ ...SHARED_DEFAULTS, ...lower.DEFAULTS, ...at(pre, 0.5), region: 'Upper' });
     assert.equal(rig.legs.root.visible, false, 'its own lying legs, not the Phase 1 squat');
     const dots = gold(rig);
-    assert.equal(dots.length, 2, `${pre}: one pressure dot per hand`);
-    const a = US.sides[0].arm, th = toward(a.handQ, [0, 0, 1]);
-    const dot = dots.map(d => d.position).find(q => q.x > 0);
-    const along = dot.clone().sub(a.hand).dot(th);
-    // On the palm side of the handle (the left palm faces hand-local -x), where the hand presses it.
-    const palm = toward(a.handQ, [-1, 0, 0]);
-    assert.ok(Math.abs(dot.clone().sub(a.hand).dot(palm) - (DB.r + 0.003)) < 1e-9, `${pre}: the dot is on the palm side`);
-    assert.ok(Math.abs(along - pressureAlong(US.angles.pinky)) < 1e-9);
-    if (pre === 'Pinky-side pressure') assert.ok(along < -0.01, 'under the little finger');
-    else assert.ok(along > 0.015, 'between the index finger and thumb');
+    assert.equal(dots.length, 6, `${pre}: three pressure spots per hand`);
+    const a = US.sides[0].arm, th = toward(a.handQ, [0, 0, 1]), palm = toward(a.handQ, [-1, 0, 0]);
+    for (const k of HAND_KEYS) {
+      const off = d => d.position.clone().sub(a.hand);
+      const d = dots.filter(m => m.position.x > 0).find(m => Math.abs(off(m).dot(th) - HAND_SPOT[k]) < 1e-9);
+      assert.ok(d, `${pre}: a ${k} spot`);
+      // On the palm side of the handle (the left palm faces hand-local -x), where the hand presses it.
+      assert.ok(Math.abs(off(d).dot(palm) - (DB.r + 0.003)) < 1e-9, `${pre}: ${k} on the palm side`);
+      assert.ok(Math.abs(d.scale.x - spotRadius(US.hand[k])) < 1e-12, `${pre}: ${k} sized by its share`);
+    }
+    const big = HAND_KEYS.reduce((b, k) => (US.hand[k] > US.hand[b] ? k : b));
+    assert.equal(big, pre === 'Pinky-side pressure' ? 'pinky' : 'index', `${pre}: the biggest spot`);
     assert.equal(glowSpots(US).length, 9);
   }
   const rows = P => Object.fromEntries(upperReadoutRows(solveUpper(P)));
@@ -205,5 +233,6 @@ test('rig: bench, two dumbbells and the pressure dot, which moves to the pinky s
   assert.equal(rows(at('Wrist bent back', 1))['Wrist bent back'], '35°');
   assert.match(rows(at('Pinky-side pressure', 1))['Hand pressure'], /^on the pinky side \(85%\)$/);
   assert.equal(rows(at('Pinky-side pressure', 1))['Hand tipped to the pinky side'], '15°');
+  assert.equal(rows(at('Ideal', 1))['Thumb · index knuckle · pinky side'], '40 · 45 · 15');
   rig.root.removeFromParent();
 });

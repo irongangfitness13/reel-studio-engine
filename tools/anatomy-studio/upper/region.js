@@ -103,10 +103,12 @@ function cams(P) {
     '45°': whole(V(2.2, push ? 0.9 : 0.35, 2.2)), 'Back': whole(V(0, push ? 0.6 : 0.25, -3.1)),
     'Shoulder blades (behind)': at(blades, back.multiplyScalar(1.05).addScaledVector(up, 0.25)),
     'Elbow close-up': at(elbow, push ? V(0.6, 0.35, 0.55) : V(0.55, 0.05, 0.7)),
-    // The left hand and wrist from the subject's left, a little toward the feet and up (straight side on, the near end
-    // of a dumbbell would hide the hand), as the pose stands: a close-up of a held pose, so export it with Hold this
-    // pose and Fit figure to frame off.
-    'Wrist close-up (side)': at(a.wrist.clone().lerp(a.hand, 0.5).add(shift), V(0.75, 0.12, 0.42)),
+    // The left hand and wrist from the subject's left, all but straight side on (leaning a little toward the back of the
+    // hand, so the near dumbbell head, which the semi-pronated grip swings to the palm side, stays off the hand all
+    // through the rep), as the pose stands: a close-up of a held pose, so export it with Hold this pose and Fit figure
+    // to frame off.
+    'Wrist close-up (side)': at(a.wrist.clone().lerp(a.hand, 0.5).add(shift),
+      V(1, 0, 0).applyQuaternion(a.handQ).setX(0).multiplyScalar(0.25).setX(0.85)),
   };
 }
 

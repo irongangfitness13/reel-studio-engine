@@ -4,19 +4,22 @@
 
 Week 7 (Where It Hurts, "Elbow Pain on Skull Crushers? Check Your Hands First", Client A), built by the weekly task.
 
-- **Upper: a new position, Skull crusher.** Dumbbells, overhand grip, lying on the back on a flat bench (legs along
-  the pad), from lockout (arms straight up) to the bottom (elbows bent 100°, the dumbbells beside and behind the
+- **Upper: a new position, Skull crusher.** Dumbbells in the coach's semi-pronated grip (palms halfway, 45°, between
+  facing each other and facing the feet), lying on the back on a flat bench (legs along the pad), from lockout (arms straight up) to the bottom (elbows bent 100°, the dumbbells beside and behind the
   head). *Play the rep* animates it. A bench and the two dumbbells are drawn.
 - **Patterns** (the skull crusher offers its own three): *Ideal* (pressure between the index finger and thumb, wrist
   stacked), *Pinky-side pressure* (the pressure on the little-finger side; the hand tips toward it) and *Wrist bent
   back* (35°, so the dumbbell sits behind the forearm). Two new sliders under Position options: *Hand pressure: index
   + thumb ↔ pinky side* and *Wrist bent back (°)*. The Shoulder sliders are hidden for this position.
-- **What it shows:** a gold dot where the hand presses the handle; the inner elbow and wrist glow (Pinky-side
+- **Hand pressure works like the foot's:** shared between the thumb, the index-finger knuckle and the pinky side (40 ·
+  45 · 15 in Ideal, 12 · 14 · 75 in Pinky-side pressure), drawn as gold spots sized by their share and listed in the
+  panel.
+- **What it shows:** the inner elbow and wrist glow (Pinky-side
   pressure lights the inner elbow; Wrist bent back the wrist and the inner elbow); the triceps work hardest at the
   bottom; with pinky-side pressure the wrist flexors / pronators work harder, with the wrist bent back they read grey
   (not holding the wrist). A coaching model of where the load goes, not a measurement.
-- **New camera in every Upper position:** *Wrist close-up (side)*, the left hand and wrist from the side, a little
-  toward the feet so the near dumbbell head does not hide the wrist.
+- **New camera in every Upper position:** *Wrist close-up (side)*, the left hand and wrist, all but straight
+  side on, leaning toward the back of the hand so the near dumbbell head does not hide it at any point of the rep.
 - `skeleton.arm()` takes an optional `wristDev` (ulnar deviation, 0 by default).
 - **No earlier reading moves.** Every Bar hold, Overhead and Push-up pattern was compared before and after at five
   phases (angles, loads, arm positions, muscle lengths and efforts): identical. Old links open as before; a link
