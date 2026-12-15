@@ -1,13 +1,14 @@
 // The Full region: the whole-body studio (the Region contract is documented at the top of core/state.js; lower/region.js
-// is the reference, upper/region.js the pattern for positions and presets). Positions: hip extension. The figure and
-// the side panel are full/rig.js's.
+// is the reference, upper/region.js the pattern for positions and presets). Positions: hip extension (Week 5) and the
+// kettlebell deadlift (Week 8, full/deadlift.js). The figure and the side panel are full/rig.js's.
 import { V } from '../core/math.js';
 import { F_DEFAULTS, F_PRESETS, F_POSITIONS, presetsFor, applyPreset } from './model.js';
 import { FullRig, renderFullReadout } from './rig.js';
 
 // A link's unknown position becomes the default; slider values out of range are clamped; a pattern the position
 // doesn't offer falls back to Ideal (your side) / the position's first other pattern (the Left figure).
-const RANGES = { fRib: [0, 1], fTilt: [-1, 1], fHipFinish: [0, 1], fSqueeze: [0, 1], fPhase: [0, 1] };
+const RANGES = { fRib: [0, 1], fTilt: [-1, 1], fHipFinish: [0, 1], fSqueeze: [0, 1], fPhase: [0, 1],
+  fShrug: [0, 1], fYank: [0, 1], fLegDrive: [0, 1] };
 export function sanitize(P) {
   if (!F_POSITIONS.includes(P.fPosition)) P.fPosition = F_DEFAULTS.fPosition;
   for (const [k, [lo, hi]] of Object.entries(RANGES)) {
@@ -31,9 +32,23 @@ const CAMS = {
   'Front': aim(0, 0.5, 2.3), 'Side': aim(2.3, 0.15, 0), 'Side, above': aim(ABOVE_D * Math.cos(DOWN), ABOVE_D * Math.sin(DOWN), 0),
   '45°': aim(1.65, 0.75, 1.65), 'Back': aim(0, 0.6, -2.3),
   'Lower back close-up': [V(1.0, 0.55, 0.3), V(0, 0.5, 0.3)],
+  'Shoulders close-up': [V(1.0, 0.8, 0.25), V(0, 0.5, -0.05)],
 };
+// The standing deadlift: the same camera names (the Camera list is the region's, whatever the position), aimed at the
+// middle of the standing figure. 'Side' is the row's self test ("film a light deadlift from the side"); the shoulders
+// close-up looks at the left shoulder from the side, where the shrug and the yank show.
+const DL_TARGET = V(0, 0.85, 0.02);
+const dlAim = (dx, dy, dz) => [DL_TARGET.clone().add(V(dx, dy, dz)), DL_TARGET.clone()];
+const DL_D = 3.4;
+const DL_CAMS = {
+  'Front': dlAim(0, 0.25, DL_D), 'Side': dlAim(DL_D, 0.1, 0), 'Side, above': dlAim(DL_D * Math.cos(DOWN), DL_D * Math.sin(DOWN), 0),
+  '45°': dlAim(2.4, 0.6, 2.4), 'Back': dlAim(0, 0.4, -DL_D),
+  'Lower back close-up': [V(1.2, 0.95, -0.15), V(0, 0.85, -0.15)],
+  'Shoulders close-up': [V(1.7, 1.6, 0.15), V(0.1, 1.45, -0.02)],
+};
+const camsFor = P => (P.fPosition === 'Deadlift' ? DL_CAMS : CAMS);
 
-// Folders in order: Position, Trunk stack, Position options, View.
+// Folders in order: Position, Trunk stack, Position options, Deadlift, View.
 function buildGui(gui, P, touch, hooks = {}) {
   const refresh = () => gui.controllersRecursive().forEach(c => c.updateDisplay());
   const fp = gui.addFolder('Position');
@@ -52,11 +67,15 @@ function buildGui(gui, P, touch, hooks = {}) {
   const fo = gui.addFolder('Position options');
   fo.add(P, 'fHipFinish', 0, 1, .01).name('Hip finish').onChange(touch);
   fo.add(P, 'fSqueeze', 0, 1, .01).name('Adductor squeeze').onChange(touch);
+  const fd = gui.addFolder('Deadlift');
+  fd.add(P, 'fShrug', 0, 1, .01).name('Shrug at the top').onChange(touch);
+  fd.add(P, 'fYank', 0, 1, .01).name('Yank back and lean at the top').onChange(touch);
+  fd.add(P, 'fLegDrive', 0, 1, .01).name('Leg drive (push the floor away)').onChange(touch);
   const vw = gui.addFolder('View');
   vw.add(P, 'colorBy', ['Activity', 'Length']).name('Muscle colour').onChange(touch);
   for (const [k, n] of [['bones', 'Bones'], ['muscles', 'Muscles'], ['ghost', 'Body outline'], ['loads', 'Joint load glow'], ['ground', 'Floor']])
     vw.add(P, k).name(n).onChange(touch);
-  return { folders: [fp, ft, fo, vw], view: vw };
+  return { folders: [fp, ft, fo, fd, vw], view: vw };
 }
 
 // Side by side, each figure (its bench included, BENCH_HALF to each side) stands this far from the middle: the two
@@ -65,19 +84,24 @@ export const COMPARE_GAP = 0.85;
 // Each side-by-side label sits just beyond its own figure's feet, at shin height: from 'Side, above' (where the figures
 // are stacked, near below far) each label stays level with its own figure, and from Front / Back the two stand apart.
 export const LABEL_ANCHOR = V(0, 0.25, 1.25);
+// Standing (the deadlift): the figures are narrow, so they stand closer; each label sits in front of its own feet.
+export const DL_COMPARE_GAP = 0.5;
+export const DL_LABEL_ANCHOR = V(0, 0.25, 0.4);
+const dl = P => P.fPosition === 'Deadlift';
 
 const slug = s => s.replace(/\W+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 
 export const full = {
   id: 'Full', DEFAULTS: F_DEFAULTS, PRESETS: F_PRESETS,
   presetKey: 'fPreset', compareKey: 'fCompareTo', phaseKey: 'fPhase',
-  cams: P => CAMS, defaultCam: 'Side, above', labelY: P => 1.1, labelAnchor: P => LABEL_ANCHOR.clone(),
+  cams: camsFor, defaultCam: 'Side, above', labelY: P => (dl(P) ? 2.0 : 1.1),
+  labelAnchor: P => (dl(P) ? DL_LABEL_ANCHOR : LABEL_ANCHOR).clone(),
   makeRig: scene => new FullRig(scene),
   paramsFor: (P, which) => which === 'A' ? applyPreset(P, P.fCompareTo) : P,
   compareOptions: P => presetsFor(P.fPosition),
-  compareGap: P => COMPARE_GAP,
+  compareGap: P => (dl(P) ? DL_COMPARE_GAP : COMPARE_GAP),
   sanitize,
   buildGui,
-  renderReadout: (el, P, rigA, rigB, camName) => renderFullReadout(el, P, rigA, rigB, CAMS[camName] || CAMS['Side, above']),
+  renderReadout: (el, P, rigA, rigB, camName) => renderFullReadout(el, P, rigA, rigB, camsFor(P)[camName] || camsFor(P)['Side, above']),
   exportName: (P, W, H) => `anatomy_${slug(P.fPosition)}_${slug(P.fPreset)}_${W}x${H}.zip`,
 };

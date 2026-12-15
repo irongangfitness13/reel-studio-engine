@@ -415,7 +415,8 @@ the demo → back to you", or a picture-in-picture beside you.
 pressure and hip control change the knee, the force line and the muscles in a squat or single-leg squat, and (Upper
 region) how shoulder blades, shoulder rotation and the elbow share a bar hold, an overhead reach or a push-up, side by
 side with the ideal if you like. The Full region shows the whole body together, starting with a shoulder-elevated hip
-extension (ribs and pelvis stacked vs the low back arching). It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
+extension (ribs and pelvis stacked vs the low back arching), and a kettlebell deadlift (legs pushing the floor away vs
+shrugging or yanking back and leaning at lockout). It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
 the clip.
 
 **AI b-roll:** clips made with ElevenLabs Image & Video (Veo, Sora, Kling...) or anything else are just video files:

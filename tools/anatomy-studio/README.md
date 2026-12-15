@@ -145,7 +145,8 @@ bottom, and put side by side afterwards. For the whole rep, *Side* or *45°* wit
 
 Pick **Region: Full**. It is for movements that need the legs, pelvis, spine, rib cage and arms together. The first
 position is **Hip extension**: shoulder-elevated hip extension on a bench, with your feet on the floor, your upper
-back on the bench edge and an object squeezed between your thighs.
+back on the bench edge and an object squeezed between your thighs. The second is **Deadlift** (kettlebell, standing;
+see below).
 
 - **Controls:** *Hip extension: start → finish* (and *Play the rep*), **Rib flare**, **Pelvic tilt: posterior ↔
   anterior**, **Hip finish** and **Adductor squeeze**. The lower-back arch follows the rib flare and the pelvic tilt,
@@ -155,7 +156,7 @@ back on the bench edge and an object squeezed between your thighs.
 - **What it shows:** load on the lower back, the front of the hip and the high glute (a sign to look at, not a
   diagnosis), and the muscles glute max, hamstrings, adductors, hip flexors (psoas and rectus femoris), erector
   spinae, rectus abdominis and obliques, coloured by effort or length. The panel lists the numbers.
-- **Cameras for Full:** front, side, *Side, above* (the default), 45°, back and lower back close-up.
+- **Cameras for Full:** front, side, *Side, above* (the default), 45°, back, lower back close-up and shoulders close-up.
 - **Side by side:** a label sits at each figure's feet and a caption says which is which for the camera in use:
   *nearer* and *behind* from the side views, *left* and *right* from the front or back. The caption follows the
   Camera dropdown, not a camera you have orbited by hand.
@@ -163,6 +164,36 @@ back on the bench edge and an object squeezed between your thighs.
 **Week 5 shot** (Full Hip Extension vs Low Back Arching): two side views stacked, *Ideal* on top and *Low back
 arching* below, each exported on its own and put together afterwards. Turn the muscles off; the arch reads best with
 just the bones and the load glow.
+
+### Deadlift
+
+Pick **Position: Deadlift** (Region: Full). A kettlebell deadlift: the bell between the feet, over the middle of the
+foot, hands on the handle in an overhand grip, arms straight ("your arms are ropes"). *Hip extension: start → finish*
+(the slider keeps its name) takes it from the bell on the floor to lockout; *Play the rep* animates it. No bench.
+
+- **Controls (folder Deadlift):** **Shrug at the top** (the shoulder blades lift at lockout and carry the bell up with
+  them), **Yank back and lean at the top** (the blades pull back, the hips drift forward and the low back arches, so
+  the shoulders finish behind the hips) and **Leg drive (push the floor away)** (less, and the knees lock early and the
+  trunk stays level longer, so the low back and the shoulders are left to finish the pull). **Rib flare** and
+  **Pelvic tilt** work here too, at lockout. Hip finish and Adductor squeeze do nothing for the deadlift.
+- **Patterns:** *Ideal* (legs push the floor away, shoulders stacked over the hips at the top and reaching forward a
+  little, no shrug), *Shrugging at the top* and *Yanking back and leaning*. Both faults carry less leg drive, the
+  cause the Week 8 row names.
+- **What it shows:** the panel reads the hip hinge, knee bend, trunk lean, **shoulders vs hips** (stacked, or how many
+  cm in front or behind: the row's self test), the shoulder blades lifted or pulled back, the low-back arch, the rib
+  flare and the leg drive. Loads glow on the lower back, the top of the shoulders and neck (the shrug) and the front
+  of the shoulder (the yank back; a sign, not a diagnosis). Muscles: the Hip extension ones plus the upper trapezius,
+  mid trap + rhomboids and lats, coloured by effort or length.
+- **Cameras:** the same names as Hip extension, aimed at the standing figure. *Side* is the row's own view ("film a
+  light deadlift from the side"); **Shoulders close-up** (new, in both positions) looks at the left shoulder from the
+  side, where the shrug and the yank show. Side by side, the standing figures stand closer (0.5 m from the middle):
+  *45°* or *Front* keep them apart; from *Side* the near one hides the far one.
+- The bell is about a 24 kg kettlebell. The model does not draw foot pressure: the row's cue is whole-foot pressure
+  (see the open question in the Week 8 pull request).
+
+**Week 8 shot** (Stop Pulling With Your Shoulders on Deadlifts): *Side*, *One rep*, exported once with *Ideal* and
+once with *Yanking back and leaning* (then *Shrugging at the top*, best in *Shoulders close-up* with *Hold this pose*
+at lockout), put side by side afterwards.
 
 The settings live in the page address (the part after `#`), so a bookmark or *Copy link to this setup* brings a set-up back.
 
