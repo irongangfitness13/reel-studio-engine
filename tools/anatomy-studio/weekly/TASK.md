@@ -85,6 +85,19 @@ thin or contains "JOSH:" prompts, build what is clear and list the open question
 it as thin: build only what the calendar idea makes clear, or if nothing is clear, send the "what went wrong"
 notification and record nothing. Never write to the sheet.
 
+### Faults the content runs asked for
+
+The cloud content runs write a note when a video names a fault the studio has no pattern for. Read the "Production
+Queue" tab of the same spreadsheet (read only, header row first) and collect every `ANATOMY NEAR MISS: <movement> /
+<fault>` in the Notes column (S). If the tab can't be read, say so in the PR and carry on.
+
+- A near miss in the **same movement** as this week's shot: build it as one more fault pattern, only when the Video
+  Ideas row or the note makes clear what goes wrong. The Video Ideas row still wins.
+- Any other near miss: do not build it. List it in the PR under "Faults the content runs asked for", with its count,
+  so the coach can choose.
+- Skip any a pattern on the base already covers. Never put a client's name in the PR, a commit or a file: this repo is
+  public.
+
 ## 3. Rows that need no anatomy
 
 If the row needs no anatomy (for example a nutrition or breathing-only topic), record the ledger entry
@@ -136,7 +149,7 @@ no PR.
    `git push -u origin HEAD:refs/heads/<branch>` and open a PR targeting the base branch
    (`gh pr create --base <base> --head <branch>`). Never merge, never push to `main`. The PR body says: which
    Calendar week and Video Ideas row it read; what the clip will show; the open questions (JOSH: items, anything the
-   row did not say, any place the row overrode the studio); any readings that moved; whether it was checked in the
+   row did not say, any place the row overrode the studio); the faults the content runs asked for (step 2); any readings that moved; whether it was checked in the
    browser. End the body with: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 10. Remove the worktree when done (`git worktree remove`), leaving the branch.
 

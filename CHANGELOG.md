@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.3 (2026-12-15)
+
+- **Weekly anatomy builds read the content runs' near misses.** When a content run meets a fault no pattern models, it
+  notes it in the tracker. The Monday build now reads those notes: it builds one in the same movement as that week's
+  shot, and lists the rest in its pull request for the coach to choose.
+- No engine or studio behaviour changes; no readings move.
+
 ## 1.12.2 (2026-12-13)
 
 - **Tests run on GitHub.** A new workflow, `.github/workflows/tests.yml`, runs on every pull request and every push
