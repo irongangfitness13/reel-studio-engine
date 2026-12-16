@@ -35,3 +35,26 @@ class RepTests(unittest.TestCase):
         self.assertEqual(reps.phase_at(r, r["hold"][1]), 1.0)
         self.assertEqual(reps.phase_at(r, r["end"]), 0.0)
         self.assertEqual(reps.phase_at(r, r["end"] + 1), 0.0)
+
+    def test_walk_to_and_from_the_phone_is_not_a_rep(self):
+        """Josh's 2026-12-16 front clips open and close with him close to the lens, tapping the phone: the hip
+        midpoint sits up to 0.2 of the frame below standing there (deeper than any rep bottom) with the body
+        half out of frame. Those two edge dips have no standing level on their open side, so their prominence
+        is 0 and the artifact filter drops them: only the real reps count, at the same times."""
+        clean = synth.squat("front", reps=3, lead_in_s=2.0)
+        fps = clean["fps"]
+        standing = clean["frames"][0]
+        def edge(k, n):
+            drop = 0.2 * (1 - k / n)                           # 0.2 of the frame low at the lens, back to standing in n frames
+            return {name: (p[0], p[1] + drop, 0.8 if drop > 0.05 else 1.0, p[3]) for name, p in standing.items()}
+        n = fps
+        head = [edge(k, n) for k in range(n)]
+        tail = [edge(n - 1 - k, n) for k in range(n)]
+        d = dict(clean, frames=head + clean["frames"] + tail)
+        want = reps.find_reps(clean)
+        found = reps.find_reps(d)
+        self.assertEqual(len(want), 3)
+        self.assertEqual([r["index"] for r in found], [1, 2, 3])
+        for a, b in zip(found, want):
+            self.assertAlmostEqual(a["bottom"], b["bottom"] + n / fps, delta=0.1)
+            self.assertGreaterEqual(a["confidence"], 0.5)

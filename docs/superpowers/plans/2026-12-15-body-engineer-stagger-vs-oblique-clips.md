@@ -95,8 +95,8 @@ clockwise positive.
   wrong: the client would be told to line their toes up when the phone is the problem.
 - **Close clip:** cannot settle anything. The feet leave the frame once the set starts, so the standing window has no
   usable toe line and the reads are mostly dropped. Refilm with the feet in frame if the close case still matters.
-- Each clip counted 3 reps; the contact sheets show 4 or 5 squats on the first two. Worth a look separately, not part
-  of this question.
+- Each clip counted 3 reps; the contact sheets show 4 or 5 squats on the first two. Looked at the same day: the
+  count is right (see "Rep count on the 2026-12-16 clips" below).
 
 ### Recommendation (Josh's call)
 
@@ -113,3 +113,49 @@ clip 31, so a threshold there would sit at about 25 and rest on three clips.
 feet); both apply no roll. `footage.OFF_SQUARE` warns in place of STAGGERED and the tilt warnings; the footage block
 gains `off_square`. Rerun on the clips: the oblique one now reads off square with the toe line still reported at
 25 degrees; the square one is unchanged. Fixtures regenerated from the cached poses, one key added and nothing else.
+
+## Rep count on the 2026-12-16 clips (looked at 2026-12-16)
+
+The question: `find_reps` counted 3 reps on each clip while the contact sheets, one frame every 3.9 s, showed 4 or 5
+squats on the first two. Checked from the cached poses of the session above (15 fps) and from the clips themselves
+at one frame a second.
+
+**The count is right. Each clip holds exactly three goblet squats.** Nothing is merged, dropped at the start or end,
+or cut by the standing window (the window is picked after the reps are found and removes none).
+
+Hip midpoint height on the smoothed trace (normalised image y, larger is lower in the frame), the 10th and 90th
+percentile levels the finder uses, and the runs it found above the halfway line:
+
+| Clip | Standing | Deep | Halfway | Runs above halfway (s) | Reps kept |
+| --- | --- | --- | --- | --- | --- |
+| 06.14.55 (31.5 s) | 0.519 | 0.651 | 0.585 | 0.0 to 1.1, 10.5 to 13.1, 16.1 to 19.2, 22.7 to 26.2, 30.7 to 31.5 | 9.9 to 13.5, 15.3 to 19.5, 21.8 to 26.6 |
+| 06.15.34 (27.6 s) | 0.531 | 0.654 | 0.593 | 0.0 to 0.7, 5.5 to 8.5, 11.6 to 14.7, 17.9 to 21.6, 26.7 to 27.5 | 4.9 to 8.8, 11.0 to 15.1, 17.2 to 21.9 |
+| 06.17.01 (19.9 s) | 0.599 | 0.843 | 0.721 | 3.3 to 5.3, 7.8 to 10.3, 13.0 to 16.4 | 2.7 to 5.6, 7.2 to 10.7, 12.3 to 16.7 |
+
+Between the kept reps the hips sit flat at standing height with the whole body in view (06.14.55: 1.4 to 9.8 s at
+0.52 to 0.54, 13.5 to 15.4, 19.6 to 21.9, 26.6 to 30.3), so there is no squat the finder could have missed. The
+one frame a second sheets agree: three bottoms per clip, at 11 to 13 s, 17 to 19 s and 24 to 26 s on the first clip,
+at 6 to 8, 12 to 14 and 19 to 21 on the second.
+
+Where the extra "squats" came from:
+
+- **The clip edges are the walk to and from the phone.** The first and last runs on the two front clips are Josh
+  close to the lens tapping record and walking back (0 to 1 s) and walking up to stop it (the last second). Close
+  to the camera the hip landmarks sit low in the frame: 0.719 at 0.0 s on the first clip, deeper than any rep bottom
+  (0.655), with the body half out of frame (visibility under 0.5 at the very edge). The finder sees them as runs
+  above the halfway line but drops them on purpose: a run that touches the clip edge has no standing level on that
+  side, so its prominence is 0, its confidence 0, and the artifact filter (confidence under 0.2) removes it. Clip
+  06.15.34's opening run gets 0.02 the same way. That is the "someone walking in or out of frame" case the filter
+  was written for, working as written.
+- **A 3.9 s sampling cannot resolve these reps.** A rep here lasts 3.6 to 4.8 s with about 2 s standing between, so
+  consecutive sheet frames land on the same rep at different depths (12 s at the bottom of rep 1, 15.75 s mid
+  descent of rep 2, 19.7 s at the end of rep 2's ascent, 23.6 s mid descent of rep 3). Counting bent-knee frames on
+  the sheet reads as 4 or 5. A one frame a second sheet, or the hip trace, is the thing to count from.
+
+The ten tripod fixtures still count five: `find_reps` on every cached pose of the 2026-12-10 clips (clean, roll5,
+zoomin, feetcut and far, front and side) returns 5 reps at the windows in `tests/body/fixtures`, and the fixture
+tests pass unchanged. No threshold moved and no fixture changed.
+
+Added `test_walk_to_and_from_the_phone_is_not_a_rep` to `tests/body/test_reps.py`: a synth set of three reps with a
+second at each end where the standing figure sits 0.2 of the frame low at 0.8 visibility (the close approach to the
+lens). It counts 3 at the right times; with the artifact filter removed it counts 5, so the test guards the filter.
