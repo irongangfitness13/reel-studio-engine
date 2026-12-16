@@ -105,7 +105,7 @@ class ReviewTests(unittest.TestCase):
         review.run_review([self.front], "goblet-squat", "front", self.session, pose_source=self.src, log=lambda *a: None)
         rv = json.loads((self.session / "front.review.json").read_text())
         self.assertEqual(rv["schema"], 3); self.assertIn("footage", rv)
-        for k in ("roll_deg", "body_frac", "scale_drift", "anchor_drift_in", "lost_frac", "standing_still", "staggered", "lean_deg", "scale_from", "warnings"):
+        for k in ("roll_deg", "body_frac", "scale_drift", "anchor_drift_in", "lost_frac", "standing_still", "staggered", "off_square", "lean_deg", "scale_from", "warnings"):
             self.assertIn(k, rv["footage"])
         self.assertTrue(set(rv["footage"]["warnings"]) <= set(rv["warnings"]))
 
@@ -173,6 +173,16 @@ class FixtureReviewTests(unittest.TestCase):
                         self.assertIsNotNone(vb, key)     # a corrected copy keeps every read the clean clip has
                         tol = {"deg": 2.0, "cm": 2.0, "m": 0.02}.get(unit, 0.2)
                         self.assertAlmostEqual(abs(vb), abs(va), delta=tol, msg=key)   # the size of the worst read; a near tie between sides may swap its sign
+
+    def test_no_fixture_is_staggered_or_off_square(self):
+        # the 2026-12-10 tripod clips are square to Josh with his toes lined up; both keys are on every file
+        names = [f"goblet-{v}{k}.review.json" for v in ("front", "side") for k in ("",) + tuple("-" + d for d in self.DEGRADED)]
+        for name in names:
+            p = self.FIXTURES / name
+            if not p.exists():
+                self.skipTest(f"no {name} yet")
+            f = json.loads(p.read_text())["footage"]
+            self.assertFalse(f["staggered"], name); self.assertFalse(f["off_square"], name)
 
     def test_side_fixtures_never_warn_tilt(self):
         for f in sorted(self.FIXTURES.glob("goblet-side*.review.json")):

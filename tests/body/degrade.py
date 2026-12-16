@@ -113,3 +113,14 @@ def offset(data, names, cm, px_per_m, size):
 def stagger(data, side, inches, px_per_m, size, look_down=0.3):
     """One foot ahead of the other: the side's heel, foot index and ankle sit lower in the image by inches * look_down."""
     return offset(data, (side + "Heel", side + "Foot", side + "Ankle"), inches * look_down * 2.54, px_per_m, size)
+
+
+def off_square(data, deg, size):
+    """A level phone that is not square to the client: the near foot projects lower than the far one, so the toe
+    line slopes deg degrees while the hip and shoulder lines stay level (as the oblique clip of 2026-12-16 read,
+    toe line 25 degrees with the hips at 2). Lowers the left heel, foot index and ankle by the first frame's toe
+    span times tan(deg)."""
+    first = next(lm for lm in data["frames"] if lm and lm.get("lFoot") and lm.get("rFoot"))
+    span = abs(first["lFoot"][0] - first["rFoot"][0]) * size[0]
+    dy = span * math.tan(math.radians(deg)) / size[1]
+    return _map(data, lambda k, lm, i, n: _with(lm, y=lm[1] + dy) if k in ("lHeel", "lFoot", "lAnkle") else lm)

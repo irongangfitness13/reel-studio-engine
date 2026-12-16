@@ -32,6 +32,16 @@ class FootageCheckTests(unittest.TestCase):
         self.assertGreater(abs(c["roll_deg"]), 3)                        # the toe line as read, still reported
         self.assertFalse(run(synth.squat("front"))["staggered"])
 
+    def test_off_square_camera_warns_the_phone_not_the_feet(self):
+        c = run(degrade.off_square(synth.squat("front"), 12.0, SIZE))
+        self.assertTrue(c["off_square"]); self.assertFalse(c["staggered"])
+        self.assertIn(footage.OFF_SQUARE, c["warnings"])
+        self.assertNotIn(footage.STAGGERED, c["warnings"])
+        self.assertFalse(any(w.startswith("Phone tilted") for w in c["warnings"]), c["warnings"])
+        self.assertGreater(abs(c["roll_deg"]), 8)                        # the toe line as read, still reported
+        self.assertFalse(run(synth.squat("front"))["off_square"])
+        self.assertFalse(run(degrade.stagger(synth.squat("front"), "l", 4.0, 600, SIZE))["off_square"])
+
     def test_side_view_has_no_tilt_warning(self):           # the side foot line is perspective, not level (2026-12-13)
         # balanced=False: the balanced synth stands its hips back of the ankles, which reads as a 6 degree lean
         c = run(degrade.roll(synth.squat("side", balanced=False), 5.0, SIZE), view="side")

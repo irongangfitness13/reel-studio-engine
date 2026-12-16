@@ -240,6 +240,20 @@ Fires when `frame.staggered`; the tilt warnings do not fire with it (nothing was
 gains `"staggered": bool` (every view; False on a side view) and `roll_deg` keeps reporting the toe line's standing
 roll as read, since that is what the image shows.
 
+Addendum 2026-12-16 (the clips Josh filmed that day, brief and results in
+`docs/superpowers/plans/2026-12-15-body-engineer-stagger-vs-oblique-clips.md`): the veto also fires on a level phone
+that is not square to the client, because the toes sit about three feet below the lens and the near toe projects
+lower than the far one (the oblique clip read a 25 degree toe line with the hips at 2, and the guard blamed the
+stance). A foot a toe length ahead moves the toe line by a few degrees at most, so the toe line's size says which it
+is: `OFF_SQUARE_DEG = 8.0`; a vetoed toe line past it is `off_square`, under it `staggered`. Both apply no roll.
+
+    OFF_SQUARE = ("The phone is off to one side, not straight in front, so the phone's level could not be read from "
+                  "the feet. Angles are not corrected. Film straight on next time.")
+
+Fires when `frame.off_square`, in place of STAGGERED and the tilt warnings. The footage block gains
+`"off_square": bool` (False on a side view and on every fixture). The camera yaw estimate was the weaker test: the
+two square clips read 16 to 19 degrees by it and the oblique one 31.
+
 ### 5. The side tilt warning
 
 `FootFrame` (side view, feet frame on) measures `standing_lean`: the near side's ankle to hip line's angle off the

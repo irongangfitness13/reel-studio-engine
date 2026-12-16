@@ -34,8 +34,11 @@ exact and a small rotation would only add noise); from RAMP_FROM_DEG to DEAD_ZON
 proportion (applied_roll: roll * (|roll| - RAMP_FROM_DEG) / (DEAD_ZONE_DEG - RAMP_FROM_DEG)), and at DEAD_ZONE_DEG
 and past it in full. A client standing with one foot ahead of the other makes the toe line read as a roll, so
 the front view also reads the standing hip and shoulder lines (standing_hip_roll, standing_shoulder_roll); when
-both differ from the toe line by more than STAGGER_DEG the stance is staggered and no roll is applied (the hips
-and shoulders may veto the toe line, never replace it). Frames outside the standing window (a stepping foot
+both differ from the toe line by more than STAGGER_DEG the toe line is not applied (the hips and shoulders may
+veto the toe line, never replace it). How far the toe line is off then says why: a foot a toe length ahead moves
+it by a few degrees at most, while a level phone that is not square to the client projects the near toe well below
+the far one (25 degrees on the oblique clip of 2026-12-16, hips at 2), so past OFF_SQUARE_DEG the veto is
+off_square (the camera), under it staggered (the feet). Frames outside the standing window (a stepping foot
 on the walk in) never switch the correction on. The per-frame roll series feeds drift() only. The span
 ratio is clamped to CLAMP; past it the reads fall back to the standing scale and drift() still reports
 the raw ratio, so the moved warning can fire.
@@ -57,6 +60,7 @@ from .reads import pt
 DEAD_ZONE_DEG = 3.0          # rolls smaller than this are not corrected
 RAMP_FROM_DEG = 2.0          # a standing roll under this is not corrected; from here to DEAD_ZONE_DEG it ramps in
 STAGGER_DEG = 2.0            # front: the toe line is not applied when the hip and shoulder lines both differ by more
+OFF_SQUARE_DEG = 8.0         # front: a vetoed toe line past this is the camera off square, not a staggered stance
 WINDOW_S = 0.5               # centred median window for span, roll and anchor
 CLAMP = (0.6, 1.6)           # span / standing span outside this falls back to the standing scale
 NEAR_VIS_MARGIN = 0.02       # side view: visibility gap under this is a tie, and depth picks the near side
@@ -104,7 +108,7 @@ class FootFrame:
             self.standing_span = self.standing_anchor = None
             self.standing_roll, self.corrected = 0.0, False
             self.standing_hip_roll = self.standing_shoulder_roll = None
-            self.staggered = False
+            self.staggered = self.off_square = False
             self.near_side = self.standing_lean = None
             return
         raw = [self._raw(pose.at(data, t)) for t in self.times]
@@ -126,9 +130,11 @@ class FootFrame:
             self.standing_hip_roll = self._body_roll(lms, "lHip", "rHip")
             self.standing_shoulder_roll = self._body_roll(lms, "lShoulder", "rShoulder")
         h, sh = self.standing_hip_roll, self.standing_shoulder_roll
-        self.staggered = (view == "front" and abs(self.standing_roll) >= RAMP_FROM_DEG
-                          and h is not None and sh is not None
-                          and abs(self.standing_roll - h) > STAGGER_DEG and abs(self.standing_roll - sh) > STAGGER_DEG)
+        vetoed = (view == "front" and abs(self.standing_roll) >= RAMP_FROM_DEG
+                  and h is not None and sh is not None
+                  and abs(self.standing_roll - h) > STAGGER_DEG and abs(self.standing_roll - sh) > STAGGER_DEG)
+        self.off_square = vetoed and abs(self.standing_roll) > OFF_SQUARE_DEG
+        self.staggered = vetoed and not self.off_square
         # Only the front view's standing roll is corrected; a side view's roll is never read (see _raw).
         self.corrected = view == "front" and self.applied_roll() != 0.0
         self.near_side = self.standing_lean = None
@@ -147,9 +153,9 @@ class FootFrame:
         return _median(out)
 
     def applied_roll(self):
-        """Degrees roll_at and xy undo: 0.0 when staggered or under RAMP_FROM_DEG, the full standing roll at or
-        past DEAD_ZONE_DEG, a linear ramp between."""
-        if self.view != "front" or self.staggered:
+        """Degrees roll_at and xy undo: 0.0 when staggered, off square or under RAMP_FROM_DEG, the full standing
+        roll at or past DEAD_ZONE_DEG, a linear ramp between."""
+        if self.view != "front" or self.staggered or self.off_square:
             return 0.0
         a = abs(self.standing_roll)
         if a < RAMP_FROM_DEG:

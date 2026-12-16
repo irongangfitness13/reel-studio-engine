@@ -106,3 +106,10 @@ and the hips are flat, call it the camera, not the feet: warn "The phone is off 
 not corrected. Film straight on next time" and apply no roll, exactly as now. Between 2 and 8 degrees keep the staggered
 copy. The camera yaw estimate is a weaker discriminator: both square clips read 16 to 19 degrees by it and the oblique
 clip 31, so a threshold there would sit at about 25 and rest on three clips.
+
+### Built 2026-12-16 (Josh: "Build the cap")
+
+`frame.OFF_SQUARE_DEG = 8.0`: a vetoed toe line past it sets `off_square` (the camera), under it `staggered` (the
+feet); both apply no roll. `footage.OFF_SQUARE` warns in place of STAGGERED and the tilt warnings; the footage block
+gains `off_square`. Rerun on the clips: the oblique one now reads off square with the toe line still reported at
+25 degrees; the square one is unchanged. Fixtures regenerated from the cached poses, one key added and nothing else.

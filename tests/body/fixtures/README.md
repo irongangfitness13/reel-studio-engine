@@ -11,7 +11,9 @@ the feet (see "What moved on the feet-cut fixtures" below). The five side files 
 day under Josh's third ruling: the side view reads against its standing frame (see "What moved on the side fixtures
 (standing frame only)" below); the five front files are byte identical. The side files and the footage block were
 regenerated a fourth time the same day (see "What moved on the side fixtures (near foot, standing moments)" below);
-the five front files then gained two footage keys and nothing else.
+the five front files then gained two footage keys and nothing else. All ten were regenerated once more on 2026-12-16 and
+gained one footage key, `off_square` (False on every file), and nothing else: a vetoed toe line past 8 degrees is now
+the camera off square, not a staggered stance (none of these clips is either).
 
 ## The files
 

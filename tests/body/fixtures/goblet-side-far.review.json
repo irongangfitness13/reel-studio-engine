@@ -931,6 +931,7 @@
   "lost_frac": 0.0,
   "standing_still": true,
   "staggered": false,
+  "off_square": false,
   "lean_deg": 0,
   "scale_from": "feet",
   "warnings": [

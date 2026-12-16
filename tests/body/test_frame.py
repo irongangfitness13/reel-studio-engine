@@ -187,6 +187,17 @@ class FootFrameTests(unittest.TestCase):
         ff, _ = make(d, "front")
         self.assertFalse(ff.staggered); self.assertTrue(ff.corrected)
 
+    def test_an_off_square_camera_is_not_a_stagger(self):
+        # Past OFF_SQUARE_DEG a toe line with level hips and shoulders is the camera, not the feet (2026-12-16 clips)
+        ff, _ = make(degrade.off_square(synth.squat("front"), 12.0, SIZE), "front")
+        self.assertGreater(abs(ff.standing_roll), frame.OFF_SQUARE_DEG)
+        self.assertTrue(ff.off_square); self.assertFalse(ff.staggered)
+        self.assertFalse(ff.corrected); self.assertEqual(ff.applied_roll(), 0.0)
+        ff, _ = make(degrade.off_square(synth.squat("front"), 5.0, SIZE), "front")
+        self.assertTrue(ff.staggered); self.assertFalse(ff.off_square); self.assertEqual(ff.applied_roll(), 0.0)
+        ff, _ = make(degrade.roll(synth.squat("front"), 12.0, SIZE), "front")   # a rolled phone tilts every line
+        self.assertFalse(ff.off_square); self.assertFalse(ff.staggered); self.assertTrue(ff.corrected)
+
     def test_side_view_is_never_staggered(self):
         ff, _ = make(degrade.stagger(synth.squat("side"), "l", 4.0, 600, SIZE), "side")
-        self.assertFalse(ff.staggered); self.assertIsNone(ff.standing_hip_roll)
+        self.assertFalse(ff.staggered); self.assertFalse(ff.off_square); self.assertIsNone(ff.standing_hip_roll)

@@ -870,6 +870,7 @@
   "lost_frac": 0.328,
   "standing_still": true,
   "staggered": false,
+  "off_square": false,
   "lean_deg": null,
   "scale_from": "hips-head",
   "warnings": [
