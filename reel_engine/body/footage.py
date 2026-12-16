@@ -16,7 +16,8 @@ review stops with NO_BODY. Everything else reviews, and check() names what went 
                    in inches, so a phone that moves straight toward the client never reads "about 0 inches");
                    a side view is measured by moved(): the toe anchor only in the standing moments between reps
                    (the toes sink at the bottom of every rep), and its warning is MOVED_SIDE: the hip drop and heel
-                   lift reads are dropped, the angles are kept (a side view is never corrected, Josh 2026-12-13)
+                   lift reads are dropped, the other reads are kept but less exact (a side view is never corrected, Josh
+                   2026-12-13)
   lost_frac        the share of the set's pose frames missing any NEEDED landmark (front view); a side view's
                    reads take whichever leg is seen, so there a frame is lost only when neither side's
                    hip, knee, ankle and shoulder (SIDE_CHAIN) are all seen
@@ -72,7 +73,7 @@ SIDE_TILTED = ("The phone may be tilted about {n} degrees (or the body leans whi
 MOVED = ("The phone (or the feet) moved during the set by about {n} {inches}. Distances are rescaled frame by frame. "
          "Angles are not levelled again.")
 MOVED_SIDE = ("The phone (or the feet) moved during the set by about {n} {inches}. The hip drop and heel lift reads "
-              "are dropped; angles are kept.")
+              "are dropped. The other reads are less exact. Keep both still next time.")
 TRACKING_LOST = ("Tracking lost the body for {n}% of the set. Dark room, baggy clothes or something in front of the "
                  "legs; the affected reads are dropped.")
 
@@ -118,7 +119,7 @@ def _lost_frac(data, t0, t1, view="front"):
 
 def moved_text(n, view):
     """The moved warning for n whole inches: "about 1 inch", else "about n inches". MOVED_SIDE for a side view
-    (it tells the coach the hip drop and heel lift reads are dropped and the angles kept), else MOVED."""
+    (it tells the coach the hip drop and heel lift reads are dropped and the others less exact), else MOVED."""
     text = MOVED_SIDE if view == "side" else MOVED
     return text.format(n=n, inches="inch" if n == 1 else "inches")
 

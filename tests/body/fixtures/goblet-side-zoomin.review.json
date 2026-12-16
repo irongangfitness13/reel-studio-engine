@@ -921,7 +921,7 @@
   "pelvis_tilt": 10.0
  },
  "warnings": [
-  "The phone (or the feet) moved during the set by about 3 inches. The hip drop and heel lift reads are dropped; angles are kept."
+  "The phone (or the feet) moved during the set by about 3 inches. The hip drop and heel lift reads are dropped. The other reads are less exact. Keep both still next time."
  ],
  "footage": {
   "roll_deg": 0,
@@ -935,7 +935,7 @@
   "lean_deg": 1,
   "scale_from": "feet",
   "warnings": [
-   "The phone (or the feet) moved during the set by about 3 inches. The hip drop and heel lift reads are dropped; angles are kept."
+   "The phone (or the feet) moved during the set by about 3 inches. The hip drop and heel lift reads are dropped. The other reads are less exact. Keep both still next time."
   ]
  }
 }

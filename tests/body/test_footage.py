@@ -99,7 +99,8 @@ class FootageCheckTests(unittest.TestCase):
     def test_side_moved_copy_quotes_inches(self):
         self.assertEqual(footage.moved_text(1, "side"),
                          "The phone (or the feet) moved during the set by about 1 inch. "
-                         "The hip drop and heel lift reads are dropped; angles are kept.")
+                         "The hip drop and heel lift reads are dropped. The other reads are less exact. "
+                         "Keep both still next time.")
         self.assertIn("2 inches", footage.moved_text(2, "side"))
 
     def test_side_moved_ignores_a_toe_that_sinks_at_the_bottom(self):
