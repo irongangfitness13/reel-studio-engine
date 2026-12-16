@@ -75,3 +75,34 @@ Read `camera.yaw_deg`, `footage.roll_deg`, `footage.staggered` and `footage.warn
 | Close stagger | staggered true | Threshold is right where it matters | Lower the threshold or read the stagger from the toe depths |
 
 The fix is Josh's call after the clips; nothing changes in the engine until then.
+
+## Results (filmed 2026-12-16, three 4K clips at 60 fps in the 2026-12-10 session folder, timestamp names)
+
+Reviewed from scratch copies with the session fit (1.88 m, 86.2 kg, 11.3 kg). Angles in whole degrees, image
+clockwise positive.
+
+| Clip | Camera yaw | Toe line | Hip line | Shoulder line | Staggered | Roll applied | Other warnings |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 06.14.55, square camera, right foot ahead | 16 | -1 | 3 | 4 | no | 0 | none |
+| 06.15.34, toes lined up, camera about 30 degrees round | 31 | -25 | 2 | 8 | yes | 0 | not still, moved 2 in |
+| 06.17.01, close, foot ahead | 0 | 2 | 3 | 5 | no | 0 | feet out of frame while standing: tracking lost 54 %, body larger than the frame, moved 3 in |
+
+- **Square camera, staggered stance:** the toe line stayed inside the ramp, so nothing was corrected and nothing
+  warned. The stagger on the clip is small, about an inch or two by the standing frame, and the geometry table
+  predicted 1.3 degrees for 2 inches at this distance. Harmless, as the brief said, because no roll is applied either way.
+- **Oblique camera:** the prediction held, and then some. The toe line read 25 degrees with the hips flat, so the guard
+  fired and blamed the stance. The guard did its real job, no 25 degree roll was applied to the reads, but the words are
+  wrong: the client would be told to line their toes up when the phone is the problem.
+- **Close clip:** cannot settle anything. The feet leave the frame once the set starts, so the standing window has no
+  usable toe line and the reads are mostly dropped. Refilm with the feet in frame if the close case still matters.
+- Each clip counted 3 reps; the contact sheets show 4 or 5 squats on the first two. Worth a look separately, not part
+  of this question.
+
+### Recommendation (Josh's call)
+
+Cap the stagger reading by what a stance can do. A foot a toe length ahead moves the toe line by at most about 4
+degrees at the close framing and under 2 at the tripod distance. When the standing toe line is past about 8 degrees
+and the hips are flat, call it the camera, not the feet: warn "The phone is off square by about N degrees; angles are
+not corrected. Film straight on next time" and apply no roll, exactly as now. Between 2 and 8 degrees keep the staggered
+copy. The camera yaw estimate is a weaker discriminator: both square clips read 16 to 19 degrees by it and the oblique
+clip 31, so a threshold there would sit at about 25 and rest on three clips.
