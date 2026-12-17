@@ -32,8 +32,8 @@ test('region interface: contract members and keys', () => {
   for (const k of Object.keys(U_DEFAULTS)) assert.ok(!(k in lower.DEFAULTS) && !(k in SHARED_DEFAULTS), `${k} is new`);
 });
 
-test('cameras: the same six names in every position, finite, defaultCam among them; push-up aims low', () => {
-  const names = ['Front', 'Side', '45°', 'Back', 'Shoulder blades (behind)', 'Elbow close-up'];
+test('cameras: the same seven names in every position, finite, defaultCam among them; push-up aims low', () => {
+  const names = ['Front', 'Side', '45°', 'Back', 'Shoulder blades (behind)', 'Elbow close-up', 'Wrist close-up (side)'];
   const targets = {};
   for (const pos of U_POSITIONS) for (const ph of [0, 1]) {
     const c = upper.cams(base({ uPosition: pos, uPhase: ph }));
@@ -174,7 +174,8 @@ test('rig builds in every position, pattern and phase: finite, everything under 
     const tag = `${pos} ${pre} ${ph}`;
     const US = rig.update(withPattern(pre, { uPosition: pos, uPhase: ph, ghost: true }));
     assert.equal(US.position, pos);
-    assert.equal(rig.legs.root.visible, pos !== 'Push-up', tag);
+    const lying = pos === 'Push-up' || pos === 'Skull crusher';        // these draw their own legs from US.plank
+    assert.equal(rig.legs.root.visible, !lying, tag);
     let meshes = 0;
     scene.traverse(o => {
       if (!o.isMesh) return;
@@ -186,7 +187,7 @@ test('rig builds in every position, pattern and phase: finite, everything under 
       assert.ok(pos3.array.every(Number.isFinite), `${tag}: finite geometry`);
     });
     assert.ok(meshes > 120, `${tag}: ${meshes} meshes`);
-    if (pos === 'Push-up') assert.equal(rig.legs.dyn.children.length, 0, `${tag}: no hidden legs left (export framing)`);
+    if (lying) assert.equal(rig.legs.dyn.children.length, 0, `${tag}: no hidden legs left (export framing)`);
   }
   // Hiding root hides the lot (region switching).
   rig.root.visible = false;
@@ -269,6 +270,7 @@ test('glows: one per load and arm (lower back once); per-position thresholds: Id
     'Overhead': { 'Limited shoulder ER': ['subacromial'], 'Pinned shoulder blades': ['subacromial'],
       'Limited ER + pinned blades': ['lowBack', 'subacromial'], 'Tight lats': ['lowBack'] },
     'Push-up': { 'Pinned shoulder blades': ['frontShoulder'], 'Elbows flared': ['frontShoulder', 'subacromial'] },
+    'Skull crusher': { 'Pinky-side pressure': ['innerElbow'], 'Wrist bent back': ['wrist', 'innerElbow'] },
   };
   for (const [pos, pats] of Object.entries(HEADLINE)) {
     assert.deepEqual(Object.keys(pats).sort(), presetsFor(pos).filter(n => n !== 'Ideal').sort(), `${pos}: every pattern listed`);

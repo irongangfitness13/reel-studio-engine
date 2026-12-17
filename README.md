@@ -415,7 +415,8 @@ the demo → back to you", or a picture-in-picture beside you.
 pressure and hip control change the knee, the force line and the muscles in a squat or single-leg squat, and (Upper
 region) how shoulder blades, shoulder rotation and the elbow share a bar hold, an overhead reach or a push-up, side by
 side with the ideal if you like. The Full region shows the whole body together, starting with a shoulder-elevated hip
-extension (ribs and pelvis stacked vs the low back arching). It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
+extension (ribs and pelvis stacked vs the low back arching), and a kettlebell deadlift (legs pushing the floor away vs
+shrugging or yanking back and leaning at lockout). It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
 the clip.
 
 **AI b-roll:** clips made with ElevenLabs Image & Video (Veo, Sora, Kling...) or anything else are just video files:
@@ -749,7 +750,9 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.12.3** has the weekly anatomy build read the content runs' near misses. 1.12.2 runs the tests on GitHub for every pull request. 1.12.1 made the
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.15.1** has the weekly anatomy build read the content runs' near
+misses. 1.15.0 added the kettlebell deadlift to Full (week 8), 1.14.0 the dumbbell skull crusher to Upper (week 7).
+1.12.2 runs the tests on GitHub for every pull request. 1.12.1 made the
 weekly task read its instructions from main, and 1.12.0 joined background music (`"music"` in the spec) with the
 Anatomy Studio line. 1.11.0 added the single-leg stance, 1.10.0 a Full-body region (hip extension) and a weekly build
 task, 1.9.0 the upper body, and 1.8.0 Anatomy Studio itself and `reel-engine alpha-clip`.

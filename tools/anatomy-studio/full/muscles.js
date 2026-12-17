@@ -58,3 +58,61 @@ export function fullMuscleState(FS, p = {}) {
   }
   return out;
 }
+
+// ---------- Week 8: the kettlebell deadlift ----------------------------------------------------------------------------
+/*
+  deadliftMuscleState(FS, p) -> { [name]: { act, len } } for F_MUSCLES and DL_MUSCLES (the shoulder girdle's three).
+  Lengths as above (the leg and trunk ones by the same rates; the girdle's by the blade's commanded angles: elevation
+  + lifted, retraction + pulled back). Efforts (the Week 8 row: "push the floor away, your arms are ropes"; "the
+  shoulders should do nothing; some lat tension keeps the weight close"), with lever = how level the trunk is
+  (sin of its forward lean) and top = the lockout share of the rep:
+    Glute max, Hamstrings, Adductors   the hip extenders: grow with the lever; the glutes also finish the lockout,
+                                       less when the lean finishes it instead (fYank) and with less leg drive.
+    Rectus femoris                     the legs pushing the floor away: with the knee bend and the leg drive.
+    Erector spinae                     holds the back against the lever, more with any arch.
+    Rectus abdominis, Obliques         the brace: less as the ribs flare.
+    Psoas                              with the pelvis tipped forward.
+    Upper trapezius                    the shrug (fShrug at the top); quiet in Ideal.
+    Mid trap + rhomboids               the yank back (fYank at the top).
+    Lats                               the steady tension that keeps the bell close; the yank adds a little.
+*/
+export const DL_MUSCLES = ['Upper trapezius', 'Mid trap + rhomboids', 'Lats'];
+const DL_RATES = {
+  'Upper trapezius':      { elev: -0.006, retr: -0.001 },
+  'Mid trap + rhomboids': { elev: -0.001, retr: -0.006 },
+  'Lats':                 { elev: 0.003, retr: -0.002 },
+};
+const smoothTop = s => { const t = clamp((s - 0.55) / 0.45, 0, 1); return t * t * (3 - 2 * t); };
+
+export function deadliftMuscleState(FS, p = {}) {
+  const q = { ...F_DEFAULTS, ...p };
+  const shrug = clamp(Number(q.fShrug) || 0, 0, 1), yank = clamp(Number(q.fYank) || 0, 0, 1);
+  const drive = clamp(Number.isFinite(Number(q.fLegDrive)) ? Number(q.fLegDrive) : 1, 0, 1);
+  const s = FS.phase, a = FS.angles, top = smoothTop(s);
+  const lever = Math.sin(Math.max(0, a.trunkLean) * Math.PI / 180);
+  const ribsDown = 1 - clamp(a.ribFlare / 25, 0, 1);
+  const lumbar = Math.max(0, a.lumbarExt), tilt = Math.max(0, a.pelvicTilt);
+  const knee = Math.sin(clamp(a.kneeFlex, 0, 90) * Math.PI / 180);
+  const efforts = {
+    'Glute max': 0.20 + 0.45 * lever + 0.35 * top * (1 - 0.7 * yank) * (0.6 + 0.4 * drive),
+    'Hamstrings': 0.20 + 0.50 * lever,
+    'Adductors': 0.15 + 0.30 * lever,
+    'Erector spinae': 0.20 + 0.45 * lever + 0.015 * lumbar,
+    'Rectus abdominis': 0.10 + 0.30 * ribsDown,
+    'Obliques': 0.10 + 0.25 * ribsDown,
+    'Psoas': 0.08 + 0.015 * tilt,
+    'Rectus femoris': 0.12 + 0.55 * drive * knee,
+    'Upper trapezius': 0.15 + 0.85 * shrug * top + 0.15 * yank * top,
+    'Mid trap + rhomboids': 0.20 + 0.70 * yank * top + 0.10 * shrug * top,
+    'Lats': 0.40 + 0.10 * lever + 0.20 * yank * top - 0.15 * shrug * top,
+  };
+  const deg = { hip: a.hipExt, knee: a.kneeFlex, er: a.femurER, lumbar: a.lumbarExt, flare: a.ribFlare,
+    elev: a.elevation, retr: a.retraction };
+  const out = {};
+  for (const name of [...F_MUSCLES, ...DL_MUSCLES]) {
+    const rates = RATES[name] || DL_RATES[name];
+    const len = 1 + Object.entries(rates).reduce((sum, [j, r]) => sum + r * deg[j], 0);
+    out[name] = { act: clamp(efforts[name], 0, 1.2), len };
+  }
+  return out;
+}
