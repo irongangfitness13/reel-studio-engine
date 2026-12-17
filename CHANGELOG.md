@@ -2,6 +2,24 @@
 
 ## 1.13.0 (unreleased)
 
+- **Anatomy Studio: the coach's cave.** Knees caving now starts at the pelvis, as the coach teaches it.
+  - **Two drivers** in the Hip & knee folder: **Pelvis tilt (° forward)** (-10 to 20) tips the pelvis forward on top of the
+    rep's own tilt; **Thigh starts turned out (°)** (0 to 25) turns the standing thigh about its own axis, so the
+    kneecap and the muscle attachments turn out while the knee stays put. The readout shows "Pelvis tilt (set)" as
+    forward or back and "starts turned out N°" with the knee nearly straight.
+  - **One cave amount** (**Knee cave (pelvis driven)**, 0 to 1) writes the knee, pronation, glute med and the three pressure sliders from a
+    four row table (`CAVE_ROWS`: rows at 0, 0.3, 0.7 and 1, exact at a row, a straight line between). A saved link
+    keeps its own sliders and does not re-apply the table.
+  - **Knees caving** is now pelvis tilt 12, thigh turned out 15, cave 0.7 (pronation 0.35, glute med 0.5, knee -0.4, heel
+    0.28, big 0.40, little 0.32). It was pronation 0.8, knee -0.3, glute med 0.2, heel 0.25, big 0.50, little 0.10.
+    Every other pattern's figure is unchanged (the lower solve fixture still matches with both drivers and the cave at 0).
+  - **The Knees caving chain story** is data in `tools/anatomy-studio/stories/goblet-squat.js`: five steps in the coach's
+    words, ready for the phone page. Nothing draws it yet.
+  - **The goblet squat card** copies the new presets and the cave table (a test fails when they drift from the Studio),
+    names the pelvis as Knees caving's driver, and `studio_settings` returns `pelvisTilt`, `femurBias` and `cave`:
+    a measured knee line sets `cave` (0.7 without one) and the six sliders, and the clip's pelvis tilt read sets
+    `pelvisTilt` (12 without one). *Pelvis tucks at the bottom* draws a pelvis tilt of -10.
+  - The ten review fixtures were regenerated for the new settings.
 - Lesson: on the frame a freeze holds, the frozen read carries one label with the cue's number, in the punch
   colour on the cue's side (drawn even on a far leg when its landmark is seen), in place of that read's
   per-rep labels; so the cue and the skeleton label agree. The rest of the rep keeps its labels.

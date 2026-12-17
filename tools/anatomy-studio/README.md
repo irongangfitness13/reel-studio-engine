@@ -38,10 +38,21 @@ the link. A link made before the Upper region existed has no region in it and op
 - **Foot:** pressure under the inside heel, big-toe ball and little-toe side, arch lowering (pronation), stance width
   and toe-out. The pressure shows as a heat map under each foot and as a flat map in the panel (toes up, inner edge
   left).
-- **Hip and knee:** the **Knee vs big-toe line (in ↔ out)** slider (inside, over it, outside), glute-medius weakness
-  (the pelvis drops on a single leg), extra trunk lean. The panel reads the knee against the big-toe line and the
-  **Femur rotation** (thigh turned in or out, measured against the foot; it shows a dash when the knee is nearly
-  straight).
+- **Hip and knee:** **Knee cave (pelvis driven)** (0 to 1), the **Knee vs big-toe line (in ↔ out)** slider (inside,
+  over it, outside), glute-medius weakness (the pelvis drops on a single leg), extra trunk lean, **Pelvis tilt (°
+  forward)** (-10 to 20) and **Thigh starts turned out (°)** (0 to 25). The panel reads the knee against the big-toe
+  line and the **Femur rotation** (thigh turned in or out, measured against the foot; with the knee nearly straight it
+  shows a dash, or "starts turned out N°" when a turn-out is set).
+  - **Knee cave** is one amount for how far along the coach's chain the rep goes. Moving it writes six sliders at once
+    (Knee vs big-toe line, Foot pronation, Glute med weakness and the three pressure sliders) from a four row table in
+    `lower/model.js` (`CAVE_ROWS`, at 0, 0.3, 0.7 and 1): exact at a row, a straight line between rows. The coach tunes
+    the table. A saved link keeps the sliders it carries; it does not re-apply the table over them.
+  - **Pelvis tilt** tips the pelvis forward (back when negative) on top of the rep's own tilt. The panel shows it as
+    "Pelvis tilt (set)", in degrees, forward or back.
+  - **Thigh starts turned out** turns the standing thigh about its own long axis, so the kneecap and the muscle
+    attachments turn out. The knee does not move, and the free leg in a single-leg movement is not touched. The Femur
+    rotation read keeps its sign (+ turned in) and is not changed by it.
+  - Both drivers at 0 and the cave at 0 give the figure as it was before, to the digit.
 - **Ground force:** the arrow from the centre of pressure, its line through the knee, and whether the knee sits inside
   or outside it. The big-toe line and a knee marker show where the knee should track.
 - **Joint load glow:** red halo on the inner knee (knee caving inside) or outer knee (knees shoved out).
@@ -49,8 +60,11 @@ the link. A link made before the Upper region existed has no region in it and op
   standing (blue lengthened, orange shortened). The panel lists the biggest length changes and the relative load on the
   knee, hip extensors, hip abductors and ankle.
 - **Patterns:** *Ideal*, *Knees caving*, *Knees shoved out*, *Weight on the toes*, *Weak glute medius*. Pick one,
-  then fine-tune the sliders. *Knees shoved out* also blocks the ankle and leans the trunk forward, which is how it
-  shows up in the knee-to-wall difference.
+  then fine-tune the sliders. *Knees caving* is driven from the pelvis: pelvis tilt 12, thigh starts turned out 15 and
+  cave 0.7, with the cave table's 0.7 row on the foot and knee sliders (pronation 0.35, glute med 0.5, knee -0.4, heel
+  0.28, big toe ball 0.40, little toe side 0.32). It used to be pronation 0.8, knee -0.3, glute med 0.2, heel 0.25,
+  big 0.50, little 0.10. *Knees shoved out* also blocks the ankle and leans the trunk forward, which is how it shows up in
+  the knee-to-wall difference. Every other pattern keeps its figure, with the three new sliders at 0.
 - **Old links:** a link made with an old name (the old *Ideal* name, *Foot collapse*, *Knees out (overdone)*) still
   opens. If its sliders were the old pattern's own, you get the new pattern's values; if they were tweaked, they are
   kept and only the name changes. A kept Knee value now means the big-toe line, not the 2nd-toe line, so the knee sits
@@ -86,6 +100,14 @@ modelled.
 
 The Upper bar hold squats on the same legs, so it uses the same foot model. Push-up and overhead reach are unchanged
 apart from their standing legs.
+
+## Stories
+
+`stories/goblet-squat.js` holds the Knees caving chain as data for the phone page (Part 2 draws it; nothing in this
+file draws). It is five steps in the coach's words: pelvis tipped forward, no inward turn left, the knee caves to make
+room, the foot stays on its outside edge, the bill. Each step names a figure state (preset, depth, cave), a line of
+plain words, the parts to light up and the readings to show. The other patterns have no story yet. `figureFor(step)`
+gives the full pattern values for a step.
 
 ## Upper body
 
