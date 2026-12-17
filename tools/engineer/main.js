@@ -71,12 +71,15 @@ function run(who) {
     rigB.update({ ...pB, highlight });
     if (P.compare) rigA.update({ ...region.paramsFor(P, 'A'), [pk]: pB[pk] });
     ground.visible = P.ground;
-    if (isOpen(sheet)) region.renderReadout($('readout'), P, rigA, rigB, camState().camera);
-    if (phaseOverride == null) {                        // the rep's own frames change nothing a link carries
-      syncBar();
-      try { history.replaceState(null, '', '#' + saveState(P)); } catch (e) {}
-    }
+    if (isOpen(sheet)) renderReadout();
+    if (phaseOverride == null) commit();
   }
+  // The bar and the link follow P once per change, not per rep frame (Safari throttles replaceState).
+  function commit() {
+    syncBar();
+    try { history.replaceState(null, '', '#' + saveState(P)); } catch (e) {}
+  }
+  const renderReadout = () => region.renderReadout($('readout'), P, rigA, rigB, camState().camera);
   function setCam(name) {
     const [pos, tgt] = region.cams(P)[name];
     const close = pos.distanceTo(tgt) < 2;
@@ -98,7 +101,7 @@ function run(who) {
   const repPhase = t => P[region.phaseKey] * (0.5 - 0.5 * Math.cos(2 * Math.PI * t / P.repSeconds));
   function frame() {
     requestAnimationFrame(frame);
-    if (P.playing) update(repPhase((performance.now() - t0) / 1000));
+    if (P.playing) { update(repPhase((performance.now() - t0) / 1000)); if (dirty) { commit(); dirty = false; } }
     else if (dirty) { update(); dirty = false; }
     controls.update(); labelPositions();
     renderer.render(scene, camera);
@@ -123,7 +126,7 @@ function run(who) {
     for (const [r, g] of regionGui) for (const f of g.folders) f.show(r === region);
     regionGui.get(region).afterShow?.();
   }
-  $('adjust').addEventListener('click', () => { if (toggleSheet(sheet)) dirty = true; });
+  $('adjust').addEventListener('click', () => { if (toggleSheet(sheet)) renderReadout(); });
   $('sheetClose').addEventListener('click', () => closeSheet(sheet));
 
   // ---------- the bar: depth, Play, Compare, Share ------------------------------------------------------------
@@ -147,7 +150,7 @@ function run(who) {
     refreshGui(); syncBar();
   });
   $('compare').addEventListener('click', () => {
-    P.compare = !P.compare; layout(); setCam(camState().camera); dirty = true; drawChips();
+    P.compare = !P.compare; layout(); setCam(camState().camera); dirty = true; syncBar(); drawChips();
   });
   let toastTimer;
   function toast(text) {

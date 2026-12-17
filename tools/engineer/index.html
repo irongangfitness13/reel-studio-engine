@@ -47,13 +47,14 @@
   .chips .lead { color:var(--muted); font-size:12px; align-self:center; white-space:nowrap; }
   .chips button { white-space:nowrap; border-radius:22px; }
   .chips button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#111214; }
-  #story { flex:none; margin:0 8px 8px; padding:10px 12px; background:var(--panel); border:1px solid var(--line); border-radius:12px;
+  #story { flex:0 1 auto; min-height:0; margin:0 8px 8px; padding:10px 12px; background:var(--panel); border:1px solid var(--line); border-radius:12px;
     max-height:34vh; overflow:auto; }
   #story:empty { display:none; }
   #story .count { color:var(--muted); font-size:12px; }
   #story h2 { font-size:15px; margin:2px 0 4px; }
   #story p { margin:0 0 6px; }
-  #story .nav { display:flex; justify-content:space-between; gap:8px; margin-top:6px; }
+  #story .nav { display:flex; justify-content:space-between; gap:8px; margin-top:6px; position:sticky; bottom:-10px;
+    padding-bottom:10px; background:var(--panel); }
   .row { display:flex; justify-content:space-between; gap:8px; padding:1px 0; }
   .row b { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .bar { height:6px; background:var(--line); border-radius:3px; margin:2px 0 7px; overflow:hidden; }
