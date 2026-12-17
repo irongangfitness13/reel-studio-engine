@@ -77,3 +77,30 @@ test('trackVideo: an aborted signal ends with an AbortError', async () => {
   const ctl = new AbortController(); ctl.abort();
   await assert.rejects(trackVideo(video, landmarker, { canvas, signal: ctl.signal }), e => e.name === 'AbortError');
 });
+
+test('the 90 s boundary: a clip that passes clipCheck never gives more than the server\'s 1350 frames', () => {
+  assert.equal(clipCheck(90), null);
+  assert.equal(sampleTimes(90).length, MAX_SECONDS * FPS);
+  assert.equal(sampleTimes(89.99).length, 1350);
+  assert.equal(sampleTimes(60).length, 901);
+  assert.ok(sampleTimes(90).at(-1) < 90);
+});
+
+test('trackVideo: a seek that stalls (the page went to the background) is asked again through seekHooks', async () => {
+  const { video, canvas, landmarker } = fakes({ duration: 0.2 });
+  // the first real seek is swallowed, as a backgrounded page can; the reseek fires normally
+  const setter = Object.getOwnPropertyDescriptor(video, 'currentTime').set;
+  let swallowed = 0;
+  Object.defineProperty(video, 'currentTime', {
+    set(t) { if (!swallowed++) { this._t = t; this.seeks.push(t); return; } setter.call(this, t); },
+    get() { return this._t; },
+  });
+  const seekHooks = {};
+  const run = trackVideo(video, landmarker, { canvas, seekHooks });
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(typeof seekHooks.reseek, 'function');            // a seek is pending
+  seekHooks.reseek();
+  const { data } = await run;
+  assert.equal(data.frames.length, 4); assert.equal(seekHooks.reseek, null);
+  assert.deepEqual(video.seeks.slice(0, 2), [1 / 15, 1 / 15]);   // the same frame, asked twice
+});

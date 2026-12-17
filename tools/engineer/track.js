@@ -24,8 +24,10 @@ export const MEDIAPIPE_FILES = [
 const KEEP = Object.keys(INDEX);
 const r = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 
+// One sample per 1/fps s from 0, never more than MAX_SECONDS * fps of them: a clip of exactly 90.0 s passes
+// clipCheck and still gives the server's 1350 frames, not 1351.
 export function sampleTimes(duration, fps = FPS) {
-  const n = Math.floor(duration * fps);
+  const n = Math.min(Math.floor(duration * fps), MAX_SECONDS * fps - 1);
   const out = [];
   for (let i = 0; i <= n; i++) out.push(i / fps);
   // the last sample stays inside the clip, as Reel Studio does; never negative
@@ -63,21 +65,27 @@ export async function loadLandmarker(base) {
   try { return await make('GPU'); } catch { return make('CPU'); }
 }
 
-function seek(video, t) {
+// Seek and wait for the frame. While the seek is pending, `hooks.reseek` (when hooks is given) asks for the same frame
+// again with a fresh 8 s: the page calls it when it comes back from the background, where a seek can stall.
+function seek(video, t, hooks) {
   return new Promise((resolve, reject) => {
     if (Math.abs(video.currentTime - t) < 1e-4 && (video.readyState ?? 4) >= 2) return resolve();
-    const done = fn => arg => { clearTimeout(timer); video.removeEventListener('seeked', onSeeked); fn(arg); };
+    let timer = null;
+    const done = fn => arg => { clearTimeout(timer); video.removeEventListener('seeked', onSeeked); if (hooks) hooks.reseek = null; fn(arg); };
     const onSeeked = done(resolve);
-    const timer = setTimeout(done(() => reject(new Error('The video would not seek.'))), 8000);
+    const fail = done(() => reject(new Error('The video would not seek.')));
+    const ask = () => { clearTimeout(timer); timer = setTimeout(fail, 8000); video.currentTime = t; };
     video.addEventListener('seeked', onSeeked);
-    video.currentTime = t;
+    if (hooks) hooks.reseek = ask;
+    ask();
   });
 }
 
 const makeCanvas = () => (typeof document !== 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(1, 1));
 
-// `canvas` is only for tests; the browser makes its own. Returns { data: the landmark file, size: [w, h] }.
-export async function trackVideo(videoEl, landmarker, { onProgress, signal, canvas = makeCanvas() } = {}) {
+// `canvas` is only for tests; the browser makes its own. `seekHooks`, an object, gets `reseek` while a seek is pending
+// (see seek). Returns { data: the landmark file, size: [w, h] }.
+export async function trackVideo(videoEl, landmarker, { onProgress, signal, seekHooks, canvas = makeCanvas() } = {}) {
   const w = videoEl.videoWidth, h = videoEl.videoHeight;
   canvas.width = WIDTH; canvas.height = Math.max(1, Math.round(WIDTH * h / w));
   const ctx = canvas.getContext('2d');
@@ -86,7 +94,7 @@ export async function trackVideo(videoEl, landmarker, { onProgress, signal, canv
   const frames = [];
   for (let i = 0; i < n; i++) {
     if (signal?.aborted) throw new DOMException('Tracking stopped.', 'AbortError');
-    await seek(videoEl, times[i]);
+    await seek(videoEl, times[i], seekHooks);
     ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
     const result = landmarker.detectForVideo(canvas, Math.round(i * 1000 / FPS) + 1);
     frames.push(frameOf(result.landmarks?.[0]));
