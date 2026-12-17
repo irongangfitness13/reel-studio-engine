@@ -206,7 +206,7 @@ test("cameras: aimed at the lying figure; 'Side, above' (default) shows both sid
   const cams = full.cams(base());
   for (const [n, [pos, tgt]] of Object.entries(cams)) {
     assert.ok(finite(pos) && finite(tgt), n);
-    if (n !== 'Lower back close-up') assert.ok(Math.abs(tgt.y - 0.4) < 0.05 && tgt.z > 0.3 && tgt.z < 0.6, `${n} target`);
+    if (!n.endsWith('close-up')) assert.ok(Math.abs(tgt.y - 0.4) < 0.05 && tgt.z > 0.3 && tgt.z < 0.6, `${n} target`);
   }
   assert.equal(full.defaultCam, 'Side, above');
   const [pos, tgt] = cams['Side, above'], d = pos.clone().sub(tgt);

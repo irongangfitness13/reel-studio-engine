@@ -183,7 +183,7 @@ export class UpperRig {
       const thumb = V(0, 0, 1).applyQuaternion(a.handQ); thumb.addScaledVector(axis, -thumb.dot(axis)).normalize();
       this.cap(0.0085, F(-0.01, 0.012, -0.012), a.wrist.clone().addScaledVector(thumb, -0.012), MAT.bone);   // ulna
       this.cap(0.009, F(0.016, -0.012, 0.004), a.wrist.clone().addScaledVector(thumb, 0.013), MAT.bone);     // radius
-      this.handMeshes(a, side, US.position === 'Bar hold' || US.position === 'Skull crusher');
+      this.handMeshes(a, side, US.position === 'Bar hold' || US.position === 'Skull crusher' || US.position === 'Deadlift');
     }
     if (p.ghost) {
       this.cap(0.045, a.shoulder, a.elbow, MAT.ghost);

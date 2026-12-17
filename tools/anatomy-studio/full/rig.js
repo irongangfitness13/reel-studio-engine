@@ -41,7 +41,8 @@ import { UpperRig, trunkGroup, ribHoop, frontZ, MATS as U_MATS, fmt, row, bar, c
 import { UA, scapula, clavicle, arm, armToTarget, spineAt } from '../upper/skeleton.js';
 import { L1 } from '../lower/model.js';
 import { solveFull, BENCH_H, F_DEFAULTS } from './model.js';
-import { fullMuscleState, F_MUSCLES } from './muscles.js';
+import { fullMuscleState, F_MUSCLES, deadliftMuscleState, DL_MUSCLES } from './muscles.js';
+import { BELL } from './deadlift.js';
 
 export const BENCH_HALF = 0.62;            // m: the bench runs this far to each side of the midline
 export const BENCH_DEPTH = 0.40;           // m: from its front edge (z 0) back
@@ -89,7 +90,8 @@ const costal = (side, t) => {
 
 const STERNUM_TIP = V(0, -0.07, frontZ(0, -0.07));   // as upper/rig.js trunkGroup's sternum
 const R = { 'Glute max': 0.024, 'Hamstrings': 0.016, 'Adductors': 0.018, 'Erector spinae': 0.015,
-  'Rectus abdominis': 0.012, 'Obliques': 0.012, 'Psoas': 0.016, 'Rectus femoris': 0.013 };
+  'Rectus abdominis': 0.012, 'Obliques': 0.012, 'Psoas': 0.016, 'Rectus femoris': 0.013,
+  'Upper trapezius': 0.013, 'Mid trap + rhomboids': 0.012, 'Lats': 0.016 };
 
 // The lumbar spine as drawn: a cubic from the lumbar base (h 0) to T12 (h 1), evenly spaced by arc length (h). Its end
 // directions are the base-T12 segment turned forward (base) and back (top) by half the lumbar extension each, so they
@@ -162,6 +164,41 @@ export function glowSpots(FS) {
   return out;
 }
 
+// ---- Week 8: the deadlift's shoulder-girdle muscles, glows and constants
+// Every load Ideal reaches over the deadlift stays under this (the most: the lower back at the bottom, ~.26); the
+// shrug's neck (.42) and the yank's lower back (.50) and front of the shoulder (.32) are over it.
+export const DL_GLOW_ON = 0.29;
+const NECK_FLEX = 10;                      // deg: the standing neck, chin a little down
+const SPINOUS_Z = 0.03;                    // the spinous processes behind the back of the rib cage
+// The shoulder girdle's lines of action for one side (s: the model's side, with scap, clav and arm).
+export function deadliftMusclePoints(name, FS, fr, s) {
+  const T = FS.rib, side = s.side, sc = s.scap, a = s.arm;
+  const H = (x, y, z) => V(x * side, y, z).applyQuaternion(a.humerusQ).add(a.shoulder);
+  const back = (x, y) => ribToWorld(T, V(x, y, -frontZ(x, y) - SPINOUS_Z * (x === 0 ? 1 : 0.5)));
+  const up = UP.clone().applyQuaternion(T.q);
+  switch (name) {
+    case 'Upper trapezius': {
+      const neck = ribToWorld(T, V(side * 0.015, 0.31, -0.085)), end = s.clav.sc.clone().lerp(s.clav.ac, 0.85);
+      return [neck, neck.clone().lerp(end, 0.5).addScaledVector(up, 0.02), end];
+    }
+    case 'Mid trap + rhomboids': return [back(0, 0.13), sc.medialTop.clone().lerp(sc.medialBottom, 0.35)];
+    case 'Lats': return [fr.P_(side * 0.07, 0.13, -0.06), back(side * 0.09, -0.15), sc.inferiorAngle.clone(), H(0.003, -0.06, 0.013)];
+  }
+  throw new Error(`no line for ${name}`);
+}
+// Where the deadlift's loads glow: the lower back, the top of each shoulder by the neck (the shrug), the front of
+// each shoulder (the yank back).
+export function deadliftGlowSpots(FS) {
+  const { Lm } = frames(FS), L = FS.loads, T = FS.rib, out = [];
+  const fwd = V(0, 0, 1).applyQuaternion(T.q);
+  out.push({ key: 'lowBack', v: L.lowBack, r: 0.05, at: Lm(0, .5, 0, .035) });
+  for (const s of FS.sides) {
+    out.push({ key: 'neck', v: L.neck, r: 0.035, at: ribToWorld(T, V(s.side * 0.07, 0.25, -0.05)) });
+    out.push({ key: 'frontShoulder', v: L.frontShoulder, r: 0.035, at: s.arm.shoulder.clone().addScaledVector(fwd, 0.03) });
+  }
+  return out;
+}
+
 export class FullRig extends UpperRig {
   constructor(scene) {
     super(scene);
@@ -180,6 +217,8 @@ export class FullRig extends UpperRig {
   }
   update(p) {
     const FS = this.FS = solveFull(p), T = FS.rib;
+    if (FS.position === 'Deadlift') return this.deadlift(FS, p);
+    if (this.bench.parent !== this.root) this.root.add(this.bench);
     for (const pool of [this.bones, this.tubes, this.glows]) pool.begin();
     this.flareM = flareMatrix(FS.angles.ribFlare);
     this.ribsLow.matrix.copy(this.flareM); this.ribsLow.matrixWorldNeedsUpdate = true;
@@ -216,6 +255,61 @@ export class FullRig extends UpperRig {
     }
     for (const pool of [this.bones, this.tubes, this.glows]) pool.end();
     return FS;
+  }
+  // ---- Week 8: the kettlebell deadlift (standing; no bench). The trunk, pelvis, legs and feet are drawn as Hip
+  // extension's; the shoulder girdles and arms are the model's (FS.sides), the hands gripping the bell's handle.
+  deadlift(FS, p) {
+    const T = FS.rib;
+    this.bench.removeFromParent();                                   // out of the graph: export framing measures hidden meshes
+    for (const pool of [this.bones, this.tubes, this.glows]) pool.begin();
+    this.flareM = flareMatrix(FS.angles.ribFlare);
+    this.ribsLow.matrix.copy(this.flareM); this.ribsLow.matrixWorldNeedsUpdate = true;
+    const fr = frames(FS);
+    if (p.bones) {
+      this.trunk.position.copy(T.origin); this.trunk.quaternion.copy(T.q);
+      if (this.trunk.parent !== this.dyn) this.dyn.add(this.trunk);
+      for (let i = 0; i < 5; i++) { const h = (i + 0.5) / 5; this.vertebra(fr.C.point(h), fr.C.tangent(h), 0.019); }
+      this.pelvisBones(FS.pelvis.pos, FS.pelvis.q);
+    } else this.trunk.removeFromParent();
+    this.xiphoid = [ribToWorld(T, STERNUM_TIP), ribToWorld(T, costal(1, 0).applyMatrix4(this.flareM))];
+    if (p.bones) this.cap(0.008, ...this.xiphoid, MAT.bone);
+    this.standingHead(T, p);
+    this.sides = FS.sides;
+    for (const s of this.sides) this.side({ position: FS.position }, s, p);
+    for (const leg of fr.legs) this.leg(leg, p);
+    this.kettlebell(FS.bell);
+    const state = deadliftMuscleState(FS, p);
+    this.ms = [
+      ...fr.legs.flatMap(leg => F_MUSCLES.map(name => ({ m: { id: name, name, r: R[name] }, side: leg.side,
+        act: state[name].act, len: state[name].len, rest: 1, pts: musclePoints(name, FS, fr, leg, this.flareM), at: leg.hip }))),
+      ...this.sides.flatMap(s => DL_MUSCLES.map(name => ({ m: { id: name, name, r: R[name] }, side: s.side,
+        act: state[name].act, len: state[name].len, rest: 1, pts: deadliftMusclePoints(name, FS, fr, s), at: s.arm.shoulder }))),
+    ];
+    if (p.muscles) for (const st of this.ms) this.muscleTube(st, st.at, p);
+    if (p.loads) for (const g of deadliftGlowSpots(FS)) if (g.v > DL_GLOW_ON) {
+      const m = this.glows.mesh(`s${g.r}`, () => new THREE.SphereGeometry(g.r, 20, 14));
+      m.position.copy(g.at); m.material.opacity = clamp(0.2 + 0.65 * (g.v - DL_GLOW_ON) / 0.5, 0.2, 0.85);
+    }
+    for (const pool of [this.bones, this.tubes, this.glows]) pool.end();
+    return FS;
+  }
+  // Standing: the neck carries on from C7 bent forward NECK_FLEX on the rib cage (eyes a little ahead of the feet).
+  standingHead(T, p) {
+    const c7 = spineAt(T, 0.30), q = T.q.clone().multiply(qx(NECK_FLEX));
+    const c = c7.clone().add(V(0, 0.13, 0.035).applyQuaternion(q));
+    this.head = c; this.neckFlex = q;
+    if (!p.bones) return;
+    const up = UP.clone().applyQuaternion(q);
+    for (let i = 0; i < 5; i++) this.vertebra(c7.clone().addScaledVector(up, 0.018 * i), up, 0.012);
+    this.sph(1, c, U_MATS.head, V(...HEAD_AXES)).quaternion.copy(q);
+  }
+  // The kettlebell: the handle along x through the two hands, two horns down to the body, the body under them.
+  kettlebell(b) {
+    const at = (x, dy) => b.handle.clone().addScaledVector(b.axis, x).add(V(0, dy, 0));
+    this.cap(0.011, at(-BELL.half, 0), at(BELL.half, 0), U_MATS.bar);
+    for (const sx of [1, -1]) this.cap(0.012, at(sx * BELL.half, 0), at(sx * BELL.half * 0.8, -(b.drop - 0.6 * b.r)), U_MATS.bar);
+    this.sph(b.r, at(0, -b.drop), U_MATS.bar);
+    this.cap(0.03, at(-0.04, -b.drop - b.r + 0.012), at(0.04, -b.drop - b.r + 0.012), U_MATS.bar);   // the flat base
   }
   // The neck bends forward from C7 (in 2 deg steps) until the back of the head clears the bench top.
   headAndNeck(T, p) {
@@ -305,7 +399,42 @@ export function compareCaption(P, cam) {
   if (d.x > 0.3 * d.length()) return `nearer: your settings, behind: ${other}`;
   return d.z >= 0 ? `right: your settings, left: ${other}` : `left: your settings, right: ${other}`;
 }
+// The deadlift's readout rows (left side).
+export function deadliftReadoutRows(FS) {
+  const A = FS.angles, rows = [];
+  const cm = Math.round(A.shoulderAhead * 100);
+  rows.push(['Hip hinge (hip bend)', `${fmt(Math.max(0, -A.hipExt))}°`]);
+  rows.push(['Knee bend', `${fmt(A.kneeFlex)}°`]);
+  rows.push(['Trunk lean', Math.abs(A.trunkLean) < 1 ? 'upright' : `${fmt(Math.abs(A.trunkLean))}° ${A.trunkLean > 0 ? 'forward' : 'back'}`]);
+  rows.push(['Shoulders vs hips', Math.abs(cm) <= 2 ? 'stacked over the hips' : `${Math.abs(cm)} cm ${cm > 0 ? 'in front of' : 'behind'} the hips`]);
+  rows.push(['Shoulder blades lifted (shrug)', A.elevation < 1 ? 'no' : `${fmt(A.elevation)}°`]);
+  rows.push(['Shoulder blades pulled back', A.retraction < 1 ? 'no (reaching forward a little)' : `${fmt(A.retraction)}°`]);
+  rows.push(['Lower-back arch (lumbar extension)', `${fmt(A.lumbarExt)}°`]);
+  rows.push(['Rib flare', A.ribFlare < 0.5 ? 'ribs down' : `${fmt(A.ribFlare)}°`]);
+  rows.push(['Leg drive (pushing the floor away)', `${fmt(A.legDrive * 100)}%`]);
+  return rows;
+}
+function renderDeadliftReadout(el, P, rigB, cam) {
+  const FS = rigB.FS, L = FS.loads;
+  const muscles = rigB.ms.filter(s => s.side === 1).map(s => ({ name: s.m.name, d: (s.len - 1) * 100, act: s.act }))
+    .sort((a, b) => b.act - a.act);
+  el.innerHTML = `
+    <h1>Anatomy Studio</h1>
+    <div class="sub">${FS.position} · ${P.compare ? (cam ? compareCaption(P, cam) : 'right: your settings, left: ' + P.fCompareTo) : P.fPreset} · left side</div>
+    <h2>Joint angles</h2>
+    ${deadliftReadoutRows(FS).map(([l, v]) => row(l, v)).join('')}
+    <h2>Load on the joint (relative)</h2>
+    ${bar('Lower back', L.lowBack)}
+    ${bar('Top of the shoulders and neck', L.neck)}
+    ${bar('Front of the shoulder (a sign, not a diagnosis)', L.frontShoulder)}
+    <h2>Muscles: length vs standing · effort</h2>
+    ${muscles.map(r => `<div class="row"><span>${r.name}</span><b>${r.d > 0 ? '+' : ''}${fmt(r.d)}% · ${fmt(r.act * 100)}%</b></div>`).join('')}
+    ${colourLegend(P.colorBy)}
+    <div class="note">Cue: push the floor away, your arms are ropes. Whole-foot pressure, like you're about to jump. At the top the shoulders reach forward a little: no shrug, no yank back, no lean.</div>
+    <div class="note">A teaching model: standard proportions (1.78 m adult), joint positions from simple rules, loads static and relative. Use it to show cause and effect, not as a measurement or a diagnosis.</div>`;
+}
 export function renderFullReadout(el, P, rigA, rigB, cam) {
+  if (rigB.FS.position === 'Deadlift') return renderDeadliftReadout(el, P, rigB, cam);
   const FS = rigB.FS, L = FS.loads;
   const muscles = rigB.ms.filter(s => s.side === 1).map(s => ({ name: s.m.name, d: (s.len - 1) * 100, act: s.act }))
     .sort((a, b) => b.act - a.act);

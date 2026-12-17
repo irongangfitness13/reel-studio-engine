@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.15.0 (2026-12-14)
+
+Week 8 (Crimes Against Technique, "Stop Pulling With Your Shoulders on Deadlifts"), built by the weekly task.
+
+- **Full: a new position, Deadlift.** A kettlebell deadlift, standing: the bell (about 24 kg) between the feet over
+  the middle of the foot, overhand grip, arms straight and hanging ("your arms are ropes"), from the bell on the floor
+  (a hip hinge, shins near vertical, solved so the bell rests on the floor) to lockout. *Play the rep* animates it. No
+  bench. The model is `full/deadlift.js`; `solveFull` picks it by position.
+- **Patterns** (the deadlift offers its own): *Ideal*, *Shrugging at the top* (the shoulder blades lift 22° at
+  lockout and lift the bell with them) and *Yanking back and leaning* (the blades pull back, the hips drift forward,
+  the low back arches, and the shoulders finish 14 cm behind the hips). Both faults carry less leg drive. A new folder,
+  **Deadlift**, has three sliders: *Shrug at the top*, *Yank back and lean at the top*, *Leg drive (push the floor
+  away)*.
+- **What it shows:** shoulders vs hips (the row's self test), the shrug and the pull-back, the trunk lean, the arch;
+  glows on the lower back, the top of the shoulders and neck, and the front of the shoulder (a sign, not a
+  diagnosis); the upper trapezius, mid trap + rhomboids and lats join the Full muscles for this position. A teaching
+  model of where the load goes, not a measurement.
+- **New camera in both Full positions:** *Shoulders close-up*. The Full cameras now follow the position (the deadlift's
+  are aimed at the standing figure; same names).
+- Ideal now also sets the three deadlift sliders (0, 0, 1). Hip extension never reads them.
+- Upper's hand drawing grips for the Deadlift position (`upper/rig.js`, one condition); no Upper position changes.
+- **No earlier reading moves.** Every Hip extension pattern was compared before and after at five phases (angles,
+  loads, muscle efforts and lengths, every drawn mesh, the side panel): identical. Lower and Upper are untouched. Old
+  links open as before; a link without the new sliders gets Ideal's.
+- Tests: `tests/anatomy/deadlift.test.mjs` (each pattern moves its readings the right way against Ideal, the leg
+  drive, the geometry, links, cameras, the drawing); the Full tests now expect two positions and seven cameras.
+
 ## 1.14.0 (2026-12-13)
 
 Week 7 (Where It Hurts, "Elbow Pain on Skull Crushers? Check Your Hands First", Client A), built by the weekly task.

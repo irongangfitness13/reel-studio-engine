@@ -29,6 +29,9 @@
              ones).
     loads    { lowBack, frontHip, highGlute } (loadLevel, 0 .. 1.2).
 
+  Kettlebell deadlift ('Deadlift', Week 8): full/deadlift.js (solveDeadlift), the standing hinge with the shoulder
+  blades and the arms; the same FS shape plus sides, bell and its own angles and loads (documented there).
+
   Shoulder-elevated hip extension ('Hip extension'; the Week 5 row: an object squeezed between the thighs; "exhale,
   ribs down, push your feet through the floor"):
     The feet are fixed flat on the floor (ankles FOOT_Z in front of the bench edge, FOOT_HALF off the midline) and the
@@ -58,17 +61,24 @@ import { L1, L2, ANKLE_H, HIP_HALF, ik } from '../lower/model.js';
 import { UA, thorax } from '../upper/skeleton.js';
 import { LUMBAR, LUMBAR_BASE } from '../upper/model.js';
 import { stackAngles } from './stack.js';
+import { solveDeadlift } from './deadlift.js';
 
-export const F_POSITIONS = ['Hip extension'];
+export const F_POSITIONS = ['Hip extension', 'Deadlift'];
 
-// Each pattern sets all four sliders. Ideal must stay first: core/state.js falls back to a region's first preset.
+// Hip extension's patterns set its four sliders; the deadlift's set those and the deadlift's three (fShrug, fYank,
+// fLegDrive). Ideal (shared) sets all seven: its deadlift values change nothing in Hip extension, which never reads
+// them. Ideal must stay first: core/state.js falls back to a region's first preset.
+export const DL_IDEAL = { fShrug: 0, fYank: 0, fLegDrive: 1 };
 export const F_PRESETS = {
-  'Ideal': { fRib: 0, fTilt: -0.1, fHipFinish: 1, fSqueeze: 1 },
+  'Ideal': { fRib: 0, fTilt: -0.1, fHipFinish: 1, fSqueeze: 1, ...DL_IDEAL },
   'Low back arching': { fRib: 0.9, fTilt: 0.8, fHipFinish: 0.4, fSqueeze: 1 },
   'No adductor squeeze': { fRib: 0.2, fTilt: 0.2, fHipFinish: 0.8, fSqueeze: 0 },
+  'Shrugging at the top': { fRib: 0.1, fTilt: 0, fHipFinish: 1, fSqueeze: 1, fShrug: 1, fYank: 0, fLegDrive: 0.5 },
+  'Yanking back and leaning': { fRib: 0.6, fTilt: 0.4, fHipFinish: 1, fSqueeze: 1, fShrug: 0.3, fYank: 1, fLegDrive: 0.4 },
 };
 export const F_PRESET_POSITIONS = {
-  'Ideal': F_POSITIONS, 'Low back arching': F_POSITIONS, 'No adductor squeeze': F_POSITIONS,
+  'Ideal': F_POSITIONS, 'Low back arching': ['Hip extension'], 'No adductor squeeze': ['Hip extension'],
+  'Shrugging at the top': ['Deadlift'], 'Yanking back and leaning': ['Deadlift'],
 };
 export const presetsFor = position => Object.keys(F_PRESETS).filter(n => F_PRESET_POSITIONS[n].includes(position));
 // The settings with a pattern's slider values applied (unknown names leave P unchanged apart from the name).
@@ -173,5 +183,6 @@ function solveHipExtension(q) {
 }
 
 export function solveFull(p) {
-  return solveHipExtension({ ...F_DEFAULTS, ...p });
+  const q = { ...F_DEFAULTS, ...p };
+  return q.fPosition === 'Deadlift' ? solveDeadlift(q) : solveHipExtension(q);
 }
