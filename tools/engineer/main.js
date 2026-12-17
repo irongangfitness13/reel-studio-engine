@@ -12,7 +12,7 @@ import { mount as mountBreakdown } from './breakdown.js';
 import { mount as mountCapture, saveSessionVideo, saveToAccount } from './capture.js';
 import { putSession, getVideo } from './store.js';
 import { sessionPattern } from './breakdown-logic.js';
-import { videoKey, needsAccountSave } from './session.js';
+import { videoKey, needsAccountSave, breakdownClip, clipViews, syncFailed } from './session.js';
 import { lower } from '../anatomy-studio/lower/region.js';
 import { upper } from '../anatomy-studio/upper/region.js';
 import { full } from '../anatomy-studio/full/region.js';
@@ -278,6 +278,7 @@ function run(who) {
     $('breakdown').hidden = false;                  // shown first: the Ideal's stage needs a real size
     breakdown = mountBreakdown($('breakdown'), {
       video: session.video ?? null, review: session.review, fit: session.fit, pose: session.pose,
+      confirmed: session.confirmed ?? null, views: session.views ?? null,
       onConfirm: session.onConfirm ?? (async () => {}),
       // The Studio shell reads its state from the link when the page opens, so the handover is a reload with the link.
       // The session is kept on the phone first, so nothing it holds is lost to the reload.
@@ -300,24 +301,35 @@ function run(who) {
   }
   $('film').addEventListener('click', openCapture);
 
-  async function showBreakdown(session) {
+  // Opens the clip just analysed (clipId), or the session's most recently analysed one. With two analysed clips the
+  // breakdown carries a Front and Side switch that opens the other.
+  async function showBreakdown(session, clipId) {
     current = session;
-    const clip = session.clips.find(c => c.review);
+    const clip = breakdownClip(session, clipId);
     if (!clip) return;
     const video = await getVideo(videoKey(session, clip.clipId)).catch(() => null);
     $('capture').hidden = true;
+    const views = clipViews(session);
     openBreakdown({
       video, review: clip.review, fit: session.fit, pose: clip.data,
+      confirmed: session.patternConfirmed ? session.pattern?.name : null,
+      views: views.length > 1 ? views.map(v => ({ name: v.name, active: v.clipId === clip.clipId, onPick: () => showBreakdown(current, v.clipId) })) : null,
       // Confirm keeps the pattern on the phone and, when the session is on the server, there too.
       onConfirm: async (pattern, studio) => {
-        const next = { ...current, pattern: sessionPattern(pattern, studio) };
+        const next = { ...current, pattern: sessionPattern(pattern, studio), patternConfirmed: true };
         current = next;
         await putSession(next);
         if (needsAccountSave(next, who?.api)) {          // the pattern travels in the document
           const { session: saved } = await saveToAccount(who.api, next);
           if (!saved) return 'Kept on this phone. Not saved to your account yet.';
           current = saved;
-        } else if (next.remoteId && who?.api) await who.api.updateSession(next.remoteId, { pattern: next.pattern });
+        } else if (next.remoteId && who?.api) {
+          try { await who.api.updateSession(next.remoteId, { pattern: next.pattern }); } catch {
+            current = syncFailed(next);                  // the next open, or Save to account, sends it again in full
+            await putSession(current).catch(() => {});
+            return 'Kept on this phone. Not saved to your account yet.';
+          }
+        }
       },
       // Save video goes to the device only; a cancelled share shows nothing.
       // The Blob is already loaded, so the tap reaches the share sheet with no wait in between.

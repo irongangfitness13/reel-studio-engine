@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FILM, newSession, addClip, reviewPayload, afterReview, analyseLabel, sessionDoc, clipDocs, rememberTyped, videoFileName, markVideoSaved, reviewFailure, videoKey, needsAccountSave, saveFailureCopy } from '../../tools/engineer/session.js';
+import { FILM, newSession, addClip, reviewPayload, afterReview, analyseLabel, sessionDoc, clipDocs, rememberTyped, videoFileName, markVideoSaved, reviewFailure, videoKey, needsAccountSave, saveFailureCopy,
+  breakdownClip, clipViews, nextViews, syncFailed, synced, accountWrite, markFilmed, filmedKey, typedFields, deleteCopy } from '../../tools/engineer/session.js';
 const fx = n => JSON.parse(readFileSync(new URL(`../body/fixtures/${n}.review.json`, import.meta.url), 'utf8'));
 const data = { fps: 15, start: 0, frames: [null, { nose: [0.5, 0.1, 0.99, 0] }] };
 const typed = { ft: 6, in: 2, lb: 190, loadLb: 25, view: 'front' };
@@ -112,4 +113,85 @@ test('saveFailureCopy: no signal, refused, anything else; plain words', () => {
   assert.equal(saveFailureCopy('denied'), 'Your sign in did not allow this. Sign in again.');
   for (const k of ['invalid', 'engine', undefined]) assert.equal(saveFailureCopy(k), 'Could not save to the account. Try again later.');
   for (const k of ['network', 'denied', 'invalid']) for (const w of BAN) assert.ok(!saveFailureCopy(k).includes(w), saveFailureCopy(k));
+});
+
+test('breakdownClip opens the clip just analysed, else the last analysed; clipViews names Front and Side for the switch', () => {
+  let s = addClip(newSession({ clientUid: null, label: '', typed }), { data, size: [1080, 1920] });
+  assert.equal(breakdownClip(s), null); assert.deepEqual(clipViews(s), []);
+  s = afterReview(s, 'c1', { review: fx('goblet-front'), fit: { schema: 1 }, engineVersion: '1' });
+  assert.equal(breakdownClip(s).clipId, 'c1'); assert.equal(breakdownClip(s, 'c9').clipId, 'c1');
+  s = addClip({ ...s, typed: { ...s.typed, view: 'side' } }, { data, size: [1080, 1920] });
+  assert.equal(breakdownClip(s).clipId, 'c1');                      // c2 not analysed yet
+  s = afterReview(s, 'c2', { review: fx('goblet-side'), fit: { schema: 1 }, engineVersion: '1' });
+  assert.equal(breakdownClip(s, 'c2').clipId, 'c2'); assert.equal(breakdownClip(s, 'c1').clipId, 'c1');
+  assert.equal(breakdownClip(s).clipId, 'c2');                      // from Earlier sessions: the most recent
+  assert.deepEqual(clipViews(s), [{ clipId: 'c1', name: 'Front' }, { clipId: 'c2', name: 'Side' }]);
+  const auto = { ...s, clips: s.clips.map(c => ({ ...c, view: 'auto' })) };
+  assert.deepEqual(clipViews(auto).map(v => v.name), ['Front', 'Side']);   // the engine's own view word
+});
+
+test('nextViews: the second clip is the view not yet used, and there is no third', () => {
+  const s0 = newSession({ clientUid: null, label: '', typed });
+  assert.deepEqual(nextViews(s0), ['front', 'side', 'auto']);
+  const s1 = addClip(s0, { data, size: [1, 1] });
+  assert.deepEqual(nextViews(s1), ['side']);
+  assert.deepEqual(nextViews(addClip({ ...s0, typed: { ...typed, view: 'side' } }, { data, size: [1, 1] })), ['front']);
+  assert.deepEqual(nextViews(addClip({ ...s0, typed: { ...typed, view: 'auto' } }, { data, size: [1, 1] })), ['front', 'side']);
+  assert.deepEqual(nextViews(addClip({ ...s1, typed: { ...typed, view: 'side' } }, { data, size: [1, 1] })), []);
+});
+
+test('needsSync: a failed write to a session the account has is sent again in full; Confirm says where it stayed', () => {
+  const base = addClip(newSession({ clientUid: null, label: '', typed }), { data, size: [1080, 1920] });
+  const reviewed = afterReview(base, 'c1', { review: fx('goblet-front'), fit: { schema: 1 }, engineVersion: '1' });
+  const api = {};
+  assert.equal(reviewed.needsSync, false);
+  assert.equal(syncFailed(reviewed), reviewed);                     // no account copy yet: nothing to mark
+  const onAccount = synced(reviewed, 'r1');
+  assert.equal(onAccount.state, 'saved'); assert.equal(onAccount.remoteId, 'r1'); assert.equal(onAccount.needsSync, false);
+  assert.equal(needsAccountSave(onAccount, api), false);
+  const behind = syncFailed(onAccount);
+  assert.equal(behind.needsSync, true); assert.equal(needsAccountSave(behind, api), true); assert.equal(needsAccountSave(behind, null), false);
+  assert.equal(needsAccountSave(syncFailed({ ...reviewed, remoteId: 'r1' }), api), true);   // a second clip that never reached it
+  assert.deepEqual(accountWrite(reviewed), { update: false, doc: sessionDoc(reviewed), clips: clipDocs(reviewed) });
+  assert.deepEqual(accountWrite(behind), { update: true, id: 'r1', doc: sessionDoc(behind), clips: clipDocs(behind) });
+  assert.equal(synced(behind, 'r1').needsSync, false);
+  assert.ok(!('needsSync' in sessionDoc(behind)) && !('patternConfirmed' in sessionDoc({ ...behind, patternConfirmed: true })));
+  assert.equal(analyseLabel(behind), 'Analysed');
+});
+
+test('analyseLabel: saved reads as saved, reviewed as analysed, filmed as track again', () => {
+  const base = addClip(newSession({ clientUid: null, label: '', typed }), { data, size: [1080, 1920] });
+  const reviewed = afterReview(base, 'c1', { review: fx('goblet-front'), fit: { schema: 1 }, engineVersion: '1' });
+  assert.equal(analyseLabel(reviewed), 'Analysed');
+  assert.equal(analyseLabel(synced(reviewed, 'r1')), 'Saved to your account');
+  assert.equal(analyseLabel(markFilmed(newSession({ clientUid: null, label: '', typed }), 'front')), 'Track again');
+  for (const s of ['Analysed', 'Saved to your account', 'Track again']) for (const w of BAN) assert.ok(!s.includes(w));
+});
+
+test('filmed: the clip is kept before tracking, and tracking turns it into a tracked clip', () => {
+  const s0 = newSession({ clientUid: null, label: '', typed });
+  const f = markFilmed(s0, 'front');
+  assert.equal(f.state, 'filmed'); assert.deepEqual(f.filmed, { clipId: 'c1', view: 'front' });
+  assert.equal(filmedKey(f), f.id); assert.equal(needsAccountSave(f, {}), false);
+  const t = addClip(f, { data, size: [1, 1] });
+  assert.equal(t.state, 'tracked'); assert.equal(t.filmed, null); assert.equal(videoKey(t, 'c1'), filmedKey(f));
+  // a second view filmed onto an analysed session keeps the session as it was, with the clip waiting
+  const r = synced(afterReview(t, 'c1', { review: fx('goblet-front'), fit: { schema: 1 }, engineVersion: '1' }), 'r1');
+  const f2 = markFilmed(r, 'side');
+  assert.equal(f2.state, 'saved'); assert.deepEqual(f2.filmed, { clipId: 'c2', view: 'side' }); assert.equal(filmedKey(f2), r.id + ':c2');
+  const t2 = addClip({ ...f2, typed: { ...f2.typed, view: 'side' } }, { data, size: [1, 1] });
+  assert.equal(t2.state, 'tracked'); assert.equal(t2.filmed, null); assert.equal(videoKey(t2, 'c2'), filmedKey(f2));
+  assert.ok(!('filmed' in sessionDoc(f2)));
+});
+
+test('typedFields: a client with nothing remembered gets empty fields, not the last person\'s', () => {
+  assert.deepEqual(typedFields(null), { ft: '', in: '', lb: '', loadLb: '' });
+  assert.deepEqual(typedFields({ ft: 6, in: 2, lb: 190, loadLb: '', view: 'side' }), { ft: 6, in: 2, lb: 190, loadLb: '' });
+});
+
+test('deleteCopy: the account copy stays only when there is one', () => {
+  const s = newSession({ clientUid: null, label: '', typed });
+  assert.equal(deleteCopy({ ...s, remoteId: 'r1' }), 'Delete this set from this phone? The account copy stays.');
+  assert.equal(deleteCopy(s), 'Delete this set from this phone? It is not in your account, so it will be gone.');
+  for (const t of [deleteCopy(s), deleteCopy({ ...s, remoteId: 'r1' })]) for (const w of BAN) assert.ok(!t.includes(w));
 });

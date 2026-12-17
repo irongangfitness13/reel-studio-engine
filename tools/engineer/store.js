@@ -14,7 +14,12 @@ export function openStore() {
       if (!db.objectStoreNames.contains('sessions')) db.createObjectStore('sessions', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('videos')) db.createObjectStore('videos');
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      // Ask once that the browser keep this store under storage pressure (a filmed set is in no other place). The
+      // answer changes nothing here, so it is not read.
+      try { globalThis.navigator?.storage?.persist?.()?.catch?.(() => {}); } catch { /* not offered */ }
+      resolve(req.result);
+    };
     req.onerror = () => { opened = null; reject(req.error); };
   });
   return opened;

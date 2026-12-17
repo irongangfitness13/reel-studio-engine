@@ -69,7 +69,9 @@ test('Save video reaches the share sheet with no wait, a closed screen opens not
   assert.match(main, /onSaveVideo: video \? \(\) => saveSessionVideo\(current, clip\.clipId, video\)/);
   // analyse stops short of the breakdown once the screen is gone
   const analyse = cap.slice(cap.indexOf('async function analyse('));
-  assert.match(analyse, /if \(!gone\) onBreakdown\(session\)/); assert.match(analyse, /gone \? undefined : analyseStep\(\)/);
+  // ...and opens the clip it just analysed
+  assert.match(analyse, /if \(!gone\) onBreakdown\(session, clip\.clipId\)/); assert.match(analyse, /gone \? undefined : analyseStep\(\)/);
+  assert.match(main, /async function showBreakdown\(session, clipId\) \{\s*current = session;\s*const clip = breakdownClip\(session, clipId\);/);
   assert.match(main, /onClose: \(\) => \{ if \(!capture\) openCapture\(\);/);
   // the retry: on open, on the Analyse step and rows, and before Confirm talks to the server
   assert.match(cap, /await retrySave\(s\)/); assert.match(cap, /'Save to account'/); assert.match(main, /needsAccountSave\(next, who\?\.api\)/);
@@ -90,4 +92,62 @@ test('Confirm says Saved only when the pattern was stored; a failed account save
   assert.match(main, /const \{ session: saved \} = await saveToAccount\(who\.api, next\);\s*if \(!saved\) return 'Kept on this phone\. Not saved to your account yet\.';/);
   assert.match(bd, /typeof note === 'string' \? note : `Saved: \$\{pattern\}`/);
   assert.match(cap, /toast\(saveFailureCopy\(kind\)\)/); assert.ok(!cap.includes("toast('No signal."));
+});
+
+test('two analysed clips: the breakdown carries a Front and Side switch above the reads', () => {
+  const main = read('engineer/main.js'), bd = read('engineer/breakdown.js');
+  assert.match(main, /const views = clipViews\(session\);/);
+  assert.match(main, /onPick: \(\) => showBreakdown\(current, v\.clipId\)/);
+  assert.match(bd, /views && views\.length > 1 \? el\('div', \{ className: 'chips bd-views', role: 'group', 'aria-label': 'View' \}/);
+  assert.match(bd, /timeline, \.\.\.\(viewSwitch \? \[viewSwitch\] : \[\]\), reads,/);
+});
+
+test('a failed write to a session the account has is marked and sent again in full', () => {
+  const main = read('engineer/main.js'), cap = read('engineer/capture.js');
+  // Confirm: the pattern stays on the phone, the session is marked, and the coach reads where it is
+  assert.match(main, /catch \{\s*current = syncFailed\(next\);[\s\S]{0,160}return 'Kept on this phone\. Not saved to your account yet\.';/);
+  // Analyse: a second clip's failed update marks the session
+  const analyse = cap.slice(cap.indexOf('async function analyse('));
+  assert.match(analyse, /session = syncFailed\(session\);/);
+  // Save to account: an update over the account's copy with every clip, or a new document
+  const save = cap.match(/export async function saveToAccount\(api, session\) \{([\s\S]*?)\n\}/)[1];
+  assert.match(save, /if \(w\.update\) await api\.updateSession\(w\.id, w\.doc, w\.clips\); else remoteId = await api\.saveSession\(w\.doc, w\.clips\);/);
+});
+
+test('a filmed set is kept on the phone before tracking, and a failed track keeps it with Track again', () => {
+  const cap = read('engineer/capture.js');
+  const track = cap.slice(cap.indexOf('async function track('), cap.indexOf('function trackFailed('));
+  assert.ok(track.indexOf('store.putVideo(') >= 0 && track.indexOf('store.putVideo(') < track.indexOf('trackVideo('), 'putVideo before trackVideo');
+  assert.ok(track.indexOf('store.putSession(kept)') < track.indexOf('trackVideo('), 'the filmed session is stored before tracking');
+  assert.ok(!/disposeChosen\(\)/.test(track.slice(track.indexOf('} catch (e) {'))), 'no failure path throws the clip away');
+  assert.match(track, /trackFailed\(kept,/);
+  assert.match(cap, /wakeLock\?\.request\('screen'\)/);
+  assert.match(track, /addEventListener\('visibilitychange', onVisible\)/); assert.match(track, /removeEventListener\('visibilitychange', onVisible\)/);
+  assert.match(track, /seekHooks\.reseek\?\.\(\)/);
+  assert.match(cap, /button\('Track again', \(\) => trackAgain\(s\)/);
+  assert.match(cap, /if \(s\.state === 'filmed'\) return resumeFilmed\(s\);/);
+});
+
+test('an Earlier sessions row can be deleted from the phone, asked once in the page\'s own markup', () => {
+  const cap = read('engineer/capture.js'), store = read('engineer/store.js'), html = read('engineer/index.html');
+  assert.match(cap, /button\('Delete', \(\) => askDelete\(/);
+  assert.match(cap, /await store\.deleteSession\(get\(\)\.id\)/);
+  assert.match(cap, /button\('Keep',/);
+  assert.ok(!/window\.confirm|\bconfirm\(/.test(cap), 'no window.confirm');
+  assert.match(store, /tx\.objectStore\('videos'\)\.delete\(IDBKeyRange\.bound\(id \+ ':'/);   // the second clip's video goes too
+  assert.match(store, /navigator\?\.storage\?\.persist\?\.\(\)/);
+  assert.match(html, /#capture \.cap-ask/);
+});
+
+test('the second view is the one not yet used, and a third is never offered', () => {
+  const cap = read('engineer/capture.js');
+  assert.match(cap, /done && nextViews\(s\)\.length \? button\('Add the other view'/);
+  assert.match(cap, /const allowed = adding \? nextViews\(session\)/);
+});
+
+test('fixed copy for a failed video save; the gate and README give updateSession its clip docs', () => {
+  const cap = read('engineer/capture.js');
+  assert.match(cap, /toast\('Could not save the video\. Try again\.'\)/); assert.ok(!cap.includes('${e.message}'));
+  assert.match(read('engineer/gate.js'), /updateSession\(id, patch, clipDocs = \[\]\)/);
+  assert.match(read('engineer/README.md'), /updateSession\(id, patch, clipDocs = \[\]\)/);
 });

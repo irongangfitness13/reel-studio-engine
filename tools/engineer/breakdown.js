@@ -11,11 +11,13 @@ import { phaseAt, depthPhase } from '../body-engineer/phase.js';
 import { Ideal } from '../body-engineer/ideal.js';
 import { applyTo, smoothT, holdTransform } from '../body-engineer/align.js';
 import { DEFAULTS as LOWER_DEFAULTS } from '../anatomy-studio/lower/model.js';
-import { summaryLines, warningLines, patternChoices, patternSummary, studioFor, handover, studioHash } from './breakdown-logic.js';
+import { summaryLines, warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, openingPattern } from './breakdown-logic.js';
 
 const FADE = 0.5, IDEAL_ALPHA = 0.55;
 
-export function mount(root, { video, review, fit, pose, onConfirm, onOpenStudio, onSaveVideo, onClose }) {
+// `confirmed` is the pattern the coach confirmed for the session (or null): the breakdown opens on it. `views`, when the
+// session has two analysed clips, is [{ name, active, onPick }]: a Front and Side switch above the reads.
+export function mount(root, { video, review, fit, pose, confirmed = null, views = null, onConfirm, onOpenStudio, onSaveVideo, onClose }) {
   const doc = root.ownerDocument;
   const el = (tag, props = {}, ...kids) => {
     const n = doc.createElement(tag);
@@ -29,7 +31,7 @@ export function mount(root, { video, review, fit, pose, onConfirm, onOpenStudio,
   const mode = defaultMode(review), px = pxPerM(review, fit);
   const schedule = overlaySchedule(review.reps, review.clean_reps ?? 3, review.duration, 'auto');
   const choices = patternChoices(review), { lead, also } = patternSummary(review);
-  let pattern = lead, studio = studioFor(review, pattern);
+  let pattern = openingPattern(review, confirmed), studio = studioFor(review, pattern);
 
   // ---------- the clip, its overlay canvas, the Ideal's host and the timeline ----------
   const stage = el('div', { className: 'bd-stage' });
@@ -61,7 +63,9 @@ export function mount(root, { video, review, fit, pose, onConfirm, onOpenStudio,
       return b;
     }));
   };
-  const showing = el('p', { className: 'bd-showing' });
+  const showing = el('p', { className: 'bd-showing', text: pattern === lead ? '' : `Showing: ${pattern}` });
+  const viewSwitch = views && views.length > 1 ? el('div', { className: 'chips bd-views', role: 'group', 'aria-label': 'View' },
+    ...views.map(v => button(v.name, () => { if (!v.active) v.onPick(); }, { 'aria-pressed': String(!!v.active) }))) : null;
   const card = el('div', { className: 'bd-pattern' }, el('h3', { text: 'Pattern' }), el('p', { className: 'bd-lead', text: lead }),
     also ? el('p', { className: 'note', text: `Also showing: ${also}` }) : null, showing);
   const confirmBtn = button('Confirm', async () => {
@@ -79,7 +83,7 @@ export function mount(root, { video, review, fit, pose, onConfirm, onOpenStudio,
   const doneBtn = button('Done', () => onClose?.());
   const actions = el('div', { className: 'bd-actions' }, confirmBtn, changeBtn, studioBtn, ...(saveBtn ? [saveBtn] : []), doneBtn);
 
-  root.replaceChildren(stage, idealHost, controls, timeline, reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status);
+  root.replaceChildren(stage, idealHost, controls, timeline, ...(viewSwitch ? [viewSwitch] : []), reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status);
 
   // ---------- the Ideal ----------
   let ideal = null;

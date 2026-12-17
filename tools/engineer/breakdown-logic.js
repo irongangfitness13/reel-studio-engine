@@ -4,27 +4,44 @@ import { pickStudio, presetSliders } from '../body-engineer/review.js';
 import { renderYaw } from '../body-engineer/camera.js';
 import { PRESETS } from '../anatomy-studio/lower/model.js';
 import { saveState } from '../anatomy-studio/core/state.js';
-import { readValue } from './units.js';
+import { readValue, kneeLineText, cmToIn, deg } from './units.js';
 
 export const READ_LABELS = {
   pelvis_lateral_tilt: 'Pelvis drops to one side', rib_lateral_tilt: 'Rib cage leans', rib_twist: 'Rib cage turns',
   hip_twist: 'Hips turn', knee_vs_toe_line: 'Knee against the big toe line', lateral_shift: 'Weight shifts sideways',
   stance_half: 'Stance, half width', toe_out: 'Toes turned out', pronation: 'Arch drops', load_drift: 'Load drifts',
   com_over_midfoot: 'Centre of mass over the midfoot', rib_tilt: 'Rib cage tips', pelvis_tilt: 'Pelvis tips',
-  hip_drop: 'Hip drop', hip_below_knee: 'Hip below the knee', trunk_angle: 'Trunk lean', shin_angle: 'Shin lean',
+  hip_drop: 'Hip drop', hip_below_knee: 'Hip and knee', trunk_angle: 'Trunk lean', shin_angle: 'Shin lean',
   trunk_minus_shin: 'Trunk against shin', load_over_midfoot: 'Load over the midfoot', heel_lift: 'Heel lifts',
   knee_travel: 'Knee travels forward', bottom_tuck: 'Pelvis tucks at the bottom',
 };
 
-// One read's worst value in client units. The sign is a direction the engine keeps for itself (a turn left or right);
-// the client sees the size, so the value is the magnitude.
-const one = r => readValue(r.worst == null ? null : Math.abs(r.worst), r.unit, r.tag);
+// A read the engine did not see straight on is shown with "about", as readValue does.
+const about = (text, tag) => (tag === 'measured' ? text : `about ${text}`);
+
+// Reads whose sign is the story, told in direction words (never a minus sign). The engine's conventions
+// (reel_engine/body/cards/goblet_squat.py): knee_vs_toe_line is + outside and minus inside the big toe line, in cm;
+// hip_below_knee is hip y less knee y in image cm, y pointing down, so + is the hip below the knee; trunk_minus_shin
+// is trunk angle less shin angle in degrees, each + when it leans toward the toes, so + is the trunk more forward
+// than the shin and minus the trunk more upright.
+const SIGNED = {
+  knee_vs_toe_line: (v, tag) => { const t = kneeLineText(v / 100); return t === 'over it' ? t : about(t, tag); },
+  hip_below_knee: (v, tag) => (Math.abs(v) / 2.54 < 0.05 ? 'Hip level with the knee'
+    : about(`Hip ${cmToIn(v)} ${v < 0 ? 'above' : 'below'} the knee`, tag)),
+  trunk_minus_shin: (v, tag) => (Math.round(Math.abs(v)) === 0 ? 'Trunk in line with the shin'
+    : about(`Trunk ${deg(Math.abs(v))} more ${v < 0 ? 'upright' : 'forward'} than the shin`, tag)),
+};
+
+// One read's worst value in client units. For the reads not in SIGNED the sign is a direction the engine keeps for
+// itself (a turn left or right); the client sees the size, so the value is the magnitude.
+const one = (id, r) => (r.worst == null ? 'no read'
+  : SIGNED[id] ? SIGNED[id](r.worst, r.tag) : readValue(Math.abs(r.worst), r.unit, r.tag));
 
 export function summaryLines(review) {
   const summary = (review.reads && review.reads.summary) || {};
   return Object.entries(summary).map(([id, r]) => ({
     label: READ_LABELS[id] || id,
-    value: r.left || r.right ? `Left: ${r.left ? one(r.left) : 'no read'}, right: ${r.right ? one(r.right) : 'no read'}` : one(r),
+    value: r.left || r.right ? `Left: ${r.left ? one(id, r.left) : 'no read'}, right: ${r.right ? one(id, r.right) : 'no read'}` : one(id, r),
   }));
 }
 
@@ -38,7 +55,11 @@ export function patternChoices(review) {
   return [...lead, ...rest, ...(keys.includes('Ideal') ? ['Ideal'] : [])];
 }
 
-export const patternSummary = review => ({ lead: review.suggestion.pattern, also: review.suggestion.also ?? null });
+// The pattern the breakdown opens on: the one the coach confirmed for the session, when this review offers it, or
+// the engine's lead.
+export const openingPattern = (review, confirmed) => (confirmed && patternChoices(review).includes(confirmed) ? confirmed : review.suggestion.pattern);
+
+export const patternSummary =review => ({ lead: review.suggestion.pattern, also: review.suggestion.also ?? null });
 
 // The Studio preset the review maps a pattern to (the Studio knows its own names, not the card's).
 const studioPreset = (review, pattern) => review.suggestion.presets?.[pattern] ?? pattern;

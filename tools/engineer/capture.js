@@ -6,7 +6,8 @@ import { clipCheck, trackVideo, loadLandmarker } from './track.js';
 import * as store from './store.js';
 import { saveVideo, download } from './save.js';
 import { FILM, newSession, addClip, reviewPayload, afterReview, reviewFailure, analyseLabel, sessionDoc, clipDocs,
-  rememberTyped, videoFileName, markVideoSaved, videoKey, needsAccountSave, saveFailureCopy } from './session.js';
+  rememberTyped, videoFileName, markVideoSaved, videoKey, needsAccountSave, saveFailureCopy, accountWrite, synced,
+  syncFailed, markFilmed, filmedKey, nextViews, typedFields, deleteCopy } from './session.js';
 
 // Where the page serves the six MediaPipe files from (the Mac: tools/engineer/vendor/mediapipe/, git ignored).
 const MEDIAPIPE = () => new URL('./vendor/mediapipe/', import.meta.url).href;
@@ -27,13 +28,15 @@ export function saveSessionVideo(session, clipId, blob) {
   }, e => { if (e?.name === 'AbortError') return null; throw e; });
 }
 
-// Send a reviewed session that has no account copy yet to the account. Resolves { session } (saved and stored), or
-// { kind } (the failure's kind, see reviewFailure) when it could not be saved: the session stays on the phone and the
-// next open tries again.
+// Send a session the account lacks, or is behind on (needsAccountSave), to the account: a new document, or the whole
+// session written over the one the account has. Resolves { session } (saved and stored), or { kind } (the failure's
+// kind, see reviewFailure) when it could not be saved: the session stays on the phone and the next open tries again.
 export async function saveToAccount(api, session) {
   try {
-    const remoteId = await api.saveSession(sessionDoc(session), clipDocs(session));
-    const next = { ...session, remoteId, state: 'saved' };
+    const w = accountWrite(session);
+    let remoteId = session.remoteId;
+    if (w.update) await api.updateSession(w.id, w.doc, w.clips); else remoteId = await api.saveSession(w.doc, w.clips);
+    const next = synced(session, remoteId);
     await store.putSession(next);
     return { session: next };
   } catch (e) { return { kind: reviewFailure(e).kind }; }
@@ -54,6 +57,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
   let session = null;        // the session being worked on (has at least one clip)
   let draft = null;          // a session with the typed values and no clip yet
   let chosen = null;         // the picked video: { blob, video, url, duration }
+  let resume = null;         // a filmed session being tracked again from Earlier sessions (its id is kept)
   let athletes = [];
   let abort = null, gone = false;
   const readTyped = uid => { try { return JSON.parse(doc.defaultView.localStorage.getItem(rememberTyped({ clientUid: uid }).key)); } catch { return null; } };
@@ -61,9 +65,9 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
   const nameOf = s => s.label || athletes.find(a => a.uid === s.clientUid)?.name || (s.clientUid ? 'Client' : 'No one yet');
   const dateOf = s => new Date(s.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const note = (text, props = {}) => el('p', { className: 'note', text, ...props });
-  const viewChips = (current, onPick) => {
+  const viewChips = (current, onPick, allowed = VIEWS.map(([v]) => v)) => {
     const row = el('div', { className: 'chips', role: 'group', 'aria-label': 'View' });
-    const draw = () => row.replaceChildren(...VIEWS.map(([v, name]) => button(name, () => { onPick(v); draw(); }, { 'aria-pressed': String(v === current()) })));
+    const draw = () => row.replaceChildren(...VIEWS.filter(([v]) => allowed.includes(v)).map(([v, name]) => button(name, () => { onPick(v); draw(); }, { 'aria-pressed': String(v === current()) })));
     draw();
     return row;
   };
@@ -76,7 +80,10 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
   // ---------- Doors ----------
   function doors(message) {
     const adding = !!session;
-    if (adding) view = session.clips.some(c => c.view === 'front') ? 'side' : 'front';
+    resume = null; disposeChosen();
+    // The second clip is the view not yet used (nextViews); the first may be any.
+    const allowed = adding ? nextViews(session) : VIEWS.map(([v]) => v);
+    if (!allowed.includes(view)) view = allowed[0];
     const input = (capture) => {
       const i = el('input', { type: 'file', accept: 'video/*', className: 'vh' });
       if (capture) i.setAttribute('capture', 'environment');
@@ -86,7 +93,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const filming = el('div', { className: 'cap-film' });
     const drawFilming = () => filming.replaceChildren(...(view === 'auto' ? [FILM.front, FILM.side] : [FILM[view]]).map(t => el('p', { text: t })));
     drawFilming();
-    const chips = viewChips(() => view, v => { view = v; drawFilming(); });
+    const chips = viewChips(() => view, v => { view = v; drawFilming(); }, allowed);
     const list = el('div', { className: 'cap-list' });
     screen(
       header(adding ? 'Add the other view' : 'Film a set'),
@@ -112,10 +119,29 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
         ...(s.videoOnDevice ? [el('span', { className: 'note', text: 'Video saved' })] : []), el('span', { className: 'note', text: analyseLabel(s) }));
       const row = el('div', { className: 'cap-item' }, open);
       let cur = s;
-      s.clips.forEach(c => saveButton(() => cur, next => { cur = next; }, c, s.clips.length === 1).then(b => { if (b && !gone) row.append(b); }));
       if (needsAccountSave(s, api)) row.append(accountButton(() => cur, next => { cur = next; }, () => earlier(list)));
+      const del = button('Delete', () => askDelete(row, del, () => cur, list), { className: 'cap-save cap-delete' });
+      row.append(del);
+      s.clips.forEach(c => saveButton(() => cur, next => { cur = next; }, c, s.clips.length === 1).then(b => { if (b && !gone) row.insertBefore(b, del); }));
       return row;
     }));
+  }
+
+  // Delete asks once, in the row (the page's own markup, not the browser's dialog), then takes the session and its videos off
+  // this phone. The account's copy, if any, is not touched.
+  function askDelete(row, del, get, list) {
+    del.hidden = true;
+    const ask = el('div', { className: 'cap-ask', role: 'alertdialog', 'aria-label': 'Delete this set' });
+    const keep = button('Keep', () => { ask.remove(); del.hidden = false; del.focus?.(); });
+    const yes = button('Delete', async () => {
+      yes.disabled = true; keep.disabled = true;
+      try { await store.deleteSession(get().id); } catch { toast('Could not delete it. Try again.'); ask.remove(); del.hidden = false; return; }
+      toast('Deleted from this phone');
+      earlier(list);
+    }, { className: 'cap-danger' });
+    ask.append(el('p', { text: deleteCopy(get()) }), el('div', { className: 'cap-pair' }, yes, keep));
+    row.append(ask);
+    keep.focus?.();
   }
 
   // The Save video button for one clip, or null when its video is no longer in the store. The Blob is loaded now, so the
@@ -128,12 +154,12 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       b.disabled = true;
       saveSessionVideo(get(), clip.clipId, blob).then(next => {
         if (next) { set(next); if (session?.id === next.id) session = next; toast('Saved to this phone'); }
-      }, e => toast(`Could not save the video. ${e.message}`.trim())).finally(() => { b.disabled = false; });
+      }, () => toast('Could not save the video. Try again.')).finally(() => { b.disabled = false; });
     }, { className: 'cap-save' });
     return b;
   }
 
-  // Save to account: for a reviewed session that never reached the account.
+  // Save to account: for an analysed session the account lacks or is behind on.
   function accountButton(get, set, after) {
     const b = button('Save to account', async () => {
       b.disabled = true;
@@ -144,17 +170,45 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     return b;
   }
 
-  // A reviewed session with no account copy is sent again whenever it is opened.
+  // An analysed session the account lacks or is behind on is sent again whenever it is opened.
   async function retrySave(s) {
     if (!needsAccountSave(s, api)) return s;
     return (await saveToAccount(api, s)).session ?? s;
   }
 
   async function openSession(s) {
+    if (s.state === 'filmed') return resumeFilmed(s);
     s = await retrySave(s);
     if (gone) return;
     session = s;
     if (s.state === 'reviewed' || s.state === 'saved') onBreakdown(s); else analyseStep();
+  }
+
+  // Load a kept clip (a filmed session's, or a second view waiting in session.filmed) from the store into `chosen`.
+  async function loadFilmed(s) {
+    const key = filmedKey(s);
+    if (chosen?.key === key) return;              // still loaded from the track that did not finish
+    disposeChosen();
+    let blob = null;
+    try { blob = await store.getVideo(key); } catch { /* none */ }
+    if (!blob) throw new Error('The clip is no longer on this phone. Film the set again.');
+    chosen = await probe(blob);
+    chosen.key = key;
+  }
+
+  // A filmed session from Earlier sessions: the typed form, with the clip loaded, then tracking as for a new clip.
+  async function resumeFilmed(s) {
+    try { await loadFilmed(s); } catch (e) { return gone ? undefined : doors(e.message); }
+    if (gone) return disposeChosen();
+    resume = s; draft = s; view = s.filmed?.view ?? s.typed.view;
+    typedForm();
+  }
+
+  // Track again: straight back into tracking with the kept clip.
+  async function trackAgain(s) {
+    try { await loadFilmed(s); } catch (e) { return gone ? undefined : (s.clips.length ? analyseStep(e.message) : doors(e.message)); }
+    if (gone) return disposeChosen();
+    track({ ...s, typed: { ...s.typed, view: s.filmed?.view ?? s.typed.view } });
   }
 
   // ---------- the picked video ----------
@@ -182,8 +236,8 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
 
   // ---------- Before you analyse ----------
   function typedForm(message) {
-    const first = readTyped(draft?.clientUid ?? null) ?? readTyped(null) ?? {};
-    const v0 = { ft: first.ft ?? '', in: first.in ?? '', lb: first.lb ?? '', loadLb: first.loadLb ?? '' };
+    // A kept clip's own typed values; else this client's remembered ones (none: empty, never another person's).
+    const v0 = typedFields(resume ? resume.typed : readTyped(draft?.clientUid ?? null));
     let uid = draft?.clientUid ?? '';
     const num = (label, value, props = {}) => el('input', { type: 'number', inputMode: 'decimal', value: String(value), 'aria-label': label, placeholder: label, min: '0', ...props });
     const ft = num('Feet', v0.ft), inch = num('Inches', v0.in), lb = num('Weight in pounds', v0.lb), load = num('Load in pounds', v0.loadLb);
@@ -196,8 +250,9 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const showLabel = () => { labelRow.hidden = picker.value !== ''; };
     picker.addEventListener('change', () => {
       uid = picker.value; showLabel();
-      const mine = readTyped(uid || null);
-      if (mine) { ft.value = mine.ft ?? ''; inch.value = mine.in ?? ''; lb.value = mine.lb ?? ''; load.value = mine.loadLb ?? ''; if (mine.view) { view = mine.view; chips.replaceWith(chips = makeChips()); } }
+      const mine = readTyped(uid || null), f = typedFields(mine);
+      ft.value = f.ft; inch.value = f.in; lb.value = f.lb; load.value = f.loadLb;   // nothing remembered: cleared
+      if (mine?.view) { view = mine.view; chips.replaceWith(chips = makeChips()); }
     });
     const makeChips = () => viewChips(() => view, v => { view = v; });
     let chips = makeChips();
@@ -208,7 +263,8 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       if (!(typed.ft > 0) || !(typed.in >= 0 && typed.in < 12) || !(typed.lb > 0) || (typed.loadLb !== '' && !(typed.loadLb >= 0))) {
         err.textContent = 'Enter the height in feet and inches and the weight in pounds.'; return;
       }
-      draft = newSession({ clientUid: uid || null, label: uid ? '' : label.value.trim(), typed });
+      const fresh = newSession({ clientUid: uid || null, label: uid ? '' : label.value.trim(), typed });
+      draft = resume ? { ...fresh, id: resume.id, createdAt: resume.createdAt } : fresh;   // a kept clip keeps its session
       keepTyped(draft);
       track(draft);
     };
@@ -231,25 +287,62 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     screen(header('Tracking'), note('Tracking the body, about a minute for a 60 second set'), bar, pct,
       button('Cancel', () => abort?.abort()));
     const onProgress = p => { const v = Math.round(p * 100); fill.style.width = v + '%'; bar.setAttribute('aria-valuenow', String(v)); pct.textContent = v + '%'; };
+    // The clip is kept before tracking starts (a filmed session, or a second view waiting in session.filmed): a set
+    // filmed with the camera is in no other place, so a failed, cancelled or interrupted track must not lose it.
+    const kept = markFilmed(base, base.typed.view);
+    chosen.key = filmedKey(kept);
+    try { await store.putVideo(chosen.key, chosen.blob); } catch { toast('Could not keep the clip on this phone.'); }
+    await store.putSession(kept).catch(() => {});
+    // The screen stays on while tracking, and a page that comes back from the background asks again for the frame it
+    // was waiting on rather than letting the seek time out.
+    const wake = holdAwake(), seekHooks = {};
+    const onVisible = () => { if (doc.visibilityState === 'visible') { seekHooks.reseek?.(); wake.again(); } };
+    doc.addEventListener('visibilitychange', onVisible);
     let lm;
-    try { lm = await getLandmarker(); } catch {
-      disposeChosen(); draft = null;
-      return back(api ? 'The pose model could not load. Open the app once with a signal so it can keep the model.'
-        : 'The pose model is not installed. Run node tools/engineer/vendor-mediapipe.mjs.');
-    }
     try {
-      const { data, size } = await trackVideo(chosen.video, lm, { onProgress, signal: abort.signal });
-      const next = addClip(base, { data, size });
-      const clip = next.clips[next.clips.length - 1];
-      try { await store.putVideo(videoKey(next, clip.clipId), chosen.blob); } catch { toast('Could not keep the clip on this phone.'); }
+      try { lm = await getLandmarker(); } catch {
+        return trackFailed(kept, api ? 'The pose model could not load. Open the app once with a signal so it can keep the model.'
+          : 'The pose model is not installed. Run node tools/engineer/vendor-mediapipe.mjs.');
+      }
+      const { data, size } = await trackVideo(chosen.video, lm, { onProgress, signal: abort.signal, seekHooks });
+      const next = addClip(kept, { data, size });
       await store.putSession(next);
-      session = next; draft = null; disposeChosen();
-      analyseStep();
+      session = next; draft = null; resume = null; disposeChosen();
+      if (!gone) analyseStep();
     } catch (e) {
-      disposeChosen(); draft = null;
-      if (e?.name === 'AbortError') return back();
-      back(e?.message || 'Tracking stopped.');
-    } finally { try { lm.close?.(); } catch { /* already gone */ } }
+      trackFailed(kept, e?.name === 'AbortError' ? 'Tracking stopped.' : e?.message || 'Tracking stopped.');
+    } finally {
+      doc.removeEventListener('visibilitychange', onVisible);
+      wake.release();
+      try { lm?.close?.(); } catch { /* already gone */ }
+    }
+  }
+
+  // Tracking did not finish: the kept clip stays, with Track again. A second view goes back to its Analyse step,
+  // which offers Track again for the clip waiting in session.filmed. The loaded clip stays loaded for the retry.
+  function trackFailed(s, message) {
+    draft = null; resume = null;
+    if (gone) return disposeChosen();
+    if (s.clips.length) { session = s; return analyseStep(message); }
+    screen(header('Tracking'),
+      el('p', { className: 'cap-error', role: 'alert', text: message }),
+      note('The clip is kept on this phone, under Earlier sessions.'),
+      button('Track again', () => trackAgain(s), { className: 'primary' }),
+      button('Back', () => doors()));
+  }
+
+  // Keep the screen on while tracking (an iPhone that locks pauses the page). Any refusal is ignored.
+  function holdAwake() {
+    const nav = doc.defaultView?.navigator;
+    let lock = null, done = false;
+    const ask = () => {
+      try { nav?.wakeLock?.request('screen').then(l => { if (done) l.release().catch(() => {}); else lock = l; }, () => {}); } catch { /* no wake lock */ }
+    };
+    ask();
+    return {
+      again() { if (!done && (!lock || lock.released)) ask(); },
+      release() { done = true; try { lock?.release().catch(() => {}); } catch { /* gone */ } lock = null; },
+    };
   }
 
   // ---------- Analyse ----------
@@ -261,15 +354,18 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const pending = s.clips.filter(c => !c.review).at(-1) ?? s.clips.at(-1);
     const saves = el('div', { className: 'cap-saves' });
     s.clips.forEach(c => saveButton(() => session, next => { session = next; }, c, s.clips.length === 1).then(b => { if (b && !gone) saves.append(b); }));
+    const viewName = v => VIEWS.find(x => x[0] === v)[1];
     screen(
       header('Analyse'),
       el('p', { text: `${nameOf(s)}, ${dateOf(s)}` }),
-      el('ul', { className: 'cap-clips' }, ...s.clips.map(c => el('li', { text: `${c.view === 'auto' ? c.stem : VIEWS.find(v => v[0] === c.view)[1]}: ${c.review ? 'analysed' : 'tracked'}` }))),
+      el('ul', { className: 'cap-clips' }, ...s.clips.map(c => el('li', { text: `${c.view === 'auto' ? c.stem : viewName(c.view)}: ${c.review ? 'analysed' : 'tracked'}` })),
+        s.filmed ? el('li', { text: `${viewName(s.filmed.view)}: kept on this phone, not tracked yet` }) : null),
       run,
       out,
+      s.filmed ? button('Track again', () => trackAgain(session)) : null,
       api ? null : button('Download landmarks', () => download(new Blob([JSON.stringify(pending.data)], { type: 'application/json' }), `${pending.stem}.pose.json`)),
       done ? button('Show breakdown', () => onBreakdown(session)) : null,
-      done ? button('Add the other view', () => doors()) : null,
+      done && nextViews(s).length ? button('Add the other view', () => doors()) : null,
       needsAccountSave(s, api) ? accountButton(() => session, next => { session = next; }, () => analyseStep()) : null,
       saves,
       button('Done', () => { session = null; doors(); }));
@@ -285,14 +381,21 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     await store.putSession(session).catch(() => {});
     if (session.state !== 'reviewed') return gone ? undefined : analyseStep();
     try {
-      if (session.remoteId) {
+      if (session.remoteId && !session.needsSync) {
         await api.updateSession(session.remoteId, { fit: session.fit, engineVersion: session.engineVersion, clips: sessionDoc(session).clips },
           clipDocs(session).filter(c => c.clipId === clip.clipId));
-      } else session = { ...session, remoteId: await api.saveSession(sessionDoc(session), clipDocs(session)) };
-      session = { ...session, state: 'saved' };
-    } catch { toast('Kept on this phone. It could not be saved to your account yet.'); }
+        session = synced(session, session.remoteId);
+      } else {
+        const { session: saved, kind } = await saveToAccount(api, session);   // new, or the whole session over a behind copy
+        if (!saved) throw new Error(kind);
+        session = saved;
+      }
+    } catch {
+      session = syncFailed(session);       // with an account copy: needsSync, so the next open sends the whole session
+      toast('Kept on this phone. It could not be saved to your account yet.');
+    }
     await store.putSession(session).catch(() => {});
-    if (!gone) onBreakdown(session);       // the screen was closed meanwhile: the session is stored, nothing pops up
+    if (!gone) onBreakdown(session, clip.clipId);   // the screen was closed meanwhile: the session is stored, nothing pops up
   }
 
   doors();
