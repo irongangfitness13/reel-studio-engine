@@ -1,0 +1,28 @@
+// Client facing unit strings for the phone: inches and degrees, never metres. Pure; no DOM, no three.
+const IN = 0.0254;
+export const inches = (m, d = 1) => `${(Math.abs(m) / IN).toFixed(d)} in`;
+export const deg = v => `${Math.round(v)}°`;
+export const pct = v => `${Math.round(Math.min(1.2, Math.max(0, v)) * 100)}%`;
+export const kneeLineText = m => Math.abs(m) < 0.005 ? 'over it' : `${inches(m)} ${m < 0 ? 'inside' : 'outside'}`;
+
+// The engine's pronation read is a 0..1 ratio of medial ankle drift over this many cm, clamped at 1
+// (PRONATION_FULL_CM in reel_engine/body/cards/goblet_squat.py; a test holds the two equal).
+export const PRONATION_FULL_CM = 2.0;
+// The pronation ratio as inches of ankle drift toward the midline. At the clamp the drift was at least that much.
+export const pronationText = (ratio, tag) => {
+  const text = cmToIn(Math.max(0, Math.min(1, ratio)) * PRONATION_FULL_CM) + (ratio >= 1 ? ' or more' : '');
+  return tag === 'measured' ? text : `about ${text}`;
+};
+
+// Typed values go to the engine in metric; everything shown comes back in client units.
+export const ftInToM = (ft, inch) => Number(((ft * 12 + inch) * IN).toFixed(3));
+export const lbToKg = lb => Number((lb * 0.45359237).toFixed(1));
+export const cmToIn = cm => inches(cm / 100);
+export const mToFtIn = m => { const total = Math.round(m / IN); return { ft: Math.floor(total / 12), in: total % 12 }; };
+export const kgToLb = kg => Math.round(kg / 0.45359237);
+// One read in client units. A read the engine inferred is shown with "about"; the tag word itself is never shown.
+export function readValue(worst, unit, tag) {
+  if (worst == null) return 'no read';
+  const text = unit === 'deg' ? deg(worst) : unit === 'cm' ? cmToIn(worst) : unit === 'm' ? inches(worst) : pct(worst);
+  return tag === 'measured' ? text : `about ${text}`;
+}

@@ -36,7 +36,7 @@
 */
 import * as THREE from 'three';
 import { V, clamp, DEG, orth } from '../core/math.js';
-import { MAT, capsule } from '../core/scene.js';
+import { MAT, capsule } from '../core/stage.js';
 import { UpperRig, trunkGroup, ribHoop, frontZ, MATS as U_MATS, fmt, row, bar, colourLegend } from '../upper/rig.js';
 import { UA, scapula, clavicle, arm, armToTarget, spineAt } from '../upper/skeleton.js';
 import { L1 } from '../lower/model.js';

@@ -5,6 +5,12 @@
   reel-engine voice list | add NAME --voice-id ID | say NAME "line" -o out.wav   # voiceover voices
   reel-engine transcribe INPUT.mp4                # word timings as JSON (for writing overlays)
   reel-engine reps INPUT.mov [--in S --out S]     # bottom of each squat rep as JSON (for freezes)
+  reel-engine review VIDEO... --exercise goblet-squat --session DIR [--view front|side|auto] [--height M] [--weight KG] [--load KG]
+                     [--clean-reps 1-5] [--render | --compose OVERLAY.zip [--no-review]] [-o OUT.mp4] [--layout over|beside]
+                                                  # Human Body Engineer: fit.json + <video>.review.json per video
+  reel-engine lesson VIDEO --session DIR (--plan | [--overlay ZIP]) [--name NAME] [--slow 1|2] [--freezes N]
+                     [--show ideal|fault] [-o OUT.mp4]
+                                                  # Body Engineer teaching video: --plan, the page's export, then --overlay
   reel-engine alpha-clip FRAMES.zip -o OUT.mov    # transparent PNG frames (Anatomy Studio) -> alpha cutaway clip
   reel-engine anatomy-clip --setup JSON -o OUT.mov  # Anatomy Studio shot, rendered headless -> alpha cutaway clip
   reel-engine doctor                              # check ffmpeg, encoders, models, fonts
@@ -98,6 +104,64 @@ def cmd_reps(a):
     found = reps.find_reps(data, a.start, a.end)
     print(json.dumps({"source": str(src), "range": [a.start, a.end], "fps": data["fps"],
                       "reps": found}, indent=1))
+
+
+def clean_reps_arg(v):
+    """--clean-reps: an integer, clamped to 1..5 (as the page's control)."""
+    return max(1, min(5, int(v)))
+
+
+def cmd_review(a):
+    from .body import review
+    log = lambda *x: print(*x, file=sys.stderr, flush=True)
+    videos, session = [Path(v) for v in a.videos], Path(a.session)
+    if a.output and len(videos) > 1:
+        raise ValueError("-o names one review video: give one video, or leave -o out "
+                         "(each goes to <session>/<video>.review.mp4)")
+    existing = [session / f"{v.stem}.review.json" for v in videos]
+    reuse = a.review is False or (a.review is None and bool(a.compose) and all(p.exists() for p in existing))
+    if reuse:
+        if not (a.render or a.compose):
+            raise ValueError("--no-review only renders: give --render or --compose")
+        missing = [p.name for p in existing if not p.exists()]
+        if missing:
+            raise FileNotFoundError(f"--no-review: no {', '.join(missing)} in {session} (review the video first)")
+        log(f"using the session's {', '.join(p.name for p in existing)} (--review reviews the video again)")
+        fit_path, reviews = session / "fit.json", existing
+    else:
+        out = review.run_review(videos, a.exercise, a.view, session, height_m=a.height,
+                                weight_kg=a.weight, load_kg=a.load, clean_reps=a.clean_reps,
+                                pose_source=review.default_pose_source(a.assets, a.cache, log), log=log)
+        fit_path, reviews = out["fit"], out["reviews"]
+    if a.render or a.compose:
+        from .body import render
+        for video in videos:
+            out_path = Path(a.output) if a.output else session / f"{video.stem}.review.mp4"
+            # layout None: the overlay zip's, else beside for landscape / over for portrait (render.render_review)
+            written = render.render_review(session, video, out_path, overlay_zip=a.compose, layout=a.layout, log=log)
+            print(f"wrote {written}", file=sys.stderr)
+    print(json.dumps({"fit": str(fit_path), "reviews": [str(r) for r in reviews]}, indent=1))
+
+
+def cmd_lesson(a):
+    from .body import lesson
+    from .render import Job
+    log = lambda *x: print(*x, file=sys.stderr, flush=True)
+    video, session = Path(a.video), Path(a.session)
+    if not video.exists():
+        raise FileNotFoundError(f"video not found: {video}")
+    job = Job({}, video, os.devnull, a.assets, cache=a.cache, log=log)
+    if a.plan:
+        opts = {"name": a.name, "slow": a.slow, "freezes": a.freezes, "show": a.show, "size": "1080x1920"}
+        out = lesson.plan_stage(video, session, opts, job)
+        print(json.dumps({"plan": str(out["plan"]), "masks": str(out["masks"]),
+                          "next": f"load {session} with {out['plan'].name} in the Body Engineer page, Export lesson "
+                                  f"frames, then: reel-engine lesson {video.name} --session {session} "
+                                  f"--overlay {video.stem}_lesson_overlay.zip"}, indent=1))
+        return
+    out = lesson.compose_stage(video, session, a.overlay, a.output, job)
+    print(json.dumps({"video": str(out), "spec": str(out.parent / f"{video.stem}.lesson.spec.json"),
+                      "duration": round(media.probe(out)["duration"], 2)}, indent=1))
 
 
 def cmd_alpha_clip(a):
@@ -286,6 +350,41 @@ def main(argv=None):
     rp.add_argument("--assets", default=default_assets())
     rp.add_argument("--cache", help="cache folder (shared with render)")
     rp.set_defaults(fn=cmd_reps)
+    rv = sub.add_parser("review", help="Human Body Engineer: review videos of a set into a session folder (JSON)")
+    rv.add_argument("videos", nargs="+")
+    rv.add_argument("--exercise", required=True, help="exercise card, e.g. goblet-squat")
+    rv.add_argument("--view", choices=("front", "side", "auto"), default="auto")
+    rv.add_argument("--session", required=True, help="session folder (fit.json and reviews are written here)")
+    rv.add_argument("--height", type=float, default=None, help="client height in metres (default: the session's, else 1.78)")
+    rv.add_argument("--weight", type=float, default=None, help="client weight in kg")
+    rv.add_argument("--load", type=float, default=None, help="load in kg")
+    rv.add_argument("--clean-reps", type=clean_reps_arg, default=3, help="reps shown without the overlay first (1-5)")
+    rv.add_argument("--render", action="store_true", help="render the review MP4 (the video with the skeleton)")
+    rv.add_argument("--compose", metavar="OVERLAY.zip", help="render the review MP4 with the page's overlay export on it")
+    rv.add_argument("--review", action=argparse.BooleanOptionalAction, default=None,
+                    help="--no-review renders the session's existing <video>.review.json without reviewing again "
+                         "(the default with --compose when it exists); --review always reviews first")
+    rv.add_argument("-o", "--output", help="output video (--render/--compose, one video)")
+    rv.add_argument("--layout", choices=("over", "beside"), default=None,
+                    help="default: the overlay zip's, else beside for landscape, over for portrait")
+    rv.add_argument("--assets", default=default_assets())
+    rv.add_argument("--cache", help="cache folder (shared with render)")
+    rv.set_defaults(fn=cmd_review)
+    ls = sub.add_parser("lesson", help="Body Engineer: a teaching video from a review (--plan, then compose)")
+    ls.add_argument("video")
+    ls.add_argument("--session", required=True, help="the review's session folder")
+    stage = ls.add_mutually_exclusive_group()
+    stage.add_argument("--plan", action="store_true", help="stage 1: write <video>.lesson.json for the page")
+    stage.add_argument("--overlay", metavar="ZIP", help="stage 2 with the page's <video>_lesson_overlay.zip "
+                                                        "(without it: the skeleton only)")
+    ls.add_argument("--name", help="client name on the title (--plan)")
+    ls.add_argument("--slow", type=int, choices=(1, 2), default=None, help="slow reps (--plan; default by length)")
+    ls.add_argument("--freezes", type=int, default=2, help="freezes in the slow reps (--plan)")
+    ls.add_argument("--show", choices=("ideal", "fault"), default="ideal", help="what the page's Ideal shows (--plan)")
+    ls.add_argument("-o", "--output", help="output video (default <session>/<video>.lesson.mp4)")
+    ls.add_argument("--assets", default=default_assets())
+    ls.add_argument("--cache", help="cache folder (shared with render)")
+    ls.set_defaults(fn=cmd_lesson)
     ac = sub.add_parser("alpha-clip", help="PNG frames with transparency (.zip or folder) -> ProRes 4444 .mov / VP9 .webm")
     ac.add_argument("frames", help="the Anatomy Studio export (.zip) or a folder of PNGs")
     ac.add_argument("-o", "--output", required=True, help="clip to write: .mov (ProRes 4444) or .webm (VP9 with alpha)")

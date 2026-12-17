@@ -9,23 +9,24 @@ first frame: setup (shoulder + hip lines), head (head height), plumb (body midli
 """
 import math
 
-from PIL import Image, ImageDraw
-
-from . import media
 from .text import _font, hex_rgba
 
 FPS = 15
 KEEP = {"nose": 0, "lEar": 7, "rEar": 8, "lShoulder": 11, "rShoulder": 12, "lElbow": 13, "rElbow": 14,
         "lWrist": 15, "rWrist": 16, "lHip": 23, "rHip": 24, "lKnee": 25, "rKnee": 26, "lAnkle": 27,
-        "rAnkle": 28, "lHeel": 29, "rHeel": 30, "lFoot": 31, "rFoot": 32}
+        "rAnkle": 28, "lHeel": 29, "rHeel": 30, "lFoot": 31, "rFoot": 32,
+        "lPinky": 17, "rPinky": 18, "lIndex": 19, "rIndex": 20, "lThumb": 21, "rThumb": 22}
+HAND_KEYS = ("lPinky", "rPinky", "lIndex", "rIndex", "lThumb", "rThumb")   # Body Engineer only: not framing
 LINES = ("shoulders", "hips", "spine", "legs", "setup", "head", "plumb", "toe_plumb")
-VERSION = 2          # bump when KEEP changes, so cached analyses are redone
+VERSION = 4          # bump when KEEP or the stored tuple changes, so cached analyses are redone (4: landmark depth z)
 
 
 def analyze(path, model_path, start=0.0, end=None, turn=0):
-    """-> {"fps", "start", "frames": [ {name: (x, y, visibility)} | None ]} for [start, end]."""
-    import mediapipe as mp
+    """-> {"fps", "start", "frames": [ {name: (x, y, visibility, z)} | None ]} for [start, end]."""
+    import mediapipe as mp  # lazy: the phone's server installs the bare core, without the video tools
     from mediapipe.tasks.python import BaseOptions, vision
+
+    from . import media
     opts = vision.PoseLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(model_path)),
         running_mode=vision.RunningMode.VIDEO, num_poses=1,
@@ -37,7 +38,7 @@ def analyze(path, model_path, start=0.0, end=None, turn=0):
             r = lm.detect_for_video(img, round(i * 1000 / FPS) + 1)
             if r.pose_landmarks:
                 p = r.pose_landmarks[0]
-                frames.append({k: (p[i_].x, p[i_].y, p[i_].visibility if p[i_].visibility is not None else 1.0)
+                frames.append({k: (p[i_].x, p[i_].y, p[i_].visibility if p[i_].visibility is not None else 1.0, p[i_].z)
                                for k, i_ in KEEP.items()})
             else:
                 frames.append(None)
@@ -54,15 +55,20 @@ def at(data, t):
     pick = lambda i: data["frames"][max(0, min(n - 1, i))]
     out = {}
     for k in KEEP:
-        x = y = v = w = 0.0
+        x = y = v = w = z = 0.0
+        has_z = True
         for i, wt in ((i0 - 1, 0.25), (i0, 1 - (f - i0)), (i0 + 1, f - i0), (i0 + 2, 0.25)):
             fr = pick(i)
             if not fr:
                 continue
             q = fr[k]
             x += q[0] * wt; y += q[1] * wt; v += q[2] * wt; w += wt
+            if len(q) > 3:
+                z += q[3] * wt
+            else:
+                has_z = False
         if w > 0:
-            out[k] = (x / w, y / w, v / w)
+            out[k] = (x / w, y / w, v / w, z / w) if has_z else (x / w, y / w, v / w)
     return out or None
 
 
@@ -94,7 +100,8 @@ def body_box(lm, aspect=None):
     areas. None if the body isn't visible enough."""
     if not lm:
         return None
-    vis = {k: v for k, v in lm.items() if v and v[2] > 0.5}
+    # the hand landmarks (added for the Body Engineer) stay out, so reels keep the framing they had before them
+    vis = {k: v for k, v in lm.items() if v and v[2] > 0.5 and k not in HAND_KEYS}
     if len(vis) < 6:
         return None
     xs, ys = [v[0] for v in vis.values()], [v[1] for v in vis.values()]
@@ -135,6 +142,7 @@ def draw(img, now, setup, rect, lines, brand, W, H, steady=None, opts=None):
     """Draw the chosen lines for landmarks `now` (and frozen `setup`) on an RGBA image.
     rect = (dx, dy, dw, dh): where the source frame sits in the output frame.
     steady: smoothed landmarks for toe_plumb / knee markers; opts: {"toe_offset", "knee_marker"}."""
+    from PIL import ImageDraw  # lazy: the phone's server installs the bare core, without Pillow
     opts = opts or {}
     if not now or not (lines or opts.get("knee_marker")):
         return False
@@ -268,6 +276,7 @@ STEADY = ("lFoot", "rFoot", "lHeel", "rHeel", "lAnkle", "rAnkle", "lHip", "rHip"
 
 
 def frame(now, setup, rect, lines, brand, W, H, data=None, t=None, opts=None):
+    from PIL import Image  # lazy: the phone's server installs the bare core, without Pillow
     steady = None
     if data is not None and ("toe_plumb" in lines or (opts or {}).get("knee_marker")):
         steady = smoothed(data, t, STEADY, radius=4)                    # feet: ±0.27 s median

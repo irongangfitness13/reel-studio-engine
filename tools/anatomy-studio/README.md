@@ -7,6 +7,8 @@ in a hip extension, and watch what the bones, joints and muscles do, then export
 It is a single HTML page (Three.js). Nothing to install; it needs an internet connection the first time to load
 Three.js, lil-gui and JSZip from jsDelivr.
 
+The [Body Engineer](../body-engineer/README.md) page uses this Studio's Goblet figure (fitted to a client, camera-matched to their video).
+
 ## Open it
 
 Serve the folder and open it in Chrome or Safari:
@@ -36,10 +38,21 @@ the link. A link made before the Upper region existed has no region in it and op
 - **Foot:** pressure under the inside heel, big-toe ball and little-toe side, arch lowering (pronation), stance width
   and toe-out. The pressure shows as a heat map under each foot and as a flat map in the panel (toes up, inner edge
   left).
-- **Hip and knee:** the **Knee vs big-toe line (in ↔ out)** slider (inside, over it, outside), glute-medius weakness
-  (the pelvis drops on a single leg), extra trunk lean. The panel reads the knee against the big-toe line and the
-  **Femur rotation** (thigh turned in or out, measured against the foot; it shows a dash when the knee is nearly
-  straight).
+- **Hip and knee:** **Knee cave (pelvis driven)** (0 to 1), the **Knee vs big-toe line (in ↔ out)** slider (inside,
+  over it, outside), glute-medius weakness (the pelvis drops on a single leg), extra trunk lean, **Pelvis tilt (°
+  forward)** (-10 to 20) and **Thigh starts turned out (°)** (0 to 25). The panel reads the knee against the big-toe
+  line and the **Femur rotation** (thigh turned in or out, measured against the foot; with the knee nearly straight it
+  shows a dash, or "starts turned out N°" when a turn-out is set).
+  - **Knee cave** is one amount for how far along the coach's chain the rep goes. Moving it writes six sliders at once
+    (Knee vs big-toe line, Foot pronation, Glute med weakness and the three pressure sliders) from a four row table in
+    `lower/model.js` (`CAVE_ROWS`, at 0, 0.3, 0.7 and 1): exact at a row, a straight line between rows. The coach tunes
+    the table. A saved link keeps the sliders it carries; it does not re-apply the table over them.
+  - **Pelvis tilt** tips the pelvis forward (back when negative) on top of the rep's own tilt. The panel shows it as
+    "Pelvis tilt (set)", in degrees, forward or back.
+  - **Thigh starts turned out** turns the standing thigh about its own long axis, so the kneecap and the muscle
+    attachments turn out. The knee does not move, and the free leg in a single-leg movement is not touched. The Femur
+    rotation read keeps its sign (+ turned in) and is not changed by it.
+  - Both drivers at 0 and the cave at 0 give the figure as it was before, to the digit.
 - **Ground force:** the arrow from the centre of pressure, its line through the knee, and whether the knee sits inside
   or outside it. The big-toe line and a knee marker show where the knee should track.
 - **Joint load glow:** red halo on the inner knee (knee caving inside) or outer knee (knees shoved out).
@@ -47,13 +60,18 @@ the link. A link made before the Upper region existed has no region in it and op
   standing (blue lengthened, orange shortened). The panel lists the biggest length changes and the relative load on the
   knee, hip extensors, hip abductors and ankle.
 - **Patterns:** *Ideal*, *Knees caving*, *Knees shoved out*, *Weight on the toes*, *Weak glute medius*. Pick one,
-  then fine-tune the sliders. *Knees shoved out* also blocks the ankle and leans the trunk forward, which is how it
-  shows up in the knee-to-wall difference.
+  then fine-tune the sliders. *Knees caving* is driven from the pelvis: pelvis tilt 12, thigh starts turned out 15 and
+  cave 0.7, with the cave table's 0.7 row on the foot and knee sliders (pronation 0.35, glute med 0.5, knee -0.4, heel
+  0.28, big toe ball 0.40, little toe side 0.32). It used to be pronation 0.8, knee -0.3, glute med 0.2, heel 0.25,
+  big 0.50, little 0.10. *Knees shoved out* also blocks the ankle and leans the trunk forward, which is how it shows up in
+  the knee-to-wall difference. Every other pattern keeps its figure, with the three new sliders at 0.
 - **Old links:** a link made with an old name (the old *Ideal* name, *Foot collapse*, *Knees out (overdone)*) still
   opens. If its sliders were the old pattern's own, you get the new pattern's values; if they were tweaked, they are
   kept and only the name changes. A kept Knee value now means the big-toe line, not the 2nd-toe line, so the knee sits
   about 2-5 cm further in, because the line it is measured from moved from the 2nd toe to the big toe. Re-pick the
   pattern or nudge Knee if a saved link looks off. Slider values in a link that are out of range are pulled back into range.
+  A link saved on *Knees caving* before 1.13 keeps its stored foot first sliders with cave 0 under the Knees caving
+  name, because stored sliders win over the cave table on load.
 - **Side by side:** a comparison figure on the left (any pattern) and your settings on the right, same depth, same
   rep timing. Labels follow the figures.
 - **Cameras:** front, side, 45°, back, feet (front, low), knee close-up, foot pressure (above), plus mouse orbit / zoom.
@@ -85,6 +103,17 @@ modelled.
 The Upper bar hold squats on the same legs, so it uses the same foot model. Push-up and overhead reach are unchanged
 apart from their standing legs.
 
+## Stories
+
+`stories/goblet-squat.js` holds the Knees caving chain as data for the phone page (Part 2 draws it; nothing in this
+file draws). It is five steps in the coach's words: pelvis tipped forward, no inward turn left, the knee caves to make
+room, the foot stays on its outside edge, the bill. Each step names a figure state (preset, depth, cave), a line of
+plain words, the parts to light up and the readings to show. The other patterns have no story yet. `figureFor(step)`
+gives the full pattern values for a step.
+
+The lower rig takes one render only key, `highlight`, an array of the story's part names; a part in it is lit, the rest
+dims. It is never stored or put in a link.
+
 ## Upper body
 
 Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the sliders.
@@ -94,6 +123,11 @@ Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the s
     (hand from the middle, .36 to .60 m) and *High bar* or *Low bar*.
   - *Overhead* is the arms going from down to overhead.
   - *Push-up* goes from the top to the bottom. Extra control: elbow flare (15 to 80°).
+  - *Goblet* is a squat holding a load at the chest in both hands (a sphere in front of the breastbone), so the
+    whole body squats it. Extra controls: *Load (× body weight)* (0 to 0.6) and *Depth reached* (0 to 1). The Lower
+    region's squat patterns (*Lower pattern*) and its *Foot* and *Hip & knee* folders apply, so Knees caving and the
+    others show on the goblet squat too. The panel gives trunk lean, hip, knee and ankle bend, and each knee against
+    the big-toe line.
   - *Skull crusher* is a dumbbell skull crusher lying on a bench (see below).
 - **Shoulder sliders** (not shown for the skull crusher): *Shoulder joint ER available* (external rotation in the joint itself), *Shoulder blade
   freedom*, and *Lat / pec minor stiffness*.
@@ -204,7 +238,7 @@ The settings live in the page address (the part after `#`), so a bookmark or *Co
 **Accuracy:** proportions come from standard anthropometry (1.78 m adult), joint positions from inverse kinematics,
 the force line from a static balance (centre of mass over centre of pressure), and loads from where that line passes
 each joint. In the full body the lower-back arch follows from the rib flare and the pelvic tilt by a simple rule. In the upper body the shoulder is shared between the shoulder blade, the shoulder joint, the elbow and the
-wrist by simple rules, and the loads follow from how far each one is pushed. It shows cause and effect for teaching; it is not a measurement of any person.
+wrist by simple rules, and the loads follow from how far each one is pushed. It shows cause and effect for teaching; it is not a measurement of any person. A held load is a second mass in the balance; the body shifts back over the foot by the load's share of the total.
 
 ## Export a cutaway
 

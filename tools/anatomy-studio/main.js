@@ -3,7 +3,7 @@
 // active region (lower/region.js, upper/region.js, full/region.js; the Region contract is documented in core/state.js). setRegion
 // switches between them.
 import GUI from 'lil-gui';
-import { renderer, scene, camera, controls, ground } from './core/scene.js';
+import { renderer, scene, camera, controls, ground, resize } from './core/scene.js';
 import { labelPlace } from './core/labels.js';
 import { exportFrames as runExport } from './core/export.js';
 import { solve } from './lower/model.js';
@@ -69,11 +69,11 @@ function frame() {
   controls.update(); labelPositions();
   renderer.render(scene, camera);
 }
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+addEventListener('resize', () => resize(innerWidth, innerHeight));
 
 // ---------- export ------------------------------------------------------------------------------------
 async function exportFrames(opts) {
-  const out = await runExport({ P, region, update, rigs: [rigA, rigB], ground, camera, repPhase }, opts);
+  const out = await runExport({ P, region, update, rigs: [rigA, rigB], ground, camera, scene, repPhase }, opts);
   dirty = true;
   return out;
 }

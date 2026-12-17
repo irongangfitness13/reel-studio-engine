@@ -1,5 +1,138 @@
 # Changelog
 
+## 1.17.0 (unreleased)
+
+- **Packaging.** The package's own dependencies are now empty; the video tools (Pillow, numpy, ffmpeg, whisper, MediaPipe, OpenCV) are the `[video]` extra. `reel_engine.body.review` imports none of them, so a server can run the review alone.
+- **`review_pose`.** `reel_engine.body.review.review_pose(data, size, exercise, view, height_m, weight_kg, load_kg, clean_reps, stem, session_fits)` runs the goblet squat review from a landmark file alone (no video, no disk) and returns `(review_doc, fit_doc)`; `session_fits(fit_doc)` turns an earlier fit document into the list it takes. `run_review` goes through it, so the CLI and the review fixtures are unchanged. The fit's `px_per_m`, `cameras` and `videos` are now rebuilt from the session's fits plus the new clip, so a third or later video that an old fit.json still listed is no longer carried (a session has two parts, length and stance).
+- **Anatomy Studio: the coach's cave.** Knees caving now starts at the pelvis, as the coach teaches it.
+  - **Two drivers** in the Hip & knee folder: **Pelvis tilt (° forward)** (-10 to 20) tips the pelvis forward on top of the
+    rep's own tilt; **Thigh starts turned out (°)** (0 to 25) turns the standing thigh about its own axis, so the
+    kneecap and the muscle attachments turn out while the knee stays put. The readout shows "Pelvis tilt (set)" as
+    forward or back and "starts turned out N°" with the knee nearly straight.
+  - **One cave amount** (**Knee cave (pelvis driven)**, 0 to 1) writes the knee, pronation, glute med and the three pressure sliders from a
+    four row table (`CAVE_ROWS`: rows at 0, 0.3, 0.7 and 1, exact at a row, a straight line between). A saved link
+    keeps its own sliders and does not re-apply the table.
+  - **Knees caving** is now pelvis tilt 12, thigh turned out 15, cave 0.7 (pronation 0.35, glute med 0.5, knee -0.4, heel
+    0.28, big 0.40, little 0.32). It was pronation 0.8, knee -0.3, glute med 0.2, heel 0.25, big 0.50, little 0.10.
+    Every other pattern's figure is unchanged (the lower solve fixture still matches with both drivers and the cave at 0).
+  - **The Knees caving chain story** is data in `tools/anatomy-studio/stories/goblet-squat.js`: five steps in the coach's
+    words, ready for the phone page. Nothing draws it yet.
+  - **The goblet squat card** copies the new presets and the cave table (a test fails when they drift from the Studio),
+    names the pelvis as Knees caving's driver and marks it a symptom of that group (when *Pelvis drops to one side*
+    or *Pelvis tucks at the bottom* scores on the same clip, that pattern headlines and Knees caving is flagged as
+    the runner-up), and `studio_settings` returns `pelvisTilt`, `femurBias` and `cave`:
+    a measured knee line sets `cave` (0.7 without one) and the six sliders, and the clip's pelvis tilt read sets
+    `pelvisTilt` (12 without one, or when the read is under the card's pelvis tilt threshold of 10, since the read
+    is unsigned). *Pelvis tucks at the bottom* draws a pelvis tilt of -10.
+  - *Pelvis drops to one side* now sets `hipDrop` from the clip's pelvis lateral tilt read (its mean size in degrees
+    divided by 10, clamped to 0 to 1), 0.6 without one.
+  - The ten review fixtures were regenerated for the new settings.
+- Lesson: on the frame a freeze holds, the frozen read carries one label with the cue's number, in the punch
+  colour on the cue's side (drawn even on a far leg when its landmark is seen), in place of that read's
+  per-rep labels; so the cue and the skeleton label agree. The rest of the rep keeps its labels.
+- Lesson: a freeze on a trunk read (ribs, pelvis, centre of mass) puts its cue box above the head instead of on it,
+  so the box no longer covers the fault it names; every freeze box shrinks to fit a fifth of the frame.
+- **Human Body Engineer: the teaching video (`reel-engine lesson`).** Two stages, with the page between them.
+  - **Stage 1, `reel-engine lesson VIDEO --session DIR --plan [--name NAME] [--slow 1|2] [--freezes N] [--show ideal|fault]`:**
+    plans the lesson from the session's review (it needs a schema 2 review and a height typed with
+    `reel-engine review ... --height`), tracks person masks over the stretches it uses (cached), writes
+    `<stem>.lesson.json` and prints the page step. `--name` puts the client's name on the title, `--slow` is 1 or 2 slow
+    reps (default by length), `--freezes` is the freezes in the slow reps (default 2), `--show` is what the page's Ideal shows.
+  - **The page** loads the session with the plan and exports `<stem>_lesson_overlay.zip` ("Export lesson frames").
+  - **Stage 2, `reel-engine lesson VIDEO --session DIR --overlay <stem>_lesson_overlay.zip [-o OUT.mp4]`:** composes
+    `<stem>.lesson.mp4`, with `<stem>.lesson.spec.json` and `<stem>_lesson_skeleton.zip` beside it, so the spec
+    re-renders. Without `--overlay` it composes the skeleton only.
+  - **The lesson:** 6 to 8 reps shown (the set is replayed if it has fewer), the worst rep in slow motion with freezes
+    on the reads that failed, a title and an 8 s verdict card (headline, cost, fix; 11 s with an `also` line); 45 to 60 s. Every client-facing
+    figure is in US units (inches, feet, pounds, whole degrees). The cue copy in `goblet_squat_cues.py` is a draft for
+    the coach's approval.
+  - **Overlay `"max_h"`:** a text overlay's tallest block as a share of the frame height; the renderer shrinks its scale
+    (0.05 steps, not below 0.6) until it fits. The verdict headline uses it (y 0.19, max_h 0.20), so a long headline
+    stays below the logo and above the cost box.
+- **The goblet squat card reads the drivers.**
+  - **New reads:** front view `rib_lateral_tilt`, `rib_twist`, `hip_twist`; side view `com_over_midfoot`, `rib_tilt`
+    and `pelvis_tilt` (a coach-only hint no rule scores). `pelvis_drop` is now `pelvis_lateral_tilt`.
+  - **Patterns:** nine (`PATTERNS`), each naming a driver (`DRIVER`) and the reads that show it (`EVIDENCE`): Centre of
+    mass drifts forward, Rib cage tips forward, Rib cage flares back, Pelvis tucks at the bottom, Pelvis drops to one
+    side, Rib cage leans or turns, Knees caving, Knees shoved out, and Ideal. Each has a cue block marked `"draft": True`.
+  - **Every read is judged over the whole rep:** each rep carries a `worst` and its time, `worst_t`.
+  - **Review documents are schema 2.** `lesson` refuses an older review and `review` redoes it.
+- **The page** (`tools/body-engineer/`): the Ideal is built from the Ideal preset, with a **Show** switch (Ideal or the
+  client's pattern); the Ideal's depth follows the client's hips frame by frame and holds through a dropped landmark
+  for half a second; the exported Ideal has a 2 px outline; a **Glow at speed** switch lights the segment a read
+  names; **Export lesson frames** appears when a lesson plan is loaded, and the command line shown switches to the
+  lesson command.
+- **Render:** three new spec keys.
+  - `"sequences": [{"frames": "<zip or folder with manifest.json>", "z": "under" | "over"}]`: PNG frames placed by
+    source time, so they ride trims, slow motion and freezes.
+  - `"dim": {"masks": "<zip>", "level", "saturation", "feather"}`: dims the background behind a person mask.
+  - `"fit": "blur"`: like `"fit"`, with a blurred, darkened fill in the letterbox.
+  - Loudness normalizing is skipped on a silent mix.
+- **Pose:** landmarks carry `z` (depth) as well as x, y and visibility; `pose.VERSION` is 4, so cached analyses are
+  redone once.
+- **Fixtures:** `tests/body/fixtures` are schema 2, regenerated from the coach's footage.
+- **Rib cage flares back:** a new pattern for the ribs tipping backward. `rib_tilt` keeps its most backward extreme
+  per rep (`worst_back`) beside its forward one, and the pattern reads that one: it starts at 6° back and is full at
+  15°. A pattern can now judge a read in its own direction, against its own threshold and on its own worst key
+  (`PATTERN_SIGN`, `PATTERN_THRESHOLDS`, `WORST_KEY_OF`), and the lesson's freezes and slow rep follow the headline
+  pattern's extreme and threshold, with the freeze value given as a size.
+- **The verdict's `also` line:** when the second-ranked pattern scores within 0.05 of the first and is not Ideal, the
+  review's `suggestion["also"]` names it, and the lesson's verdict card adds its `also` sentence near the bottom
+  (an `explanation` overlay at y 0.80, max_h 0.10). The verdict then holds 11 s instead of 8.
+- **Render: sequence frames are keyed by stretch.** Manifest stretch j belongs to output clip j, so two clips over the
+  same source seconds (a slow rep and its at-speed pass) each show their own frames; a manifest whose stretch count
+  is not the spec's clip count is a spec error.
+- **Page: the lesson export writes one manifest stretch per plan stretch,** in plan order, with the plan stretch's
+  `from` and `fps`; a stretch the plan does not overlay (the clean reps) has `frames: []`. Its count now matches the
+  lesson spec's clips, as the renderer requires.
+- **Cues in the coach's voice:** `goblet_squat_cues.py` holds the coach's approved copy for every pattern; each block
+  keeps its `"draft": True` flag.
+- **Anatomy Studio: the lower rig can light up one part.** `LowerRig.update(p)` takes one render only key, `highlight`,
+  an array of the story's part names (`pelvis`, `femur`, `knee`, `foot`, `glutes`); a part in it is lit with the new
+  `MAT.boneHi`, the rest dims, and the muscles fade except the glutes when they are named. Every mesh and line the rig
+  builds now carries `userData.part`, and muscle tubes `userData.muscle`. It is never stored or put in a link; with it
+  absent or empty the figure is drawn exactly as before.
+- **The Engineer on the phone (`tools/engineer/`).** A page that draws the Anatomy Studio's figure for one thumb: the
+  figure full width, a depth slider, Play, Compare, Adjust (the Studio's own folders and readout in a bottom sheet)
+  and Share; pattern chips (a second row picks the figure beside it when Compare is on); and the Knees caving chain
+  story as five step cards with back, next and a swipe, each step lighting the part it names. It imports the Studio's
+  modules and forks none of its maths; links use the Studio's own hash. `boot.js` loads `gate.js` before anything of
+  the Studio (the engine's gate lets everyone in; the training app swaps in its coach sign in). See
+  tools/engineer/README.md.
+
+## 1.16.0 (unreleased)
+
+- **Human Body Engineer, phase 1 (goblet squat).** See tools/body-engineer/README.md.
+  - **`reel-engine review`:** tracks a set, finds the reps, fits the client (segment lengths, scale, camera angle),
+    reads the card's measures, suggests a pattern (a fault pattern shows the client's measured knee and lean, the
+    Ideal keeps its preset's) and writes `fit.json` and `<video>.review.json` into a session folder;
+    `--render` / `--compose` write the review MP4 (skeleton, and the page's Ideal overlay; the Ideal under the
+    skeleton). `--compose` renders the session's existing review without reviewing again (`--no-review`, its default
+    when the review exists; `--review` forces one) on the overlay zip's layout and schedule; `--render` alone adds no
+    side pane; `--clean-reps` is 1 to 5; `-o` takes one video.
+  - **The page** (`tools/body-engineer/`): the client's skeleton over the video, the fitted, camera-matched Ideal
+    (overlay or beside; beside to start for landscape video), readouts with differences and tags, the replay rule
+    (the overlay on the replayed pass only), and two exports: the overlay frames (a zip with `manifest.json`, carrying
+    the page's schedule, for `review --compose --no-review`) and Ideal-only alpha frames (for `alpha-clip`). The loader
+    pairs the files by the review's video name and refuses a missing pose or fit.json, another video's files or
+    several reviews.
+  - **Anatomy Studio:** the Goblet position, and fit-to-client (the figure takes the client's segment lengths, the
+    torso through the lumbar segment, so the Ideal's pelvis-to-shoulder line is fitted too) and
+    external load; the Studio's frame export now takes its scene from `ctx` so other pages can reuse it.
+  - **Pose:** hands (pinky, index, thumb) are in `pose.KEEP`; `pose.VERSION` is 3, so cached analyses are redone once.
+    `body_box` leaves them out, so existing reels keep their framing.
+  - Every existing Anatomy Studio reading is unchanged (fixture tests).
+  - **Calibrated on real footage** (a 1.88 m client, front and side goblet sets): the camera yaw reads the shoulder
+    width against 0.20 of height (the joint width the pose landmarks give, not the 0.245 acromion figure, which made
+    every front clip "oblique"), with the front view under 35°; side reads built on a knee or ankle midpoint take the
+    seen side when the far leg hides behind the near one (they came back empty before); the hips vote on the yaw too
+    (arms held at the chest narrow the shoulder landmarks) and the page renders a named front or side view square-on;
+    the overlay is drawn at the client's scale (the fit's px per metre) with the pelvis on the pelvis, not turned (a
+    trunk-lean difference stays visible), instead of a similarity on the trunk line, which a lean toward the camera foreshortens (it scaled the
+    figure about 2x at the bottom of a front-view squat).
+- **Anatomy Studio: Goblet (Upper region).** A squat holding a load at the chest: the load is drawn at the hands, the
+  figure squats it with the Lower patterns, Foot and Hip & knee folders, and the panel reads the knee against the big-toe line.
+
 ## 1.15.1 (2026-12-17)
 
 - **Weekly anatomy builds read the content runs' near misses.** When a content run meets a fault no pattern models, it

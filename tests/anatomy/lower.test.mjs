@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { roundAll } from './serialize.mjs';
-import { solve, REST, PRESETS, LEGACY_PRESETS, PRESET_ALIASES, DEFAULTS, pressureWeights, muscleState }
+import { solve, REST, PRESETS, LEGACY_PRESETS, PRESET_ALIASES, DEFAULTS, pressureWeights, muscleState, STANCE,
+  CAVE_ROWS, caveSliders, applyCave }
   from '../../tools/anatomy-studio/lower/model.js';
 // lower/region.js draws with core/scene.js (DOM + WebGL): swap in tests/anatomy/scene-stub.mjs before loading it.
 register('./scene-stub-resolver.mjs', import.meta.url);
@@ -23,7 +24,7 @@ const at = (name, extra = {}) => solve({ ...DEFAULTS, ...PRESETS[name], depth: 0
 // The 1.9 / 1.10 sliders (the moved-readings list compares these), and since 1.11 the two stance sliders every pattern
 // also sets.
 const SLIDERS = ['pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean'];
-const ALL_SLIDERS = [...SLIDERS, 'hipShift', 'hipDrop'];
+const ALL_SLIDERS = [...SLIDERS, 'hipShift', 'hipDrop', 'pelvisTilt', 'femurBias', 'cave'];
 
 test('lower solve matches the 1.10 fixture', () => {
   assert.ok(fixture.cases.length > 0);
@@ -43,6 +44,76 @@ test('antTilt tips the pelvis forward and stays finite', () => {
   const plain = solve(base), tipped = solve({ ...base, antTilt: 12 });
   assert.ok(tipped.pelvisQ.x > plain.pelvisQ.x, 'pelvis x-rotation should grow with antTilt');
   for (const v of [...tipped.pelvisQ.toArray(), ...tipped.pelvis.toArray()]) assert.ok(Number.isFinite(v));
+});
+
+test('pelvisTilt, femurBias and cave at 0 or absent match the fixture exactly', () => {
+  // Only the cases stored with the three drivers off (the Knees caving cases carry them, so zeroing those cannot match).
+  const undriven = fixture.cases.filter(c => !c.params.pelvisTilt && !c.params.femurBias && !c.params.cave);
+  assert.ok(undriven.length > 0, 'some fixture cases have the drivers off');
+  for (const { params, S } of undriven)
+    assert.deepEqual(viaJson(solve({ ...params, pelvisTilt: 0, femurBias: 0, cave: 0 })), S);
+  // Absent: an Ideal squat case with the three keys deleted gives the same stored result.
+  const ideal = undriven.find(c => c.params.exercise === 'Squat'
+    && Object.entries(PRESETS.Ideal).every(([k, v]) => (c.params[k] ?? 0) === v));
+  assert.ok(ideal, 'an Ideal squat case');
+  const { pelvisTilt, femurBias, cave, ...bare } = ideal.params;
+  assert.deepEqual(viaJson(solve(bare)), ideal.S);
+  for (const k of ['pelvisTilt', 'femurBias', 'cave']) assert.equal(DEFAULTS[k], 0, k);
+});
+
+test('pelvisTilt tips the pelvis forward like antTilt and adds to it', () => {
+  const base = fixture.cases.find(c => c.params.depth === 0.65).params;
+  const plain = solve(base), tipped = solve({ ...base, pelvisTilt: 12 }), both = solve({ ...base, pelvisTilt: 12, antTilt: 5 });
+  assert.ok(tipped.pelvisQ.x > plain.pelvisQ.x);
+  assert.ok(both.pelvisQ.x > tipped.pelvisQ.x);
+  assert.deepEqual(viaJson(solve({ ...base, antTilt: 12 })), viaJson(tipped), 'pelvisTilt 12 is antTilt 12');
+});
+
+test('femurBias turns the thigh out about its own axis and leaves the knee where the target put it', () => {
+  for (const depth of [0, 0.4, 0.8]) {
+    const plain = at('Ideal', { depth }), biased = at('Ideal', { depth, femurBias: 15 });
+    for (const i of [0, 1]) {
+      const a = plain.legs[i], b = biased.legs[i];
+      assert.deepEqual(viaJson(b.knee), viaJson(a.knee), `depth ${depth}: the knee does not move`);
+      assert.ok((b.patella.x - a.patella.x) * b.ls > 0.003, `depth ${depth}: the kneecap turns out (lateral)`);
+      assert.equal(b.femurBias, 15); assert.equal(a.femurBias, 0);
+      assert.ok(Math.abs(b.femurRot - a.femurRot) < 1e-9, 'the swing read is not the bias');
+    }
+  }
+});
+
+test('femurBias turns only stance legs and stays finite in every movement', () => {
+  for (const exercise of ['Squat', 'Single-leg squat', STANCE]) {
+    const S = solve({ ...DEFAULTS, ...PRESETS.Ideal, exercise, depth: 0.5, femurBias: 25 });
+    for (const l of S.legs) {
+      assert.equal(l.femurBias, l.stance ? 25 : 0);
+      for (const v of [...l.femurQ.toArray(), ...l.patella.toArray()]) assert.ok(Number.isFinite(v));
+    }
+  }
+});
+
+test('the readout shows the standing bias as words, and the swing read once the knee bends', () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = { getElementById: () => null };
+  try {
+    const render = P => { const rig = lower.makeRig(scene); rig.update(P); const el = { innerHTML: '' }; lower.renderReadout(el, P, rig, rig); rig.root.removeFromParent(); return el.innerHTML; };
+    const base = { ...SHARED_DEFAULTS, ...DEFAULTS, pressure: false };
+    assert.ok(render({ ...base, depth: 0, femurBias: 15 }).includes('starts turned out 15°'));
+    assert.ok(!render({ ...base, depth: 0, femurBias: 15 }).includes('-15'));
+    assert.ok(render({ ...base, depth: 0 }).includes('–'), 'no bias standing: the dash as today');
+    assert.ok(!render({ ...base, depth: 0.65, femurBias: 15 }).includes('starts turned out'), 'bent knee: the swing read');
+    assert.ok(render({ ...base, pelvisTilt: 12 }).includes('Pelvis tilt'));
+    assert.ok(render({ ...base, pelvisTilt: 12 }).includes('12° forward'));
+    const tiltRow = render({ ...base, pelvisTilt: -5 }).match(/Pelvis tilt \(set\)<\/span><b>([^<]*)</)[1];
+    assert.ok(tiltRow.includes('5° back') && !tiltRow.includes('-5'), `direction is a word, never a sign: ${tiltRow}`);
+  } finally { globalThis.document = prevDoc; }
+});
+
+test('lower.sanitize clamps the three new sliders', () => {
+  const P = loadState(enc({ cave: 3, pelvisTilt: 'x', femurBias: -5 }), [lower]);
+  assert.equal(P.cave, 1); assert.equal(P.pelvisTilt, 0); assert.equal(P.femurBias, 0);
+  const Q = loadState(enc({ pelvisTilt: 40, femurBias: 30, cave: -1 }), [lower]);
+  assert.equal(Q.pelvisTilt, 20); assert.equal(Q.femurBias, 25); assert.equal(Q.cave, 0);
 });
 
 // ---------- 1.10: the coach's foot model --------------------------------------------------------------------------
@@ -98,7 +169,9 @@ test('femur rotation through the rep: Ideal mildly in, caving further in, shoved
 
 test('Weak glute medius: in the two-foot squat a milder drift than Knees caving; on one leg the pelvis drops and glute med under-works', () => {
   const W = at('Weak glute medius').legs[0], C = at('Knees caving').legs[0];
-  assert.ok(W.overBigToe < -0.01 && W.overBigToe > C.overBigToe + 0.02, `inside ${W.overBigToe} vs caving ${C.overBigToe}`);
+  // Knees caving now caves through the pelvis and the turned-out thigh (cave 0.7, pronation 0.35), not a collapsed arch
+  // (pronation 0.8), so its knee drift sits closer to Weak glute medius than before: the margin is 1 cm, was 2.
+  assert.ok(W.overBigToe < -0.01 && W.overBigToe > C.overBigToe + 0.01, `inside ${W.overBigToe} vs caving ${C.overBigToe}`);
   assert.ok(W.loads.valgus < C.loads.valgus - 0.2, `inner knee ${W.loads.valgus} vs caving ${C.loads.valgus}`);
   const p = { ...DEFAULTS, ...PRESETS['Weak glute medius'], depth: 0.65, exercise: 'Single-leg squat' };
   const S = solve(p), I = solve({ ...p, ...PRESETS.Ideal });
@@ -113,6 +186,44 @@ test('Knees caving: knee inside the big-toe line, inside heel lost, inner-knee l
   assert.ok(c.loads.valgus > i.loads.valgus + 0.3, `inner knee ${c.loads.valgus} vs ${i.loads.valgus}`);
   assert.ok(c.femurRot > i.femurRot, 'the thigh turns in further');
   assert.ok(c.fppa > i.fppa, 'the knee angle seen from the front caves');
+});
+
+const SIX = ['knee', 'pronation', 'gluteMed', 'heel', 'big', 'little'];
+test('the cave table: rows exact, Ideal at 0, linear between', () => {
+  assert.deepEqual(CAVE_ROWS.map(r => r[0]), [0, 0.3, 0.7, 1.0]);
+  assert.deepEqual(caveSliders(0), { knee: 0, pronation: 0.3, gluteMed: 0, heel: 0.42, big: 0.42, little: 0.16 });
+  assert.deepEqual(caveSliders(0.3), { knee: -0.2, pronation: 0.05, gluteMed: 0.3, heel: 0.30, big: 0.25, little: 0.45 });
+  assert.deepEqual(caveSliders(0.7), { knee: -0.4, pronation: 0.35, gluteMed: 0.5, heel: 0.28, big: 0.40, little: 0.32 });
+  assert.deepEqual(caveSliders(1.0), { knee: -0.5, pronation: 0.9, gluteMed: 0.6, heel: 0.25, big: 0.55, little: 0.10 });
+  assert.ok(Math.abs(caveSliders(0.5).knee - -0.3) < 1e-9); assert.ok(Math.abs(caveSliders(0.5).pronation - 0.2) < 1e-9);
+  assert.deepEqual(caveSliders(2), caveSliders(1)); assert.deepEqual(caveSliders(-1), caveSliders(0));
+  for (const k of SIX) assert.equal(caveSliders(0)[k], PRESETS.Ideal[k], k);
+});
+
+test('Ideal is unchanged to the digit; Knees caving is the 0.7 row on a tipped pelvis and a turned out thigh', () => {
+  assert.deepEqual(PRESETS.Ideal, { pronation: 0.3, gluteMed: 0, knee: 0, heel: 0.42, big: 0.42, little: 0.16, lean: 0, hipShift: 0, hipDrop: 0, pelvisTilt: 0, femurBias: 0, cave: 0 });
+  assert.deepEqual(PRESETS['Knees caving'], { ...caveSliders(0.7), pelvisTilt: 12, femurBias: 15, cave: 0.7, lean: 0, hipShift: 0, hipDrop: 0 });
+  for (const [name, v] of Object.entries(PRESETS)) if (name !== 'Knees caving') { assert.equal(v.pelvisTilt, 0, name); assert.equal(v.femurBias, 0, name); assert.equal(v.cave, 0, name); }
+  const P = applyCave({ ...DEFAULTS, ...PRESETS['Knees caving'] }, 1.0);
+  assert.equal(P.cave, 1.0); assert.equal(P.knee, -0.5); assert.equal(P.pelvisTilt, 12);
+  assert.equal(applyCave({}, 3).cave, 1);
+});
+
+test('as cave rises the knee goes further inside the line, the little toe unloads, the inner knee loads, the glutes grey', () => {
+  const run = cave => { const p = applyCave({ ...DEFAULTS, ...PRESETS['Knees caving'], depth: 0.8, exercise: 'Squat' }, cave); const S = solve(p); return { p, S, l: S.legs[0] }; };
+  const [a, b, c] = [0.3, 0.7, 1.0].map(run);
+  assert.ok(a.l.overBigToe < -0.01, `mild: ${a.l.overBigToe}`);
+  assert.ok(b.l.overBigToe < a.l.overBigToe && c.l.overBigToe < b.l.overBigToe, 'further inside each step');
+  assert.ok(b.S.w.little < a.S.w.little && c.S.w.little < b.S.w.little && c.S.w.little < 0.05, 'the little toe side unloads');
+  assert.ok(b.l.loads.valgus > a.l.loads.valgus && c.l.loads.valgus > b.l.loads.valgus, 'inner knee load rises');
+  const gmedWeak = ({ p, S }) => muscleState(p, S).find(s => s.m.id === 'gmed' && s.l.ls === 1).weak;
+  assert.equal(gmedWeak(a), false); assert.equal(gmedWeak(b), true); assert.equal(gmedWeak(c), true);
+  assert.ok(c.l.femurBias === 15 && b.l.femurBias === 15, 'the bias does not fade with cave');
+});
+
+test("a link's stored sliders win over its cave value", () => {
+  const P = loadState(enc({ preset: 'Knees caving', ...PRESETS['Knees caving'], knee: -0.1 }), [lower]);
+  assert.equal(P.cave, 0.7); assert.equal(P.knee, -0.1);
 });
 
 test('Knees shoved out: knee outside the line, femur externally rotated, little-toe side up, rigid high arch, ankle range blocked', () => {
@@ -202,7 +313,7 @@ test('readout and GUI say "big-toe ball and inside heel" and the big-toe line, n
     lower.buildGui({ ...folder, controllersRecursive: () => [] }, { ...P }, () => {}, { onPlay() {} });
     const all = names.join(' | ').toLowerCase();
     assert.ok(!all.includes('tripod'), all);
-    for (const want of ['knee vs big-toe line', 'big-toe line + knee marker', 'inside heel']) assert.ok(all.includes(want), all);
+    for (const want of ['knee vs big-toe line', 'big-toe line + knee marker', 'inside heel', 'pelvis tilt', 'thigh starts turned out', 'knee cave']) assert.ok(all.includes(want), all);
   } finally { globalThis.document = prevDoc; }
 });
 

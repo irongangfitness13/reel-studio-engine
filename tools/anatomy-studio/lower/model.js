@@ -7,11 +7,24 @@
   over the centre of foot pressure, and loads are read from where the ground-reaction-force line passes each
   joint (quasi-static: GRF from the centre of pressure toward the centre of mass). Muscles are lines of pull between attachment points on the bones.
   World axes: +x = the subject's LEFT, +y = up, +z = forward (anterior). Metres.
+  Two drivers (the coach's cave starts at the pelvis): `pelvisTilt` (deg, + forward) tips the pelvis forward on top of
+  the rep's own tilt, adding to the hidden `antTilt` the Upper bar hold uses; `femurBias` (deg turned out, stance legs
+  only) is a thigh that starts turned out. The spec says the bias "adds to the rep's own swing", but that swing is the
+  angle that places the knee against its target, so adding the bias there would push the knee out and undo the cave.
+  The knee stays where the target put it and the bias is the femur's turn about its own long axis (standing, the hip
+  to ankle line): the kneecap and the muscle attachments turn out. `femurRot` stays the swing read; `l.femurBias`
+  carries the bias. Both at 0 give the figure as before, to the digit.
 */
 import * as THREE from 'three';
 import { V, clamp, DEG, rotY, orth, HEIGHT } from '../core/math.js';
+import { externalForce, combinedCom } from '../core/force.js';
 
-export const L1 = 0.245 * HEIGHT, L2 = 0.246 * HEIGHT, ANKLE_H = 0.039 * HEIGHT, HIP_HALF = 0.085;
+// Segment lengths: live `let` bindings so core/fit.js can fit the body to a client (setLowerLengths); defaults are the standard body.
+export let L1 = 0.245 * HEIGHT, L2 = 0.246 * HEIGHT, ANKLE_H = 0.039 * HEIGHT, HIP_HALF = 0.085;
+export function setLowerLengths(v) {
+  ({ L1, L2, ANKLE_H, HIP_HALF } = v);
+  refreshLowerRest();   // NEUTRAL / REST were measured on the old lengths
+}
 // Builder's numbers for the 1.10 foot model: pronation up to PR_CONTROLLED is the controlled kind (knee stays over the
 // big toe); LEAN_BLOCKED (deg at full depth) is the extra trunk lean when the knees are shoved out and the ankle is
 // blocked; GMED_PULL (m at full weakness) is how far weak hip abductors let the knee drift in, two feet / one (on two
@@ -26,7 +39,9 @@ export const L1 = 0.245 * HEIGHT, L2 = 0.246 * HEIGHT, ANKLE_H = 0.039 * HEIGHT,
 // under, and ADD_SPAN the degrees past it that read as a full outer-hip compression load.
 export const STANCE = 'Single-leg stance';
 export const EXERCISES = ['Squat', 'Single-leg squat', STANCE];
-const SHIFT_MAX = 0.06, DROP_STANCE = 10, STANCE_BEND = 0.03, STANCE_SPAN = 0.869, ADD_REF = 12.5, ADD_SPAN = 6;
+const SHIFT_MAX = 0.06, DROP_STANCE = 10, STANCE_BEND = 0.03, ADD_REF = 12.5, ADD_SPAN = 6;
+// Standing hip-to-ankle span of the stance leg: 0.869 m on the standard body, scaling with the fitted leg.
+const stanceSpan = () => (L1 + L2) * (0.869 / (0.245 + 0.246) / 1.78);
 const PR_CONTROLLED = 0.3, LEAN_BLOCKED = 30, VARUS_MARGIN = 0.015, GMED_PULL_TWO = 0.025, GMED_PULL_SINGLE = 0.05;
 const REF_TWO = [[0, 0], [0.1, 0.018], [0.3, 0.033], [0.65, 0.045], [1, 0.048]];
 const REF_SINGLE = [[0, -0.02], [0.1, 0], [0.3, 0.016], [0.65, 0.028], [1, 0.025]];
@@ -43,17 +58,45 @@ const lerpTable = (t, x) => {
 // outside); pronation alone is not a fault: past the controlled amount it pulls the knee inside the line (the cave).
 // Since 1.11 every pattern also sets the two stance sliders (hipShift, hipDrop: 0 for the squat patterns, which they
 // never touch: they act only in Single-leg stance), so picking a pattern always resets them.
+// Knees caving, built from the coach's chain: the pelvis tips forward and the thigh starts turned out, then the knee
+// drops inside the big-toe line as the foot rolls. `cave` (0..1) is how far along that chain the rep goes; each row
+// holds the slider values the pattern sets at that amount (exact at a row, linear between). The coach tunes these on
+// the phone. One row per line, plain numbers only: the engine's copy is checked against these lines.
+export const CAVE_ROWS = [
+  [0, { knee: 0, pronation: 0.3, gluteMed: 0, heel: 0.42, big: 0.42, little: 0.16 }],
+  [0.3, { knee: -0.2, pronation: 0.05, gluteMed: 0.3, heel: 0.30, big: 0.25, little: 0.45 }],
+  [0.7, { knee: -0.4, pronation: 0.35, gluteMed: 0.5, heel: 0.28, big: 0.40, little: 0.32 }],
+  [1.0, { knee: -0.5, pronation: 0.9, gluteMed: 0.6, heel: 0.25, big: 0.55, little: 0.10 }],
+];
+// The six foot and knee sliders for a cave amount (clamped to 0..1).
+export function caveSliders(cave) {
+  const c = clamp(+cave || 0, 0, 1);
+  const exact = CAVE_ROWS.find(([k]) => k === c);
+  if (exact) return { ...exact[1] };
+  const i = CAVE_ROWS.findIndex(([k]) => k > c), [k0, a] = CAVE_ROWS[i - 1], [k1, b] = CAVE_ROWS[i], t = (c - k0) / (k1 - k0);
+  return Object.fromEntries(Object.keys(a).map(k => [k, a[k] + (b[k] - a[k]) * t]));
+}
+// Set a pattern's cave amount (clamped to 0..1) and the sliders it drives.
+export function applyCave(P, cave) {
+  const c = clamp(+cave || 0, 0, 1);
+  P.cave = c;
+  return Object.assign(P, caveSliders(c));
+}
+
+// One preset per line, written as 'Name': { key: 0.3, ... } with plain number literals (no .3, no expressions, no
+// line breaks inside the braces): tests/body/test_cards.py parses these lines by regex to check the engine's copy.
 export const PRESETS = {
-  'Ideal':              { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.42, big: 0.42, little: 0.16, lean: 0, hipShift: 0,   hipDrop: 0 },
-  'Knees caving':       { pronation: 0.8, gluteMed: 0.2, knee: -0.3, heel: 0.25, big: 0.50, little: 0.10, lean: 0, hipShift: 0,   hipDrop: 0 },
-  'Knees shoved out':   { pronation: 0,   gluteMed: 0,   knee: 0.8,  heel: 0.45, big: 0.30, little: 0.25, lean: 0, hipShift: 0,   hipDrop: 0 },
-  'Weight on the toes': { pronation: 0.2, gluteMed: 0,   knee: 0.1,  heel: 0.08, big: 0.55, little: 0.37, lean: -6, hipShift: 0,  hipDrop: 0 },
-  'Weak glute medius':  { pronation: 0.2, gluteMed: 0.9, knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0, hipShift: 0,   hipDrop: 0 },
+  'Ideal':              { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.42, big: 0.42, little: 0.16, lean: 0, hipShift: 0,   hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
+  // The cave 0.7 row (caveSliders(0.7)) on a pelvis tipped 12 deg forward and a thigh starting 15 deg turned out.
+  'Knees caving':       { pronation: 0.35, gluteMed: 0.5, knee: -0.4, heel: 0.28, big: 0.40, little: 0.32, lean: 0, hipShift: 0, hipDrop: 0,   pelvisTilt: 12, femurBias: 15, cave: 0.7 },
+  'Knees shoved out':   { pronation: 0,   gluteMed: 0,   knee: 0.8,  heel: 0.45, big: 0.30, little: 0.25, lean: 0, hipShift: 0,   hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
+  'Weight on the toes': { pronation: 0.2, gluteMed: 0,   knee: 0.1,  heel: 0.08, big: 0.55, little: 0.37, lean: -6, hipShift: 0,  hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
+  'Weak glute medius':  { pronation: 0.2, gluteMed: 0.9, knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0, hipShift: 0,   hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
   // Single-leg stance only (the Week 6 row: "if your hip shifts out or the other side drops"). Hip shifts out: the
   // pelvis slides out over the standing foot, the trunk leans the other way to stay balanced and the weight rolls to
   // the outside of the foot. Other hip drops: the pelvis drops on the free side.
-  'Hip shifts out':     { pronation: 0,   gluteMed: 0,   knee: 0,    heel: 0.36, big: 0.24, little: 0.40, lean: 0, hipShift: 0.9, hipDrop: 0 },
-  'Other hip drops':    { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0, hipShift: 0,   hipDrop: 0.9 },
+  'Hip shifts out':     { pronation: 0,   gluteMed: 0,   knee: 0,    heel: 0.36, big: 0.24, little: 0.40, lean: 0, hipShift: 0.9, hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
+  'Other hip drops':    { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0, hipShift: 0,   hipDrop: 0.9, pelvisTilt: 0,  femurBias: 0,  cave: 0 },
 };
 // The patterns each movement offers (the squat patterns stay as they were; the stance offers its own three).
 const SQUAT_PATTERNS = ['Ideal', 'Knees caving', 'Knees shoved out', 'Weight on the toes', 'Weak glute medius'];
@@ -85,7 +128,7 @@ export function applyAliases(P, link = P) {
 
 // Lower-only defaults; the keys every region shares (playing, repSeconds, colorBy, compare, bones, muscles, ghost,
 // loads, ground, export*) live in core/state.js SHARED_DEFAULTS.
-export const DEFAULTS = { exercise: 'Squat', depth: 0.65, stance: 0.12, toeOut: 15, preset: 'Ideal',
+export const DEFAULTS = { exercise: 'Squat', depth: 0.65, stance: 0.12, toeOut: 15, pelvisTilt: 0, femurBias: 0, cave: 0, preset: 'Ideal',
   ...PRESETS['Ideal'], compareTo: 'Ideal',
   pressure: true, force: true, toeLine: true, cutaway: false };
 
@@ -144,7 +187,7 @@ export function solve(p) {
 
   // pelvis: height from depth, tilt with depth, drop on the swing side when the hip abductors can't hold it
   const hipY = ANKLE_H + L1 + L2 - 0.012 - d * 0.47 - (single ? 0.02 : 0);
-  const tilt = 10 * d * DEG + (p.antTilt || 0) * DEG, drop = single ? (stanceEx ? 9 * g + DROP_STANCE * hd : 9 * g) * DEG : 0;
+  const tilt = 10 * d * DEG + ((p.antTilt || 0) + (p.pelvisTilt || 0)) * DEG, drop = single ? (stanceEx ? 9 * g + DROP_STANCE * hd : 9 * g) * DEG : 0;
   const pelvisQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, drop, 'ZXY'));
   const lean = stanceEx ? (2 + p.lean) * DEG : (8 + 38 * d + p.lean + LEAN_BLOCKED * kOut * d) * DEG;
   // phi: the trunk's lean toward the free side (stance only; it balances a hip shifted out)
@@ -155,10 +198,10 @@ export function solve(p) {
 
   let legs;
   const place = () => {
-    if (stanceEx) {                                    // stance: pelvis height so the standing leg spans STANCE_SPAN
+    if (stanceEx) {                                    // stance: pelvis height so the standing leg spans stanceSpan()
       const st = S.sides[0], off = V(st.ls * HIP_HALF, 0, 0).applyQuaternion(pelvisQ);
       const dx = pelvis.x + off.x - st.ankle.x, dz = pelvis.z + off.z - st.ankle.z;
-      pelvis.y = st.ankle.y - off.y + Math.sqrt(Math.max(0.5, STANCE_SPAN ** 2 - dx * dx - dz * dz));
+      pelvis.y = st.ankle.y - off.y + Math.sqrt(Math.max(0.5, stanceSpan() ** 2 - dx * dx - dz * dz));
     }
     legs = S.sides.map(s => {
       const hip = V(s.ls * HIP_HALF, 0, 0).applyQuaternion(pelvisQ).add(pelvis);
@@ -202,7 +245,15 @@ export function solve(p) {
                        .multiplyScalar(1 / legs.length / 0.8);
     const com = trunkCom.multiplyScalar(0.62).add(legCom.multiplyScalar(0.38));
     S.com = com;
-    return com;
+    // a held load: its point rides the trunk (from the lumbar base `pelvis`), so it moves as the balance iterates; the
+    // ground force passes through the combined centre of mass (== `com` for frac 0; no load: S.comTotal is not set)
+    const ex = p.external;
+    if (!ex) return com;
+    const fwdT = orth(V(0, 0, 1), trunkDir);                                    // trunk-perpendicular, sagittal, toward the toes
+    const point = pelvis.clone().add(trunkDir.clone().multiplyScalar(ex.alongTrunk)).add(fwdT.multiplyScalar(ex.forward));
+    S.external = { point, frac: ex.frac };
+    S.comTotal = combinedCom(com, [externalForce({ point, frac: ex.frac })]);
+    return S.comTotal;
   };
   for (let it = 0; it < 6; it++) {
     const com = place();
@@ -226,6 +277,10 @@ export function solve(p) {
   for (const l of legs) {
     const yF = l.hip.clone().sub(l.knee).normalize();
     const zF = orth(l.pole, yF);
+    // femurBias: a standing leg's thigh turned out about its own axis (the knee stays put; lateral is +x * ls)
+    const bias = l.stance ? (p.femurBias || 0) : 0;
+    if (bias) zF.applyAxisAngle(yF, l.ls * bias * DEG);
+    l.femurBias = bias;
     l.femurQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(yF.clone().cross(zF), yF, zF));
     const yT = l.knee.clone().sub(l.ankle).normalize();
     const tibIR = l.stance ? (10 * pr + 7 * g) * DEG : 0;                        // tibia turns in with collapse
@@ -243,7 +298,7 @@ export function solve(p) {
     if (!l.stance) continue;
     // Quasi-static: the total force passes through the centre of mass. Each foot's own force keeps the
     // front-to-back lean toward it, but on two feet only a little of the inward tilt (the feet share it).
-    const toCom = S.com.clone().sub(l.cop);
+    const toCom = (S.comTotal || S.com).clone().sub(l.cop);
     if (!single) toCom.x *= 0.25;
     const dir = toCom.normalize();
     l.grfDir = dir; l.grf = share;
@@ -304,19 +359,19 @@ export function solve(p) {
 // frame: 'P' pelvis (origin between the hip centres), 'F' femur (origin knee centre), 'T' tibia (origin ankle
 // centre), 'Ft' foot (origin on the ground under the ankle), 'Pa' patella. [lat, y, z], lat > 0 lateral.
 export const MUSCLES = [
-  { id: 'gmax', name: 'Glute max', r: .022, pts: [['P', .05, .10, -.10], ['P', .12, -.01, -.09], ['F', .045, L1 - .12, -.02]] },
-  { id: 'gmed', name: 'Glute medius', r: .016, pts: [['P', .14, .12, -.01], ['F', .058, L1 - .035, -.008]] },
-  { id: 'tfl', name: 'TFL / IT band', r: .009, pts: [['P', .125, .085, .065], ['F', .055, L1 * .5, .005], ['T', .032, L2 - .03, .02]] },
-  { id: 'add', name: 'Adductors', r: .016, pts: [['P', .03, -.05, .02], ['F', -.022, L1 * .38, -.005]] },
-  { id: 'rf', name: 'Rectus femoris', r: .012, pts: [['P', .10, .05, .06], ['Pa', 0, 0, 0], ['T', 0, L2 - .07, .032]] },
-  { id: 'vl', name: 'Vastus lateralis', r: .014, pts: [['F', .042, L1 - .10, .012], ['Pa', .012, 0, 0], ['T', 0, L2 - .07, .032]] },
-  { id: 'vm', name: 'Vastus medialis', r: .014, pts: [['F', -.03, L1 * .42, .01], ['Pa', -.012, 0, 0], ['T', 0, L2 - .07, .032]] },
-  { id: 'bf', name: 'Biceps femoris', r: .011, pts: [['P', .065, -.065, -.055], ['F', .03, .04, -.04], ['T', .035, L2 - .055, -.03]] },
-  { id: 'st', name: 'Semitendinosus', r: .010, pts: [['P', .055, -.068, -.05], ['F', -.03, .04, -.04], ['T', -.03, L2 - .07, -.02]] },
-  { id: 'gas', name: 'Gastrocnemius', r: .014, pts: [['F', .0, .02, -.035], ['T', 0, L2 * .62, -.045], ['Ft', 0, .03, -.065]] },
-  { id: 'sol', name: 'Soleus', r: .012, pts: [['T', 0, L2 * .72, -.022], ['T', 0, L2 * .3, -.04], ['Ft', 0, .03, -.062]] },
-  { id: 'tp', name: 'Tibialis posterior', r: .007, pts: [['T', -.005, L2 * .62, -.015], ['T', -.022, .015, -.01], ['Ft', -.026, .035, .055]] },
-  { id: 'pl', name: 'Peroneus longus', r: .006, pts: [['T', .038, L2 * .78, 0], ['T', .032, .015, -.022], ['Ft', .03, .012, .02], ['Ft', -.02, .006, .10]] },
+  { id: 'gmax', name: 'Glute max', r: .022, get pts() { return [['P', .05, .10, -.10], ['P', .12, -.01, -.09], ['F', .045, L1 - .12, -.02]]; } },
+  { id: 'gmed', name: 'Glute medius', r: .016, get pts() { return [['P', .14, .12, -.01], ['F', .058, L1 - .035, -.008]]; } },
+  { id: 'tfl', name: 'TFL / IT band', r: .009, get pts() { return [['P', .125, .085, .065], ['F', .055, L1 * .5, .005], ['T', .032, L2 - .03, .02]]; } },
+  { id: 'add', name: 'Adductors', r: .016, get pts() { return [['P', .03, -.05, .02], ['F', -.022, L1 * .38, -.005]]; } },
+  { id: 'rf', name: 'Rectus femoris', r: .012, get pts() { return [['P', .10, .05, .06], ['Pa', 0, 0, 0], ['T', 0, L2 - .07, .032]]; } },
+  { id: 'vl', name: 'Vastus lateralis', r: .014, get pts() { return [['F', .042, L1 - .10, .012], ['Pa', .012, 0, 0], ['T', 0, L2 - .07, .032]]; } },
+  { id: 'vm', name: 'Vastus medialis', r: .014, get pts() { return [['F', -.03, L1 * .42, .01], ['Pa', -.012, 0, 0], ['T', 0, L2 - .07, .032]]; } },
+  { id: 'bf', name: 'Biceps femoris', r: .011, get pts() { return [['P', .065, -.065, -.055], ['F', .03, .04, -.04], ['T', .035, L2 - .055, -.03]]; } },
+  { id: 'st', name: 'Semitendinosus', r: .010, get pts() { return [['P', .055, -.068, -.05], ['F', -.03, .04, -.04], ['T', -.03, L2 - .07, -.02]]; } },
+  { id: 'gas', name: 'Gastrocnemius', r: .014, get pts() { return [['F', .0, .02, -.035], ['T', 0, L2 * .62, -.045], ['Ft', 0, .03, -.065]]; } },
+  { id: 'sol', name: 'Soleus', r: .012, get pts() { return [['T', 0, L2 * .72, -.022], ['T', 0, L2 * .3, -.04], ['Ft', 0, .03, -.062]]; } },
+  { id: 'tp', name: 'Tibialis posterior', r: .007, get pts() { return [['T', -.005, L2 * .62, -.015], ['T', -.022, .015, -.01], ['Ft', -.026, .035, .055]]; } },
+  { id: 'pl', name: 'Peroneus longus', r: .006, get pts() { return [['T', .038, L2 * .78, 0], ['T', .032, .015, -.022], ['Ft', .03, .012, .02], ['Ft', -.02, .006, .10]]; } },
 ];
 
 export function musclePoints(m, S, l) {
@@ -366,3 +421,9 @@ export function muscleState(p, S) {
 
 export const NEUTRAL = solve({ ...DEFAULTS, ...PRESETS['Ideal'], depth: 0, knee: 0, exercise: 'Squat' });
 export const REST = new Map(muscleState({ ...DEFAULTS, depth: 0 }, NEUTRAL).map(s => [s.m.id + s.l.ls, s.len]));
+// Re-measure the standing pose after a fit (same objects, so importers keep their references).
+function refreshLowerRest() {
+  Object.assign(NEUTRAL, solve({ ...DEFAULTS, ...PRESETS['Ideal'], depth: 0, knee: 0, exercise: 'Squat' }));
+  REST.clear();
+  for (const s of muscleState({ ...DEFAULTS, depth: 0 }, NEUTRAL)) REST.set(s.m.id + s.l.ls, s.len);
+}

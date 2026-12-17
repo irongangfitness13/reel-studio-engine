@@ -81,6 +81,9 @@ export const UA = {
   clavicle: 0.155,            // sternoclavicular -> acromioclavicular joint
 };
 
+// Fit the arm segments to a client (core/fit.js); UA stays the same object so every importer sees the new lengths.
+export function setArmLengths({ upperArm, forearm, hand, grip }) { Object.assign(UA, { upperArm, forearm, hand, grip }); }
+
 const [RA, RB, RC] = UA.rib;
 const RIB_UP = 0.10;    // rib-cage centre above the base (T12) along the trunk: about the T8 level
 const SPINE_Z = 0.05;   // the vertebral bodies sit this far behind the rib-cage centre

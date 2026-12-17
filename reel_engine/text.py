@@ -9,8 +9,6 @@ A newline forces a line break; everything else word-wraps to the style's maxWidt
 import re
 from functools import lru_cache
 
-from PIL import Image, ImageDraw, ImageFont
-
 
 def hex_rgba(color, alpha=1.0):
     c = color.lstrip("#")
@@ -23,6 +21,7 @@ def hex_rgba(color, alpha=1.0):
 
 @lru_cache(maxsize=64)
 def _font(path, size):
+    from PIL import ImageFont  # lazy: the phone's server installs the bare core, without Pillow
     return ImageFont.truetype(str(path), max(1, round(size)))
 
 
@@ -105,6 +104,7 @@ class TextRenderer:
     def draw(self, img, text, style, y=None, scale=1.0, x=None, max_w=None):
         """Draw `text` in `style` (a brand style dict) onto an RGBA image. x: centre in pixels
         (default: frame centre); max_w: narrower wrap width in pixels (e.g. a split-screen pane)."""
+        from PIL import ImageDraw  # lazy: the phone's server installs the bare core, without Pillow
         if not (text or "").strip():
             return
         s = self.s
@@ -140,6 +140,7 @@ class TextRenderer:
                 d.text((x, base), w["text"], font=font, anchor="ls", fill=hex_rgba(w["color"]))
 
     def png(self, path, text, style, y=None, scale=1.0, x=None, max_w=None):
+        from PIL import Image  # lazy: the phone's server installs the bare core, without Pillow
         img = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0))
         self.draw(img, text, style, y, scale, x, max_w)
         img.save(path, optimize=False, compress_level=1)

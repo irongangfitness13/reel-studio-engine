@@ -12,8 +12,6 @@ from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 
-import numpy as np
-
 
 @lru_cache(maxsize=1)
 def ffmpeg():
@@ -67,6 +65,7 @@ def has_filter(name):
 
 def audio_pcm(path, rate=16000):
     """Mono float32 samples, for whisper."""
+    import numpy as np  # lazy: the phone's server installs the bare core, without numpy
     out = run(["-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"],
               capture_output=True, check=True).stdout
     return np.frombuffer(out, dtype=np.float32)
@@ -75,6 +74,7 @@ def audio_pcm(path, rate=16000):
 def frames_rgb(path, fps, width, start=None, end=None, turn=0):
     """Yield (time, HxWx3 uint8 array) at a fixed rate, scaled to `width` (height keeps aspect).
     turn: 90/180/270 turns the picture clockwise first."""
+    import numpy as np  # lazy: the phone's server installs the bare core, without numpy
     info = probe(path)
     w, h = (info["height"], info["width"]) if turn in (90, 270) else (info["width"], info["height"])
     height = max(2, round(h * width / w / 2) * 2)

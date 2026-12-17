@@ -1,0 +1,231 @@
+// The breakdown screen: the clip with the skeleton and the fitted Ideal on Body Engineer's schedule, the reads, the
+// engine's footage notes, the suggested pattern, Confirm and Change, and the handover to the Studio. Body Engineer's
+// own modules do the drawing and the timing (no rim pass: that is desktop weight). All DOM is built inside mount, so
+// this file imports under Node.
+import { pxPerM, defaultMode } from '../body-engineer/review.js';
+import { renderYaw } from '../body-engineer/camera.js';
+import { overlaySchedule } from '../body-engineer/schedule.js';
+import { poseAt } from '../body-engineer/pose.js';
+import { draw } from '../body-engineer/skeleton.js';
+import { phaseAt, depthPhase } from '../body-engineer/phase.js';
+import { Ideal } from '../body-engineer/ideal.js';
+import { applyTo, smoothT, holdTransform } from '../body-engineer/align.js';
+import { DEFAULTS as LOWER_DEFAULTS } from '../anatomy-studio/lower/model.js';
+import { summaryLines, warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, openingPattern } from './breakdown-logic.js';
+
+const FADE = 0.5, IDEAL_ALPHA = 0.55;
+
+// `confirmed` is the pattern the coach confirmed for the session (or null): the breakdown opens on it. `views`, when the
+// session has two analysed clips, is [{ name, active, onPick }]: a Front and Side switch above the reads.
+export function mount(root, { video, review, fit, pose, confirmed = null, views = null, onConfirm, onOpenStudio, onSaveVideo, onClose }) {
+  const doc = root.ownerDocument;
+  const el = (tag, props = {}, ...kids) => {
+    const n = doc.createElement(tag);
+    for (const [k, v] of Object.entries(props)) { if (k === 'text') n.textContent = v; else if (k in n) n[k] = v; else n.setAttribute(k, v); }
+    n.append(...kids.filter(Boolean));   // a null child is skipped, never written as the text "null"
+    return n;
+  };
+  const button = (text, onClick, props = {}) => { const b = el('button', { type: 'button', text, ...props }); b.addEventListener('click', onClick); return b; };
+
+  const [W, H] = review.size || [1080, 1920];
+  const mode = defaultMode(review), px = pxPerM(review, fit);
+  const schedule = overlaySchedule(review.reps, review.clean_reps ?? 3, review.duration, 'auto');
+  const choices = patternChoices(review), { lead, also } = patternSummary(review);
+  let pattern = openingPattern(review, confirmed), studio = studioFor(review, pattern);
+
+  // ---------- the clip, its overlay canvas, the Ideal's host and the timeline ----------
+  const stage = el('div', { className: 'bd-stage' });
+  stage.style.aspectRatio = `${W} / ${H}`;
+  const videoEl = video ? el('video', { playsInline: true, muted: true, preload: 'auto' }) : null;
+  const url = video ? URL.createObjectURL(video) : null;
+  if (videoEl) { videoEl.muted = true; videoEl.setAttribute('playsinline', ''); videoEl.src = url; stage.append(videoEl); }
+  const overlay = el('canvas', { className: 'bd-overlay', width: W, height: H });
+  stage.append(overlay);
+  const idealHost = el('div', { className: mode === 'beside' ? 'bd-ideal beside' : 'bd-ideal hidden' });
+  if (mode === 'beside') idealHost.style.aspectRatio = `${W} / ${H}`;
+  else { idealHost.style.width = '480px'; idealHost.style.height = `${Math.round(480 * H / W)}px`; }
+  const timeline = el('canvas', { className: 'bd-timeline', 'aria-label': 'Timeline' });
+  const playBtn = button('Play', () => toggle());
+  const clock = el('span', { className: 'bd-clock', text: '0.0 s' });
+  const controls = el('div', { className: 'bd-controls' }, playBtn, clock);
+
+  // ---------- the reads, the engine's footage notes, the pattern ----------
+  const reads = el('div', { className: 'bd-reads' }, el('h3', { text: 'Reads' }));
+  for (const l of summaryLines(review)) reads.append(el('div', { className: 'row' }, el('span', { text: l.label }), el('b', { text: l.value })));
+  const warnings = warningLines(review);
+  const warnBlock = warnings.length ? el('div', { className: 'bd-warnings', role: 'note' }, ...warnings.map(w => el('p', { text: w }))) : null;
+
+  const status = el('p', { className: 'note', role: 'status' });
+  const chips = el('div', { className: 'chips', role: 'group', 'aria-label': 'Pattern', hidden: true });
+  const drawChips = () => {
+    chips.replaceChildren(...choices.map(name => {
+      const b = button(name, () => choose(name), { 'aria-pressed': String(name === pattern) });
+      return b;
+    }));
+  };
+  const showing = el('p', { className: 'bd-showing', text: pattern === lead ? '' : `Showing: ${pattern}` });
+  const viewSwitch = views && views.length > 1 ? el('div', { className: 'chips bd-views', role: 'group', 'aria-label': 'View' },
+    ...views.map(v => button(v.name, () => { if (!v.active) v.onPick(); }, { 'aria-pressed': String(!!v.active) }))) : null;
+  const card = el('div', { className: 'bd-pattern' }, el('h3', { text: 'Pattern' }), el('p', { className: 'bd-lead', text: lead }),
+    also ? el('p', { className: 'note', text: `Also showing: ${also}` }) : null, showing);
+  const confirmBtn = button('Confirm', async () => {
+    confirmBtn.disabled = true;
+    try { const note = await onConfirm?.(pattern, studio); status.textContent = typeof note === 'string' ? note : `Saved: ${pattern}`; } catch (e) { status.textContent = 'Could not save the pattern.'; }
+    confirmBtn.disabled = false;
+  });
+  const changeBtn = button('Change', () => { chips.hidden = !chips.hidden; changeBtn.setAttribute('aria-expanded', String(!chips.hidden)); }, { 'aria-expanded': 'false' });
+  const studioBtn = button('Open in Studio', () => onOpenStudio?.(studioHash(handover(review, fit, pattern))));
+  const saveBtn = video && onSaveVideo ? button('Save video', async () => {
+    saveBtn.disabled = true;
+    try { await onSaveVideo(); } catch (e) { status.textContent = 'Could not save the video.'; }
+    saveBtn.disabled = false;
+  }) : null;
+  const doneBtn = button('Done', () => onClose?.());
+  const actions = el('div', { className: 'bd-actions' }, confirmBtn, changeBtn, studioBtn, ...(saveBtn ? [saveBtn] : []), doneBtn);
+
+  root.replaceChildren(stage, idealHost, controls, timeline, ...(viewSwitch ? [viewSwitch] : []), reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status);
+
+  // ---------- the Ideal ----------
+  let ideal = null;
+  try {
+    if (studio) {
+      ideal = new Ideal(idealHost, fit, studio, { ...review.camera, yaw_deg: renderYaw(review.camera) });   // the angle the Studio gets in the handover
+      ideal.setScale(px, H);
+      ideal.setMode(mode);
+    }
+  } catch (e) { ideal = null; idealHost.hidden = true; status.textContent = 'The Ideal could not be drawn here. The skeleton still shows.'; }
+
+  function choose(name) {
+    pattern = name; studio = studioFor(review, name);
+    if (ideal && studio) { ideal.studio = studio; ideal.setStudio({ ...LOWER_DEFAULTS, ...studio }); }   // a fresh pattern, nothing left over from the last
+    showing.textContent = name === lead ? '' : `Showing: ${name}`;
+    drawChips(); dirty = true;
+  }
+  drawChips();
+
+  // ---------- time: the video's own, or a clock when there is no picture ----------
+  let useVideo = !!videoEl, manualT = 0, last = performance.now(), playing = false, looping = false, dirty = true, tf = null, tfT = null, hold = null, raf = 0, gone = false;
+  const now = () => (useVideo ? videoEl.currentTime || 0 : manualT);
+  const setTime = t => { if (useVideo) videoEl.currentTime = t; else manualT = t; dirty = true; };
+  const seek = t => { looping = false; setTime(Math.max(0, Math.min(review.duration, t))); };   // the finger took over: no replay loop
+  function toggle() {
+    playing = !playing;
+    if (useVideo) { if (playing) videoEl.play().catch(() => { playing = false; sync(); }); else videoEl.pause(); }
+    sync();
+  }
+  const sync = () => { playBtn.textContent = playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-pressed', String(playing)); };
+  if (videoEl) {
+    videoEl.addEventListener('ended', () => {
+      const rp = schedule.mode === 'replay' && schedule.replay;
+      if (rp) { looping = true; videoEl.currentTime = rp.from; videoEl.play().catch(() => {}); } else { playing = false; sync(); }
+    });
+    videoEl.addEventListener('seeked', () => { dirty = true; });
+    videoEl.addEventListener('error', () => {      // a format this browser cannot play: the skeleton carries on without the picture
+      useVideo = false; videoEl.hidden = true; manualT = 0; playing = false; sync();
+      status.textContent = 'This browser cannot play the clip. The skeleton still shows.';
+    });
+  }
+
+  // ---------- what is drawn at time t (Body Engineer's rules, no rim) ----------
+  const inReplay = (t) => !!schedule.replay && (looping || !playing) && t >= schedule.replay.from && t <= schedule.replay.to;
+  const skeletonAlpha = t => schedule.mode === 'replay' ? (inReplay(t) ? 1 : 0)
+    : schedule.skeleton_in == null || t < schedule.skeleton_in ? 0 : Math.min(1, (t - schedule.skeleton_in) / FADE);
+  const idealVisible = t => schedule.mode === 'replay' ? inReplay(t) : schedule.ideal_in != null && t >= schedule.ideal_in;
+  const phaseNow = t => {
+    const d = depthPhase(poseAt(pose, t), review.hip_levels);
+    if (d != null) return d;
+    const rep = review.reps.find(r => t >= r.start && t < r.end);
+    return rep ? phaseAt(rep, t) : 0;
+  };
+  const mid = (lm, a, b) => (lm && lm[a] && lm[b] ? { x: ((lm[a][0] + lm[b][0]) / 2) * W, y: ((lm[a][1] + lm[b][1]) / 2) * H } : null);
+
+  function drawIdealOverlay(ctx, lm, t) {
+    const pelvis = mid(lm, 'lHip', 'rHip'), shoulder = mid(lm, 'lShoulder', 'rShoulder');
+    if (!playing || !tf || tfT == null || Math.abs(t - tfT) > 0.3) { tf = null; hold = null; }   // smooth in playback, exact on a still
+    let T = null;
+    if (pelvis && shoulder) T = tf = smoothT(tf, ideal.overlayTransform(pelvis, shoulder, px), 0.4);
+    hold = holdTransform(hold, T, t);
+    if (!hold) return;
+    const { w, h } = ideal.size();
+    ctx.save(); applyTo(ctx, hold.tf); ctx.globalAlpha = IDEAL_ALPHA; ctx.drawImage(ideal.canvas, 0, 0, w, h); ctx.restore();
+  }
+
+  function drawOverlay(t) {
+    const ctx = overlay.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const lm = poseAt(pose, t);
+    if (ideal && mode === 'overlay') {
+      if (idealVisible(t)) drawIdealOverlay(ctx, lm, t); else { tf = null; hold = null; }
+      tfT = t;
+    }
+    const alpha = skeletonAlpha(t);
+    // No read labels on the picture: the figure's numbers are in the list below, in inches and degrees.
+    if (alpha > 0) draw(ctx, lm, [W, H], {}, { alpha, thresholds: review.thresholds || {}, height_m: fit && fit.height_m, pxPerM: px });
+  }
+
+  function drawTimeline(t) {
+    const dpr = root.ownerDocument.defaultView?.devicePixelRatio || 1, r = timeline.getBoundingClientRect();
+    const cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
+    if (timeline.width !== cw || timeline.height !== ch) { timeline.width = cw; timeline.height = ch; }
+    const ctx = timeline.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = r.width, h = r.height, dur = review.duration || 1, x = v => 8 + (v / dur) * (w - 16), top = 6, bot = h - 6;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#26272b'; ctx.fillRect(8, top, w - 16, bot - top);
+    for (const rep of review.reps) {
+      ctx.fillStyle = 'rgba(212,184,150,.45)'; ctx.fillRect(x(rep.start), top + 3, Math.max(1, x(rep.end) - x(rep.start)), bot - top - 6);
+      ctx.fillStyle = '#D4B896'; ctx.fillRect(x(rep.hold[0]), top + 3, Math.max(2, x(rep.hold[1]) - x(rep.hold[0])), bot - top - 6);
+    }
+    if (schedule.skeleton_in != null) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x(schedule.skeleton_in), 0); ctx.lineTo(x(schedule.skeleton_in), h); ctx.stroke(); ctx.setLineDash([]); }
+    else if (schedule.replay) { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(x(schedule.replay.from), top, x(schedule.replay.to) - x(schedule.replay.from), bot - top); }
+    ctx.strokeStyle = '#A82323'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x(t), 0); ctx.lineTo(x(t), h); ctx.stroke();
+  }
+
+  let shownT = -1;
+  function render(t) {
+    shownT = t;
+    clock.textContent = `${t.toFixed(1)} s`;
+    if (ideal) { ideal.update(phaseNow(t)); ideal.render(); }
+    drawOverlay(t); drawTimeline(t);
+  }
+  function tick() {
+    if (gone) return;
+    raf = requestAnimationFrame(tick);
+    const nowMs = performance.now(), dt = (nowMs - last) / 1000; last = nowMs;
+    const rp = schedule.replay;
+    if (!useVideo && playing) {
+      manualT += dt;
+      if (manualT >= review.duration) {
+        if (rp && schedule.mode === 'replay') { looping = true; manualT = rp.from; } else { playing = false; manualT = 0; sync(); }
+      }
+    }
+    if (looping && rp && playing && now() >= rp.to) setTime(rp.from);
+    const t = now();
+    if (dirty || playing || t !== shownT) { dirty = false; render(t); }
+  }
+
+  // The timeline scrubs by finger or mouse.
+  let dragging = false;
+  const scrub = e => { const r = timeline.getBoundingClientRect(); seek(((e.clientX - r.left - 8) / (r.width - 16)) * review.duration); };
+  timeline.addEventListener('pointerdown', e => { dragging = true; timeline.setPointerCapture?.(e.pointerId); scrub(e); });
+  timeline.addEventListener('pointermove', e => { if (dragging) scrub(e); });
+  timeline.addEventListener('pointerup', () => { dragging = false; });
+  const onResize = () => { if (ideal) { ideal.resize(); } dirty = true; };
+  const view = doc.defaultView;
+  view?.addEventListener('resize', onResize);
+
+  sync();
+  raf = requestAnimationFrame(tick);
+
+  return {
+    dispose() {
+      gone = true; cancelAnimationFrame(raf);
+      view?.removeEventListener('resize', onResize);
+      if (videoEl) { videoEl.pause(); videoEl.removeAttribute('src'); videoEl.load?.(); }
+      if (url) URL.revokeObjectURL(url);
+      if (ideal) ideal.dispose();
+      root.replaceChildren();
+    },
+  };
+}

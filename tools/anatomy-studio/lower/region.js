@@ -3,7 +3,7 @@
 // heel, knee against the big-toe line). `buildGui` takes a fourth argument, `hooks`, for the one
 // thing the shared page owns that a folder control needs: `hooks.onPlay(on)` (restarts the rep clock).
 import { V } from '../core/math.js';
-import { PRESETS, DEFAULTS, applyAliases, EXERCISES, STANCE, presetsFor } from './model.js';
+import { PRESETS, DEFAULTS, applyAliases, applyCave, EXERCISES, STANCE, presetsFor } from './model.js';
 import { LowerRig, renderLowerReadout } from './rig.js';
 
 const CAMS = {
@@ -17,6 +17,34 @@ const CAMS = {
 // Folders in order: Exercise, Foot, Hip & knee, View. Returns { folders, view }: `view` receives the shared Camera
 // control (appended by main.js). Since 1.11 the Pattern list follows the movement (Single-leg stance offers its own
 // three), the two stance sliders show only for the stance, and Depth reads 'Lift the other leg' there.
+// The Foot and Hip & knee folders, shared with the Upper region's Goblet (which squats the same body).
+export function footFolder(gui, P, touch) {
+  const ff = gui.addFolder('Foot');
+  ff.add(P, 'heel', 0, 1, .01).name('Pressure: inside heel').onChange(touch);
+  ff.add(P, 'big', 0, 1, .01).name('Pressure: big-toe ball').onChange(touch);
+  ff.add(P, 'little', 0, 1, .01).name('Pressure: little-toe side').onChange(touch);
+  ff.add(P, 'pronation', 0, 1, .01).name('Pronation (arch lowering)').onChange(touch);
+  ff.add(P, 'stance', .06, .25, .005).name('Stance (half width, m)').onChange(touch);
+  ff.add(P, 'toeOut', 0, 35, 1).name('Toe-out (°)').onChange(touch);
+  return ff;
+}
+// Returns the folder; `stanceCtls` (on it) holds the two stance-only controls, which the Lower region shows for Single-leg stance.
+export function hipKneeFolder(gui, P, touch) {
+  const hk = gui.addFolder('Hip & knee');
+  // The cave amount writes six sliders (knee, glute med and the four foot ones), so every controller redraws.
+  hk.add(P, 'cave', 0, 1, .01).name('Knee cave (pelvis driven)').onChange(v => {
+    applyCave(P, v); gui.controllersRecursive?.().forEach(c => c.updateDisplay()); touch();
+  });
+  hk.add(P, 'knee', -1, 1, .01).name('Knee vs big-toe line (in ↔ out)').onChange(touch);
+  hk.add(P, 'gluteMed', 0, 1, .01).name('Glute med weakness').onChange(touch);
+  hk.add(P, 'lean', -15, 25, 1).name('Extra trunk lean (°)').onChange(touch);
+  hk.add(P, 'pelvisTilt', -10, 20, 1).name('Pelvis tilt (° forward)').onChange(touch);
+  hk.add(P, 'femurBias', 0, 25, 1).name('Thigh starts turned out (°)').onChange(touch);
+  hk.stanceCtls = [hk.add(P, 'hipShift', 0, 1, .01).name('Standing hip shifts out').onChange(touch),
+    hk.add(P, 'hipDrop', 0, 1, .01).name('Other hip drops').onChange(touch)];
+  return hk;
+}
+
 const depthName = P => P.exercise === STANCE ? 'Lift the other leg' : 'Depth';
 function buildGui(gui, P, touch, hooks) {
   const refresh = () => gui.controllersRecursive().forEach(c => c.updateDisplay());
@@ -34,19 +62,9 @@ function buildGui(gui, P, touch, hooks) {
   fx.add(P, 'playing').name('Play the rep').onChange(v => hooks.onPlay(v));
   fx.add(P, 'repSeconds', 1.5, 8, .5).name('Rep length (s)');
   patternCtl = fx.add(P, 'preset', presetsFor(P.exercise)).name('Pattern').onChange(v => { Object.assign(P, PRESETS[v]); refresh(); touch(); });
-  const ff = gui.addFolder('Foot');
-  ff.add(P, 'heel', 0, 1, .01).name('Pressure: inside heel').onChange(touch);
-  ff.add(P, 'big', 0, 1, .01).name('Pressure: big-toe ball').onChange(touch);
-  ff.add(P, 'little', 0, 1, .01).name('Pressure: little-toe side').onChange(touch);
-  ff.add(P, 'pronation', 0, 1, .01).name('Pronation (arch lowering)').onChange(touch);
-  ff.add(P, 'stance', .06, .25, .005).name('Stance (half width, m)').onChange(touch);
-  ff.add(P, 'toeOut', 0, 35, 1).name('Toe-out (°)').onChange(touch);
-  const hk = gui.addFolder('Hip & knee');
-  hk.add(P, 'knee', -1, 1, .01).name('Knee vs big-toe line (in ↔ out)').onChange(touch);
-  hk.add(P, 'gluteMed', 0, 1, .01).name('Glute med weakness').onChange(touch);
-  hk.add(P, 'lean', -15, 25, 1).name('Extra trunk lean (°)').onChange(touch);
-  stanceCtls = [hk.add(P, 'hipShift', 0, 1, .01).name('Standing hip shifts out').onChange(touch),
-    hk.add(P, 'hipDrop', 0, 1, .01).name('Other hip drops').onChange(touch)];
+  const ff = footFolder(gui, P, touch);
+  const hk = hipKneeFolder(gui, P, touch);
+  stanceCtls = hk.stanceCtls;
   showStance();
   const vw = gui.addFolder('View');
   vw.add(P, 'colorBy', ['Activity', 'Length']).name('Muscle colour').onChange(touch);
@@ -59,7 +77,8 @@ function buildGui(gui, P, touch, hooks) {
 // The GUI's ranges: a link with a slider out of range or not a number gets it clamped / put back to its default.
 // A pattern the movement doesn't offer becomes Ideal (your side) / the first other offered pattern (the Left figure).
 const RANGES = { depth: [0, 1], heel: [0, 1], big: [0, 1], little: [0, 1], pronation: [0, 1],
-  stance: [.06, .25], toeOut: [0, 35], knee: [-1, 1], gluteMed: [0, 1], lean: [-15, 25], hipShift: [0, 1], hipDrop: [0, 1] };
+  stance: [.06, .25], toeOut: [0, 35], knee: [-1, 1], gluteMed: [0, 1], lean: [-15, 25], hipShift: [0, 1], hipDrop: [0, 1],
+  pelvisTilt: [-10, 20], femurBias: [0, 25], cave: [0, 1] };
 export function sanitize(P) {
   if (!EXERCISES.includes(P.exercise)) P.exercise = DEFAULTS.exercise;
   for (const [k, [lo, hi]] of Object.entries(RANGES)) {

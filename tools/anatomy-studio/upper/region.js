@@ -1,5 +1,5 @@
 // The Upper region: what main.js needs to run the upper-body studio (the Region contract is documented at the top of
-// core/state.js; lower/region.js is the reference). Positions: the back squat bar hold, the overhead reach, the push-up, the dumbbell skull crusher.
+// core/state.js; lower/region.js is the reference). Positions: the back squat bar hold, the overhead reach, the push-up, the goblet squat, the dumbbell skull crusher.
 //
 // Beyond the contract it offers two optional members main.js uses when present:
 //   compareOptions(P) -> the pattern names the Left figure may show (only the current position's patterns);
@@ -8,13 +8,15 @@
 //   re-lays out the pair and re-frames the camera, since all three depend on the position.
 import { V } from '../core/math.js';
 import { U_DEFAULTS, U_PRESETS, U_POSITIONS, U_BARS, presetsFor, applyPreset, solveUpper } from './model.js';
+import { footFolder, hipKneeFolder } from '../lower/region.js';
+import { presetsFor as lowerPresetsFor, PRESETS as LOWER_PRESETS } from '../lower/model.js';
 import { UpperRig, renderUpperReadout, headCentre, PUSH_SHIFT, BAR_HALF } from './rig.js';
 
 // When a position doesn't offer the Left figure's pattern: a pinned pattern becomes plain Pinned shoulder blades
-// (offered in every shoulder position); anything else becomes the position's own story (the push-up's is the pinned
-// blades, the skull crusher's the wrist bent back).
+// (offered in every shoulder position, the Goblet's included); anything else becomes the position's own story (the
+// push-up's and the Goblet's are the pinned blades, the skull crusher's the wrist bent back).
 const STORY = { 'Bar hold': 'Limited shoulder ER', 'Overhead': 'Tight lats', 'Push-up': 'Pinned shoulder blades',
-  'Skull crusher': 'Wrist bent back' };
+  'Goblet': 'Pinned shoulder blades', 'Skull crusher': 'Wrist bent back' };
 const offers = (position, name) => presetsFor(position).includes(name);
 export function fallbackPattern(name, position) {
   if (offers(position, name)) return name;
@@ -43,6 +45,11 @@ const inRange = (v, lo, hi, dflt) => (typeof v === 'number' && Number.isFinite(v
 export function sanitize(P) {
   if (!U_POSITIONS.includes(P.uPosition)) P.uPosition = U_DEFAULTS.uPosition;
   if (!U_BARS.includes(P.uBar)) P.uBar = U_DEFAULTS.uBar;
+  // The Goblet's two sliders: out of range is clamped, not a number is put back to its default.
+  for (const [k, lo, hi] of [['uLoad', 0, 0.6], ['uDepthMax', 0, 1]])
+    P[k] = typeof P[k] === 'number' && Number.isFinite(P[k]) ? Math.min(hi, Math.max(lo, P[k])) : U_DEFAULTS[k];
+  // Its legs follow the Lower region's squat patterns (P.preset).
+  if (P.uPosition === 'Goblet' && !lowerPresetsFor('Squat').includes(P.preset)) P.preset = 'Ideal';
   P.uPinky = inRange(P.uPinky, 0, 1, U_DEFAULTS.uPinky);
   P.uWristBack = inRange(P.uWristBack, 0, 40, U_DEFAULTS.uWristBack);
   return fitPatterns(P);
@@ -51,10 +58,10 @@ export function sanitize(P) {
 // Side by side, each figure stands this far from the middle (m): the bar is 1.6 m long and the flared push-up's elbows
 // reach ~0.52 m out, so those pairs stand further apart than Phase 1's 0.55 (tested: nothing crosses the middle).
 // The skull crusher's dumbbells reach ~.36 m out from the middle (tested).
-export const COMPARE_GAP = { 'Bar hold': 0.9, 'Overhead': 0.55, 'Push-up': 0.6, 'Skull crusher': 0.6 };
+export const COMPARE_GAP = { 'Bar hold': 0.9, 'Overhead': 0.55, 'Push-up': 0.6, 'Goblet': 0.7, 'Skull crusher': 0.6 };
 
 const PHASE_NAME = { 'Bar hold': 'Squat depth', 'Overhead': 'Arms: down → overhead', 'Push-up': 'Push-up: top → bottom',
-  'Skull crusher': 'Skull crusher: lockout → bottom' };
+  'Goblet': 'Squat depth', 'Skull crusher': 'Skull crusher: lockout → bottom' };
 
 // Cameras: the same names in every position, aimed at that position's figure for the current settings (the push-up
 // lies along z, shifted PUSH_SHIFT by the rig, so its targets sit low). The four whole-figure views frame everything
@@ -69,6 +76,10 @@ function reach(P) {
     pts.push(headCentre(US.T), ...US.sides.flatMap(({ arm: a }) =>    // fingertips: ~10 cm on from the palm's centre
       [a.hand.clone().addScaledVector(a.hand.clone().sub(a.wrist).normalize(), 0.1), a.elbow, a.shoulder]));
     if (US.bar) for (const e of [-BAR_HALF, BAR_HALF]) pts.push(US.bar.centre.clone().addScaledVector(US.bar.axis, e));
+    if (US.held) {                                                   // the Goblet's held load: its extremes on each axis
+      const { centre: c, radius: r } = US.held;
+      for (const [x, y, z] of [[r, 0, 0], [-r, 0, 0], [0, r, 0], [0, -r, 0], [0, 0, r], [0, 0, -r]]) pts.push(c.clone().add(V(x, y, z)));
+    }
     const feet = US.plank ? US.plank.feet : US.lower.sides.map(f => f.toWorld([0, 0, 0.05]));
     pts.push(...feet.map(f => V(f.x, 0, f.z)));
   }
@@ -113,7 +124,7 @@ function cams(P) {
 }
 
 // Folders in order: Position, Shoulder (hidden for the skull crusher, which does not read it), Position options
-// (hidden when the position has none), View.
+// (hidden when the position has none), Load, Foot, Hip & knee (the last three only for the Goblet), View.
 function buildGui(gui, P, touch, hooks = {}) {
   fitPatterns(P);
   const refresh = () => gui.controllersRecursive().forEach(c => c.updateDisplay());
@@ -137,6 +148,7 @@ function buildGui(gui, P, touch, hooks = {}) {
   fs.add(P, 'uER', 0, 110, 1).name('Shoulder joint ER available (°)').onChange(touch);
   fs.add(P, 'uBlade', 0, 1, .01).name('Shoulder blade freedom').onChange(touch);
   fs.add(P, 'uLat', 0, 1, .01).name('Lat / pec minor stiffness').onChange(touch);
+  let fl, ff, hk;                                                    // the Goblet's folders (built after the options)
   const fo = gui.addFolder('Position options');
   const grip = fo.add(P, 'uGrip', .36, .60, .005).name('Grip (hand from the middle, m)').onChange(touch);
   const barKind = fo.add(P, 'uBar', U_BARS).name('Bar').onChange(touch);
@@ -147,9 +159,17 @@ function buildGui(gui, P, touch, hooks = {}) {
     const pos = P.uPosition, sc = pos === 'Skull crusher';
     grip.show(pos === 'Bar hold'); barKind.show(pos === 'Bar hold'); flare.show(pos === 'Push-up');
     pinky.show(sc); wristBack.show(sc);
-    fo.show(pos !== 'Overhead');
+    fo.show(pos !== 'Overhead' && pos !== 'Goblet');
     fs.show(!sc);
+    for (const f of [fl, ff, hk]) f?.show(pos === 'Goblet');
   }
+  // The Goblet's own controls, then Phase 1's Foot and Hip & knee folders (the legs squat the same body).
+  fl = gui.addFolder('Load');
+  fl.add(P, 'uLoad', 0, 0.6, .01).name('Load (× body weight)').onChange(touch);
+  fl.add(P, 'uDepthMax', 0, 1, .01).name('Depth reached').onChange(touch);
+  fl.add(P, 'preset', lowerPresetsFor('Squat')).name('Lower pattern (feet, knees, hips)').onChange(v => { Object.assign(P, LOWER_PRESETS[v]); refresh(); touch(); });
+  ff = footFolder(gui, P, touch); hk = hipKneeFolder(gui, P, touch);
+  for (const c of hk.stanceCtls) c.hide();                           // the stance-only controls do nothing here
   showOptions();
   const vw = gui.addFolder('View');
   vw.add(P, 'colorBy', ['Activity', 'Length']).name('Muscle colour').onChange(touch);
@@ -157,7 +177,7 @@ function buildGui(gui, P, touch, hooks = {}) {
     vw.add(P, k).name(n).onChange(touch);
   // `fo` and `fs` are shown/hidden with the position as well as with the region: main.js's region switch shows every
   // folder, so it calls `afterShow` to hide them again where the position has no use for them.
-  return { folders: [fp, fs, fo, vw], view: vw, afterShow: showOptions };
+  return { folders: [fp, fs, fo, fl, ff, hk, vw], view: vw, afterShow: showOptions };
 }
 
 const slug = s => s.replace(/\W+/g, '-').replace(/^-|-$/g, '').toLowerCase();
@@ -166,7 +186,7 @@ export const upper = {
   id: 'Upper', DEFAULTS: U_DEFAULTS, PRESETS: U_PRESETS,
   presetKey: 'uPreset', compareKey: 'uCompareTo', phaseKey: 'uPhase',
   cams, defaultCam: '45°',
-  labelY: P => ({ 'Bar hold': 1.9, 'Overhead': 2.3, 'Push-up': 0.8, 'Skull crusher': 1.5 })[P.uPosition] ?? 1.9,
+  labelY: P => ({ 'Bar hold': 1.9, 'Overhead': 2.3, 'Push-up': 0.8, 'Goblet': 1.9, 'Skull crusher': 1.5 })[P.uPosition] ?? 1.9,
   makeRig: scene => new UpperRig(scene),
   // The left figure: the compared pattern's sliders on the same position, phase, grip and bar.
   paramsFor: (P, which) => which === 'A' ? applyPreset(P, P.uCompareTo) : P,
@@ -175,5 +195,6 @@ export const upper = {
   compareGap: P => COMPARE_GAP[P.uPosition] ?? 0.55,
   buildGui,
   renderReadout: renderUpperReadout,
-  exportName: (P, W, H) => `anatomy_${slug(P.uPosition)}_${slug(P.uPreset)}_${W}x${H}.zip`,
+  // The Goblet is named by the Lower pattern (P.preset): the legs' pattern is what the clip shows.
+  exportName: (P, W, H) => `anatomy_${slug(P.uPosition)}_${slug(P.uPosition === 'Goblet' ? P.preset : P.uPreset)}_${W}x${H}.zip`,
 };

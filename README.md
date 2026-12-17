@@ -15,8 +15,10 @@ when none is on PATH. Python 3.10 or newer.
 
 ```bash
 pip install -r requirements.txt      # pinned versions
-pip install -e .                     # adds the `reel-engine` command
+pip install -e ".[video]"            # adds the `reel-engine` command and the video tools
 ```
+
+The bare package (`pip install -e .`) is the review core the server runs, with no video tools.
 
 The engine also needs model files and brand assets, which are **not in git** because of their size and licensing. Put them in
 `./assets` (or point `REEL_ENGINE_ASSETS` at the folder):
@@ -58,6 +60,8 @@ model for `pose` lines.
 | `reel-engine transcribe INPUT` | Prints word timings as JSON (`[{"w","s","e"}]`, in seconds), useful for timing overlays. |
 | `reel-engine reps INPUT [--in S --out S]` | Finds the bottom of each squat rep and prints JSON, used to place freeze frames. See [Finding reps](#finding-reps). |
 | `reel-engine alpha-clip FRAMES.zip -o OUT.mov [--loop N] [--fps 30]` | Turns transparent PNG frames (the [Anatomy Studio](tools/anatomy-studio/README.md) export, or any folder of PNGs) into a ProRes 4444 `.mov` or VP9 `.webm` that keeps the transparency, for a cutaway with `"alpha": true`. |
+| `reel-engine review VIDEO... --exercise goblet-squat --session DIR [--render \| --compose OVERLAY.zip [--no-review]] [-o OUT.mp4]` | Human Body Engineer: tracks the set, writes `fit.json` and `<video>.review.json` into the session folder, and with `--render` / `--compose` the review MP4 (skeleton, and the page's Ideal overlay). `--compose` renders the review already in the session (no second review) on the overlay zip's layout and schedule. See [Body Engineer](#body-engineer). |
+| `reel-engine lesson VIDEO --session DIR --plan [--name NAME] [--slow 1\|2] [--freezes N] [--show ideal\|fault]` then `reel-engine lesson VIDEO --session DIR [--overlay ZIP] [-o OUT.mp4]` | Human Body Engineer teaching video from a session's review (needs a typed height). `--plan` writes `<video>.lesson.json` for the page; the page exports `<video>_lesson_overlay.zip`; the second command composes `<video>.lesson.mp4` with its spec and skeleton zip beside it. See [Body Engineer](#body-engineer). |
 | `reel-engine anatomy-clip --setup JSON -o OUT.mov [--size 1080x1920] [--hold] [--seconds S] [--loop N] [--list]` | Renders an [Anatomy Studio](tools/anatomy-studio/README.md) shot headless (Node + Playwright's Chromium, no clicking) and makes the transparent clip in one step. `--setup` names the studio's controls as it shows them, applied in order: `'{"Region": "Lower", "Pattern": "Knees caving", "Side by side": true, "Left figure": "Ideal", "Camera": "Front"}'`. `--list` prints every control and its options for a setup. About 1.5 s a frame without a GPU (one 3 s rep at 1080x1920: about 2 minutes). |
 | `reel-engine doctor` | Checks the setup. Exits with 1 if anything is missing. |
 
@@ -114,12 +118,19 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
   "cutaways": [                  // b-roll over the finished timeline; the reel's own sound carries on
     {"source": "broll/plates.mov", "at": 3.0, "in": 1.5, "duration": 2.0}
   ],
+  "sequences": [                 // PNG frames (a zip or folder with manifest.json) laid over or under the picture,
+    {"frames": "lesson_overlay.zip", "z": "over"}    //   placed by source time: they ride trims, slow motion, freezes
+  ],                             //   "z": "under" | "over" (the Body Engineer's lesson uses these). One manifest
+                                 //   stretch per clip, in order: stretch j's frames show only in clip j (else an error)
+  "dim": {"masks": "masks.zip", "level": 0.45, "saturation": 0.3, "feather": 6},
+                                 // dim everything but the person, from a person-mask zip (the lesson uses this)
 
   "clips": [                     // played back to back; omit to use the whole INPUT once
     {
       "source": "other.mov",     // optional; relative to the spec file. Default: INPUT
       "in": 0.5, "out": 7.5,     // trim, in source seconds (out defaults to the end)
-      "fit": "fill",             // "fill" = crop to fill the frame (default), "fit" = whole frame on black
+      "fit": "fill",             // "fill" = crop to fill the frame (default), "fit" = whole frame on black,
+                                 //   "blur" = "fit" over a blurred, darkened copy of the frame
       "zoom": 1.0, "focus_x": 0.5, "focus_y": 0.5,   // fill mode: extra zoom and crop position (0..1)
       "auto_frame": true,        // set zoom/focus from the pose instead (see Auto framing)
       "auto_correct": true,      // level a tilted picture and centre the person (overrides the spec default)
@@ -200,6 +211,7 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
                                  //   or "auto" to place it clear of the body (see Text placement)
       "x": 0.5,                  // optional horizontal centre, 0 = left .. 1 = right (default: centred)
       "scale": 1.0,              // optional size multiplier
+      "max_h": 0.2,              // optional tallest block, share of frame height: shrinks (to 0.6x) until it fits
       "anim": "slide"            // "slide" (fade + 48 px rise, default) | "fade" | "cut" |
                                  //   "slam" (hard cut in, scales down from 130% with a short shake)
     },
@@ -728,6 +740,15 @@ tests/anatomy/*.test.mjs`) on every pull request and every push to main
 Same math as the web app: the frame/crop, color matrix, caption chunking (3 words / 18
 characters, breaks at pauses and sentence ends), overlay motion and the −14 LUFS loudness target.
 
+## Body Engineer
+
+`reel-engine review` reads a phone video of a goblet squat set (reps, the client's own segment lengths and scale, the
+reads that matter, a suggested pattern) and writes a session folder. The Body Engineer page in
+[tools/body-engineer](tools/body-engineer/README.md) opens that session next to the video, draws the skeleton and a fitted,
+camera-matched Ideal over it, and exports the overlay frames that `review --compose` lays on the video, and Ideal-only
+alpha frames for a reel (`alpha-clip`, `"alpha": true`). `reel-engine lesson` plans a 45 to 60 s teaching video from the review (the worst rep in slow motion, freezes on the reads that failed, a verdict card), the page exports the lesson's Ideal frames, and `lesson --overlay` composes the video. It is a teaching tool, not a measurement. How to film, every flag,
+the page's controls and the file formats are in the tool's README.
+
 ## Not included (web app only)
 
 - Interactive preview, dragging text into place, and the timeline UI. The spec replaces these.
@@ -750,9 +771,11 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.15.1** has the weekly anatomy build read the content runs' near
-misses. 1.15.0 added the kettlebell deadlift to Full (week 8), 1.14.0 the dumbbell skull crusher to Upper (week 7).
-1.12.2 runs the tests on GitHub for every pull request. 1.12.1 made the
-weekly task read its instructions from main, and 1.12.0 joined background music (`"music"` in the spec) with the
-Anatomy Studio line. 1.11.0 added the single-leg stance, 1.10.0 a Full-body region (hip extension) and a weekly build
-task, 1.9.0 the upper body, and 1.8.0 Anatomy Studio itself and `reel-engine alpha-clip`.
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.17.0** (unreleased) puts the Human Body Engineer on the phone
+(`tools/engineer`: film a set, track it, break it down, save the video), and **1.16.0** (unreleased) adds the Human Body
+Engineer itself (`reel-engine review`, `reel-engine lesson` and the page in `tools/body-engineer`) and a Goblet position
+in Anatomy Studio. 1.15.1 has the weekly anatomy build read the content runs' near misses, 1.15.0 added the kettlebell
+deadlift to Full (week 8), 1.14.0 the dumbbell skull crusher to Upper (week 7). 1.12.2 runs the tests on GitHub for every
+pull request. 1.12.1 made the weekly task read its instructions from main, and 1.12.0 joined background music
+(`"music"` in the spec) with the Anatomy Studio line. 1.11.0 added the single-leg stance, 1.10.0 a Full-body region
+(hip extension) and a weekly build task, 1.9.0 the upper body, and 1.8.0 Anatomy Studio itself and `reel-engine alpha-clip`.

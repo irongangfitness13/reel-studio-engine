@@ -4,10 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reel-studio-engine"
-version = "1.15.1"
+version = "1.17.0"
 description = "Headless Reel Studio renderer: video + JSON spec -> branded, captioned MP4"
 requires-python = ">=3.10"
-dependencies = [
+dependencies = []
+
+[project.optional-dependencies]
+# The video tools (render, captions, pose tracking). The review core imports none of them.
+video = [
   "pillow==13.0.0",
   "numpy==2.5.4",
   "imageio-ffmpeg==0.8.1",
