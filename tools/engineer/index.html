@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Engineer">
+<meta name="theme-color" content="#111214">
+<title>Engineer</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+  :root { --bg:#111214; --panel:#1b1c1f; --line:#2c2d31; --text:#e9e6e0; --muted:#9a968e; --accent:#D4B896; --punch:#A82323;
+    --tap:44px; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); overscroll-behavior:none;
+    font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow:hidden;
+    -webkit-tap-highlight-color:transparent; }
+  body { display:flex; flex-direction:column; height:100dvh;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  button, select { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    min-height:var(--tap); min-width:var(--tap); padding:0 12px; touch-action:manipulation; }
+  button:disabled { opacity:.4; }
+  button[aria-pressed="true"], button[aria-expanded="true"] { border-color:var(--accent); color:var(--accent); }
+  header { display:flex; align-items:center; gap:8px; padding:4px 8px; flex:none; }
+  header .back { display:inline-flex; align-items:center; justify-content:center; min-width:var(--tap); min-height:var(--tap);
+    color:var(--accent); text-decoration:none; font-size:18px; }
+  header .who { flex:1; min-width:0; }
+  header h1 { font-size:17px; margin:0; letter-spacing:.02em; }
+  header .signout { min-height:var(--tap); padding:0; border:0; background:none; color:var(--muted); text-decoration:underline; font-size:13px; }
+  #view { flex:1 1 0; min-height:40vh; position:relative; overflow:hidden; }
+  #view canvas { position:absolute; inset:0; touch-action:none; }
+  #view .error { padding:24px; color:var(--text); }
+  #compareLabels { position:absolute; top:10px; left:0; right:0; pointer-events:none; display:none; }
+  #compareLabels div { position:absolute; transform:translateX(-50%); font-weight:700; letter-spacing:.08em; font-size:12px;
+    color:var(--accent); background:rgba(0,0,0,.55); padding:3px 10px; border-radius:12px; white-space:nowrap; }
+  #controls { flex:none; padding:4px 8px 0; }
+  #depth { display:flex; align-items:center; gap:10px; min-height:var(--tap); }
+  #depth label { color:var(--muted); font-size:12px; white-space:nowrap; }
+  #depth input { flex:1; height:var(--tap); accent-color:var(--accent); }
+  #bar { display:flex; gap:8px; }
+  #bar button { flex:1; }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding:6px 8px; flex:none; scrollbar-width:none; }
+  .chips::-webkit-scrollbar { display:none; }
+  .chips .lead { color:var(--muted); font-size:12px; align-self:center; white-space:nowrap; }
+  .chips button { white-space:nowrap; border-radius:22px; }
+  .chips button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#111214; }
+  #story { flex:none; margin:0 8px 8px; padding:10px 12px; background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    max-height:34vh; overflow:auto; }
+  #story:empty { display:none; }
+  #story .count { color:var(--muted); font-size:12px; }
+  #story h2 { font-size:15px; margin:2px 0 4px; }
+  #story p { margin:0 0 6px; }
+  #story .nav { display:flex; justify-content:space-between; gap:8px; margin-top:6px; }
+  .row { display:flex; justify-content:space-between; gap:8px; padding:1px 0; }
+  .row b { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .bar { height:6px; background:var(--line); border-radius:3px; margin:2px 0 7px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); border-radius:3px; }
+  .bar i.hot { background:var(--punch); }
+  .note { color:var(--muted); font-size:12px; margin-top:6px; }
+  #sheet { position:fixed; left:0; right:0; bottom:0; max-height:75dvh; overflow:auto; z-index:20; background:var(--panel);
+    border-top:1px solid var(--line); border-radius:14px 14px 0 0; padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+    transform:translateY(100%); visibility:hidden; transition:transform .2s ease, visibility .2s; }
+  #sheet.open { transform:none; visibility:visible; }
+  #sheet .top { display:flex; justify-content:flex-end; }
+  #gui .lil-gui.root { width:100%; --background-color:var(--panel); --widget-color:var(--line); --font-size:14px;
+    --input-font-size:16px; --widget-height:44px; --title-height:44px; --checkbox-size:24px; --name-width:50%; }
+  #readout { padding:8px 4px; font-size:13px; }
+  #readout h1 { font-size:15px; margin:0 0 2px; }
+  #readout h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:14px 0 6px; }
+  #readout .sub { color:var(--muted); font-size:12px; margin-bottom:6px; }
+  .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:9px; background:var(--line); color:var(--muted); }
+  .legend span { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px -1px 8px; }
+  .maps { display:flex; gap:10px; align-items:flex-end; margin:6px 0 2px; }
+  .maps figure { margin:0; text-align:center; font-size:10px; color:#a89c8c; }
+  .maps canvas { display:block; background:rgba(255,255,255,.03); border-radius:6px; }
+  .maplegend { font-size:10px; color:#7d7468; line-height:1.5; padding-bottom:14px; }
+  #toast { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:30;
+    background:var(--accent); color:#111214; font-weight:600; padding:10px 16px; border-radius:22px; display:none; }
+  #toast.show { display:block; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.js"
+} }
+</script>
+</head>
+<body>
+<header>
+  <a class="back" href="../" aria-label="Back to the app">&#9664;</a>
+  <div class="who"><h1>Engineer</h1><div id="signout"></div></div>
+  <select id="region" aria-label="Body region"></select>
+</header>
+<div id="view"><div id="compareLabels"><div id="labA"></div><div id="labB"></div></div></div>
+<div id="controls">
+  <div id="depth"><label for="phase" id="phaseName">Depth</label><input id="phase" type="range" min="0" max="1" step="0.01"></div>
+  <div id="bar">
+    <button id="play" type="button" aria-pressed="false">&#9654; Play</button>
+    <button id="compare" type="button" aria-pressed="false">Compare</button>
+    <button id="adjust" type="button" aria-controls="sheet" aria-expanded="false">Adjust</button>
+    <button id="share" type="button">Share</button>
+  </div>
+</div>
+<div id="chips" class="chips" role="group" aria-label="Pattern"></div>
+<div id="beside" class="chips" role="group" aria-label="Beside" hidden></div>
+<div id="story" aria-live="polite"></div>
+<div id="sheet" aria-hidden="true">
+  <div class="top"><button id="sheetClose" type="button">Done</button></div>
+  <div id="gui"></div>
+  <div id="readout"></div>
+</div>
+<div id="toast" role="status"></div>
+<script type="module" src="./boot.js"></script>
+</body>
+</html>

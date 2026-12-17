@@ -90,6 +90,13 @@
   `MAT.boneHi`, the rest dims, and the muscles fade except the glutes when they are named. Every mesh and line the rig
   builds now carries `userData.part`, and muscle tubes `userData.muscle`. It is never stored or put in a link; with it
   absent or empty the figure is drawn exactly as before.
+- **The Engineer on the phone (`tools/engineer/`).** A page that draws the Anatomy Studio's figure for one thumb: the
+  figure full width, a depth slider, Play, Compare, Adjust (the Studio's own folders and readout in a bottom sheet)
+  and Share; pattern chips (a second row picks the figure beside it when Compare is on); and the Knees caving chain
+  story as five step cards with back, next and a swipe, each step lighting the part it names. It imports the Studio's
+  modules and forks none of its maths; links use the Studio's own hash. `boot.js` loads `gate.js` before anything of
+  the Studio (the engine's gate lets everyone in; the training app swaps in its coach sign in). See
+  tools/engineer/README.md.
 
 ## 1.12.0 (unreleased)
 
