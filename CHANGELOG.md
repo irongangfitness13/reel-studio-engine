@@ -18,7 +18,10 @@
   - **The goblet squat card** copies the new presets and the cave table (a test fails when they drift from the Studio),
     names the pelvis as Knees caving's driver, and `studio_settings` returns `pelvisTilt`, `femurBias` and `cave`:
     a measured knee line sets `cave` (0.7 without one) and the six sliders, and the clip's pelvis tilt read sets
-    `pelvisTilt` (12 without one). *Pelvis tucks at the bottom* draws a pelvis tilt of -10.
+    `pelvisTilt` (12 without one, or when the read is under the card's pelvis tilt threshold of 10, since the read
+    is unsigned). *Pelvis tucks at the bottom* draws a pelvis tilt of -10.
+  - *Pelvis drops to one side* now sets `hipDrop` from the clip's pelvis lateral tilt read (its mean size in degrees
+    divided by 10, clamped to 0 to 1), 0.6 without one.
   - The ten review fixtures were regenerated for the new settings.
 - Lesson: on the frame a freeze holds, the frozen read carries one label with the cue's number, in the punch
   colour on the cue's side (drawn even on a far leg when its landmark is seen), in place of that read's

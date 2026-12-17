@@ -128,7 +128,9 @@ a video the browser cannot decode (HEVC in some browsers) is named in the drop z
   so the Ideal never copies the client's knee or lean and those differences stay visible.
   *Knees caving* is a pelvis driven pattern: the measured knee line sets `cave` (0.3 to 1, 0.7 without a knee read),
   which sets the foot and knee sliders from the Studio's cave table; `pelvisTilt` is the clip's pelvis tilt read
-  (-10 to 20, 12 without one) and `femurBias` is the preset's 15. *Pelvis tucks at the bottom* draws `pelvisTilt` -10.
+  (-10 to 20, 12 without one or when the read is under the card's threshold of 10) and `femurBias` is the preset's 15.
+  *Pelvis tucks at the bottom* draws `pelvisTilt` -10. *Pelvis drops to one side* sets `hipDrop` from the clip's
+  pelvis lateral tilt read (its mean size in degrees divided by 10, 0 to 1), 0.6 without one.
   The suggestion's Studio settings now carry `pelvisTilt`, `femurBias` and `cave`.
 - **The Ideal's sliders:** load, depth reached, and the Studio's Foot and Hip & knee folders. *Ankle blocked* gives the
   Ideal a stiff ankle (more trunk lean, weight toward the toes); *Limited depth* keeps the Ideal at the client's

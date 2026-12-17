@@ -70,6 +70,8 @@ the link. A link made before the Upper region existed has no region in it and op
   kept and only the name changes. A kept Knee value now means the big-toe line, not the 2nd-toe line, so the knee sits
   about 2-5 cm further in, because the line it is measured from moved from the 2nd toe to the big toe. Re-pick the
   pattern or nudge Knee if a saved link looks off. Slider values in a link that are out of range are pulled back into range.
+  A link saved on *Knees caving* before 1.13 keeps its stored foot first sliders with cave 0 under the Knees caving
+  name, because stored sliders win over the cave table on load.
 - **Side by side:** a comparison figure on the left (any pattern) and your settings on the right, same depth, same
   rep timing. Labels follow the figures.
 - **Cameras:** front, side, 45°, back, feet (front, low), knee close-up, foot pressure (above), plus mouse orbit / zoom.
