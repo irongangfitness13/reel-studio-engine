@@ -31,6 +31,8 @@ def square_png(path, rgb):
     im.save(path)
 
 
+@unittest.skipUnless((ASSETS / "brand/iron-gang/logo.png").exists(),
+                     "the brand assets are missing (copy them from Engine Assets or set REEL_ENGINE_ASSETS)")
 class SequenceLayerTests(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
