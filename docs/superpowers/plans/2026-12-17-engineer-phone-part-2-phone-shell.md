@@ -432,7 +432,7 @@ before(() => {
   hash = execSync("git rev-parse HEAD", { cwd: engine }).toString().trim();
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "stale.js"), "old"); writeFileSync(join(out, "gate.js"), "built by the app");
-  writeFileSync(sw, 'const SHELL = "igt-shell-v9";\nconst ENGINEER = "igt-engineer-0000000";\n');
+  writeFileSync(sw, 'const SHELL = "igt-shell-v10";\nconst ENGINEER = "igt-engineer-0000000";\n');
 });
 
 describe("sync-engineer", () => {
@@ -464,7 +464,7 @@ describe("sync-engineer", () => {
     const m = JSON.parse(readFileSync(join(out, "manifest.webmanifest"), "utf8"));
     assert.equal(m.start_url, "/engineer/"); assert.equal(m.scope, "/engineer/"); assert.equal(m.display, "standalone"); assert.equal(m.icons.length, 3);
     assert.match(readFileSync(sw, "utf8"), new RegExp(`^const ENGINEER = "igt-engineer-${hash.slice(0, 7)}";$`, "m"));
-    assert.match(readFileSync(sw, "utf8"), /^const SHELL = "igt-shell-v9";$/m);
+    assert.match(readFileSync(sw, "utf8"), /^const SHELL = "igt-shell-v10";$/m);
   });
   it("refuses a copy that still reaches a CDN", async () => {
     writeFileSync(join(engine, "tools/engineer/odd.js"), `import x from '${CDN}other@1/x.js';\n`);
@@ -502,7 +502,7 @@ git commit -m "Add the script that copies the Engineer page from a named engine 
 
 **Interfaces:**
 - Consumes: Task 4's `files.json`, its `const ENGINEER = "igt-engineer-…";` line and its `.gitignore` entry.
-- Produces: `firebase.json` `hosting.redirects` gains `{ "source": "/engineer", "destination": "/engineer/", "type": 301 }` (create the `redirects` array if there is none); `hosting.headers` gains `{ "source": "/engineer/**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }`; no rewrite is added (the directory index serves `/engineer/`, and existing files win over the `**` rewrite). `web/manifest.webmanifest` gains `"shortcuts": [{ "name": "Engineer", "url": "/engineer/", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }]`. `web/sw.js`: `SHELL` becomes `"igt-shell-v9"` (append to its comment: `v9: the Engineer page under /engineer`), a second constant `const ENGINEER = "igt-engineer-0000000";` on its own line, and:
+- Produces: `firebase.json` `hosting.redirects` gains `{ "source": "/engineer", "destination": "/engineer/", "type": 301 }` (create the `redirects` array if there is none); `hosting.headers` gains `{ "source": "/engineer/**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }`; no rewrite is added (the directory index serves `/engineer/`, and existing files win over the `**` rewrite). `web/manifest.webmanifest` gains `"shortcuts": [{ "name": "Engineer", "url": "/engineer/", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }]`. `web/sw.js`: `SHELL` becomes `"igt-shell-v10"` (append to its comment: `v10: the Engineer page under /engineer`; main is already at v9), a second constant `const ENGINEER = "igt-engineer-0000000";` on its own line, and:
   - install: besides the shell, open `ENGINEER`, fetch `/engineer/files.json` with `{ cache: "no-cache" }` and, for each listed path, `fetch` it and `put` it, one at a time under `Promise.allSettled` (a missing file never blocks the install); a failed `files.json` fetch leaves the engineer cache empty and the install still completes.
   - activate: delete every cache that starts with `igt-shell-` other than `SHELL` and every cache that starts with `igt-engineer-` other than `ENGINEER`.
   - fetch, same origin GET only, checked before the shell's navigate branch: a navigate request for exactly `/engineer` gets `Response.redirect("/engineer/", 301)`; a request whose pathname starts with `/engineer/` is answered from `ENGINEER`: a navigate request gets the cached `/engineer/index.html`, else the network copy of `/engineer/index.html` (stored when `ok`); any other such request gets its cache match, else the network response, stored in `ENGINEER` when `ok`. These requests never touch `SHELL`, and the shell's branches never see them. Everything else behaves as today.
@@ -601,7 +601,7 @@ describe("hosting and manifest", () => {
     const m = JSON.parse(readFileSync(new URL("../web/manifest.webmanifest", import.meta.url), "utf8"));
     assert.deepEqual(m.shortcuts.map((s) => [s.name, s.url]), [["Engineer", "/engineer/"]]);
     const sw = readFileSync(new URL("../web/sw.js", import.meta.url), "utf8");
-    assert.match(sw, /^const SHELL = "igt-shell-v9";/m); assert.match(sw, /^const ENGINEER = "igt-engineer-[0-9a-f]{7}";$/m);
+    assert.match(sw, /^const SHELL = "igt-shell-v10";/m); assert.match(sw, /^const ENGINEER = "igt-engineer-[0-9a-f]{7}";$/m);
     assert.match(readFileSync(new URL("../.gitignore", import.meta.url), "utf8"), /^web\/engineer\/gate\.js$/m);
   });
 });
@@ -728,6 +728,6 @@ Record what was seen in the report. Stop the emulator.
 
 ## Self-review notes (written with the spec open)
 
-- Spec coverage: `tools/engineer/` page, portrait, bottom sheet, chips, story cards, compare at the same depth, Adjust with pelvis tilt and femur rotation (the Studio's own folders), Upper and Full reachable with no stories, offline through the worker, Share as the Studio permalink → Tasks 1 to 3 and 5. Sync script with vendored libraries, rewrites and `VERSION`, committed copy → Task 4 and 7. Hosting (a redirect in place of the spec's rewrite, see Global Constraints), worker exception with its own cache, shell version bump → Task 5. Gate on `users/{uid}.role`, sign in and back, nothing loads before the gate → Tasks 3 (boot order) and 6. Manifest shortcut → Task 5. The read line in client units → Task 2. "Bars are what the position asks, grey is what the muscle can give" → Task 2's labels.
+- Spec coverage: `tools/engineer/` page, portrait, bottom sheet, chips, story cards, compare at the same depth, Adjust with pelvis tilt and femur rotation (the Studio's own folders), Upper and Full reachable with no stories, offline through the worker, Share as the Studio permalink → Tasks 1 to 3 and 5. Sync script with vendored libraries, rewrites and `VERSION`, committed copy → Task 4 and 7. Hosting (a redirect in place of the spec's rewrite, see Global Constraints), worker exception with its own cache, shell version bump (v9 to v10) → Task 5. Gate on `users/{uid}.role`, sign in and back, nothing loads before the gate → Tasks 3 (boot order) and 6. Manifest shortcut → Task 5. The read line in client units → Task 2. "Bars are what the position asks, grey is what the muscle can give" → Task 2's labels.
 - Builder's calls recorded for the coach to check: `/engineer` redirects to `/engineer/` instead of the spec's rewrite, because the page's module URLs are relative (see Global Constraints); the page gets its own `manifest.webmanifest` so an iOS home screen icon opens `/engineer` standalone (iOS ignores shortcuts); the gate remembers a coach's uid so the page opens with no network; a missing precache file never blocks the worker's install; the worker's engineer cache is named by the engine commit, so a new sync is a new cache; the Beside row is the Compare control's pattern list; labels on the phone are pattern names, never "YOUR SETTINGS".
 - Not in this plan: Part 3 (camera, pose, review, sessions, the Python split), stories for other patterns, a deploy.
