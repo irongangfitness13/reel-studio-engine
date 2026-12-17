@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.17.1 (unreleased)
+
+- **Packaging.** A plain install (`pip install`, the git tag the training app pins) now ships `reel_engine.body` and `reel_engine.body.cards`. The package list named only `reel_engine`, so the built package had no review core; an editable install hid it. `tests/test_packaging.py` checks that every package under `reel_engine` is in the list.
+
 ## 1.17.0 (unreleased)
 
 - **Packaging.** The package's own dependencies are now empty; the video tools (Pillow, numpy, ffmpeg, whisper, MediaPipe, OpenCV) are the `[video]` extra. `reel_engine.body.review` imports none of them, so a server can run the review alone.
