@@ -82,6 +82,10 @@ DRIVER = {"Ideal": None, "Centre of mass drifts forward": "com", "Rib cage tips 
           "Pelvis tucks at the bottom": "pelvis", "Pelvis drops to one side": "pelvis",
           "Rib cage leans or turns": "ribs", "Knees caving": "pelvis", "Knees shoved out": None}
 
+# Symptoms rank under their own driver group: when a pelvis pattern scores, it headlines and Knees caving is flagged
+# as the runner-up (the coach's ruling, 2026-12-17: the cave is the symptom, the hip is closer to the root).
+SYMPTOM = {"Knees caving": "pelvis"}
+
 # The reads that show each pattern; the first is the primary read.
 EVIDENCE = {
     "Ideal": [],

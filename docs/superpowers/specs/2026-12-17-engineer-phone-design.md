@@ -148,7 +148,10 @@ confuse them: bars are "what the position asks", grey is "what the muscle can gi
 
 **The engine's copy of the Studio.** `reel_engine/body/cards/goblet_squat.py` keeps `STUDIO_PRESETS` in step with
 the Studio and maps a review to Studio settings. Part 1 updates it too: the new Knees caving values; `DRIVER["Knees
-caving"]` becomes the pelvis (the coach's chain: a tipped pelvis and a thigh that starts turned out); and
+caving"]` becomes the pelvis (the coach's chain: a tipped pelvis and a thigh that starts turned out), and Knees caving
+is a symptom of that group (`SYMPTOM`): when a pelvis pattern scores on the same clip, the pelvis pattern headlines and
+Knees caving is flagged as the runner-up (Josh, 2026-12-17: "the knee caving is a symptom, the hip lack of
+mobility/instability gets closer to the root cause", so flag both and lead with the hip); and
 `studio_settings()` maps a measured cave to `cave` from the knee-line read in inches (the table's knee column read
 backwards, clamped to 0.3 to 1.0), keeps `pelvisTilt` and `femurBias` at the pattern's 12 and 15 unless the same
 session has a side clip with a pelvis tilt read, in which case `pelvisTilt` is that read clamped to the slider's

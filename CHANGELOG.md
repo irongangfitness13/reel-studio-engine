@@ -16,7 +16,9 @@
   - **The Knees caving chain story** is data in `tools/anatomy-studio/stories/goblet-squat.js`: five steps in the coach's
     words, ready for the phone page. Nothing draws it yet.
   - **The goblet squat card** copies the new presets and the cave table (a test fails when they drift from the Studio),
-    names the pelvis as Knees caving's driver, and `studio_settings` returns `pelvisTilt`, `femurBias` and `cave`:
+    names the pelvis as Knees caving's driver and marks it a symptom of that group (when *Pelvis drops to one side*
+    or *Pelvis tucks at the bottom* scores on the same clip, that pattern headlines and Knees caving is flagged as
+    the runner-up), and `studio_settings` returns `pelvisTilt`, `femurBias` and `cave`:
     a measured knee line sets `cave` (0.7 without one) and the six sliders, and the clip's pelvis tilt read sets
     `pelvisTilt` (12 without one, or when the read is under the card's pelvis tilt threshold of 10, since the read
     is unsigned). *Pelvis tucks at the bottom* draws a pelvis tilt of -10.

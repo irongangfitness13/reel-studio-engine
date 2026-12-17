@@ -156,6 +156,25 @@ class SuggestTests(unittest.TestCase):
         ranked = suggest.rank(card, s)
         self.assertEqual(ranked[0][0], "Knees caving"); self.assertEqual(dict(ranked)["Knees caving"], dict(card.RULES)["Knees caving"](s))
 
+    def test_one_sided_cave_with_a_pelvis_drop_headlines_the_pelvis_and_flags_the_cave(self):
+        # The coach's ruling (2026-12-17): the cave is the symptom, the hip is closer to the root, so flag both and
+        # lead with the hip. One knee 5 cm inside (cave 1.0 on its own) with a 6 deg lateral pelvis tilt.
+        self.assertEqual(card.SYMPTOM, {"Knees caving": "pelvis"})
+        s = {"knee_vs_toe_line": {"left": {"worst": -5.0, "mean": -5.0}, "right": {"worst": 0.0, "mean": 0.0}},
+             "pelvis_lateral_tilt": {"worst": 6.0, "mean": 6.0}}
+        ranked = suggest.rank(card, s); d = dict(ranked)
+        self.assertEqual(ranked[0][0], "Pelvis drops to one side")
+        self.assertEqual(ranked[1][0], "Knees caving")
+        self.assertAlmostEqual(d["Knees caving"], d["Pelvis drops to one side"] - 0.001, places=3)
+        self.assertEqual(suggest.runner_up(ranked), "Knees caving")
+
+    def test_both_knees_caving_with_a_rib_lean_still_headlines_knees_caving(self):
+        # The rib cage is not the cave's driver group, so it does not cap the cave.
+        s = {"knee_vs_toe_line": {"left": {"worst": -8.0, "mean": -8.0}, "right": {"worst": -8.0, "mean": -8.0}},
+             "rib_lateral_tilt": {"worst": 7.0, "mean": 7.0}}
+        ranked = suggest.rank(card, s)
+        self.assertEqual(ranked[0][0], "Knees caving"); self.assertEqual(dict(ranked)["Knees caving"], 1.0)
+
     def test_thresholds(self):
         self.assertEqual(card.THRESHOLDS["knee_vs_toe_line"], 1.5)
         self.assertEqual(card.THRESHOLDS["trunk_angle"], 5.0)

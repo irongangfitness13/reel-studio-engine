@@ -9,6 +9,11 @@
 Drivers first: when any pattern with a driver (card.DRIVER) scores above 0, every driverless fault pattern is capped
 just under the best driver score, so a knee read never outranks the driver behind it. Of the knee patterns only Knees
 shoved out is driverless and capped; Knees caving is driven by the pelvis since 1.13.
+Symptoms second (card.SYMPTOM, pattern -> driver group): a symptom pattern is capped just under the best scoring pattern
+of its own driver group, so when the pelvis drops or tucks, that pattern headlines and Knees caving is still flagged
+as the runner-up. The coach's ruling (2026-12-17): the knee cave is the symptom, the hip's lack of mobility or
+stability is closer to the root, so flag both and lead with the hip. With no pelvis pattern firing, Knees caving
+headlines on its own.
 `presets` is card.STUDIO_PRESET_OF (pattern -> the Studio preset that draws it); `cue` is the top pattern's
 card.CUES block without its "draft" flag. `also` is runner_up(ranked): a near-tie the lesson's verdict names as a
 second pattern (None when there is none).
@@ -28,6 +33,10 @@ def rank(card, summary):
         for n in scores:
             if not card.DRIVER.get(n):
                 scores[n] = max(0.0, min(scores[n], driver - 0.001))
+    for n, group in getattr(card, "SYMPTOM", {}).items():
+        root = max((v for m, v in scores.items() if m != n and card.DRIVER.get(m) == group), default=0.0)
+        if root > 0 and n in scores:
+            scores[n] = max(0.0, min(scores[n], root - 0.001))
     scores["Ideal"] = 1.0 - worst
     names = [n for n in scores if n != "Ideal"] + ["Ideal"]      # Ideal last: the stable sort puts a tied fault ahead
     return sorted(((n, round(scores[n], 3)) for n in names), key=lambda r: -r[1])
