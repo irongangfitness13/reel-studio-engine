@@ -111,6 +111,9 @@ room, the foot stays on its outside edge, the bill. Each step names a figure sta
 plain words, the parts to light up and the readings to show. The other patterns have no story yet. `figureFor(step)`
 gives the full pattern values for a step.
 
+The lower rig takes one render only key, `highlight`, an array of the story's part names; a part in it is lit, the rest
+dims. It is never stored or put in a link.
+
 ## Upper body
 
 Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the sliders.

@@ -5,6 +5,8 @@ import { V, clamp, DEG } from '../core/math.js';
 import { MAT, capsule, sphere } from '../core/stage.js';
 import { solve, muscleState, FOOT_PTS, L1, L2, ANKLE_H, REST } from './model.js';
 
+export const GLUTES = ['gmax', 'gmed'];
+
 export class LowerRig {
   constructor(scene) {
     this.root = new THREE.Group(); scene.add(this.root);
@@ -15,7 +17,8 @@ export class LowerRig {
   update(p) {
     this.clear();
     const S = this.S = solve(p);
-    const G = this.dyn, add = o => (G.add(o), o);
+    let part = 'pelvis';                                   // which story part the next objects belong to (userData.part)
+    const G = this.dyn, add = o => (G.add(o), o.traverse(c => { c.userData.part = part; }), o);
     const cut = p.cutaway;
     // ---- pelvis
     const P_ = (lat, y, z) => V(lat, y, z).applyQuaternion(S.pelvisQ).add(S.pelvis);
@@ -31,6 +34,7 @@ export class LowerRig {
       }
       add(sphere(1, P_(0, .06, -.085), MAT.bone, V(.045, .07, .03)));                             // sacrum
       if (!p.noContext) {
+        part = 'spine';
         // spine, ribcage, head and arms: context only
         const base = P_(0, .11, -.075);
         for (let i = 0; i < 16; i++) {
@@ -54,25 +58,29 @@ export class LowerRig {
       const pr = l.stance ? p.pronation : 0;
       if (p.bones) {
         const bm = show ? MAT.bone : MAT.boneDim;
+        part = 'femur';
         add(sphere(.024, l.hip, bm));                                                           // femoral head
         add(capsule(.012, F(.03, L1 - .045, -.005), l.hip, bm));                                // neck
         add(sphere(.017, F(.05, L1 - .04, -.01), bm));                                          // greater trochanter
         add(capsule(.014, F(0, .03, 0), F(.045, L1 - .055, -.005), bm));                        // shaft
+        part = 'knee';
         add(sphere(.022, F(.022, .012, -.005), bm)); add(sphere(.022, F(-.022, .012, -.005), bm)); // condyles
         const pat = sphere(1, l.patella, bm, V(.02, .025, .01)); pat.quaternion.copy(l.femurQ); add(pat);
         const plateau = new THREE.Mesh(new THREE.CylinderGeometry(.038, .03, .02, 20), bm);
         plateau.position.copy(T(0, L2 - .03, -.005)); plateau.quaternion.copy(l.tibiaQ); add(plateau);
+        part = 'tibia';
         add(capsule(.014, T(0, .03, 0), T(0, L2 - .05, .004), bm));                             // tibia
         add(sphere(.01, T(0, L2 - .07, .028), bm));                                             // tuberosity
         add(sphere(.012, T(-.022, 0, 0), bm));                                                  // medial malleolus
         add(capsule(.008, T(.03, -.005, -.01), T(.035, L2 - .06, -.015), bm));                  // fibula
         add(sphere(.012, T(.031, -.012, -.012), bm));                                           // lateral malleolus
+        part = 'foot';
         // foot: rearfoot tips in and the arch drops with pronation
         const arch = 1 - .55 * pr, ev = -l.ls * 8 * pr * DEG;
         const rear = new THREE.Group(); rear.position.copy(Ft(0, 0, -.02)); rear.quaternion.copy(l.footQ)
-          .multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), ev)); G.add(rear);
-        const tal = sphere(.022, V(0, .052, .02), bm); rear.add(tal);
-        rear.add(capsule(.021, V(0, .028, -.04), V(0, .04, .03), bm));                         // calcaneus
+          .multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), ev)); add(rear);
+        const tal = sphere(.022, V(0, .052, .02), bm); tal.userData.part = part; rear.add(tal);
+        const calc = capsule(.021, V(0, .028, -.04), V(0, .04, .03), bm); calc.userData.part = part; rear.add(calc);                         // calcaneus
         add(sphere(.012, Ft(-.022, .02 + .025 * arch, .05), bm));                               // navicular
         const mx = [-.032, -.016, 0, .016, .032];
         mx.forEach((x, i) => {
@@ -83,21 +91,24 @@ export class LowerRig {
         });
       }
       if (p.ghost) {
+        part = 'spine';
         add(capsule(.075, l.hip, l.knee, MAT.ghost)); add(capsule(.05, l.knee, l.ankle, MAT.ghost));
         add(capsule(.045, Ft(0, .03, -.04), Ft(0, .03, .16), MAT.ghost));
       }
       if (!l.stance) continue;
       // the big-toe line (up from the big toe's tip), and a knee marker (same as the reel's pose lines)
       if (p.toeLine && show) {
+        part = 'knee';
         const toe = l.toWorld(FOOT_PTS.bigToeTip);
         add(capsule(.0035, toe, V(toe.x, l.knee.y + .12, toe.z), MAT.toe));
         add(capsule(.0035, toe.clone().add(l.lat.clone().multiplyScalar(-.03)), toe.clone().add(l.lat.clone().multiplyScalar(.03)), MAT.toe));
         add(sphere(.013, l.patella.clone().add(l.zF.clone().multiplyScalar(.012)), MAT.white));
       }
       // pressure map on the sole
-      if (p.pressure && show) add(this.pressurePlate(l, S.w));
+      if (p.pressure && show) { part = 'foot'; add(this.pressurePlate(l, S.w)); }
       // ground reaction force: arrow from the centre of pressure toward the centre of mass, line on past the knee
       if (p.force && show) {
+        part = 'force';
         const len = .55 * l.grf + .25;
         const tip = l.cop.clone().add(l.grfDir.clone().multiplyScalar(len));
         add(capsule(.008, l.cop, tip, MAT.grf));
@@ -112,11 +123,13 @@ export class LowerRig {
       // joint loads: inner knee glows with valgus load, outer hip with abductor demand
       if (p.loads && show) {
         const kv = l.loads.valgus;
+        part = 'knee';
         if (kv > .05) {
           const halo = sphere(.04, T(-.03, L2 - .025, 0), new THREE.MeshBasicMaterial({ color: 0xA82323, transparent: true, opacity: clamp(.25 + .55 * kv, 0, .85), depthWrite: false }));
           add(halo);
         }
         if (l.loads.varus > .05) add(sphere(.04, T(.035, L2 - .025, 0), new THREE.MeshBasicMaterial({ color: 0xA82323, transparent: true, opacity: clamp(.25 + .55 * l.loads.varus, 0, .85), depthWrite: false })));
+        part = 'femur';
         const ha = l.loads.hipAbd;
         if (ha > .4) add(sphere(.035, F(.06, L1 - .03, -.01), new THREE.MeshBasicMaterial({ color: 0xd4b896, transparent: true, opacity: clamp(.15 + .35 * (ha - .4), 0, .6), depthWrite: false })));
         // Single-leg stance (1.11): red on the side of the hip when the thigh angles in under the pelvis (outer-hip
@@ -128,6 +141,7 @@ export class LowerRig {
     // ---- Single-leg stance (1.11): the pelvis line through both hip joints (gold) and a level line from the standing
     // hip (dashed), with the guides: a pelvis that drops on the free side opens a gap between them
     if (S.stance && p.toeLine) {
+      part = 'pelvis';
       const [hl, hr] = [S.legs[0].hip, S.legs[1].hip], across = hr.clone().sub(hl).normalize();
       add(capsule(.0035, hl.clone().addScaledVector(across, -.08), hr.clone().addScaledVector(across, .08), MAT.toe));
       const lg = new THREE.BufferGeometry().setFromPoints([hl.clone().add(V(.08, 0, 0)), V(hr.x - .08, hl.y, hl.z)]);
@@ -136,13 +150,31 @@ export class LowerRig {
     }
     // ---- muscles
     this.ms = muscleState(p, S);
+    part = 'muscle';
     if (p.muscles) for (const s of this.ms) {
       if (p.cutaway && s.l.ls === -1) continue;
       const curve = s.pts.length > 2 ? new THREE.CatmullRomCurve3(s.pts, false, 'centripetal') : new THREE.LineCurve3(s.pts[0], s.pts[1]);
       const geo = new THREE.TubeGeometry(curve, s.pts.length > 2 ? 28 : 8, s.m.r, 10, false);
-      add(new THREE.Mesh(geo, this.muscleMat(p, s)));
+      const tube = add(new THREE.Mesh(geo, this.muscleMat(p, s))); tube.userData.muscle = s.m.id;
     }
+    this.applyHighlight(p.highlight);
     return S;
+  }
+  // Story highlight (render only, never stored): the named parts are lit, the rest dims. See README, Stories.
+  applyHighlight(hi) {
+    if (!Array.isArray(hi) || !hi.length) return;
+    this.dyn.traverse(o => {
+      if (!(o.isMesh || o.isLine)) return;
+      const part = o.userData.part;
+      if (o.material === MAT.boneDim) return;                           // the cutaway's dimmed leg stays as drawn
+      if (o.material === MAT.bone) o.material = hi.includes(part) ? MAT.boneHi : MAT.boneDim;
+      else if (part === 'spine') o.visible = false;
+      else if (part === 'force') o.visible = hi.includes('foot');
+      else if (part === 'foot') o.visible = hi.includes('foot');       // the pressure plate (the bones already took a material)
+      else if (part === 'muscle' && !(hi.includes('glutes') && GLUTES.includes(o.userData.muscle))) {
+        o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .2;
+      }
+    });
   }
   muscleMat(p, s) {
     const key = p.colorBy + '|' + s.m.id + s.l.ls;

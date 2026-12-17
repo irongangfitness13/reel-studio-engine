@@ -30,6 +30,7 @@ export function createStage(el, { width, height, clear = 0x111214, alpha = true 
 export const MAT = {
   bone: new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: .65, metalness: 0 }),
   boneDim: new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: .65, transparent: true, opacity: .35 }),
+  boneHi: new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: .65, metalness: 0, emissive: 0xD4B896, emissiveIntensity: .35 }),
   upper: new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: .8, transparent: true, opacity: .16, depthWrite: false }),
   ghost: new THREE.MeshStandardMaterial({ color: 0xd4b896, transparent: true, opacity: .10, depthWrite: false, roughness: 1 }),
   grf: new THREE.MeshStandardMaterial({ color: 0xd4b896, emissive: 0x6a5a40, roughness: .4 }),

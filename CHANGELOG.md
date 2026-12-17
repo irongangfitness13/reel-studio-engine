@@ -85,6 +85,11 @@
   lesson spec's clips, as the renderer requires.
 - **Cues in the coach's voice:** `goblet_squat_cues.py` holds the coach's approved copy for every pattern; each block
   keeps its `"draft": True` flag.
+- **Anatomy Studio: the lower rig can light up one part.** `LowerRig.update(p)` takes one render only key, `highlight`,
+  an array of the story's part names (`pelvis`, `femur`, `knee`, `foot`, `glutes`); a part in it is lit with the new
+  `MAT.boneHi`, the rest dims, and the muscles fade except the glutes when they are named. Every mesh and line the rig
+  builds now carries `userData.part`, and muscle tubes `userData.muscle`. It is never stored or put in a link; with it
+  absent or empty the figure is drawn exactly as before.
 
 ## 1.12.0 (unreleased)
 
