@@ -7,6 +7,13 @@
   over the centre of foot pressure, and loads are read from where the ground-reaction-force line passes each
   joint (quasi-static: GRF from the centre of pressure toward the centre of mass). Muscles are lines of pull between attachment points on the bones.
   World axes: +x = the subject's LEFT, +y = up, +z = forward (anterior). Metres.
+  Two drivers (the coach's cave starts at the pelvis): `pelvisTilt` (deg, + forward) tips the pelvis forward on top of
+  the rep's own tilt, adding to the hidden `antTilt` the Upper bar hold uses; `femurBias` (deg turned out, stance legs
+  only) is a thigh that starts turned out. The spec says the bias "adds to the rep's own swing", but that swing is the
+  angle that places the knee against its target, so adding the bias there would push the knee out and undo the cave.
+  The knee stays where the target put it and the bias is the femur's turn about its own long axis (standing, the hip
+  to ankle line): the kneecap and the muscle attachments turn out. `femurRot` stays the swing read; `l.femurBias`
+  carries the bias. Both at 0 give the figure as before, to the digit.
 */
 import * as THREE from 'three';
 import { V, clamp, DEG, rotY, orth, HEIGHT } from '../core/math.js';
@@ -93,7 +100,7 @@ export function applyAliases(P, link = P) {
 
 // Lower-only defaults; the keys every region shares (playing, repSeconds, colorBy, compare, bones, muscles, ghost,
 // loads, ground, export*) live in core/state.js SHARED_DEFAULTS.
-export const DEFAULTS = { exercise: 'Squat', depth: 0.65, stance: 0.12, toeOut: 15, preset: 'Ideal',
+export const DEFAULTS = { exercise: 'Squat', depth: 0.65, stance: 0.12, toeOut: 15, pelvisTilt: 0, femurBias: 0, cave: 0, preset: 'Ideal',
   ...PRESETS['Ideal'], compareTo: 'Ideal',
   pressure: true, force: true, toeLine: true, cutaway: false };
 
@@ -152,7 +159,7 @@ export function solve(p) {
 
   // pelvis: height from depth, tilt with depth, drop on the swing side when the hip abductors can't hold it
   const hipY = ANKLE_H + L1 + L2 - 0.012 - d * 0.47 - (single ? 0.02 : 0);
-  const tilt = 10 * d * DEG + (p.antTilt || 0) * DEG, drop = single ? (stanceEx ? 9 * g + DROP_STANCE * hd : 9 * g) * DEG : 0;
+  const tilt = 10 * d * DEG + ((p.antTilt || 0) + (p.pelvisTilt || 0)) * DEG, drop = single ? (stanceEx ? 9 * g + DROP_STANCE * hd : 9 * g) * DEG : 0;
   const pelvisQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, drop, 'ZXY'));
   const lean = stanceEx ? (2 + p.lean) * DEG : (8 + 38 * d + p.lean + LEAN_BLOCKED * kOut * d) * DEG;
   // phi: the trunk's lean toward the free side (stance only; it balances a hip shifted out)
@@ -242,6 +249,10 @@ export function solve(p) {
   for (const l of legs) {
     const yF = l.hip.clone().sub(l.knee).normalize();
     const zF = orth(l.pole, yF);
+    // femurBias: a standing leg's thigh turned out about its own axis (the knee stays put; lateral is +x * ls)
+    const bias = l.stance ? (p.femurBias || 0) : 0;
+    if (bias) zF.applyAxisAngle(yF, l.ls * bias * DEG);
+    l.femurBias = bias;
     l.femurQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(yF.clone().cross(zF), yF, zF));
     const yT = l.knee.clone().sub(l.ankle).normalize();
     const tibIR = l.stance ? (10 * pr + 7 * g) * DEG : 0;                        // tibia turns in with collapse

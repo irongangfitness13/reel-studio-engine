@@ -112,6 +112,9 @@
     "depth": 0,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -120,6 +123,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -278,6 +283,7 @@
        0.994294681
       ],
       "femurRot": 28.79524637,
+      "femurBias": 0,
       "femurQ": [
        -0.046755246,
        0.052355177,
@@ -377,6 +383,7 @@
        0.994294681
       ],
       "femurRot": 28.79524637,
+      "femurBias": 0,
       "femurQ": [
        -0.046755246,
        -0.052355177,
@@ -435,6 +442,9 @@
     "depth": 0.3,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -443,6 +453,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -601,6 +613,7 @@
        0.984583328
       ],
       "femurRot": 6.914087236,
+      "femurBias": 0,
       "femurQ": [
        -0.328581405,
        0.077994412,
@@ -700,6 +713,7 @@
        0.984583328
       ],
       "femurRot": 6.914087236,
+      "femurBias": 0,
       "femurQ": [
        -0.328581405,
        -0.077994412,
@@ -758,6 +772,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -766,6 +783,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -924,6 +943,7 @@
        0.986027571
       ],
       "femurRot": 4.982963968,
+      "femurBias": 0,
       "femurQ": [
        -0.517596107,
        0.067243186,
@@ -1023,6 +1043,7 @@
        0.986027571
       ],
       "femurRot": 4.982963968,
+      "femurBias": 0,
       "femurQ": [
        -0.517596107,
        -0.067243186,
@@ -1081,6 +1102,9 @@
     "depth": 1,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -1089,6 +1113,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -1247,6 +1273,7 @@
        0.988732624
       ],
       "femurRot": 4.01825225,
+      "femurBias": 0,
       "femurQ": [
        -0.680627794,
        0.05254144,
@@ -1346,6 +1373,7 @@
        0.988732624
       ],
       "femurRot": 4.01825225,
+      "femurBias": 0,
       "femurQ": [
        -0.680627794,
        -0.05254144,
@@ -1404,6 +1432,9 @@
     "depth": 0,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -1412,6 +1443,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -1570,6 +1603,7 @@
        0.777457151
       ],
       "femurRot": 23.06716498,
+      "femurBias": 0,
       "femurQ": [
        -0.136300459,
        -0.322752754,
@@ -1669,6 +1703,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -1720,6 +1755,9 @@
     "depth": 0.3,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -1728,6 +1766,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -1886,6 +1926,7 @@
        0.99381427
       ],
       "femurRot": 7.113340925,
+      "femurBias": 0,
       "femurQ": [
        -0.358067423,
        -0.029132637,
@@ -1985,6 +2026,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -2036,6 +2078,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -2044,6 +2089,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -2202,6 +2249,7 @@
        0.996817974
       ],
       "femurRot": 5.258921422,
+      "femurBias": 0,
       "femurQ": [
        -0.533390468,
        0.00849568,
@@ -2301,6 +2349,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -2352,6 +2401,9 @@
     "depth": 1,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -2360,6 +2412,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -2518,6 +2572,7 @@
        0.990045995
       ],
       "femurRot": 4.380038865,
+      "femurBias": 0,
       "femurQ": [
        -0.689963387,
        0.013228481,
@@ -2617,6 +2672,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -2668,6 +2724,9 @@
     "depth": 0,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.8,
     "gluteMed": 0.2,
@@ -2676,6 +2735,8 @@
     "big": 0.5,
     "little": 0.1,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -2834,6 +2895,7 @@
        0.573576437
       ],
       "femurRot": 125.749614257,
+      "femurBias": 0,
       "femurQ": [
        0.018819176,
        -0.461716143,
@@ -2933,6 +2995,7 @@
        0.573576437
       ],
       "femurRot": 125.749614257,
+      "femurBias": 0,
       "femurQ": [
        0.018819176,
        0.461716143,
@@ -2991,6 +3054,9 @@
     "depth": 0.3,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.8,
     "gluteMed": 0.2,
@@ -2999,6 +3065,8 @@
     "big": 0.5,
     "little": 0.1,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -3157,6 +3225,7 @@
        0.999972614
       ],
       "femurRot": 17.597853802,
+      "femurBias": 0,
       "femurQ": [
        -0.30716989,
        -0.008993092,
@@ -3256,6 +3325,7 @@
        0.999972614
       ],
       "femurRot": 17.597853802,
+      "femurBias": 0,
       "femurQ": [
        -0.30716989,
        0.008993092,
@@ -3314,6 +3384,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.8,
     "gluteMed": 0.2,
@@ -3322,6 +3395,8 @@
     "big": 0.5,
     "little": 0.1,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -3480,6 +3555,7 @@
        0.999326857
       ],
       "femurRot": 12.635919265,
+      "femurBias": 0,
       "femurQ": [
        -0.498405422,
        0.006228334,
@@ -3579,6 +3655,7 @@
        0.999326857
       ],
       "femurRot": 12.635919265,
+      "femurBias": 0,
       "femurQ": [
        -0.498405422,
        -0.006228334,
@@ -3637,6 +3714,9 @@
     "depth": 1,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.8,
     "gluteMed": 0.2,
@@ -3645,6 +3725,8 @@
     "big": 0.5,
     "little": 0.1,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -3803,6 +3885,7 @@
        0.999028346
       ],
       "femurRot": 10.317857955,
+      "femurBias": 0,
       "femurQ": [
        -0.662898971,
        0.001138743,
@@ -3902,6 +3985,7 @@
        0.999028346
       ],
       "femurRot": 10.317857955,
+      "femurBias": 0,
       "femurQ": [
        -0.662898971,
        -0.001138743,
@@ -3960,6 +4044,9 @@
     "depth": 0,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.8,
     "gluteMed": 0.2,
@@ -3968,6 +4055,8 @@
     "big": 0.5,
     "little": 0.1,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -4126,6 +4215,7 @@
        0.573576437
       ],
       "femurRot": 32.773709111,
+      "femurBias": 0,
       "femurQ": [
        -0.10535459,
        -0.451131569,
@@ -4225,6 +4315,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -4276,6 +4367,9 @@
     "depth": 0.3,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.8,
     "gluteMed": 0.2,
@@ -4284,6 +4378,8 @@
     "big": 0.5,
     "little": 0.1,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -4442,6 +4538,7 @@
        0.939754781
       ],
       "femurRot": 20.389402565,
+      "femurBias": 0,
       "femurQ": [
        -0.338366023,
        -0.141349715,
@@ -4541,6 +4638,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -4592,6 +4690,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.8,
     "gluteMed": 0.2,
@@ -4600,6 +4701,8 @@
     "big": 0.5,
     "little": 0.1,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -4758,6 +4861,7 @@
        0.971063058
       ],
       "femurRot": 14.63382164,
+      "femurBias": 0,
       "femurQ": [
        -0.514716124,
        -0.065303977,
@@ -4857,6 +4961,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -4908,6 +5013,9 @@
     "depth": 1,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.8,
     "gluteMed": 0.2,
@@ -4916,6 +5024,8 @@
     "big": 0.5,
     "little": 0.1,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -5074,6 +5184,7 @@
        0.962920516
       ],
       "femurRot": 12.305503972,
+      "femurBias": 0,
       "femurQ": [
        -0.671089003,
        -0.046236174,
@@ -5173,6 +5284,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -5224,6 +5336,9 @@
     "depth": 0,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0,
     "gluteMed": 0,
@@ -5232,6 +5347,8 @@
     "big": 0.3,
     "little": 0.25,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -5390,6 +5507,7 @@
        0.606843707
       ],
       "femurRot": -21.459049303,
+      "femurBias": 0,
       "femurQ": [
        -0.070951711,
        0.439831407,
@@ -5489,6 +5607,7 @@
        0.606843707
       ],
       "femurRot": -21.459049303,
+      "femurBias": 0,
       "femurQ": [
        -0.070951711,
        -0.439831407,
@@ -5547,6 +5666,9 @@
     "depth": 0.3,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0,
     "gluteMed": 0,
@@ -5555,6 +5677,8 @@
     "big": 0.3,
     "little": 0.25,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -5713,6 +5837,7 @@
        0.930747236
       ],
       "femurRot": -5.41784972,
+      "femurBias": 0,
       "femurQ": [
        -0.352016656,
        0.174718358,
@@ -5812,6 +5937,7 @@
        0.930747236
       ],
       "femurRot": -5.41784972,
+      "femurBias": 0,
       "femurQ": [
        -0.352016656,
        -0.174718358,
@@ -5870,6 +5996,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0,
     "gluteMed": 0,
@@ -5878,6 +6007,8 @@
     "big": 0.3,
     "little": 0.25,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -6036,6 +6167,7 @@
        0.956425781
       ],
       "femurRot": -3.861286379,
+      "femurBias": 0,
       "femurQ": [
        -0.547963827,
        0.134321084,
@@ -6135,6 +6267,7 @@
        0.956425781
       ],
       "femurRot": -3.861286379,
+      "femurBias": 0,
       "femurQ": [
        -0.547963827,
        -0.134321084,
@@ -6193,6 +6326,9 @@
     "depth": 1,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0,
     "gluteMed": 0,
@@ -6201,6 +6337,8 @@
     "big": 0.3,
     "little": 0.25,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -6359,6 +6497,7 @@
        0.970902509
       ],
       "femurRot": -3.008952197,
+      "femurBias": 0,
       "femurQ": [
        0.062307851,
        -0.694739838,
@@ -6458,6 +6597,7 @@
        0.970902509
       ],
       "femurRot": -3.008952197,
+      "femurBias": 0,
       "femurQ": [
        -0.062307851,
        -0.694739838,
@@ -6516,6 +6656,9 @@
     "depth": 0,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0,
     "gluteMed": 0,
@@ -6524,6 +6667,8 @@
     "big": 0.3,
     "little": 0.25,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -6682,6 +6827,7 @@
        0.989245669
       ],
       "femurRot": -15.700887274,
+      "femurBias": 0,
       "femurQ": [
        -0.141356507,
        -0.062824645,
@@ -6781,6 +6927,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -6832,6 +6979,9 @@
     "depth": 0.3,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0,
     "gluteMed": 0,
@@ -6840,6 +6990,8 @@
     "big": 0.3,
     "little": 0.25,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -6998,6 +7150,7 @@
        0.999422813
       ],
       "femurRot": -5.603609197,
+      "femurBias": 0,
       "femurQ": [
        -0.374778132,
        0.047048193,
@@ -7097,6 +7250,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -7148,6 +7302,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0,
     "gluteMed": 0,
@@ -7156,6 +7313,8 @@
     "big": 0.3,
     "little": 0.25,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -7314,6 +7473,7 @@
        0.999988198
       ],
       "femurRot": -4.130577631,
+      "femurBias": 0,
       "femurQ": [
        -0.558468132,
        0.05608077,
@@ -7413,6 +7573,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -7464,6 +7625,9 @@
     "depth": 1,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0,
     "gluteMed": 0,
@@ -7472,6 +7636,8 @@
     "big": 0.3,
     "little": 0.25,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -7630,6 +7796,7 @@
        0.994238695
       ],
       "femurRot": -3.308702335,
+      "femurBias": 0,
       "femurQ": [
        -0.117333779,
        -0.689171898,
@@ -7729,6 +7896,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -7780,6 +7948,9 @@
     "depth": 0,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0,
@@ -7788,6 +7959,8 @@
     "big": 0.55,
     "little": 0.37,
     "lean": -6,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -7946,6 +8119,7 @@
        0.087155744
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        0.040323559,
        0.672115181,
@@ -8045,6 +8219,7 @@
        0.087155744
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        0.040323559,
        -0.672115181,
@@ -8103,6 +8278,9 @@
     "depth": 0.3,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0,
@@ -8111,6 +8289,8 @@
     "big": 0.55,
     "little": 0.37,
     "lean": -6,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -8269,6 +8449,7 @@
        0.97033814
       ],
       "femurRot": 5.542452168,
+      "femurBias": 0,
       "femurQ": [
        -0.274607449,
        0.109410292,
@@ -8368,6 +8549,7 @@
        0.97033814
       ],
       "femurRot": 5.542452168,
+      "femurBias": 0,
       "femurQ": [
        -0.274607449,
        -0.109410292,
@@ -8426,6 +8608,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0,
@@ -8434,6 +8619,8 @@
     "big": 0.55,
     "little": 0.37,
     "lean": -6,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -8592,6 +8779,7 @@
        0.975447974
       ],
       "femurRot": 4.020856433,
+      "femurBias": 0,
       "femurQ": [
        -0.465394127,
        0.089223634,
@@ -8691,6 +8879,7 @@
        0.975447974
       ],
       "femurRot": 4.020856433,
+      "femurBias": 0,
       "femurQ": [
        -0.465394127,
        -0.089223634,
@@ -8749,6 +8938,9 @@
     "depth": 1,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0,
@@ -8757,6 +8949,8 @@
     "big": 0.55,
     "little": 0.37,
     "lean": -6,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -8915,6 +9109,7 @@
        0.978837133
       ],
       "femurRot": 3.355959393,
+      "femurBias": 0,
       "femurQ": [
        -0.632787235,
        0.072701387,
@@ -9014,6 +9209,7 @@
        0.978837133
       ],
       "femurRot": 3.355959393,
+      "femurBias": 0,
       "femurQ": [
        -0.632787235,
        -0.072701387,
@@ -9072,6 +9268,9 @@
     "depth": 0,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0,
@@ -9080,6 +9279,8 @@
     "big": 0.55,
     "little": 0.37,
     "lean": -6,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -9238,6 +9439,7 @@
        0.746869655
       ],
       "femurRot": 22.152322847,
+      "femurBias": 0,
       "femurQ": [
        -0.086498216,
        -0.3427033,
@@ -9337,6 +9539,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -9388,6 +9591,9 @@
     "depth": 0.3,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0,
@@ -9396,6 +9602,8 @@
     "big": 0.55,
     "little": 0.37,
     "lean": -6,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -9554,6 +9762,7 @@
        0.997504598
       ],
       "femurRot": 5.728848446,
+      "femurBias": 0,
       "femurQ": [
        -0.30815735,
        -0.00730442,
@@ -9653,6 +9862,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -9704,6 +9914,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0,
@@ -9712,6 +9925,8 @@
     "big": 0.55,
     "little": 0.37,
     "lean": -6,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -9870,6 +10085,7 @@
        0.999322891
       ],
       "femurRot": 4.314196445,
+      "femurBias": 0,
       "femurQ": [
        -0.481667637,
        0.035268444,
@@ -9969,6 +10185,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -10020,6 +10237,9 @@
     "depth": 1,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0,
@@ -10028,6 +10248,8 @@
     "big": 0.55,
     "little": 0.37,
     "lean": -6,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -10186,6 +10408,7 @@
        0.995129193
       ],
       "femurRot": 3.814974483,
+      "femurBias": 0,
       "femurQ": [
        -0.638387677,
        0.051794156,
@@ -10285,6 +10508,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -10336,6 +10560,9 @@
     "depth": 0,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0.9,
@@ -10344,6 +10571,8 @@
     "big": 0.4,
     "little": 0.2,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -10502,6 +10731,7 @@
        0.960042878
       ],
       "femurRot": 51.065906659,
+      "femurBias": 0,
       "femurQ": [
        -0.04474098,
        -0.141702361,
@@ -10601,6 +10831,7 @@
        0.960042878
       ],
       "femurRot": 51.065906659,
+      "femurBias": 0,
       "femurQ": [
        -0.04474098,
        0.141702361,
@@ -10659,6 +10890,9 @@
     "depth": 0.3,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0.9,
@@ -10667,6 +10901,8 @@
     "big": 0.4,
     "little": 0.2,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -10825,6 +11061,7 @@
        0.996730281
       ],
       "femurRot": 12.50850793,
+      "femurBias": 0,
       "femurQ": [
        -0.3290039,
        0.031750238,
@@ -10924,6 +11161,7 @@
        0.996730281
       ],
       "femurRot": 12.50850793,
+      "femurBias": 0,
       "femurQ": [
        -0.3290039,
        -0.031750238,
@@ -10982,6 +11220,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0.9,
@@ -10990,6 +11231,8 @@
     "big": 0.4,
     "little": 0.2,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -11148,6 +11391,7 @@
        0.995069505
       ],
       "femurRot": 9.020591453,
+      "femurBias": 0,
       "femurQ": [
        -0.518146066,
        0.0333959,
@@ -11247,6 +11491,7 @@
        0.995069505
       ],
       "femurRot": 9.020591453,
+      "femurBias": 0,
       "femurQ": [
        -0.518146066,
        -0.0333959,
@@ -11305,6 +11550,9 @@
     "depth": 1,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0.9,
@@ -11313,6 +11561,8 @@
     "big": 0.4,
     "little": 0.2,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -11471,6 +11721,7 @@
        0.995368335
       ],
       "femurRot": 7.274715248,
+      "femurBias": 0,
       "femurQ": [
        -0.681084476,
        0.022783989,
@@ -11570,6 +11821,7 @@
        0.995368335
       ],
       "femurRot": 7.274715248,
+      "femurBias": 0,
       "femurQ": [
        -0.681084476,
        -0.022783989,
@@ -11628,6 +11880,9 @@
     "depth": 0,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0.9,
@@ -11636,6 +11891,8 @@
     "big": 0.4,
     "little": 0.2,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -11794,6 +12051,7 @@
        0.573576437
       ],
       "femurRot": 24.173755702,
+      "femurBias": 0,
       "femurQ": [
        -0.105832603,
        -0.453582719,
@@ -11893,6 +12151,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -11944,6 +12203,9 @@
     "depth": 0.3,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0.9,
@@ -11952,6 +12214,8 @@
     "big": 0.4,
     "little": 0.2,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -12110,6 +12374,7 @@
        0.935540557
       ],
       "femurRot": 20.033479109,
+      "femurBias": 0,
       "femurQ": [
        -0.347705449,
        -0.149095644,
@@ -12209,6 +12474,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -12260,6 +12526,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0.9,
@@ -12268,6 +12537,8 @@
     "big": 0.4,
     "little": 0.2,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -12426,6 +12697,7 @@
        0.968983246
       ],
       "femurRot": 14.143186975,
+      "femurBias": 0,
       "femurQ": [
        -0.525764087,
        -0.07242918,
@@ -12525,6 +12797,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -12576,6 +12849,9 @@
     "depth": 1,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.2,
     "gluteMed": 0.9,
@@ -12584,6 +12860,8 @@
     "big": 0.4,
     "little": 0.2,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -12742,6 +13020,7 @@
        0.961110898
       ],
       "femurRot": 11.664590891,
+      "femurBias": 0,
       "femurQ": [
        -0.681961193,
        -0.05643929,
@@ -12841,6 +13120,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -12889,9 +13169,5236 @@
   {
    "params": {
     "exercise": "Squat",
+    "depth": 0,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.36,
+    "big": 0.24,
+    "little": 0.4,
+    "lean": 0,
+    "hipShift": 0.9,
+    "hipDrop": 0,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": false,
+    "w": {
+     "heel": 0.36,
+     "big": 0.24,
+     "little": 0.4,
+     "arch": 0
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0,
+     0.971966837,
+     0.068928906
+    ],
+    "pelvis": [
+     0,
+     0.9314,
+     0.036245635
+    ],
+    "pelvisQ": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "trunkDir": [
+     0,
+     0.990268069,
+     0.139173101
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.085,
+       0.9314,
+       0.036284817
+      ],
+      "knee": [
+       0.108734684,
+       0.49873185,
+       0.085459476
+      ],
+      "pole": [
+       0.091127689,
+       0,
+       0.995839216
+      ],
+      "femurRot": 28.400318064,
+      "femurBias": 0,
+      "femurQ": [
+       -0.05764398,
+       0.04422381,
+       0.024736157,
+       0.997050424
+      ],
+      "tibiaQ": [
+       0.095447129,
+       0.133356986,
+       0.025952238,
+       0.986119791
+      ],
+      "patella": [
+       0.116695709,
+       0.509072421,
+       0.13130114
+      ],
+      "zF": [
+       0.085334955,
+       0.117135763,
+       0.989442853
+      ],
+      "zT": [
+       0.267966059,
+       -0.181322781,
+       0.94621152
+      ],
+      "loads": {
+       "quad": 0.03012736,
+       "hipExt": 0.072143213,
+       "hipAbd": 0,
+       "valgus": 0.3042153,
+       "varus": 0,
+       "ankle": 0.278
+      },
+      "grfDir": [
+       -0.036546973,
+       0.999331935,
+       0.000044761
+      ],
+      "grf": 0.5,
+      "kneeOffset": -0.015210765,
+      "kneeFlex": 17.803553046,
+      "hipFlex": 165.190736335,
+      "fppa": 3.045229448,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 10.477982616
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       -0.085,
+       0.9314,
+       0.036284817
+      ],
+      "knee": [
+       -0.108734684,
+       0.49873185,
+       0.085459476
+      ],
+      "pole": [
+       -0.091127689,
+       0,
+       0.995839216
+      ],
+      "femurRot": 28.400318064,
+      "femurBias": 0,
+      "femurQ": [
+       -0.05764398,
+       -0.04422381,
+       -0.024736157,
+       0.997050424
+      ],
+      "tibiaQ": [
+       0.095447129,
+       -0.133356986,
+       -0.025952238,
+       0.986119791
+      ],
+      "patella": [
+       -0.116695709,
+       0.509072421,
+       0.13130114
+      ],
+      "zF": [
+       -0.085334955,
+       0.117135763,
+       0.989442853
+      ],
+      "zT": [
+       -0.267966059,
+       -0.181322781,
+       0.94621152
+      ],
+      "loads": {
+       "quad": 0.03012736,
+       "hipExt": 0.072143213,
+       "hipAbd": 0,
+       "valgus": 0.3042153,
+       "varus": 0,
+       "ankle": 0.278
+      },
+      "grfDir": [
+       0.036546973,
+       0.999331935,
+       0.000044761
+      ],
+      "grf": 0.5,
+      "kneeOffset": -0.015210765,
+      "kneeFlex": 17.803553046,
+      "hipFlex": 165.190736335,
+      "fppa": 3.045229448,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 10.477982616
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Squat",
+    "depth": 0.3,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.36,
+    "big": 0.24,
+    "little": 0.4,
+    "lean": 0,
+    "hipShift": 0.9,
+    "hipDrop": 0,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": false,
+    "w": {
+     "heel": 0.36,
+     "big": 0.24,
+     "little": 0.4,
+     "arch": 0
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0,
+     0.850183361,
+     0.068948327
+    ],
+    "pelvis": [
+     0,
+     0.7904,
+     -0.057395886
+    ],
+    "pelvisQ": [
+     0.026176948,
+     0,
+     0,
+     0.999657325
+    ],
+    "trunkDir": [
+     0,
+     0.943222658,
+     0.332161132
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.085,
+       0.7904,
+       -0.057339224
+      ],
+      "knee": [
+       0.14256455,
+       0.452051427,
+       0.211714257
+      ],
+      "pole": [
+       0.16749576,
+       0,
+       0.985872796
+      ],
+      "femurRot": 7.711546607,
+      "femurBias": 0,
+      "femurQ": [
+       -0.331829639,
+       0.073441847,
+       0.044313043,
+       0.939431605
+      ],
+      "tibiaQ": [
+       0.251009771,
+       0.13690429,
+       0.008973624,
+       0.958212286
+      ],
+      "patella": [
+       0.151864859,
+       0.465750347,
+       0.250854034
+      ],
+      "zF": [
+       0.108578422,
+       0.629971364,
+       0.768990771
+      ],
+      "zT": [
+       0.26687168,
+       -0.478584238,
+       0.83650262
+      ],
+      "loads": {
+       "quad": 0.357299558,
+       "hipExt": 0.246591419,
+       "hipAbd": 0,
+       "valgus": 0.274398777,
+       "varus": 0,
+       "ankle": 0.278
+      },
+      "grfDir": [
+       -0.041773536,
+       0.999127102,
+       0.000073987
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.019280061,
+      "kneeFlex": 68.107801986,
+      "hipFlex": 121.794359149,
+      "fppa": 7.304263474,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 28.708971558
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       -0.085,
+       0.7904,
+       -0.057339224
+      ],
+      "knee": [
+       -0.14256455,
+       0.452051427,
+       0.211714257
+      ],
+      "pole": [
+       -0.16749576,
+       0,
+       0.985872796
+      ],
+      "femurRot": 7.711546607,
+      "femurBias": 0,
+      "femurQ": [
+       -0.331829639,
+       -0.073441847,
+       -0.044313043,
+       0.939431605
+      ],
+      "tibiaQ": [
+       0.251009771,
+       -0.13690429,
+       -0.008973624,
+       0.958212286
+      ],
+      "patella": [
+       -0.151864859,
+       0.465750347,
+       0.250854034
+      ],
+      "zF": [
+       -0.108578422,
+       0.629971364,
+       0.768990771
+      ],
+      "zT": [
+       -0.26687168,
+       -0.478584238,
+       0.83650262
+      ],
+      "loads": {
+       "quad": 0.357299558,
+       "hipExt": 0.246591419,
+       "hipAbd": 0,
+       "valgus": 0.274398777,
+       "varus": 0,
+       "ankle": 0.278
+      },
+      "grfDir": [
+       0.041773536,
+       0.999127102,
+       0.000073987
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.019280061,
+      "kneeFlex": 68.107801986,
+      "hipFlex": 121.794359149,
+      "fppa": 7.304263474,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 28.708971558
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Squat",
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.36,
+    "big": 0.24,
+    "little": 0.4,
+    "lean": 0,
+    "hipShift": 0.9,
+    "hipDrop": 0,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": false,
+    "w": {
+     "heel": 0.36,
+     "big": 0.24,
+     "little": 0.4,
+     "arch": 0
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0,
+     0.705217318,
+     0.068940075
+    ],
+    "pelvis": [
+     0,
+     0.6259,
+     -0.13402712
+    ],
+    "pelvisQ": [
+     0.056692788,
+     0,
+     0,
+     0.998391671
+    ],
+    "trunkDir": [
+     0,
+     0.841510782,
+     0.54024032
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.085,
+       0.6259,
+       -0.133977886
+      ],
+      "knee": [
+       0.152515097,
+       0.428244804,
+       0.248850202
+      ],
+      "pole": [
+       0.162136222,
+       0,
+       0.986768385
+      ],
+      "femurRot": 5.574558079,
+      "femurBias": 0,
+      "femurQ": [
+       -0.520238182,
+       0.063333705,
+       0.052301121,
+       0.850062156
+      ],
+      "tibiaQ": [
+       0.300415259,
+       0.138005754,
+       0.00458927,
+       0.943760575
+      ],
+      "patella": [
+       0.162227573,
+       0.445576217,
+       0.2833571
+      ],
+      "zF": [
+       0.05325709,
+       0.891094429,
+       0.450682152
+      ],
+      "zT": [
+       0.263246153,
+       -0.565773464,
+       0.781410168
+      ],
+      "loads": {
+       "quad": 0.45515254,
+       "hipExt": 0.389678808,
+       "hipAbd": 0,
+       "valgus": 0.26168342,
+       "varus": 0,
+       "ankle": 0.278
+      },
+      "grfDir": [
+       -0.050340687,
+       0.998732101,
+       0.000077473
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.031915829,
+      "kneeFlex": 97.988516432,
+      "hipFlex": 84.672636735,
+      "fppa": 14.977853396,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 34.622089909
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       -0.085,
+       0.6259,
+       -0.133977886
+      ],
+      "knee": [
+       -0.152515097,
+       0.428244804,
+       0.248850202
+      ],
+      "pole": [
+       -0.162136222,
+       0,
+       0.986768385
+      ],
+      "femurRot": 5.574558079,
+      "femurBias": 0,
+      "femurQ": [
+       -0.520238182,
+       -0.063333705,
+       -0.052301121,
+       0.850062156
+      ],
+      "tibiaQ": [
+       0.300415259,
+       -0.138005754,
+       -0.00458927,
+       0.943760575
+      ],
+      "patella": [
+       -0.162227573,
+       0.445576217,
+       0.2833571
+      ],
+      "zF": [
+       -0.05325709,
+       0.891094429,
+       0.450682152
+      ],
+      "zT": [
+       -0.263246153,
+       -0.565773464,
+       0.781410168
+      ],
+      "loads": {
+       "quad": 0.45515254,
+       "hipExt": 0.389678808,
+       "hipAbd": 0,
+       "valgus": 0.26168342,
+       "varus": 0,
+       "ankle": 0.278
+      },
+      "grfDir": [
+       0.050340687,
+       0.998732101,
+       0.000077473
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.031915829,
+      "kneeFlex": 97.988516432,
+      "hipFlex": 84.672636735,
+      "fppa": 14.977853396,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 34.622089909
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Squat",
+    "depth": 1,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.36,
+    "big": 0.24,
+    "little": 0.4,
+    "lean": 0,
+    "hipShift": 0.9,
+    "hipDrop": 0,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": false,
+    "w": {
+     "heel": 0.36,
+     "big": 0.24,
+     "little": 0.4,
+     "arch": 0
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0,
+     0.557664438,
+     0.06891084
+    ],
+    "pelvis": [
+     0,
+     0.4614,
+     -0.191321783
+    ],
+    "pelvisQ": [
+     0.087155743,
+     0,
+     0,
+     0.996194698
+    ],
+    "trunkDir": [
+     0,
+     0.69465837,
+     0.7193398
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.085,
+       0.4614,
+       -0.191298861
+      ],
+      "knee": [
+       0.149911944,
+       0.435013451,
+       0.239135106
+      ],
+      "pole": [
+       0.148160725,
+       0,
+       0.988963295
+      ],
+      "femurRot": 4.491938148,
+      "femurBias": 0,
+      "femurQ": [
+       -0.68302999,
+       0.04862558,
+       0.056720083,
+       0.726559301
+      ],
+      "tibiaQ": [
+       0.287243952,
+       0.137696143,
+       0.00569366,
+       0.947891484
+      ],
+      "patella": [
+       0.160413414,
+       0.457455243,
+       0.268296401
+      ],
+      "zF": [
+       -0.0068243,
+       0.998039678,
+       0.062211173
+      ],
+      "zT": [
+       0.264312942,
+       -0.542984203,
+       0.797061368
+      ],
+      "loads": {
+       "quad": 0.434014925,
+       "hipExt": 0.497168492,
+       "hipAbd": 0,
+       "valgus": 0.250891113,
+       "varus": 0,
+       "ankle": 0.278
+      },
+      "grfDir": [
+       -0.063612092,
+       0.997974699,
+       0.000045579
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.035455444,
+      "kneeFlex": 119.912395435,
+      "hipFlex": 48.089961019,
+      "fppa": 66.710297262,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 33.037766871
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       -0.085,
+       0.4614,
+       -0.191298861
+      ],
+      "knee": [
+       -0.149911944,
+       0.435013451,
+       0.239135106
+      ],
+      "pole": [
+       -0.148160725,
+       0,
+       0.988963295
+      ],
+      "femurRot": 4.491938148,
+      "femurBias": 0,
+      "femurQ": [
+       -0.68302999,
+       -0.04862558,
+       -0.056720083,
+       0.726559301
+      ],
+      "tibiaQ": [
+       0.287243952,
+       -0.137696143,
+       -0.00569366,
+       0.947891484
+      ],
+      "patella": [
+       -0.160413414,
+       0.457455243,
+       0.268296401
+      ],
+      "zF": [
+       0.0068243,
+       0.998039678,
+       0.062211173
+      ],
+      "zT": [
+       -0.264312942,
+       -0.542984203,
+       0.797061368
+      ],
+      "loads": {
+       "quad": 0.434014925,
+       "hipExt": 0.497168492,
+       "hipAbd": 0,
+       "valgus": 0.250891113,
+       "varus": 0,
+       "ankle": 0.278
+      },
+      "grfDir": [
+       0.063612092,
+       0.997974699,
+       0.000045579
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.035455444,
+      "kneeFlex": 119.912395435,
+      "hipFlex": 48.089961019,
+      "fppa": 66.710297262,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 33.037766871
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Single-leg squat",
+    "depth": 0,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.36,
+    "big": 0.24,
+    "little": 0.4,
+    "lean": 0,
+    "hipShift": 0.9,
+    "hipDrop": 0,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": true,
+    "w": {
+     "heel": 0.36,
+     "big": 0.24,
+     "little": 0.4,
+     "arch": 0
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0.142181053,
+     0.988993193,
+     0.068890902
+    ],
+    "pelvis": [
+     0.158623426,
+     0.9114,
+     -0.012123007
+    ],
+    "pelvisQ": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "trunkDir": [
+     0,
+     0.990268069,
+     0.139173101
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.243620077,
+       0.9114,
+       -0.012118028
+      ],
+      "knee": [
+       0.101743829,
+       0.503913258,
+       0.051197808
+      ],
+      "pole": [
+       -0.819152044,
+       0,
+       0.573576437
+      ],
+      "femurRot": 31.186773982,
+      "femurBias": 0,
+      "femurQ": [
+       -0.141108797,
+       -0.448404736,
+       -0.11355242,
+       0.875287009
+      ],
+      "tibiaQ": [
+       0.055295394,
+       0.132072005,
+       0.028453875,
+       0.989287512
+      ],
+      "patella": [
+       0.091109994,
+       0.522476275,
+       0.094606704
+      ],
+      "zF": [
+       -0.752919189,
+       0.34885628,
+       0.558043001
+      ],
+      "zT": [
+       0.264461106,
+       -0.101890166,
+       0.95899881
+      ],
+      "loads": {
+       "quad": 0,
+       "hipExt": 0.199976626,
+       "hipAbd": 1.014387322,
+       "valgus": 0.817561956,
+       "varus": 0,
+       "ankle": 0.556
+      },
+      "grfDir": [
+       -0.000003762,
+       1,
+       0.000005594
+      ],
+      "grf": 1,
+      "kneeOffset": -0.040439049,
+      "kneeFlex": 26.282441098,
+      "hipFlex": 154.835252474,
+      "fppa": 24.698567016,
+      "overToe": -0.030885075,
+      "overBigToe": 0.002114925,
+      "dorsi": 5.862832504
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.093620077,
+       0.3114,
+       0.287881972
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.073620077,
+       0.9114,
+       -0.012118028
+      ],
+      "knee": [
+       0.081311495,
+       0.737559052,
+       0.387761175
+      ],
+      "pole": [
+       0,
+       0.2,
+       1
+      ],
+      "femurRot": 0,
+      "femurBias": 0,
+      "femurQ": [
+       -0.548161968,
+       -0.005770078,
+       0.014327822,
+       0.83622956
+      ],
+      "tibiaQ": [
+       0.114750607,
+       0.004747434,
+       0.014698372,
+       0.993274241
+      ],
+      "patella": [
+       0.080707487,
+       0.763870594,
+       0.419657618
+      ],
+      "zF": [
+       -0.025358154,
+       0.916613137,
+       0.398970327
+      ],
+      "zT": [
+       0.012804303,
+       -0.227818084,
+       0.97361952
+      ],
+      "loads": {
+       "quad": 0,
+       "hipExt": 0,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0
+      },
+      "kneeFlex": 79.671036417,
+      "hipFlex": 105.493735897,
+      "fppa": 34.41783318,
+      "overToe": -0.013961463,
+      "overBigToe": 0,
+      "dorsi": 13.155829456
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Single-leg squat",
+    "depth": 0.3,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.36,
+    "big": 0.24,
+    "little": 0.4,
+    "lean": 0,
+    "hipShift": 0.9,
+    "hipDrop": 0,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": true,
+    "w": {
+     "heel": 0.36,
+     "big": 0.24,
+     "little": 0.4,
+     "arch": 0
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0.14216917,
+     0.85310368,
+     0.06889462
+    ],
+    "pelvis": [
+     0.154364559,
+     0.7704,
+     -0.080884722
+    ],
+    "pelvisQ": [
+     0.026176948,
+     0,
+     0,
+     0.999657325
+    ],
+    "trunkDir": [
+     0,
+     0.943222658,
+     0.332161132
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.239350516,
+       0.7704,
+       -0.080876397
+      ],
+      "knee": [
+       0.140690848,
+       0.455942819,
+       0.204721503
+      ],
+      "pole": [
+       -0.178079527,
+       0,
+       0.984016098
+      ],
+      "femurRot": 8.21780663,
+      "femurBias": 0,
+      "femurQ": [
+       -0.359718192,
+       -0.056154923,
+       -0.100346797,
+       0.925948145
+      ],
+      "tibiaQ": [
+       0.241963061,
+       0.136714507,
+       0.009841912,
+       0.96055513
+      ],
+      "patella": [
+       0.150419779,
+       0.47100476,
+       0.243913048
+      ],
+      "zF": [
+       -0.031799957,
+       0.677430719,
+       0.734898894
+      ],
+      "zT": [
+       0.2674064,
+       -0.462146654,
+       0.845526042
+      ],
+      "loads": {
+       "quad": 0.65409178,
+       "hipExt": 0.459672444,
+       "hipAbd": 0.971798333,
+       "valgus": 0.699423475,
+       "varus": 0,
+       "ankle": 0.556
+      },
+      "grfDir": [
+       -0.00001829,
+       1,
+       0.000010842
+      ],
+      "grf": 1,
+      "kneeOffset": -0.001485587,
+      "kneeFlex": 70.061863873,
+      "hipFlex": 117.554824156,
+      "fppa": 33.165524271,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 27.634393845
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.089350516,
+       0.1704,
+       0.219123603
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.069350516,
+       0.7704,
+       -0.080876397
+      ],
+      "knee": [
+       0.077041934,
+       0.596559052,
+       0.319002806
+      ],
+      "pole": [
+       0,
+       0.2,
+       1
+      ],
+      "femurRot": 0,
+      "femurBias": 0,
+      "femurQ": [
+       -0.548161968,
+       -0.005770078,
+       0.014327822,
+       0.83622956
+      ],
+      "tibiaQ": [
+       0.114750607,
+       0.004747434,
+       0.014698372,
+       0.993274241
+      ],
+      "patella": [
+       0.076437926,
+       0.622870594,
+       0.350899249
+      ],
+      "zF": [
+       -0.025358154,
+       0.916613137,
+       0.398970327
+      ],
+      "zT": [
+       0.012804303,
+       -0.227818084,
+       0.97361952
+      ],
+      "loads": {
+       "quad": 0,
+       "hipExt": 0,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0
+      },
+      "kneeFlex": 79.671036417,
+      "hipFlex": 94.095568502,
+      "fppa": 34.41783318,
+      "overToe": -0.013961463,
+      "overBigToe": 0,
+      "dorsi": 13.155829456
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Single-leg squat",
+    "depth": 0.65,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.36,
+    "big": 0.24,
+    "little": 0.4,
+    "lean": 0,
+    "hipShift": 0.9,
+    "hipDrop": 0,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": true,
+    "w": {
+     "heel": 0.36,
+     "big": 0.24,
+     "little": 0.4,
+     "arch": 0
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0.142167147,
+     0.688669082,
+     0.068893424
+    ],
+    "pelvis": [
+     0.153126953,
+     0.6059,
+     -0.142500048
+    ],
+    "pelvisQ": [
+     0.056692788,
+     0,
+     0,
+     0.998391671
+    ],
+    "trunkDir": [
+     0,
+     0.841510782,
+     0.54024032
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.238111089,
+       0.6059,
+       -0.1424928
+      ],
+      "knee": [
+       0.15201194,
+       0.429584916,
+       0.246972395
+      ],
+      "pole": [
+       -0.136699183,
+       0,
+       0.990612605
+      ],
+      "femurRot": 6.056789029,
+      "femurBias": 0,
+      "femurQ": [
+       -0.534083931,
+       -0.008695536,
+       -0.11226986,
+       0.837898694
+      ],
+      "tibiaQ": [
+       0.297854196,
+       0.137944296,
+       0.004799977,
+       0.944579912
+      ],
+      "patella": [
+       0.16787109,
+       0.446711767,
+       0.280655382
+      ],
+      "zF": [
+       0.105351099,
+       0.89696895,
+       0.429357484
+      ],
+      "zT": [
+       0.263458208,
+       -0.561369922,
+       0.784508498
+      ],
+      "loads": {
+       "quad": 0.872801537,
+       "hipExt": 0.689811178,
+       "hipAbd": 0.959418235,
+       "valgus": 0.726473528,
+       "varus": 0,
+       "ankle": 0.556
+      },
+      "grfDir": [
+       -0.000025595,
+       1,
+       0.000011694
+      ],
+      "grf": 1,
+      "kneeOffset": 0.009838162,
+      "kneeFlex": 99.016951756,
+      "hipFlex": 81.822129826,
+      "fppa": 51.451701764,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 34.313548068
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.088111089,
+       0.0059,
+       0.1575072
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.068111089,
+       0.6059,
+       -0.1424928
+      ],
+      "knee": [
+       0.075802507,
+       0.432059052,
+       0.257386403
+      ],
+      "pole": [
+       0,
+       0.2,
+       1
+      ],
+      "femurRot": 0,
+      "femurBias": 0,
+      "femurQ": [
+       -0.548161968,
+       -0.005770078,
+       0.014327822,
+       0.83622956
+      ],
+      "tibiaQ": [
+       0.114750607,
+       0.004747434,
+       0.014698372,
+       0.993274241
+      ],
+      "patella": [
+       0.075198499,
+       0.458370594,
+       0.289282846
+      ],
+      "zF": [
+       -0.025358154,
+       0.916613137,
+       0.398970327
+      ],
+      "zT": [
+       0.012804303,
+       -0.227818084,
+       0.97361952
+      ],
+      "loads": {
+       "quad": 0,
+       "hipExt": 0,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0
+      },
+      "kneeFlex": 79.671036417,
+      "hipFlex": 80.797650722,
+      "fppa": 34.41783318,
+      "overToe": -0.013961463,
+      "overBigToe": 0,
+      "dorsi": 13.155829456
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Single-leg squat",
+    "depth": 1,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.36,
+    "big": 0.24,
+    "little": 0.4,
+    "lean": 0,
+    "hipShift": 0.9,
+    "hipDrop": 0,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": true,
+    "w": {
+     "heel": 0.36,
+     "big": 0.24,
+     "little": 0.4,
+     "arch": 0
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       -0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0.142164546,
+     0.519133333,
+     0.068887445
+    ],
+    "pelvis": [
+     0.153482974,
+     0.4414,
+     -0.191968416
+    ],
+    "pelvisQ": [
+     0.087155743,
+     0,
+     0,
+     0.996194698
+    ],
+    "trunkDir": [
+     0,
+     0.69465837,
+     0.7193398
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.12,
+       0.06942,
+       0
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.238464769,
+       0.4414,
+       -0.191966549
+      ],
+      "knee": [
+       0.14874792,
+       0.437911088,
+       0.234790905
+      ],
+      "pole": [
+       -0.204115502,
+       0,
+       0.978946812
+      ],
+      "femurRot": 5.06220581,
+      "femurBias": 0,
+      "femurQ": [
+       -0.6894693,
+       -0.001290549,
+       -0.143638282,
+       0.709928491
+      ],
+      "tibiaQ": [
+       0.281414952,
+       0.137563714,
+       0.006198289,
+       0.949654374
+      ],
+      "patella": [
+       0.171945407,
+       0.45808521,
+       0.261404033
+      ],
+      "zF": [
+       0.196235978,
+       0.979318544,
+       0.049260837
+      ],
+      "zT": [
+       0.264764548,
+       -0.53278856,
+       0.803763699
+      ],
+      "loads": {
+       "quad": 0.80976917,
+       "hipExt": 0.873237543,
+       "hipAbd": 0.962971946,
+       "valgus": 0.736791629,
+       "varus": 0,
+       "ankle": 0.556
+      },
+      "grfDir": [
+       -0.000038964,
+       0.999999999,
+       0.000003997
+      ],
+      "grf": 1,
+      "kneeOffset": 0.006580209,
+      "kneeFlex": 120.296398682,
+      "hipFlex": 45.703466849,
+      "fppa": 94.103404026,
+      "overToe": -0.033,
+      "overBigToe": 0,
+      "dorsi": 32.338538641
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.142184774,
+       0,
+       0.06888537
+      ],
+      "ankle": [
+       0.088464769,
+       -0.1586,
+       0.108033451
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.068464769,
+       0.4414,
+       -0.191966549
+      ],
+      "knee": [
+       0.076156187,
+       0.267559052,
+       0.207912655
+      ],
+      "pole": [
+       0,
+       0.2,
+       1
+      ],
+      "femurRot": 0,
+      "femurBias": 0,
+      "femurQ": [
+       -0.548161968,
+       -0.005770078,
+       0.014327822,
+       0.83622956
+      ],
+      "tibiaQ": [
+       0.114750607,
+       0.004747434,
+       0.014698372,
+       0.993274241
+      ],
+      "patella": [
+       0.075552179,
+       0.293870594,
+       0.239809098
+      ],
+      "zF": [
+       -0.025358154,
+       0.916613137,
+       0.398970327
+      ],
+      "zT": [
+       0.012804303,
+       -0.227818084,
+       0.97361952
+      ],
+      "loads": {
+       "quad": 0,
+       "hipExt": 0,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0
+      },
+      "kneeFlex": 79.671036417,
+      "hipFlex": 67.499898761,
+      "fppa": 34.41783318,
+      "overToe": -0.013961463,
+      "overBigToe": 0,
+      "dorsi": 13.155829456
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Squat",
+    "depth": 0,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0.3,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.4,
+    "big": 0.4,
+    "little": 0.2,
+    "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0.9,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": false,
+    "w": {
+     "heel": 0.347826087,
+     "big": 0.439130435,
+     "little": 0.108695652,
+     "arch": 0.104347826
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0,
+     0.971566256,
+     0.072699029
+    ],
+    "pelvis": [
+     0,
+     0.9314,
+     0.042547136
+    ],
+    "pelvisQ": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "trunkDir": [
+     0,
+     0.990268069,
+     0.139173101
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.085,
+       0.9314,
+       0.042588241
+      ],
+      "knee": [
+       0.107390822,
+       0.497523527,
+       0.080444118
+      ],
+      "pole": [
+       0.111074607,
+       0,
+       0.993812071
+      ],
+      "femurRot": 29.034832362,
+      "femurBias": 0,
+      "femurQ": [
+       -0.044798374,
+       0.054597128,
+       0.023290287,
+       0.997231077
+      ],
+      "tibiaQ": [
+       0.089524544,
+       0.106978894,
+       0.020206304,
+       0.990016453
+      ],
+      "patella": [
+       0.114589863,
+       0.507496786,
+       0.126721157
+      ],
+      "zF": [
+       0.106805172,
+       0.091891828,
+       0.990024519
+      ],
+      "zT": [
+       0.215439651,
+       -0.172938247,
+       0.961081745
+      ],
+      "loads": {
+       "quad": 0.018821679,
+       "hipExt": 0.060186148,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.272943144
+      },
+      "grfDir": [
+       -0.031645012,
+       0.99949917,
+       0.000046986
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.000100323,
+      "kneeFlex": 15.538741222,
+      "hipFlex": 166.689832787,
+      "fppa": 2.344947916,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 9.78781318
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       -0.085,
+       0.9314,
+       0.042588241
+      ],
+      "knee": [
+       -0.107390822,
+       0.497523527,
+       0.080444118
+      ],
+      "pole": [
+       -0.111074607,
+       0,
+       0.993812071
+      ],
+      "femurRot": 29.034832362,
+      "femurBias": 0,
+      "femurQ": [
+       -0.044798374,
+       -0.054597128,
+       -0.023290287,
+       0.997231077
+      ],
+      "tibiaQ": [
+       0.089524544,
+       -0.106978894,
+       -0.020206304,
+       0.990016453
+      ],
+      "patella": [
+       -0.114589863,
+       0.507496786,
+       0.126721157
+      ],
+      "zF": [
+       -0.106805172,
+       0.091891828,
+       0.990024519
+      ],
+      "zT": [
+       -0.215439651,
+       -0.172938247,
+       0.961081745
+      ],
+      "loads": {
+       "quad": 0.018821679,
+       "hipExt": 0.060186148,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.272943144
+      },
+      "grfDir": [
+       0.031645012,
+       0.99949917,
+       0.000046986
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.000100323,
+      "kneeFlex": 15.538741222,
+      "hipFlex": 166.689832787,
+      "fppa": 2.344947916,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 9.78781318
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Squat",
+    "depth": 0.3,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0.3,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.4,
+    "big": 0.4,
+    "little": 0.2,
+    "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0.9,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": false,
+    "w": {
+     "heel": 0.347826087,
+     "big": 0.439130435,
+     "little": 0.108695652,
+     "arch": 0.104347826
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0,
+     0.84948808,
+     0.072717021
+    ],
+    "pelvis": [
+     0,
+     0.7904,
+     -0.0526791
+    ],
+    "pelvisQ": [
+     0.026176948,
+     0,
+     0,
+     0.999657325
+    ],
+    "trunkDir": [
+     0,
+     0.943222658,
+     0.332161132
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.085,
+       0.7904,
+       -0.052621802
+      ],
+      "knee": [
+       0.142871015,
+       0.449292054,
+       0.212857999
+      ],
+      "pole": [
+       0.176223247,
+       0,
+       0.984350226
+      ],
+      "femurRot": 6.912045144,
+      "femurBias": 0,
+      "femurQ": [
+       -0.327177298,
+       0.078600978,
+       0.043195806,
+       0.940697095
+      ],
+      "tibiaQ": [
+       0.25197529,
+       0.110667935,
+       -0.002289079,
+       0.961382245
+      ],
+      "patella": [
+       0.150849728,
+       0.462646625,
+       0.252421271
+      ],
+      "zF": [
+       0.119614048,
+       0.622339933,
+       0.773553804
+      ],
+      "zT": [
+       0.211634793,
+       -0.484995796,
+       0.848522122
+      ],
+      "loads": {
+       "quad": 0.361843836,
+       "hipExt": 0.237504227,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.272943144
+      },
+      "grfDir": [
+       -0.03618707,
+       0.999345031,
+       0.000074896
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.036097707,
+      "kneeFlex": 67.651884285,
+      "hipFlex": 122.382045982,
+      "fppa": 6.548915684,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 28.88577271
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       -0.085,
+       0.7904,
+       -0.052621802
+      ],
+      "knee": [
+       -0.142871015,
+       0.449292054,
+       0.212857999
+      ],
+      "pole": [
+       -0.176223247,
+       0,
+       0.984350226
+      ],
+      "femurRot": 6.912045144,
+      "femurBias": 0,
+      "femurQ": [
+       -0.327177298,
+       -0.078600978,
+       -0.043195806,
+       0.940697095
+      ],
+      "tibiaQ": [
+       0.25197529,
+       -0.110667935,
+       0.002289079,
+       0.961382245
+      ],
+      "patella": [
+       -0.150849728,
+       0.462646625,
+       0.252421271
+      ],
+      "zF": [
+       -0.119614048,
+       0.622339933,
+       0.773553804
+      ],
+      "zT": [
+       -0.211634793,
+       -0.484995796,
+       0.848522122
+      ],
+      "loads": {
+       "quad": 0.361843836,
+       "hipExt": 0.237504227,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.272943144
+      },
+      "grfDir": [
+       0.03618707,
+       0.999345031,
+       0.000074896
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.036097707,
+      "kneeFlex": 67.651884285,
+      "hipFlex": 122.382045982,
+      "fppa": 6.548915684,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 28.88577271
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Squat",
+    "depth": 0.65,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0.3,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.4,
+    "big": 0.4,
+    "little": 0.2,
+    "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0.9,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": false,
+    "w": {
+     "heel": 0.347826087,
+     "big": 0.439130435,
+     "little": 0.108695652,
+     "arch": 0.104347826
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0,
+     0.704329854,
+     0.072709274
+    ],
+    "pelvis": [
+     0,
+     0.6259,
+     -0.129615448
+    ],
+    "pelvisQ": [
+     0.056692788,
+     0,
+     0,
+     0.998391671
+    ],
+    "trunkDir": [
+     0,
+     0.841510782,
+     0.54024032
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.085,
+       0.6259,
+       -0.129565122
+      ],
+      "knee": [
+       0.153139676,
+       0.424473938,
+       0.251181166
+      ],
+      "pole": [
+       0.167731083,
+       0,
+       0.985832787
+      ],
+      "femurRot": 4.983822815,
+      "femurBias": 0,
+      "femurQ": [
+       -0.516230448,
+       0.067707438,
+       0.050654741,
+       0.852265173
+      ],
+      "tibiaQ": [
+       0.302928488,
+       0.111874569,
+       -0.008370466,
+       0.946386997
+      ],
+      "patella": [
+       0.16110887,
+       0.441384025,
+       0.286287993
+      ],
+      "zF": [
+       0.063110344,
+       0.886789869,
+       0.457843656
+      ],
+      "zT": [
+       0.20668197,
+       -0.575248048,
+       0.791436824
+      ],
+      "loads": {
+       "quad": 0.462499636,
+       "hipExt": 0.381052459,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.272943144
+      },
+      "grfDir": [
+       -0.043632024,
+       0.999047667,
+       0.000079316
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.048635462,
+      "kneeFlex": 97.757572441,
+      "hipFlex": 85.239501277,
+      "fppa": 13.930340791,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 35.006694042
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       -0.085,
+       0.6259,
+       -0.129565122
+      ],
+      "knee": [
+       -0.153139676,
+       0.424473938,
+       0.251181166
+      ],
+      "pole": [
+       -0.167731083,
+       0,
+       0.985832787
+      ],
+      "femurRot": 4.983822815,
+      "femurBias": 0,
+      "femurQ": [
+       -0.516230448,
+       -0.067707438,
+       -0.050654741,
+       0.852265173
+      ],
+      "tibiaQ": [
+       0.302928488,
+       -0.111874569,
+       0.008370466,
+       0.946386997
+      ],
+      "patella": [
+       -0.16110887,
+       0.441384025,
+       0.286287993
+      ],
+      "zF": [
+       -0.063110344,
+       0.886789869,
+       0.457843656
+      ],
+      "zT": [
+       -0.20668197,
+       -0.575248048,
+       0.791436824
+      ],
+      "loads": {
+       "quad": 0.462499636,
+       "hipExt": 0.381052459,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.272943144
+      },
+      "grfDir": [
+       0.043632024,
+       0.999047667,
+       0.000079316
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.048635462,
+      "kneeFlex": 97.757572441,
+      "hipFlex": 85.239501277,
+      "fppa": 13.930340791,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 35.006694042
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Squat",
+    "depth": 1,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0.3,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.4,
+    "big": 0.4,
+    "little": 0.2,
+    "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0.9,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": false,
+    "w": {
+     "heel": 0.347826087,
+     "big": 0.439130435,
+     "little": 0.108695652,
+     "arch": 0.104347826
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0,
+     0.556625086,
+     0.07267973
+    ],
+    "pelvis": [
+     0,
+     0.4614,
+     -0.187243519
+    ],
+    "pelvisQ": [
+     0.087155743,
+     0,
+     0,
+     0.996194698
+    ],
+    "trunkDir": [
+     0,
+     0.69465837,
+     0.7193398
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.085,
+       0.4614,
+       -0.187219783
+      ],
+      "knee": [
+       0.150883732,
+       0.430443177,
+       0.242761867
+      ],
+      "pole": [
+       0.150965113,
+       0,
+       0.988539091
+      ],
+      "femurRot": 4.023711216,
+      "femurBias": 0,
+      "femurQ": [
+       -0.67939364,
+       0.053019372,
+       0.054143128,
+       0.729850498
+      ],
+      "tibiaQ": [
+       0.291495792,
+       0.111585998,
+       -0.007061846,
+       0.95001521
+      ],
+      "patella": [
+       0.159191822,
+       0.452425135,
+       0.272823936
+      ],
+      "zF": [
+       0.003823436,
+       0.997452843,
+       0.071226456
+      ],
+      "zT": [
+       0.207899794,
+       -0.555426878,
+       0.805157537
+      ],
+      "loads": {
+       "quad": 0.444137471,
+       "hipExt": 0.489011531,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.272943144
+      },
+      "grfDir": [
+       -0.055178555,
+       0.998476502,
+       0.000047309
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.051628678,
+      "kneeFlex": 119.832520246,
+      "hipFlex": 48.704936673,
+      "fppa": 61.613649264,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 33.625793158
+     },
+     {
+      "ls": -1,
+      "stance": true,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       -0.085,
+       0.4614,
+       -0.187219783
+      ],
+      "knee": [
+       -0.150883732,
+       0.430443177,
+       0.242761867
+      ],
+      "pole": [
+       -0.150965113,
+       0,
+       0.988539091
+      ],
+      "femurRot": 4.023711216,
+      "femurBias": 0,
+      "femurQ": [
+       -0.67939364,
+       -0.053019372,
+       -0.054143128,
+       0.729850498
+      ],
+      "tibiaQ": [
+       0.291495792,
+       -0.111585998,
+       0.007061846,
+       0.95001521
+      ],
+      "patella": [
+       -0.159191822,
+       0.452425135,
+       0.272823936
+      ],
+      "zF": [
+       -0.003823436,
+       0.997452843,
+       0.071226456
+      ],
+      "zT": [
+       -0.207899794,
+       -0.555426878,
+       0.805157537
+      ],
+      "loads": {
+       "quad": 0.444137471,
+       "hipExt": 0.489011531,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.272943144
+      },
+      "grfDir": [
+       0.055178555,
+       0.998476502,
+       0.000047309
+      ],
+      "grf": 0.5,
+      "kneeOffset": 0.051628678,
+      "kneeFlex": 119.832520246,
+      "hipFlex": 48.704936673,
+      "fppa": 61.613649264,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 33.625793158
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Single-leg squat",
+    "depth": 0,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0.3,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.4,
+    "big": 0.4,
+    "little": 0.2,
+    "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0.9,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": true,
+    "w": {
+     "heel": 0.347826087,
+     "big": 0.439130435,
+     "little": 0.108695652,
+     "arch": 0.104347826
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0.123026353,
+     0.988447208,
+     0.072649155
+    ],
+    "pelvis": [
+     0.136397408,
+     0.9114,
+     -0.010017414
+    ],
+    "pelvisQ": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "trunkDir": [
+     0,
+     0.990268069,
+     0.139173101
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.221382852,
+       0.9114,
+       -0.010021196
+      ],
+      "knee": [
+       0.104919276,
+       0.499066053,
+       0.071220183
+      ],
+      "pole": [
+       -0.651980096,
+       0,
+       0.758236081
+      ],
+      "femurRot": 23.775522131,
+      "femurBias": 0,
+      "femurQ": [
+       -0.134965508,
+       -0.336502609,
+       -0.095040568,
+       0.927101718
+      ],
+      "tibiaQ": [
+       0.078642825,
+       0.106689222,
+       0.021837771,
+       0.990936843
+      ],
+      "patella": [
+       0.097620866,
+       0.514877725,
+       0.115608112
+      ],
+      "zF": [
+       -0.598289897,
+       0.314216308,
+       0.737100611
+      ],
+      "zT": [
+       0.214879329,
+       -0.151200436,
+       0.964865432
+      ],
+      "loads": {
+       "quad": 0,
+       "hipExt": 0.209221286,
+       "hipAbd": 0.983552383,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.545886288
+      },
+      "grfDir": [
+       -0.000016363,
+       1,
+       -0.000004251
+      ],
+      "grf": 1,
+      "kneeOffset": -0.018115084,
+      "kneeFlex": 26.372379389,
+      "hipFlex": 155.557221936,
+      "fppa": 21.835871048,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 8.522154571
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.071382852,
+       0.3114,
+       0.289978804
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.051382852,
+       0.9114,
+       -0.010021196
+      ],
+      "knee": [
+       0.059074269,
+       0.737559052,
+       0.389858007
+      ],
+      "pole": [
+       0,
+       0.2,
+       1
+      ],
+      "femurRot": 0,
+      "femurBias": 0,
+      "femurQ": [
+       -0.548161968,
+       -0.005770078,
+       0.014327822,
+       0.83622956
+      ],
+      "tibiaQ": [
+       0.114750607,
+       0.004747434,
+       0.014698372,
+       0.993274241
+      ],
+      "patella": [
+       0.058470262,
+       0.763870594,
+       0.42175445
+      ],
+      "zF": [
+       -0.025358154,
+       0.916613137,
+       0.398970327
+      ],
+      "zT": [
+       0.012804303,
+       -0.227818084,
+       0.97361952
+      ],
+      "loads": {
+       "quad": 0,
+       "hipExt": 0,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0
+      },
+      "kneeFlex": 79.671036417,
+      "hipFlex": 105.493735897,
+      "fppa": 34.41783318,
+      "overToe": -0.013961463,
+      "overBigToe": 0,
+      "dorsi": 13.155829456
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Single-leg squat",
+    "depth": 0.3,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0.3,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.4,
+    "big": 0.4,
+    "little": 0.2,
+    "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0.9,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": true,
+    "w": {
+     "heel": 0.347826087,
+     "big": 0.439130435,
+     "little": 0.108695652,
+     "arch": 0.104347826
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0.123028588,
+     0.85254068,
+     0.072664273
+    ],
+    "pelvis": [
+     0.132334625,
+     0.7704,
+     -0.077164742
+    ],
+    "pelvisQ": [
+     0.026176948,
+     0,
+     0,
+     0.999657325
+    ],
+    "trunkDir": [
+     0,
+     0.943222658,
+     0.332161132
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.217322081,
+       0.7704,
+       -0.077154918
+      ],
+      "knee": [
+       0.142104204,
+       0.450916504,
+       0.209996221
+      ],
+      "pole": [
+       -0.116155362,
+       0,
+       0.993231057
+      ],
+      "femurRot": 7.137017958,
+      "femurBias": 0,
+      "femurQ": [
+       -0.356604338,
+       -0.030921854,
+       -0.080852971,
+       0.93023652
+      ],
+      "tibiaQ": [
+       0.248271136,
+       0.110586213,
+       -0.001823968,
+       0.962355862
+      ],
+      "patella": [
+       0.150452883,
+       0.465338824,
+       0.249347986
+      ],
+      "zF": [
+       0.000135764,
+       0.668453004,
+       0.74375437
+      ],
+      "zT": [
+       0.211940904,
+       -0.478253778,
+       0.852264265
+      ],
+      "loads": {
+       "quad": 0.687964381,
+       "hipExt": 0.462725405,
+       "hipAbd": 0.942921498,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.545886288
+      },
+      "grfDir": [
+       -0.000016349,
+       1,
+       0.000012804
+      ],
+      "grf": 1,
+      "kneeOffset": 0.019069049,
+      "kneeFlex": 70.246401423,
+      "hipFlex": 118.18274371,
+      "fppa": 29.083647415,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 28.443955042
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.067322081,
+       0.1704,
+       0.222845082
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.047322081,
+       0.7704,
+       -0.077154918
+      ],
+      "knee": [
+       0.055013499,
+       0.596559052,
+       0.322724285
+      ],
+      "pole": [
+       0,
+       0.2,
+       1
+      ],
+      "femurRot": 0,
+      "femurBias": 0,
+      "femurQ": [
+       -0.548161968,
+       -0.005770078,
+       0.014327822,
+       0.83622956
+      ],
+      "tibiaQ": [
+       0.114750607,
+       0.004747434,
+       0.014698372,
+       0.993274241
+      ],
+      "patella": [
+       0.054409491,
+       0.622870594,
+       0.354620728
+      ],
+      "zF": [
+       -0.025358154,
+       0.916613137,
+       0.398970327
+      ],
+      "zT": [
+       0.012804303,
+       -0.227818084,
+       0.97361952
+      ],
+      "loads": {
+       "quad": 0,
+       "hipExt": 0,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0
+      },
+      "kneeFlex": 79.671036417,
+      "hipFlex": 94.095568502,
+      "fppa": 34.41783318,
+      "overToe": -0.013961463,
+      "overBigToe": 0,
+      "dorsi": 13.155829456
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Single-leg squat",
+    "depth": 0.65,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0.3,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.4,
+    "big": 0.4,
+    "little": 0.2,
+    "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0.9,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": true,
+    "w": {
+     "heel": 0.347826087,
+     "big": 0.439130435,
+     "little": 0.108695652,
+     "arch": 0.104347826
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0.123026517,
+     0.688013764,
+     0.072662899
+    ],
+    "pelvis": [
+     0.131092649,
+     0.6059,
+     -0.138796377
+    ],
+    "pelvisQ": [
+     0.056692788,
+     0,
+     0,
+     0.998391671
+    ],
+    "trunkDir": [
+     0,
+     0.841510782,
+     0.54024032
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.216078241,
+       0.6059,
+       -0.138787789
+      ],
+      "knee": [
+       0.153465178,
+       0.423586823,
+       0.252395953
+      ],
+      "pole": [
+       -0.083828276,
+       0,
+       0.996480216
+      ],
+      "femurRot": 5.277446155,
+      "femurBias": 0,
+      "femurQ": [
+       -0.531822209,
+       0.007844114,
+       -0.090212722,
+       0.842000756
+      ],
+      "tibiaQ": [
+       0.304590651,
+       0.111917679,
+       -0.008557725,
+       0.94584657
+      ],
+      "patella": [
+       0.166820169,
+       0.440250374,
+       0.286721186
+      ],
+      "zF": [
+       0.109163759,
+       0.894174126,
+       0.434207215
+      ],
+      "zT": [
+       0.206500699,
+       -0.578107567,
+       0.789397937
+      ],
+      "loads": {
+       "quad": 0.907444269,
+       "hipExt": 0.69292891,
+       "hipAbd": 0.930498129,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.545886288
+      },
+      "grfDir": [
+       -0.000023269,
+       1,
+       0.00001387
+      ],
+      "grf": 1,
+      "kneeOffset": 0.030432508,
+      "kneeFlex": 99.357472342,
+      "hipFlex": 82.368490674,
+      "fppa": 46.288961535,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 35.207848633
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.066078241,
+       0.0059,
+       0.161212211
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.046078241,
+       0.6059,
+       -0.138787789
+      ],
+      "knee": [
+       0.053769659,
+       0.432059052,
+       0.261091414
+      ],
+      "pole": [
+       0,
+       0.2,
+       1
+      ],
+      "femurRot": 0,
+      "femurBias": 0,
+      "femurQ": [
+       -0.548161968,
+       -0.005770078,
+       0.014327822,
+       0.83622956
+      ],
+      "tibiaQ": [
+       0.114750607,
+       0.004747434,
+       0.014698372,
+       0.993274241
+      ],
+      "patella": [
+       0.053165651,
+       0.458370594,
+       0.292987857
+      ],
+      "zF": [
+       -0.025358154,
+       0.916613137,
+       0.398970327
+      ],
+      "zT": [
+       0.012804303,
+       -0.227818084,
+       0.97361952
+      ],
+      "loads": {
+       "quad": 0,
+       "hipExt": 0,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0
+      },
+      "kneeFlex": 79.671036417,
+      "hipFlex": 80.797650722,
+      "fppa": 34.41783318,
+      "overToe": -0.013961463,
+      "overBigToe": 0,
+      "dorsi": 13.155829456
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Single-leg squat",
+    "depth": 1,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
+    "preset": "Ideal",
+    "pronation": 0.3,
+    "gluteMed": 0,
+    "knee": 0,
+    "heel": 0.4,
+    "big": 0.4,
+    "little": 0.2,
+    "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0.9,
+    "compareTo": "Ideal",
+    "pressure": true,
+    "force": true,
+    "toeLine": true,
+    "cutaway": false
+   },
+   "S": {
+    "single": true,
+    "w": {
+     "heel": 0.347826087,
+     "big": 0.439130435,
+     "little": 0.108695652,
+     "arch": 0.104347826
+    },
+    "sides": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ]
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       -0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ]
+     }
+    ],
+    "com": [
+     0.123023952,
+     0.518355587,
+     0.072657055
+    ],
+    "pelvis": [
+     0.131381775,
+     0.4414,
+     -0.188514401
+    ],
+    "pelvisQ": [
+     0.087155743,
+     0,
+     0,
+     0.996194698
+    ],
+    "trunkDir": [
+     0,
+     0.69465837,
+     0.7193398
+    ],
+    "legs": [
+     {
+      "ls": 1,
+      "stance": true,
+      "footPos": [
+       0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.116522667,
+       0.06702,
+       0.000931749
+      ],
+      "fwd": [
+       0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.216365058,
+       0.4414,
+       -0.188511073
+      ],
+      "knee": [
+       0.15081342,
+       0.430624292,
+       0.242499457
+      ],
+      "pole": [
+       -0.145712123,
+       0,
+       0.989327033
+      ],
+      "femurRot": 4.405445717,
+      "femurBias": 0,
+      "femurQ": [
+       -0.688317176,
+       0.013238737,
+       -0.117749038,
+       0.715667077
+      ],
+      "tibiaQ": [
+       0.291141832,
+       0.111577269,
+       -0.007020772,
+       0.950125074
+      ],
+      "patella": [
+       0.170671811,
+       0.450753225,
+       0.270447859
+      ],
+      "zF": [
+       0.181046426,
+       0.982094186,
+       0.052088403
+      ],
+      "zT": [
+       0.207936641,
+       -0.554809026,
+       0.805573893
+      ],
+      "loads": {
+       "quad": 0.856236983,
+       "hipExt": 0.877349105,
+       "hipAbd": 0.933383486,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0.545886288
+      },
+      "grfDir": [
+       -0.000035833,
+       0.999999999,
+       0.000007135
+      ],
+      "grf": 1,
+      "kneeOffset": 0.027786324,
+      "kneeFlex": 120.860408783,
+      "hipFlex": 46.069896931,
+      "fppa": 91.096571976,
+      "overToe": -0.0294,
+      "overBigToe": 0,
+      "dorsi": 33.583113339
+     },
+     {
+      "ls": -1,
+      "stance": false,
+      "footPos": [
+       -0.12,
+       0,
+       0
+      ],
+      "footQ": [
+       0,
+       -0.130526192,
+       0,
+       0.991444861
+      ],
+      "cop": [
+       -0.123042527,
+       0,
+       0.072653357
+      ],
+      "ankle": [
+       0.066365058,
+       -0.1586,
+       0.111488927
+      ],
+      "fwd": [
+       -0.258819045,
+       0,
+       0.965925826
+      ],
+      "lat": [
+       -0.965925826,
+       0,
+       -0.258819045
+      ],
+      "hip": [
+       0.046365058,
+       0.4414,
+       -0.188511073
+      ],
+      "knee": [
+       0.054056476,
+       0.267559052,
+       0.21136813
+      ],
+      "pole": [
+       0,
+       0.2,
+       1
+      ],
+      "femurRot": 0,
+      "femurBias": 0,
+      "femurQ": [
+       -0.548161968,
+       -0.005770078,
+       0.014327822,
+       0.83622956
+      ],
+      "tibiaQ": [
+       0.114750607,
+       0.004747434,
+       0.014698372,
+       0.993274241
+      ],
+      "patella": [
+       0.053452469,
+       0.293870594,
+       0.243264573
+      ],
+      "zF": [
+       -0.025358154,
+       0.916613137,
+       0.398970327
+      ],
+      "zT": [
+       0.012804303,
+       -0.227818084,
+       0.97361952
+      ],
+      "loads": {
+       "quad": 0,
+       "hipExt": 0,
+       "hipAbd": 0,
+       "valgus": 0,
+       "varus": 0,
+       "ankle": 0
+      },
+      "kneeFlex": 79.671036417,
+      "hipFlex": 67.499898761,
+      "fppa": 34.41783318,
+      "overToe": -0.013961463,
+      "overBigToe": 0,
+      "dorsi": 13.155829456
+     }
+    ]
+   }
+  },
+  {
+   "params": {
+    "exercise": "Squat",
+    "depth": 0.65,
+    "stance": 0.12,
+    "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -12900,6 +18407,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -13058,6 +18567,7 @@
        0.999861707
       ],
       "femurRot": 13.590006158,
+      "femurBias": 0,
       "femurQ": [
        -0.517996359,
        -0.006461569,
@@ -13157,6 +18667,7 @@
        0.999861707
       ],
       "femurRot": 13.590006158,
+      "femurBias": 0,
       "femurQ": [
        -0.517996359,
        0.006461569,
@@ -13215,6 +18726,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -13223,6 +18737,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 25,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -13381,6 +18897,7 @@
        0.991159655
       ],
       "femurRot": 4.965488706,
+      "femurBias": 0,
       "femurQ": [
        -0.550579206,
        0.052935453,
@@ -13480,6 +18997,7 @@
        0.991159655
       ],
       "femurRot": 4.965488706,
+      "femurBias": 0,
       "femurQ": [
        -0.550579206,
        -0.052935453,
@@ -13538,6 +19056,9 @@
     "depth": 0.65,
     "stance": 0.25,
     "toeOut": 35,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -13546,6 +19067,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -13704,6 +19227,7 @@
        0.796172268
       ],
       "femurRot": 5.01168143,
+      "femurBias": 0,
       "femurQ": [
        -0.506320449,
        0.241557722,
@@ -13803,6 +19327,7 @@
        0.796172268
       ],
       "femurRot": 5.01168143,
+      "femurBias": 0,
       "femurQ": [
        -0.506320449,
        -0.241557722,
@@ -13861,6 +19386,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -13869,6 +19397,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -14027,6 +19557,7 @@
        0.967946898
       ],
       "femurRot": 14.614891149,
+      "femurBias": 0,
       "femurQ": [
        -0.535834662,
        -0.073745633,
@@ -14126,6 +19657,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -14177,6 +19709,9 @@
     "depth": 0.65,
     "stance": 0.12,
     "toeOut": 15,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -14185,6 +19720,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 25,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -14343,6 +19880,7 @@
        0.990769716
       ],
       "femurRot": 5.263454001,
+      "femurBias": 0,
       "femurQ": [
        -0.564992432,
        -0.018981826,
@@ -14442,6 +19980,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,
@@ -14493,6 +20032,9 @@
     "depth": 0.65,
     "stance": 0.25,
     "toeOut": 35,
+    "pelvisTilt": 0,
+    "femurBias": 0,
+    "cave": 0,
     "preset": "Ideal",
     "pronation": 0.3,
     "gluteMed": 0,
@@ -14501,6 +20043,8 @@
     "big": 0.42,
     "little": 0.16,
     "lean": 0,
+    "hipShift": 0,
+    "hipDrop": 0,
     "compareTo": "Ideal",
     "pressure": true,
     "force": true,
@@ -14659,6 +20203,7 @@
        0.98368419
       ],
       "femurRot": 5.742734466,
+      "femurBias": 0,
       "femurQ": [
        -0.518926251,
        0.140915292,
@@ -14758,6 +20303,7 @@
        1
       ],
       "femurRot": 0,
+      "femurBias": 0,
       "femurQ": [
        -0.548161968,
        -0.005770078,

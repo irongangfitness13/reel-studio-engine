@@ -211,7 +211,8 @@ export function renderLowerReadout(el, P, rigA, rigB) {
     <div class="row"><span>Hip bend (vs trunk)</span><b>${fmt(l.hipFlex)}°</b></div>
     <div class="row"><span>Ankle dorsiflexion</span><b>${fmt(l.dorsi)}°</b></div>
     <div class="row"><span>Knee vs big-toe line</span><b>${Math.abs(l.overBigToe) < .005 ? 'over it' : fmt(Math.abs(l.overBigToe * 100), 1) + ' cm ' + (l.overBigToe < 0 ? 'inside' : 'outside')}</b></div>
-    <div class="row"><span>Femur rotation (thigh turned in / out)</span><b>${l.kneeFlex < 30 ? '–' : fmt(Math.abs(l.femurRot)) + '° ' + (l.femurRot >= 0 ? 'in' : 'out')}</b></div>
+    <div class="row"><span>Femur rotation (thigh turned in / out)</span><b>${l.kneeFlex < 30 ? (l.femurBias > 0 ? 'starts turned out ' + fmt(l.femurBias) + '°' : '–') : fmt(Math.abs(l.femurRot)) + '° ' + (l.femurRot >= 0 ? 'in' : 'out')}</b></div>
+    ${P.pelvisTilt ? `<div class="row"><span>Pelvis tilt (set)</span><b>${fmt(P.pelvisTilt)}° forward</b></div>` : ''}
     <div class="row"><span>Knee vs ground-force line</span><b>${fmt(Math.abs(l.kneeOffset * 100), 1)} cm ${l.kneeOffset < 0 ? 'inside' : 'outside'}</b></div>
     <h2>Foot pressure</h2>
     <div class="row"><span>Inside heel · big-toe ball · little-toe side · arch</span><b>${[w.heel, w.big, w.little, w.arch].map(v => Math.round(v * 100)).join(' · ')}</b></div>

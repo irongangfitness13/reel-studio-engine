@@ -646,7 +646,8 @@ function solvePushUp(p) {
 
 // ---------- goblet squat ---------------------------------------------------------------------------------------------
 // The Lower sliders the Goblet takes from its settings (Lower patterns are applied to them); the rest are Lower defaults.
-const LOWER_SLIDERS = ['stance', 'toeOut', 'pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean', 'hipShift', 'hipDrop'];
+const LOWER_SLIDERS = ['stance', 'toeOut', 'pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean', 'hipShift', 'hipDrop',
+  'pelvisTilt', 'femurBias', 'cave'];
 const HELD_RADIUS = 0.09;                                      // m: the held load (a kettlebell body / dumbbell head), a sphere
 const GOBLET_POLE = V(0.2, -1, 0.3);                           // rib-cage local (left side): elbows down and slightly forward
 const GOBLET_LOAD = { alongTrunk: 0.30, forward: 0.12 };       // the load's place: up the trunk from the lumbar base, in front

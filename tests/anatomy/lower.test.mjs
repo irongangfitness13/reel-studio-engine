@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { roundAll } from './serialize.mjs';
-import { solve, REST, PRESETS, LEGACY_PRESETS, PRESET_ALIASES, DEFAULTS, pressureWeights, muscleState }
+import { solve, REST, PRESETS, LEGACY_PRESETS, PRESET_ALIASES, DEFAULTS, pressureWeights, muscleState, STANCE }
   from '../../tools/anatomy-studio/lower/model.js';
 // lower/region.js draws with core/scene.js (DOM + WebGL): swap in tests/anatomy/scene-stub.mjs before loading it.
 register('./scene-stub-resolver.mjs', import.meta.url);
@@ -43,6 +43,64 @@ test('antTilt tips the pelvis forward and stays finite', () => {
   const plain = solve(base), tipped = solve({ ...base, antTilt: 12 });
   assert.ok(tipped.pelvisQ.x > plain.pelvisQ.x, 'pelvis x-rotation should grow with antTilt');
   for (const v of [...tipped.pelvisQ.toArray(), ...tipped.pelvis.toArray()]) assert.ok(Number.isFinite(v));
+});
+
+test('pelvisTilt, femurBias and cave at 0 or absent match the fixture exactly', () => {
+  for (const { params, S } of fixture.cases)
+    assert.deepEqual(viaJson(solve({ ...params, pelvisTilt: 0, femurBias: 0, cave: 0 })), S);
+  for (const k of ['pelvisTilt', 'femurBias', 'cave']) assert.equal(DEFAULTS[k], 0, k);
+});
+
+test('pelvisTilt tips the pelvis forward like antTilt and adds to it', () => {
+  const base = fixture.cases.find(c => c.params.depth === 0.65).params;
+  const plain = solve(base), tipped = solve({ ...base, pelvisTilt: 12 }), both = solve({ ...base, pelvisTilt: 12, antTilt: 5 });
+  assert.ok(tipped.pelvisQ.x > plain.pelvisQ.x);
+  assert.ok(both.pelvisQ.x > tipped.pelvisQ.x);
+  assert.deepEqual(viaJson(solve({ ...base, antTilt: 12 })), viaJson(tipped), 'pelvisTilt 12 is antTilt 12');
+});
+
+test('femurBias turns the thigh out about its own axis and leaves the knee where the target put it', () => {
+  for (const depth of [0, 0.4, 0.8]) {
+    const plain = at('Ideal', { depth }), biased = at('Ideal', { depth, femurBias: 15 });
+    for (const i of [0, 1]) {
+      const a = plain.legs[i], b = biased.legs[i];
+      assert.deepEqual(viaJson(b.knee), viaJson(a.knee), `depth ${depth}: the knee does not move`);
+      assert.ok((b.patella.x - a.patella.x) * b.ls > 0.003, `depth ${depth}: the kneecap turns out (lateral)`);
+      assert.equal(b.femurBias, 15); assert.equal(a.femurBias, 0);
+      assert.ok(Math.abs(b.femurRot - a.femurRot) < 1e-9, 'the swing read is not the bias');
+    }
+  }
+});
+
+test('femurBias turns only stance legs and stays finite in every movement', () => {
+  for (const exercise of ['Squat', 'Single-leg squat', STANCE]) {
+    const S = solve({ ...DEFAULTS, ...PRESETS.Ideal, exercise, depth: 0.5, femurBias: 25 });
+    for (const l of S.legs) {
+      assert.equal(l.femurBias, l.stance ? 25 : 0);
+      for (const v of [...l.femurQ.toArray(), ...l.patella.toArray()]) assert.ok(Number.isFinite(v));
+    }
+  }
+});
+
+test('the readout shows the standing bias as words, and the swing read once the knee bends', () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = { getElementById: () => null };
+  try {
+    const render = P => { const rig = lower.makeRig(scene); rig.update(P); const el = { innerHTML: '' }; lower.renderReadout(el, P, rig, rig); rig.root.removeFromParent(); return el.innerHTML; };
+    const base = { ...SHARED_DEFAULTS, ...DEFAULTS, pressure: false };
+    assert.ok(render({ ...base, depth: 0, femurBias: 15 }).includes('starts turned out 15°'));
+    assert.ok(!render({ ...base, depth: 0, femurBias: 15 }).includes('-15'));
+    assert.ok(render({ ...base, depth: 0 }).includes('–'), 'no bias standing: the dash as today');
+    assert.ok(!render({ ...base, depth: 0.65, femurBias: 15 }).includes('starts turned out'), 'bent knee: the swing read');
+    assert.ok(render({ ...base, pelvisTilt: 12 }).includes('Pelvis tilt'));
+  } finally { globalThis.document = prevDoc; }
+});
+
+test('lower.sanitize clamps the three new sliders', () => {
+  const P = loadState(enc({ cave: 3, pelvisTilt: 'x', femurBias: -5 }), [lower]);
+  assert.equal(P.cave, 1); assert.equal(P.pelvisTilt, 0); assert.equal(P.femurBias, 0);
+  const Q = loadState(enc({ pelvisTilt: 40, femurBias: 30, cave: -1 }), [lower]);
+  assert.equal(Q.pelvisTilt, 20); assert.equal(Q.femurBias, 25); assert.equal(Q.cave, 0);
 });
 
 // ---------- 1.10: the coach's foot model --------------------------------------------------------------------------
@@ -202,7 +260,7 @@ test('readout and GUI say "big-toe ball and inside heel" and the big-toe line, n
     lower.buildGui({ ...folder, controllersRecursive: () => [] }, { ...P }, () => {}, { onPlay() {} });
     const all = names.join(' | ').toLowerCase();
     assert.ok(!all.includes('tripod'), all);
-    for (const want of ['knee vs big-toe line', 'big-toe line + knee marker', 'inside heel']) assert.ok(all.includes(want), all);
+    for (const want of ['knee vs big-toe line', 'big-toe line + knee marker', 'inside heel', 'pelvis tilt', 'thigh starts turned out']) assert.ok(all.includes(want), all);
   } finally { globalThis.document = prevDoc; }
 });
 

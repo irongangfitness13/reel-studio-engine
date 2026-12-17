@@ -34,6 +34,8 @@ export function hipKneeFolder(gui, P, touch) {
   hk.add(P, 'knee', -1, 1, .01).name('Knee vs big-toe line (in ↔ out)').onChange(touch);
   hk.add(P, 'gluteMed', 0, 1, .01).name('Glute med weakness').onChange(touch);
   hk.add(P, 'lean', -15, 25, 1).name('Extra trunk lean (°)').onChange(touch);
+  hk.add(P, 'pelvisTilt', -10, 20, 1).name('Pelvis tilt (° forward)').onChange(touch);
+  hk.add(P, 'femurBias', 0, 25, 1).name('Thigh starts turned out (°)').onChange(touch);
   hk.stanceCtls = [hk.add(P, 'hipShift', 0, 1, .01).name('Standing hip shifts out').onChange(touch),
     hk.add(P, 'hipDrop', 0, 1, .01).name('Other hip drops').onChange(touch)];
   return hk;
@@ -71,7 +73,8 @@ function buildGui(gui, P, touch, hooks) {
 // The GUI's ranges: a link with a slider out of range or not a number gets it clamped / put back to its default.
 // A pattern the movement doesn't offer becomes Ideal (your side) / the first other offered pattern (the Left figure).
 const RANGES = { depth: [0, 1], heel: [0, 1], big: [0, 1], little: [0, 1], pronation: [0, 1],
-  stance: [.06, .25], toeOut: [0, 35], knee: [-1, 1], gluteMed: [0, 1], lean: [-15, 25], hipShift: [0, 1], hipDrop: [0, 1] };
+  stance: [.06, .25], toeOut: [0, 35], knee: [-1, 1], gluteMed: [0, 1], lean: [-15, 25], hipShift: [0, 1], hipDrop: [0, 1],
+  pelvisTilt: [-10, 20], femurBias: [0, 25], cave: [0, 1] };
 export function sanitize(P) {
   if (!EXERCISES.includes(P.exercise)) P.exercise = DEFAULTS.exercise;
   for (const [k, [lo, hi]] of Object.entries(RANGES)) {
