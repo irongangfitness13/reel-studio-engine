@@ -29,10 +29,12 @@ class MaskTrackTests(unittest.TestCase):     # a synthetic clip holds no person,
 
 class NoPersonTests(unittest.TestCase):       # a stubbed landmarker: no footage needed
     def test_a_dropout_holds_the_earlier_mask_and_the_first_is_white(self):
-        try:
+        try:                              # a headless Linux without libEGL: MediaPipe's images and vision tasks cannot load
+            import mediapipe as mp
             from mediapipe.tasks.python import vision
-        except OSError as e:              # a headless Linux without libEGL: MediaPipe's vision tasks cannot load
-            self.skipTest(f"MediaPipe's vision tasks cannot load here ({e})")
+            mp.Image(image_format=mp.ImageFormat.SRGB, data=np.zeros((2, 2, 3), np.uint8))
+        except OSError as e:
+            self.skipTest(f"MediaPipe cannot load here ({e})")
         left = np.zeros((4, 6), np.float32); left[:, :3] = 1.0
         found = iter([None, left, None])         # no person, a person, a dropout
         result = lambda m: SimpleNamespace(segmentation_masks=[] if m is None else [SimpleNamespace(numpy_view=lambda: m)])
