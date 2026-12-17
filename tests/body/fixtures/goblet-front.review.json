@@ -773,6 +773,9 @@
    "lean": 0.0,
    "hipShift": 0.0,
    "hipDrop": 0.0,
+   "pelvisTilt": 0.0,
+   "femurBias": 0.0,
+   "cave": 0.0,
    "uDepthMax": 0.85,
    "uLoad": 0.131
   },
@@ -789,7 +792,10 @@
    "little": 0.2,
    "lean": 0.0,
    "hipShift": 0.0,
-   "hipDrop": 0.0,
+   "hipDrop": 0.202,
+   "pelvisTilt": 0.0,
+   "femurBias": 0.0,
+   "cave": 0.0,
    "uDepthMax": 0.85,
    "uLoad": 0.131
   },
@@ -806,7 +812,10 @@
    "little": 0.2,
    "lean": 0.0,
    "hipShift": 0.0,
-   "hipDrop": 0.0,
+   "hipDrop": 0.202,
+   "pelvisTilt": 0.0,
+   "femurBias": 0.0,
+   "cave": 0.0,
    "uDepthMax": 0.85,
    "uLoad": 0.131
   },

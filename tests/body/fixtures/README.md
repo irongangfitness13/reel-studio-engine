@@ -14,6 +14,9 @@ regenerated a fourth time the same day (see "What moved on the side fixtures (ne
 the five front files then gained two footage keys and nothing else. All ten were regenerated once more on 2026-12-16 and
 gained one footage key, `off_square` (False on every file), and nothing else: a vetoed toe line past 8 degrees is now
 the camera off square, not a staggered stance (none of these clips is either).
+All ten were regenerated again on 2026-12-17 from the same pose caches: the suggestion's Studio settings gained three
+keys (`pelvisTilt`, `femurBias`, `cave`, 0 on every file), the clean front file's `hipDrop` is now set from its pelvis
+drop read, and nothing outside `suggestion` moved (see "What moved on 2026-12-17 (Studio drivers)" below).
 
 ## The files
 
@@ -163,6 +166,26 @@ with a diff of each file against its pre-change copy).
 `tests/body/test_lesson.py`: the clean side fixture's heel freeze goes with the left heel, so its two freezes are both
 rib_tilt (reps 3 and 5) and the lesson takes a second slow rep to hold them (kinds end slow, slow; last stretch
 rep 5).
+
+## What moved on 2026-12-17 (Studio drivers)
+
+The Studio's lower model gained pelvis tilt, a standing thigh turn-out and a `cave` amount, and the engine's copy
+followed (`STUDIO_PRESETS`, `CAVE_ROWS`, `studio_settings`). Regenerated with `review.run_review` from the 2026-12-16
+pose caches; first the same script on the commit before this work (5ea720b) reproduced all ten files byte for byte.
+Only the `suggestion` block moved, in every file:
+
+| File | Suggested pattern | `studio_ideal` | `studio_fault` and `studio` |
+| --- | --- | --- | --- |
+| `goblet-front.review.json` | Pelvis drops to one side | `pelvisTilt` 0, `femurBias` 0, `cave` 0 added | the same three added at 0; `hipDrop` 0 to 0.202 |
+| `goblet-side.review.json` | Rib cage flares back | the three added at 0 | the three added at 0 |
+| the eight degraded files | unchanged | the three added at 0 | the three added at 0 |
+
+`hipDrop` on the clean front file: "Pelvis drops to one side" now sets the Studio's hip drop from the pelvis lateral
+tilt read (mean of the rep means, about 2.0 deg, over 10, clamped to 0 to 1), where it used to keep the preset's 0.
+No other suggestion is that pattern, so no other `hipDrop` moved. None of the ten suggests Knees caving, so no file
+carries a nonzero `cave`, `pelvisTilt` or `femurBias`; Knees caving scores 0.0 in every ranking and the `ranked`
+lists (order and scores) are unchanged in all ten. The headlines, reps, reads, footage blocks and warnings are byte
+identical. `tests/body/test_review.py` and `tests/body/test_lesson.py` needed no change.
 
 ## Regenerating
 

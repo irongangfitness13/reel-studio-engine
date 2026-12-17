@@ -836,6 +836,9 @@
    "lean": 0.0,
    "hipShift": 0.0,
    "hipDrop": 0.0,
+   "pelvisTilt": 0.0,
+   "femurBias": 0.0,
+   "cave": 0.0,
    "uDepthMax": 1.0,
    "uLoad": 0.131
   },
@@ -853,6 +856,9 @@
    "lean": -12.362,
    "hipShift": 0.0,
    "hipDrop": 0.0,
+   "pelvisTilt": 0.0,
+   "femurBias": 0.0,
+   "cave": 0.0,
    "uDepthMax": 1.0,
    "uLoad": 0.131
   },
@@ -870,6 +876,9 @@
    "lean": -12.362,
    "hipShift": 0.0,
    "hipDrop": 0.0,
+   "pelvisTilt": 0.0,
+   "femurBias": 0.0,
+   "cave": 0.0,
    "uDepthMax": 1.0,
    "uLoad": 0.131
   },
