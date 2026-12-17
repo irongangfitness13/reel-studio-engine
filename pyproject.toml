@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reel-studio-engine"
-version = "1.17.0"
+version = "1.17.1"
 description = "Headless Reel Studio renderer: video + JSON spec -> branded, captioned MP4"
 requires-python = ">=3.10"
 dependencies = []
@@ -23,5 +23,6 @@ video = [
 [project.scripts]
 reel-engine = "reel_engine.cli:main"
 
-[tool.setuptools]
-packages = ["reel_engine"]
+[tool.setuptools.packages.find]
+# Every package under reel_engine (body, body.cards and any later one), so a plain install ships the review core.
+include = ["reel_engine*"]
