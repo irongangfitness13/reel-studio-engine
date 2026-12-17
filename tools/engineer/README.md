@@ -63,3 +63,18 @@ rewrites the import map to its own copies of Three.js, lil-gui and JSZip (no CDN
 `../anatomy-studio/` prefix to where it puts the Studio, replaces `gate.js` with its sign in gate, and writes
 `manifest.webmanifest` (linked from `index.html`), `VERSION` and `files.json`. So every import from this folder into
 the Studio must begin with `../anatomy-studio/`; `tests/anatomy/engineer-phone-page.test.mjs` checks it.
+
+## Tracking
+
+`track.js` turns a clip into the engine's own landmark file on the phone, with no server and no signal: it seeks the
+video frame by frame (15 samples a second, frames 640 px wide, a clip of up to 90 seconds), runs MediaPipe Pose
+Landmarker (the `pose_landmarker_full` model) and writes `{fps, start, frames: [{name: [x, y, vis, z]} | null]}` with
+the 25 names of `KEEP` in `reel_engine/pose.py`, x and y normalised to the frame. A frame with no body is `null`.
+`store.js` keeps each session and its clip Blobs in the phone's IndexedDB (`igt-engineer`).
+
+MediaPipe is not in git and has no CDN fallback. `node tools/engineer/vendor-mediapipe.mjs` downloads the six files
+(`@mediapipe/tasks-vision@0.10.14` and the model, about 28 MB in all) into `tools/engineer/vendor/mediapipe/`
+(git-ignored), checks each against the SHA-256 in its `PINS` table and skips a file it already has. A hash that does not
+match is an error, never a silent update. The Mac page needs that folder; when the model is missing it says "The pose
+model is not installed. Run node tools/engineer/vendor-mediapipe.mjs." The training app's build calls the same
+`vendorMediapipe()` and serves the files itself.

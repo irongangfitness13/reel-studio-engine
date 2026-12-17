@@ -8,6 +8,7 @@ assets/**/*.mp4
 assets/**/*.mov
 *.bin
 *.task
+tools/engineer/vendor/
 out/
 *.mp4
 *.mov
