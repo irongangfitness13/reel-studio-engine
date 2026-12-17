@@ -9,9 +9,6 @@ first frame: setup (shoulder + hip lines), head (head height), plumb (body midli
 """
 import math
 
-from PIL import Image, ImageDraw
-
-from . import media
 from .text import _font, hex_rgba
 
 FPS = 15
@@ -26,8 +23,10 @@ VERSION = 4          # bump when KEEP or the stored tuple changes, so cached ana
 
 def analyze(path, model_path, start=0.0, end=None, turn=0):
     """-> {"fps", "start", "frames": [ {name: (x, y, visibility, z)} | None ]} for [start, end]."""
-    import mediapipe as mp
+    import mediapipe as mp  # lazy: the phone's server installs the bare core, without the video tools
     from mediapipe.tasks.python import BaseOptions, vision
+
+    from . import media
     opts = vision.PoseLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(model_path)),
         running_mode=vision.RunningMode.VIDEO, num_poses=1,
@@ -143,6 +142,7 @@ def draw(img, now, setup, rect, lines, brand, W, H, steady=None, opts=None):
     """Draw the chosen lines for landmarks `now` (and frozen `setup`) on an RGBA image.
     rect = (dx, dy, dw, dh): where the source frame sits in the output frame.
     steady: smoothed landmarks for toe_plumb / knee markers; opts: {"toe_offset", "knee_marker"}."""
+    from PIL import ImageDraw  # lazy: the phone's server installs the bare core, without Pillow
     opts = opts or {}
     if not now or not (lines or opts.get("knee_marker")):
         return False
@@ -276,6 +276,7 @@ STEADY = ("lFoot", "rFoot", "lHeel", "rHeel", "lAnkle", "rAnkle", "lHip", "rHip"
 
 
 def frame(now, setup, rect, lines, brand, W, H, data=None, t=None, opts=None):
+    from PIL import Image  # lazy: the phone's server installs the bare core, without Pillow
     steady = None
     if data is not None and ("toe_plumb" in lines or (opts or {}).get("knee_marker")):
         steady = smoothed(data, t, STEADY, radius=4)                    # feet: ±0.27 s median

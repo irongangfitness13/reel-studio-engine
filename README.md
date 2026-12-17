@@ -15,8 +15,10 @@ when none is on PATH. Python 3.10 or newer.
 
 ```bash
 pip install -r requirements.txt      # pinned versions
-pip install -e .                     # adds the `reel-engine` command
+pip install -e ".[video]"            # adds the `reel-engine` command and the video tools
 ```
+
+The bare package (`pip install -e .`) is the review core the server runs, with no video tools.
 
 The engine also needs model files and brand assets, which are **not in git** because of their size and licensing. Put them in
 `./assets` (or point `REEL_ENGINE_ASSETS` at the folder):

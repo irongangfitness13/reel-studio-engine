@@ -2,6 +2,7 @@
 
 ## 1.13.0 (unreleased)
 
+- **Packaging.** The package's own dependencies are now empty; the video tools (Pillow, numpy, ffmpeg, whisper, MediaPipe, OpenCV) are the `[video]` extra. `reel_engine.body.review` imports none of them, so a server can run the review alone.
 - **Anatomy Studio: the coach's cave.** Knees caving now starts at the pelvis, as the coach teaches it.
   - **Two drivers** in the Hip & knee folder: **Pelvis tilt (° forward)** (-10 to 20) tips the pelvis forward on top of the
     rep's own tilt; **Thigh starts turned out (°)** (0 to 25) turns the standing thigh about its own axis, so the
