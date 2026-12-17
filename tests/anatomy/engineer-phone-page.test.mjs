@@ -24,11 +24,11 @@ test('gate stub passes an open page; boot imports gate then main', async () => {
   assert.ok(boot.indexOf("import('./gate.js')") < boot.indexOf("import('./main.js')"));
 });
 
-test('every Studio import from the page is ../anatomy-studio/', () => {
+test('every import from the page is ./, ../anatomy-studio/ or ../body-engineer/ (the app\'s sync rewrites both prefixes)', () => {
   for (const f of readdirSync(new URL('engineer/', root)).filter(f => f.endsWith('.js'))) {
     for (const m of read('engineer/' + f).matchAll(/from\s+['"]([^'"]+)['"]|import\(['"]([^'"]+)['"]\)/g)) {
       const s = m[1] || m[2];
-      if (s.startsWith('.')) assert.ok(s.startsWith('./') || s.startsWith('../anatomy-studio/'), `${f}: ${s}`);
+      if (s.startsWith('.')) assert.ok(s.startsWith('./') || s.startsWith('../anatomy-studio/') || s.startsWith('../body-engineer/'), `${f}: ${s}`);
       else assert.ok(['three', 'lil-gui'].includes(s) || s.startsWith('three/addons/'), `${f}: ${s}`);
     }
   }

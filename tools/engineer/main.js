@@ -7,6 +7,8 @@ import GUI from 'lil-gui';
 import { createStage } from '../anatomy-studio/core/stage.js';
 import { loadState, saveState, regionById } from '../anatomy-studio/core/state.js';
 import { labelPlace } from '../anatomy-studio/core/labels.js';
+import { applyFit, fitFromJson, resetFit } from '../anatomy-studio/core/fit.js';
+import { mount as mountBreakdown } from './breakdown.js';
 import { lower } from '../anatomy-studio/lower/region.js';
 import { upper } from '../anatomy-studio/upper/region.js';
 import { full } from '../anatomy-studio/full/region.js';
@@ -28,6 +30,10 @@ export function start(who) {
 
 function run(who) {
   const P = loadState(location.hash, REGIONS);
+  // A handover from the breakdown carries the client's fit and the camera's yaw. Both stay in P, so Share carries
+  // them; the Adjust sheet shows neither.
+  if (P.fit && typeof P.fit === 'object') applyFit(fitFromJson(P.fit)); else resetFit();
+  let yawPending = Number.isFinite(P.yaw) ? P.yaw : null;
   let region = regionById(REGIONS, P.region);
   const view = $('view'), sheet = $('sheet'), card = $('story');
   let { width: W, height: H } = view.getBoundingClientRect();
@@ -82,7 +88,9 @@ function run(who) {
     const [pos, tgt] = region.cams(P)[name];
     const close = pos.distanceTo(tgt) < 2;
     const k = P.compare ? (close ? 2.1 : 1.35) * (compareGap() / .55) : 1;
-    camera.position.copy(tgt.clone().add(pos.clone().sub(tgt).multiplyScalar(k))); controls.target.copy(tgt); controls.update();
+    const off = pos.clone().sub(tgt).multiplyScalar(k);
+    if (yawPending != null) { off.applyAxisAngle(new THREE.Vector3(0, 1, 0), yawPending * Math.PI / 180); yawPending = null; }   // the clip's angle, once
+    camera.position.copy(tgt.clone().add(off)); controls.target.copy(tgt); controls.update();
   }
   function resetCam() { camState().camera = region.defaultCam; refreshGui(); setCam(region.defaultCam); }
   function labelPositions() {
@@ -252,6 +260,25 @@ function run(who) {
   drawChips();
   frame();
 
-  window.__engineer = { P, update: () => { dirty = true; }, setRegion, step: i => { if (story) showStep(i); },
+  // ---------- the breakdown (Task 5 calls this with a session: { video, review, fit, pose, onConfirm, onSaveVideo, onClose }) ----
+  let breakdown = null;
+  function closeBreakdown() {
+    breakdown?.dispose(); breakdown = null;
+    $('breakdown').hidden = true;
+  }
+  function openBreakdown(session) {
+    closeBreakdown();
+    $('breakdown').hidden = false;                  // shown first: the Ideal's stage needs a real size
+    breakdown = mountBreakdown($('breakdown'), {
+      video: session.video ?? null, review: session.review, fit: session.fit, pose: session.pose,
+      onConfirm: session.onConfirm ?? (async () => {}),
+      // The Studio shell reads its state from the link when the page opens, so the handover is a reload with the link.
+      onOpenStudio: hash => { history.replaceState(null, '', hash); location.reload(); },
+      onSaveVideo: session.onSaveVideo ?? null,
+      onClose: () => { closeBreakdown(); session.onClose?.(); },
+    });
+  }
+
+  window.__engineer = { P, update: () => { dirty = true; }, setRegion, step: i => { if (story) showStep(i); }, openBreakdown, closeBreakdown,
     get rig() { return rigB; } };
 }

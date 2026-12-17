@@ -78,3 +78,32 @@ MediaPipe is not in git and has no CDN fallback. `node tools/engineer/vendor-med
 match is an error, never a silent update. The Mac page needs that folder; when the model is missing it says "The pose
 model is not installed. Run node tools/engineer/vendor-mediapipe.mjs." The training app's build calls the same
 `vendorMediapipe()` and serves the files itself.
+
+## Breakdown
+
+`breakdown.js` draws the screen the coach sees after a set is analysed; `breakdown-logic.js` is its pure side (labels,
+lines, pattern choices, the Studio hand over). It reuses Body Engineer's modules (`../body-engineer/review.js`,
+`ideal.js`, `skeleton.js`, `camera.js`, `phase.js`, `schedule.js`, `pose.js`, `align.js`), never its page, panel or
+export code. The training app's sync copies `tools/body-engineer` next to this folder and rewrites that prefix as it
+does `../anatomy-studio/`.
+
+What shows: the clip (when there is one) with the skeleton and the fitted Ideal on Body Engineer's schedule (the
+Ideal at alpha .55 over the clip for a portrait video, under it for a landscape one; no rim pass), a timeline strip
+and Play; the reads in inches, degrees and percent (a read the engine inferred reads "about 15°"); the footage notes in
+the engine's own words (no block at all when there are none); the suggested pattern with the runner up as "Also
+showing: ...".
+
+- **Confirm** hands the shown pattern and its Studio sliders to `onConfirm(pattern, studio)`; `sessionPattern` is the
+  shape a session stores.
+- **Change** opens a chip row (the suggestion first, the runner up second, the rest in the engine's order, Ideal last);
+  a tap refits the Ideal through `studioFor`.
+- **Open in Studio** calls `onOpenStudio(hash)` with `studioHash(handover(review, fit, pattern))`. The Studio shell
+  takes the link's usual keys plus `fit` (the client's height, segment lengths, stance and toe out, applied through
+  `fitFromJson`) and `yaw` (the clip's camera angle in degrees, applied to the first camera placement). Both stay in
+  the link, so Share carries them; the Adjust sheet shows neither.
+- **Save video** shows only when the clip and an `onSaveVideo` are both given, and calls it.
+- **Done** calls `onClose`.
+
+`mount(root, { video, review, fit, pose, onConfirm, onOpenStudio, onSaveVideo, onClose })` returns `{ dispose() }`.
+`window.__engineer.openBreakdown(session)` opens it full screen over the page. Without a clip the canvas draws the
+skeleton alone on the review's own frame size, on a clock.
