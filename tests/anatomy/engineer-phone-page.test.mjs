@@ -84,3 +84,10 @@ test('no append call writes a null child as the text "null"', () => {
     assert.match(src, /n\.append\(\.\.\.kids\.filter\(Boolean\)\)/, f);
   }
 });
+
+test('Confirm says Saved only when the pattern was stored; a failed account save says it stayed on the phone', () => {
+  const main = read('engineer/main.js'), bd = read('engineer/breakdown.js'), cap = read('engineer/capture.js');
+  assert.match(main, /const \{ session: saved \} = await saveToAccount\(who\.api, next\);\s*if \(!saved\) return 'Kept on this phone\. Not saved to your account yet\.';/);
+  assert.match(bd, /typeof note === 'string' \? note : `Saved: \$\{pattern\}`/);
+  assert.match(cap, /toast\(saveFailureCopy\(kind\)\)/); assert.ok(!cap.includes("toast('No signal."));
+});

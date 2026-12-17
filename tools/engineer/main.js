@@ -313,8 +313,11 @@ function run(who) {
         const next = { ...current, pattern: sessionPattern(pattern, studio) };
         current = next;
         await putSession(next);
-        if (needsAccountSave(next, who?.api)) { const saved = await saveToAccount(who.api, next); if (saved) current = saved; }   // the pattern travels in the document
-        else if (next.remoteId && who?.api) await who.api.updateSession(next.remoteId, { pattern: next.pattern });
+        if (needsAccountSave(next, who?.api)) {          // the pattern travels in the document
+          const { session: saved } = await saveToAccount(who.api, next);
+          if (!saved) return 'Kept on this phone. Not saved to your account yet.';
+          current = saved;
+        } else if (next.remoteId && who?.api) await who.api.updateSession(next.remoteId, { pattern: next.pattern });
       },
       // Save video goes to the device only; a cancelled share shows nothing.
       // The Blob is already loaded, so the tap reaches the share sheet with no wait in between.

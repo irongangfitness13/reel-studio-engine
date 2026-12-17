@@ -6,7 +6,7 @@ import { clipCheck, trackVideo, loadLandmarker } from './track.js';
 import * as store from './store.js';
 import { saveVideo, download } from './save.js';
 import { FILM, newSession, addClip, reviewPayload, afterReview, reviewFailure, analyseLabel, sessionDoc, clipDocs,
-  rememberTyped, videoFileName, markVideoSaved, videoKey, needsAccountSave } from './session.js';
+  rememberTyped, videoFileName, markVideoSaved, videoKey, needsAccountSave, saveFailureCopy } from './session.js';
 
 // Where the page serves the six MediaPipe files from (the Mac: tools/engineer/vendor/mediapipe/, git ignored).
 const MEDIAPIPE = () => new URL('./vendor/mediapipe/', import.meta.url).href;
@@ -27,15 +27,16 @@ export function saveSessionVideo(session, clipId, blob) {
   }, e => { if (e?.name === 'AbortError') return null; throw e; });
 }
 
-// Send a reviewed session that has no account copy yet to the account. Resolves the saved session (stored), or null
-// when it could not be saved (no signal): the session stays on the phone and the next open tries again.
+// Send a reviewed session that has no account copy yet to the account. Resolves { session } (saved and stored), or
+// { kind } (the failure's kind, see reviewFailure) when it could not be saved: the session stays on the phone and the
+// next open tries again.
 export async function saveToAccount(api, session) {
   try {
     const remoteId = await api.saveSession(sessionDoc(session), clipDocs(session));
     const next = { ...session, remoteId, state: 'saved' };
     await store.putSession(next);
-    return next;
-  } catch { return null; }
+    return { session: next };
+  } catch (e) { return { kind: reviewFailure(e).kind }; }
 }
 
 export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
@@ -136,9 +137,9 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
   function accountButton(get, set, after) {
     const b = button('Save to account', async () => {
       b.disabled = true;
-      const next = await saveToAccount(api, get());
+      const { session: next, kind } = await saveToAccount(api, get());
       if (next) { set(next); if (session?.id === next.id) session = next; toast('Saved to your account'); after(); }
-      else { toast('No signal. Try again when connected.'); b.disabled = false; }
+      else { toast(saveFailureCopy(kind)); b.disabled = false; }
     }, { className: 'cap-save' });
     return b;
   }
@@ -146,7 +147,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
   // A reviewed session with no account copy is sent again whenever it is opened.
   async function retrySave(s) {
     if (!needsAccountSave(s, api)) return s;
-    return (await saveToAccount(api, s)) ?? s;
+    return (await saveToAccount(api, s)).session ?? s;
   }
 
   async function openSession(s) {

@@ -106,3 +106,10 @@ export const markVideoSaved = session => ({ ...session, videoOnDevice: true });
 // A session that was analysed but never reached the account (no signal right after the review): with a server to
 // talk to, it is sent again when opened, and the coach can send it with Save to account.
 export const needsAccountSave = (session, api) => !!api && session.state === 'reviewed' && !session.remoteId;
+
+// What the coach reads when Save to account fails, by the failure's kind (see reviewFailure). Never the raw message.
+export function saveFailureCopy(kind) {
+  if (kind === 'network') return 'No signal. Try again when connected.';
+  if (kind === 'denied') return 'Your sign in did not allow this. Sign in again.';
+  return 'Could not save to the account. Try again later.';
+}

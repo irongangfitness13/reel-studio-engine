@@ -66,7 +66,7 @@ export function mount(root, { video, review, fit, pose, onConfirm, onOpenStudio,
     also ? el('p', { className: 'note', text: `Also showing: ${also}` }) : null, showing);
   const confirmBtn = button('Confirm', async () => {
     confirmBtn.disabled = true;
-    try { await onConfirm?.(pattern, studio); status.textContent = `Saved: ${pattern}`; } catch (e) { status.textContent = 'Could not save the pattern.'; }
+    try { const note = await onConfirm?.(pattern, studio); status.textContent = typeof note === 'string' ? note : `Saved: ${pattern}`; } catch (e) { status.textContent = 'Could not save the pattern.'; }
     confirmBtn.disabled = false;
   });
   const changeBtn = button('Change', () => { chips.hidden = !chips.hidden; changeBtn.setAttribute('aria-expanded', String(!chips.hidden)); }, { 'aria-expanded': 'false' });

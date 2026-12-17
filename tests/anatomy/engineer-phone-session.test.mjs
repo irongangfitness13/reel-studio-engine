@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FILM, newSession, addClip, reviewPayload, afterReview, analyseLabel, sessionDoc, clipDocs, rememberTyped, videoFileName, markVideoSaved, reviewFailure, videoKey, needsAccountSave } from '../../tools/engineer/session.js';
+import { FILM, newSession, addClip, reviewPayload, afterReview, analyseLabel, sessionDoc, clipDocs, rememberTyped, videoFileName, markVideoSaved, reviewFailure, videoKey, needsAccountSave, saveFailureCopy } from '../../tools/engineer/session.js';
 const fx = n => JSON.parse(readFileSync(new URL(`../body/fixtures/${n}.review.json`, import.meta.url), 'utf8'));
 const data = { fps: 15, start: 0, frames: [null, { nose: [0.5, 0.1, 0.99, 0] }] };
 const typed = { ft: 6, in: 2, lb: 190, loadLb: 25, view: 'front' };
@@ -105,4 +105,11 @@ test('needsAccountSave: only a reviewed session with no remote id, and only wher
   assert.equal(needsAccountSave({ ...reviewed, remoteId: 'r1', state: 'saved' }, api), false);
   assert.equal(needsAccountSave(base, api), false);
   assert.equal(needsAccountSave(afterReview(base, 'c1', { error: 'x', kind: 'network' }), api), false);
+});
+
+test('saveFailureCopy: no signal, refused, anything else; plain words', () => {
+  assert.equal(saveFailureCopy('network'), 'No signal. Try again when connected.');
+  assert.equal(saveFailureCopy('denied'), 'Your sign in did not allow this. Sign in again.');
+  for (const k of ['invalid', 'engine', undefined]) assert.equal(saveFailureCopy(k), 'Could not save to the account. Try again later.');
+  for (const k of ['network', 'denied', 'invalid']) for (const w of BAN) assert.ok(!saveFailureCopy(k).includes(w), saveFailureCopy(k));
 });
