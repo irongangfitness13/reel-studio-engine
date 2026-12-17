@@ -265,6 +265,9 @@ function run(who) {
   function closeBreakdown() {
     breakdown?.dispose(); breakdown = null;
     $('breakdown').hidden = true;
+    // The Ideal applied the client's fit module wide; put the shell's own back so the figure matches P and Share.
+    if (P.fit && typeof P.fit === 'object') applyFit(fitFromJson(P.fit)); else resetFit();
+    dirty = true;
   }
   function openBreakdown(session) {
     closeBreakdown();

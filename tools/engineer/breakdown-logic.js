@@ -53,7 +53,7 @@ export function studioFor(review, pattern) {
 export function handover(review, fit, pattern) {
   return {
     region: 'Lower', exercise: 'Squat', ...studioFor(review, pattern), preset: studioPreset(review, pattern),
-    fit: { height_m: fit.height_m, segments_m: fit.segments_m, stance_half_m: fit.stance_half_m, toe_out_deg: fit.toe_out_deg },
+    ...(fit ? { fit: { height_m: fit.height_m, segments_m: fit.segments_m, stance_half_m: fit.stance_half_m, toe_out_deg: fit.toe_out_deg } } : {}),   // no fit: the Studio resets to its standard body
     yaw: renderYaw(review.camera), compare: false, playing: false,
   };
 }

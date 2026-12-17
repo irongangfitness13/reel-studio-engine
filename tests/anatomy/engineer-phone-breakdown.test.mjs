@@ -45,13 +45,15 @@ test('handover carries the fit, the yaw and the pattern into a Studio hash', () 
   assert.deepEqual(h.fit, fit); assert.equal(h.yaw, 0); assert.equal(h.compare, false); assert.equal(h.playing, false);
   assert.equal(handover(side, fit, 'Ideal').yaw, side.camera.yaw_deg < 0 ? -90 : 90);
   assert.equal(handover(front, fit, 'Pelvis drops to one side').preset, front.suggestion.presets['Pelvis drops to one side']);
+  assert.ok(!('fit' in handover(front, null, 'Ideal')));
   const hash = studioHash(h);
   assert.ok(hash.startsWith('#')); assert.deepEqual(JSON.parse(decodeURIComponent(hash.slice(1))), h);
   assert.deepEqual(sessionPattern('Ideal', { a: 1 }), { name: 'Ideal', studio: { a: 1 } });
 });
 test('main.js applies a handed over fit and yaw; breakdown.js never imports the desktop modules', () => {
   const main = readFileSync(new URL('../../tools/engineer/main.js', import.meta.url), 'utf8');
-  assert.match(main, /fitFromJson\(P\.fit\)/); assert.match(main, /P\.yaw/);
+  assert.match(main, /fitFromJson\(P\.fit\)/);
+  assert.match(main, /function closeBreakdown\(\) \{[^}]*?resetFit\(\)/s);   // Done puts the shell's own fit back assert.match(main, /P\.yaw/);
   const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
   for (const m of ['panel.js', 'body-engineer/main.js', 'export.js', 'zip.js', 'outline.js']) assert.ok(!bd.includes(m), m);
   for (const m of ['review.js', 'ideal.js', 'skeleton.js', 'align.js', 'camera.js', 'pose.js', 'phase.js', 'schedule.js']) assert.ok(bd.includes(`../body-engineer/${m}`), m);
