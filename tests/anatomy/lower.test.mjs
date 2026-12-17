@@ -93,6 +93,9 @@ test('the readout shows the standing bias as words, and the swing read once the 
     assert.ok(render({ ...base, depth: 0 }).includes('–'), 'no bias standing: the dash as today');
     assert.ok(!render({ ...base, depth: 0.65, femurBias: 15 }).includes('starts turned out'), 'bent knee: the swing read');
     assert.ok(render({ ...base, pelvisTilt: 12 }).includes('Pelvis tilt'));
+    assert.ok(render({ ...base, pelvisTilt: 12 }).includes('12° forward'));
+    const tiltRow = render({ ...base, pelvisTilt: -5 }).match(/Pelvis tilt \(set\)<\/span><b>([^<]*)</)[1];
+    assert.ok(tiltRow.includes('5° back') && !tiltRow.includes('-5'), `direction is a word, never a sign: ${tiltRow}`);
   } finally { globalThis.document = prevDoc; }
 });
 
