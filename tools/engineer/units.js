@@ -5,6 +5,15 @@ export const deg = v => `${Math.round(v)}°`;
 export const pct = v => `${Math.round(Math.min(1.2, Math.max(0, v)) * 100)}%`;
 export const kneeLineText = m => Math.abs(m) < 0.005 ? 'over it' : `${inches(m)} ${m < 0 ? 'inside' : 'outside'}`;
 
+// The engine's pronation read is a 0..1 ratio of medial ankle drift over this many cm, clamped at 1
+// (PRONATION_FULL_CM in reel_engine/body/cards/goblet_squat.py; a test holds the two equal).
+export const PRONATION_FULL_CM = 2.0;
+// The pronation ratio as inches of ankle drift toward the midline. At the clamp the drift was at least that much.
+export const pronationText = (ratio, tag) => {
+  const text = cmToIn(Math.max(0, Math.min(1, ratio)) * PRONATION_FULL_CM) + (ratio >= 1 ? ' or more' : '');
+  return tag === 'measured' ? text : `about ${text}`;
+};
+
 // Typed values go to the engine in metric; everything shown comes back in client units.
 export const ftInToM = (ft, inch) => Number(((ft * 12 + inch) * IN).toFixed(3));
 export const lbToKg = lb => Number((lb * 0.45359237).toFixed(1));

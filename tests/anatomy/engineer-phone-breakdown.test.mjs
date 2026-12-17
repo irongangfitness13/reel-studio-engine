@@ -94,3 +94,13 @@ test('main.js applies a handed over fit and yaw; breakdown.js never imports the 
   for (const m of ['panel.js', 'body-engineer/main.js', 'export.js', 'zip.js', 'outline.js']) assert.ok(!bd.includes(m), m);
   for (const m of ['review.js', 'ideal.js', 'skeleton.js', 'align.js', 'camera.js', 'pose.js', 'phase.js', 'schedule.js']) assert.ok(bd.includes(`../body-engineer/${m}`), m);
 });
+test('Arch drops reads in inches of ankle drift, not a bare ratio; the constant is the engine\'s', async () => {
+  const { PRONATION_FULL_CM, pronationText } = await import('../../tools/engineer/units.js');
+  const py = readFileSync(new URL('../../reel_engine/body/cards/goblet_squat.py', import.meta.url), 'utf8');
+  assert.equal(PRONATION_FULL_CM, Number(py.match(/^PRONATION_FULL_CM = ([\d.]+)/m)[1]));
+  // the front fixture: both sides at the clamp (1.0, inferred): 2 cm of drift or more
+  const by = Object.fromEntries(summaryLines(front).map(l => [l.label, l.value]));
+  assert.equal(by['Arch drops'], 'Left: about 0.8 in or more, right: about 0.8 in or more');
+  assert.equal(pronationText(0.5, 'inferred'), 'about 0.4 in'); assert.equal(pronationText(0, 'measured'), '0.0 in');
+  assert.ok(!/%/.test(by['Arch drops']));
+});

@@ -4,7 +4,7 @@ import { pickStudio, presetSliders } from '../body-engineer/review.js';
 import { renderYaw } from '../body-engineer/camera.js';
 import { PRESETS } from '../anatomy-studio/lower/model.js';
 import { saveState } from '../anatomy-studio/core/state.js';
-import { readValue, kneeLineText, cmToIn, deg } from './units.js';
+import { readValue, kneeLineText, cmToIn, deg, pronationText } from './units.js';
 
 export const READ_LABELS = {
   pelvis_lateral_tilt: 'Pelvis drops to one side', rib_lateral_tilt: 'Rib cage leans', rib_twist: 'Rib cage turns',
@@ -30,6 +30,8 @@ const SIGNED = {
     : about(`Hip ${cmToIn(v)} ${v < 0 ? 'above' : 'below'} the knee`, tag)),
   trunk_minus_shin: (v, tag) => (Math.round(Math.abs(v)) === 0 ? 'Trunk in line with the shin'
     : about(`Trunk ${deg(Math.abs(v))} more ${v < 0 ? 'upright' : 'forward'} than the shin`, tag)),
+  // Not signed, but not a bare number either: the engine's 0..1 ratio shown as inches of ankle drift (display only).
+  pronation: (v, tag) => pronationText(v, tag),
 };
 
 // One read's worst value in client units. For the reads not in SIGNED the sign is a direction the engine keeps for
