@@ -35,7 +35,8 @@ export async function saveToAccount(api, session) {
   try {
     const w = accountWrite(session);
     let remoteId = session.remoteId;
-    if (w.update) await api.updateSession(w.id, w.doc, w.clips); else remoteId = await api.saveSession(w.doc, w.clips);
+    // A new document is written at the session's own id, so a retry after a timeout rewrites it, never a second one.
+    if (w.update) await api.updateSession(w.id, w.doc, w.clips); else remoteId = await api.saveSession(session.id, w.doc, w.clips);
     const next = synced(session, remoteId);
     await store.putSession(next);
     return { session: next };

@@ -111,7 +111,9 @@ test('a failed write to a session the account has is marked and sent again in fu
   assert.match(analyse, /session = syncFailed\(session\);/);
   // Save to account: an update over the account's copy with every clip, or a new document
   const save = cap.match(/export async function saveToAccount\(api, session\) \{([\s\S]*?)\n\}/)[1];
-  assert.match(save, /if \(w\.update\) await api\.updateSession\(w\.id, w\.doc, w\.clips\); else remoteId = await api\.saveSession\(w\.doc, w\.clips\);/);
+  assert.match(save, /if \(w\.update\) await api\.updateSession\(w\.id, w\.doc, w\.clips\); else remoteId = await api\.saveSession\(session\.id, w\.doc, w\.clips\);/);
+  assert.ok(!/saveSession\(sessionDoc|saveSession\(w\.doc/.test(cap), 'every saveSession call passes the session id first');
+  assert.match(read('engineer/gate.js'), /saveSession\(id, doc, clipDocs\)/); assert.match(read('engineer/README.md'), /saveSession\(id, doc, clipDocs\)/);
 });
 
 test('a filmed set is kept on the phone before tracking, and a failed track keeps it with Track again', () => {

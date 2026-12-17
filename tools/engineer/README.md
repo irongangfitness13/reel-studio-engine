@@ -149,4 +149,6 @@ so `reel-engine review` can run on it. The review, the sessions list in the acco
 training app's gate.
 
 The gate's `api`, when the app supplies it: `review(payload) -> { review, fit, engineVersion }`,
-`athletes() -> [{ uid, name }]`, `saveSession(doc, clips) -> id`, `updateSession(id, patch, clipDocs = []) -> void` (writes the clip docs it is given, as `saveSession` does).
+`athletes() -> [{ uid, name }]`, `saveSession(id, doc, clipDocs) -> id` (written at the phone's own session id, so a retry after a timeout rewrites the
+same document), `updateSession(id, patch, clipDocs = []) -> void` (writes the clip docs it is given, as `saveSession`
+does).
