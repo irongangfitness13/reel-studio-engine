@@ -1,7 +1,7 @@
 import json, tempfile, unittest
 from unittest import mock
 from pathlib import Path
-from reel_engine.body import review
+from reel_engine.body import review, footage
 from reel_engine import cli
 from tests.body import synth
 
@@ -271,3 +271,43 @@ class FixtureReviewTests(unittest.TestCase):
                 rep = rv["reps"][s[key + "_rep"] - 1]
                 self.assertTrue(rep["start"] <= s[key + "_t"] <= rep["end"])
                 self.assertIn("hip_levels", rv); self.assertIn("studio_ideal", rv["suggestion"])
+
+
+class ReviewPoseTests(unittest.TestCase):
+    def setUp(self):
+        self.front = synth.squat("front", knee_cm=-3); self.side = synth.squat("side")
+        self.size = (1080, 1920)
+
+    def test_matches_run_review_for_one_clip(self):
+        tmp = Path(tempfile.mkdtemp()); v = tmp / "front.mov"; v.write_bytes(b"")
+        out = review.run_review([v], "goblet-squat", "front", tmp / "s", height_m=1.75, weight_kg=80, load_kg=16,
+                                pose_source=lambda p: self.front, log=lambda *a: None)
+        written = json.loads(out["reviews"][0].read_text()); written_fit = json.loads(out["fit"].read_text())
+        doc, fit = review.review_pose(self.front, self.size, "goblet-squat", "front", 1.75, 80, 16, 3, "front", [])
+        self.assertEqual(doc["video"], "front"); doc["video"] = "front.mov"
+        self.assertEqual(json.loads(json.dumps(doc)), written)       # the file is JSON: tuples read back as lists
+        written_fit.pop("height_typed"); self.assertEqual(json.loads(json.dumps(fit)), written_fit)
+
+    def test_second_clip_merges_through_session_fits(self):
+        _, fit1 = review.review_pose(self.front, self.size, "goblet-squat", "front", 1.75, 80, 16, 3, "front", [])
+        fits = review.session_fits(fit1)
+        self.assertEqual([f["stem"] for f in fits], ["front"])
+        doc, fit2 = review.review_pose(self.side, self.size, "goblet-squat", "auto", 1.75, 80, 16, 3, "side", fits)
+        self.assertEqual(doc["view"], "side"); self.assertEqual(fit2["videos"], ["front", "side"])
+        self.assertEqual(fit2["sources"]["thigh"], "side"); self.assertEqual(fit2["sources"]["stance_half_m"], "front")
+        self.assertEqual(set(fit2["px_per_m"]), {"front", "side"}); self.assertEqual(set(fit2["cameras"]), {"front", "side"})
+        self.assertEqual(fit2["parts"], {"length": "side", "stance": "front"})
+
+    def test_session_fits_rejects_a_bad_doc_and_accepts_none(self):
+        self.assertEqual(review.session_fits(None), [])
+        with self.assertRaises(ValueError): review.session_fits({"schema": 2})
+
+    def test_no_body_raises_the_footage_message(self):
+        data = dict(self.front, frames=[None] * len(self.front["frames"]))
+        with self.assertRaises(ValueError) as cm:
+            review.review_pose(data, self.size, "goblet-squat", "front", None, None, None, 3, "x", [])
+        self.assertEqual(str(cm.exception), footage.NO_BODY)
+
+    def test_clean_reps_is_clamped_and_height_defaults(self):
+        doc, fit = review.review_pose(self.front, self.size, "goblet-squat", "front", None, None, None, 9, "front", [])
+        self.assertEqual(doc["clean_reps"], 5); self.assertEqual(fit["height_m"], review.DEFAULT_HEIGHT_M)

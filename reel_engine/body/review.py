@@ -7,6 +7,9 @@
 
 fit.json is the merged fit (see fit.merge_fits) plus what a later run needs to merge again: `px_per_m`
 per video, `cameras` per video, and `parts` (which video the lengths and the stance came from).
+
+review_pose(data, size, ...) is the same review from a landmark file alone, with no video and no disk; the
+server calls it, and run_review goes through it.
 """
 import json
 import os
@@ -56,15 +59,25 @@ def _resolve_view(view, camera, warnings):
 
 
 def _load_session(path):
-    """The earlier fit as estimate_fit-shaped fits (one for the lengths, one for the stance), each
-    tagged with its video stem; [] when there is no fit.json."""
+    """The earlier fit as estimate_fit-shaped fits (see session_fits); [] when there is no fit.json."""
     if not path.exists():
         return []
-    s = json.loads(path.read_text())
+    try:
+        return session_fits(json.loads(path.read_text()))
+    except ValueError as e:
+        raise ValueError(f"{path}: {e}") from None
+
+
+def session_fits(fit_doc):
+    """A loaded fit.json as estimate_fit-shaped fits (one for the lengths, one for the stance), each
+    tagged with its video stem; [] for None."""
+    if fit_doc is None:
+        return []
+    s = fit_doc
     need = ("parts", "cameras", "px_per_m", "segments_m", "height_m", "weight_kg", "stance_half_m", "toe_out_deg", "videos")
-    parts_ok = isinstance(s.get("parts"), dict) and {"length", "stance"} <= set(s["parts"])
+    parts_ok = isinstance(s, dict) and isinstance(s.get("parts"), dict) and {"length", "stance"} <= set(s["parts"])
     if not isinstance(s, dict) or s.get("schema") != 1 or not parts_ok or any(k not in s for k in need):
-        raise ValueError(f"{path}: not a Body Engineer fit.json (schema 1)")
+        raise ValueError("not a Body Engineer fit.json (schema 1)")
     parts, cams, ppm = s["parts"], s["cameras"], s["px_per_m"]
     base = {"segments_m": s["segments_m"], "height_m": s["height_m"], "weight_kg": s["weight_kg"]}
     length = dict(base, px_per_m=ppm[parts["length"]], camera=cams[parts["length"]],
@@ -85,8 +98,21 @@ def _stems(fits):
 
 
 def _review_one(video, data, size, card, exercise, view, fit_path, height, weight, load_kg, clean_reps):
-    """Everything for one video, nothing written: (review doc, session fit doc, merged fit)."""
-    stem = video.stem
+    """Everything for one video, nothing written: (review doc, session fit doc). review_pose is the work;
+    this reads the earlier fit.json and adds the file name."""
+    doc, fit_doc = review_pose(data, size, exercise, view, height, weight, load_kg, clean_reps, video.stem,
+                               _load_session(fit_path))
+    doc["video"] = video.name
+    return doc, fit_doc
+
+
+def review_pose(data, size, exercise, view, height_m, weight_kg, load_kg, clean_reps, stem, session_fits):
+    """The review from a landmark file alone, no video and no disk: (review doc, session fit doc).
+    `data` is the pose.json shape, `size` the frame (w, h), `session_fits` what session_fits() returns for
+    the earlier clips of the session ([] for the first). Raises ValueError(footage.NO_BODY) with no body."""
+    card = get_card(exercise)
+    clean_reps = max(1, min(5, int(clean_reps)))
+    height, weight = height_m or DEFAULT_HEIGHT_M, weight_kg
     found = reps_mod.find_reps(data)
     window = fit_mod.standing_window(data, found)
     if not footage_mod.body_found(data):
@@ -101,14 +127,13 @@ def _review_one(video, data, size, card, exercise, view, fit_path, height, weigh
     footage = footage_mod.check(data, size, window, found, resolved, f, frame)
     warnings += footage["warnings"]
 
-    sess = json.loads(fit_path.read_text()) if fit_path.exists() else {}
-    fits = [e for e in _load_session(fit_path) if e["stem"] != stem] + [dict(f, stem=stem)]
+    fits = [e for e in session_fits if e["stem"] != stem] + [dict(f, stem=stem)]
     merged = fit_mod.merge_fits(fits)
     merged["height_m"], merged["weight_kg"] = height, weight
     length_stem, stance_stem = _stems(fits)
-    ppm = dict(sess.get("px_per_m", {}), **{stem: f["px_per_m"]})
-    cams = dict(sess.get("cameras", {}), **{stem: f["camera"]})
-    stems = list(sess.get("videos", []))
+    ppm = dict({e["stem"]: e["px_per_m"] for e in session_fits}, **{stem: f["px_per_m"]})
+    cams = dict({e["stem"]: e["camera"] for e in session_fits}, **{stem: f["camera"]})
+    stems = [e["stem"] for e in session_fits]
     if stem not in stems:
         stems.append(stem)
     fit_doc = {"schema": 1, "height_m": height, "weight_kg": weight, "segments_m": merged["segments_m"],
@@ -122,7 +147,7 @@ def _review_one(video, data, size, card, exercise, view, fit_path, height, weigh
     summary = card.summarise(per_rep)
     suggestion = suggest.suggest(card, summary, merged, load_kg)
     duration = len(data["frames"]) / data["fps"]
-    doc = {"schema": 3, "video": video.name, "exercise": exercise, "view": resolved, "fps": data["fps"],
+    doc = {"schema": 3, "video": stem, "exercise": exercise, "view": resolved, "fps": data["fps"],
            "duration": duration, "size": list(size),
            "camera": {"view": f["camera"]["view"], "yaw_deg": f["camera"]["yaw_deg"],
                       "warnings": list(f["camera"]["warnings"]) + extra},

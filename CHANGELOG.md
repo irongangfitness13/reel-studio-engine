@@ -3,6 +3,7 @@
 ## 1.13.0 (unreleased)
 
 - **Packaging.** The package's own dependencies are now empty; the video tools (Pillow, numpy, ffmpeg, whisper, MediaPipe, OpenCV) are the `[video]` extra. `reel_engine.body.review` imports none of them, so a server can run the review alone.
+- **`review_pose`.** `reel_engine.body.review.review_pose(data, size, exercise, view, height_m, weight_kg, load_kg, clean_reps, stem, session_fits)` runs the goblet squat review from a landmark file alone (no video, no disk) and returns `(review_doc, fit_doc)`; `session_fits(fit_doc)` turns an earlier fit document into the list it takes. `run_review` goes through it, so the CLI and the review fixtures are unchanged. The fit's `px_per_m`, `cameras` and `videos` are now rebuilt from the session's fits plus the new clip, so a third or later video that an old fit.json still listed is no longer carried (a session has two parts, length and stance).
 - **Anatomy Studio: the coach's cave.** Knees caving now starts at the pelvis, as the coach teaches it.
   - **Two drivers** in the Hip & knee folder: **Pelvis tilt (° forward)** (-10 to 20) tips the pelvis forward on top of the
     rep's own tilt; **Thigh starts turned out (°)** (0 to 25) turns the standing thigh about its own axis, so the
