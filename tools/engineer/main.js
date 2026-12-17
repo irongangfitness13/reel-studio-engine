@@ -9,10 +9,10 @@ import { loadState, saveState, regionById } from '../anatomy-studio/core/state.j
 import { labelPlace } from '../anatomy-studio/core/labels.js';
 import { applyFit, fitFromJson, resetFit } from '../anatomy-studio/core/fit.js';
 import { mount as mountBreakdown } from './breakdown.js';
-import { mount as mountCapture, saveSessionVideo } from './capture.js';
+import { mount as mountCapture, saveSessionVideo, saveToAccount } from './capture.js';
 import { putSession, getVideo } from './store.js';
 import { sessionPattern } from './breakdown-logic.js';
-import { videoKey } from './session.js';
+import { videoKey, needsAccountSave } from './session.js';
 import { lower } from '../anatomy-studio/lower/region.js';
 import { upper } from '../anatomy-studio/upper/region.js';
 import { full } from '../anatomy-studio/full/region.js';
@@ -313,15 +313,16 @@ function run(who) {
         const next = { ...current, pattern: sessionPattern(pattern, studio) };
         current = next;
         await putSession(next);
-        if (next.remoteId && who?.api) await who.api.updateSession(next.remoteId, { pattern: next.pattern });
+        if (needsAccountSave(next, who?.api)) { const saved = await saveToAccount(who.api, next); if (saved) current = saved; }   // the pattern travels in the document
+        else if (next.remoteId && who?.api) await who.api.updateSession(next.remoteId, { pattern: next.pattern });
       },
       // Save video goes to the device only; a cancelled share shows nothing.
-      onSaveVideo: video ? async () => {
-        const next = await saveSessionVideo(current, clip.clipId);
+      // The Blob is already loaded, so the tap reaches the share sheet with no wait in between.
+      onSaveVideo: video ? () => saveSessionVideo(current, clip.clipId, video).then(next => {
         if (next) { current = next; toast('Saved to this phone'); }
-      } : null,
+      }) : null,
       beforeStudio: () => putSession(current),
-      onClose: () => { $('capture').hidden = false; capture?.open(current); },
+      onClose: () => { if (!capture) openCapture(); $('capture').hidden = false; capture.open(current); },
     });
   }
 

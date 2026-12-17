@@ -6,7 +6,7 @@ import { clipCheck, trackVideo, loadLandmarker } from './track.js';
 import * as store from './store.js';
 import { saveVideo, download } from './save.js';
 import { FILM, newSession, addClip, reviewPayload, afterReview, reviewFailure, analyseLabel, sessionDoc, clipDocs,
-  rememberTyped, videoFileName, markVideoSaved, videoKey } from './session.js';
+  rememberTyped, videoFileName, markVideoSaved, videoKey, needsAccountSave } from './session.js';
 
 // Where the page serves the six MediaPipe files from (the Mac: tools/engineer/vendor/mediapipe/, git ignored).
 const MEDIAPIPE = () => new URL('./vendor/mediapipe/', import.meta.url).href;
@@ -15,18 +15,27 @@ const VIEWS = [['front', 'Front'], ['side', 'Side'], ['auto', 'Auto']];
 // starts again at zero.
 const getLandmarker = () => loadLandmarker(MEDIAPIPE());
 
-// Save a session's clip to the device. Resolves the session with videoOnDevice set (and stored), or null when the
-// coach cancelled the share sheet. Any other failure throws with its own message.
-export async function saveSessionVideo(session, clipId) {
-  const blob = await store.getVideo(videoKey(session, clipId));
-  if (!blob) throw new Error('That clip is no longer on this phone.');
-  try { await saveVideo(blob, videoFileName(session, clipId, blob.type)); } catch (e) {
-    if (e?.name === 'AbortError') return null;
-    throw e;
-  }
-  const next = markVideoSaved(session);
-  await store.putSession(next);
-  return next;
+// Save a session's clip to the device. The Blob is held by the caller, so this reaches navigator.share in the same
+// tick as the tap (Safari refuses a share that follows awaited work). Resolves the session with videoOnDevice set (and
+// stored), or null when the coach cancelled the share sheet. Any other failure throws with its own message.
+export function saveSessionVideo(session, clipId, blob) {
+  const shared = saveVideo(blob, videoFileName(session, clipId, blob.type));
+  return shared.then(async () => {
+    const next = markVideoSaved(session);
+    await store.putSession(next);
+    return next;
+  }, e => { if (e?.name === 'AbortError') return null; throw e; });
+}
+
+// Send a reviewed session that has no account copy yet to the account. Resolves the saved session (stored), or null
+// when it could not be saved (no signal): the session stays on the phone and the next open tries again.
+export async function saveToAccount(api, session) {
+  try {
+    const remoteId = await api.saveSession(sessionDoc(session), clipDocs(session));
+    const next = { ...session, remoteId, state: 'saved' };
+    await store.putSession(next);
+    return next;
+  } catch { return null; }
 }
 
 export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
@@ -101,29 +110,48 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       open.append(el('b', { text: nameOf(s) }), el('span', { text: dateOf(s) }),
         s.videoOnDevice ? el('span', { className: 'note', text: 'Video saved' }) : null, el('span', { className: 'note', text: analyseLabel(s) }));
       const row = el('div', { className: 'cap-item' }, open);
-      s.clips.forEach(c => saveButton(s, c, c === s.clips[0] && s.clips.length === 1).then(b => { if (b && !gone) row.append(b); }));
+      let cur = s;
+      s.clips.forEach(c => saveButton(() => cur, next => { cur = next; }, c, s.clips.length === 1).then(b => { if (b && !gone) row.append(b); }));
+      if (needsAccountSave(s, api)) row.append(accountButton(() => cur, next => { cur = next; }, () => earlier(list)));
       return row;
     }));
   }
 
-  // The Save video button for one clip, or null when its video is no longer in the store.
-  async function saveButton(s, clip, only) {
+  // The Save video button for one clip, or null when its video is no longer in the store. The Blob is loaded now, so the
+  // tap hands it to the share sheet with no wait in between. `get` gives the session as it stands, `set` takes the new one.
+  async function saveButton(get, set, clip, only) {
     let blob = null;
-    try { blob = await store.getVideo(videoKey(s, clip.clipId)); } catch { /* none */ }
+    try { blob = await store.getVideo(videoKey(get(), clip.clipId)); } catch { /* none */ }
     if (!blob) return null;
-    const b = button(only ? 'Save video' : `Save ${clip.stem} video`, async () => {
+    const b = button(only ? 'Save video' : `Save ${clip.stem} video`, () => {
       b.disabled = true;
-      try {
-        const latest = (await store.getSession(s.id)) ?? s;
-        const next = await saveSessionVideo(latest, clip.clipId);
-        if (next) { if (session?.id === next.id) session = next; toast('Saved to this phone'); }
-      } catch (e) { toast(`Could not save the video. ${e.message}`.trim()); }
-      b.disabled = false;
+      saveSessionVideo(get(), clip.clipId, blob).then(next => {
+        if (next) { set(next); if (session?.id === next.id) session = next; toast('Saved to this phone'); }
+      }, e => toast(`Could not save the video. ${e.message}`.trim())).finally(() => { b.disabled = false; });
     }, { className: 'cap-save' });
     return b;
   }
 
-  function openSession(s) {
+  // Save to account: for a reviewed session that never reached the account.
+  function accountButton(get, set, after) {
+    const b = button('Save to account', async () => {
+      b.disabled = true;
+      const next = await saveToAccount(api, get());
+      if (next) { set(next); if (session?.id === next.id) session = next; toast('Saved to your account'); after(); }
+      else { toast('No signal. Try again when connected.'); b.disabled = false; }
+    }, { className: 'cap-save' });
+    return b;
+  }
+
+  // A reviewed session with no account copy is sent again whenever it is opened.
+  async function retrySave(s) {
+    if (!needsAccountSave(s, api)) return s;
+    return (await saveToAccount(api, s)) ?? s;
+  }
+
+  async function openSession(s) {
+    s = await retrySave(s);
+    if (gone) return;
     session = s;
     if (s.state === 'reviewed' || s.state === 'saved') onBreakdown(s); else analyseStep();
   }
@@ -156,7 +184,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const first = readTyped(draft?.clientUid ?? null) ?? readTyped(null) ?? {};
     const v0 = { ft: first.ft ?? '', in: first.in ?? '', lb: first.lb ?? '', loadLb: first.loadLb ?? '' };
     let uid = draft?.clientUid ?? '';
-    const num = (label, value, props = {}) => el('input', { type: 'number', inputMode: 'numeric', value: String(value), 'aria-label': label, placeholder: label, min: '0', ...props });
+    const num = (label, value, props = {}) => el('input', { type: 'number', inputMode: 'decimal', value: String(value), 'aria-label': label, placeholder: label, min: '0', ...props });
     const ft = num('Feet', v0.ft), inch = num('Inches', v0.in), lb = num('Weight in pounds', v0.lb), load = num('Load in pounds', v0.loadLb);
     const label = el('input', { type: 'text', 'aria-label': 'Label, for you only', placeholder: 'Label, for you only', maxLength: 60, value: draft?.label ?? '' });
     const labelRow = el('label', { className: 'cap-field' }, el('span', { text: 'Label, for you only' }), label);
@@ -231,7 +259,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const run = button(api ? analyseLabel(s) : 'Not on this device', () => analyse(run, out), { className: 'primary', disabled: !api || done });
     const pending = s.clips.filter(c => !c.review).at(-1) ?? s.clips.at(-1);
     const saves = el('div', { className: 'cap-saves' });
-    s.clips.forEach(c => saveButton(s, c, s.clips.length === 1).then(b => { if (b && !gone) saves.append(b); }));
+    s.clips.forEach(c => saveButton(() => session, next => { session = next; }, c, s.clips.length === 1).then(b => { if (b && !gone) saves.append(b); }));
     screen(
       header('Analyse'),
       el('p', { text: `${nameOf(s)}, ${dateOf(s)}` }),
@@ -241,6 +269,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       api ? null : button('Download landmarks', () => download(new Blob([JSON.stringify(pending.data)], { type: 'application/json' }), `${pending.stem}.pose.json`)),
       done ? button('Show breakdown', () => onBreakdown(session)) : null,
       done ? button('Add the other view', () => doors()) : null,
+      needsAccountSave(s, api) ? accountButton(() => session, next => { session = next; }, () => analyseStep()) : null,
       saves,
       button('Done', () => { session = null; doors(); }));
   }
@@ -253,7 +282,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     try { result = await api.review(reviewPayload(session, clip.clipId)); } catch (e) { result = reviewFailure(e); }
     session = afterReview(session, clip.clipId, result);
     await store.putSession(session).catch(() => {});
-    if (session.state !== 'reviewed') return analyseStep();
+    if (session.state !== 'reviewed') return gone ? undefined : analyseStep();
     try {
       if (session.remoteId) {
         await api.updateSession(session.remoteId, { fit: session.fit, engineVersion: session.engineVersion, clips: sessionDoc(session).clips },
@@ -262,13 +291,13 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       session = { ...session, state: 'saved' };
     } catch { toast('Kept on this phone. It could not be saved to your account yet.'); }
     await store.putSession(session).catch(() => {});
-    onBreakdown(session);
+    if (!gone) onBreakdown(session);       // the screen was closed meanwhile: the session is stored, nothing pops up
   }
 
   doors();
   return {
     // Show a session's Analyse step (the breakdown's Done comes back here, where the other view can be added).
-    open(s) { session = s; analyseStep(); },
+    open(s) { session = s; analyseStep(); retrySave(s).then(next => { if (next !== s && !gone && session?.id === next.id) { session = next; analyseStep(); } }); },
     dispose() { gone = true; abort?.abort(); disposeChosen(); root.replaceChildren(); },
   };
 }

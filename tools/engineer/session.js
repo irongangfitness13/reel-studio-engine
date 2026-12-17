@@ -102,3 +102,7 @@ export function videoFileName(session, clipId, mimeType) {
 }
 
 export const markVideoSaved = session => ({ ...session, videoOnDevice: true });
+
+// A session that was analysed but never reached the account (no signal right after the review): with a server to
+// talk to, it is sent again when opened, and the coach can send it with Save to account.
+export const needsAccountSave = (session, api) => !!api && session.state === 'reviewed' && !session.remoteId;

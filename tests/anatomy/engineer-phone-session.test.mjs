@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FILM, newSession, addClip, reviewPayload, afterReview, analyseLabel, sessionDoc, clipDocs, rememberTyped, videoFileName, markVideoSaved, reviewFailure, videoKey } from '../../tools/engineer/session.js';
+import { FILM, newSession, addClip, reviewPayload, afterReview, analyseLabel, sessionDoc, clipDocs, rememberTyped, videoFileName, markVideoSaved, reviewFailure, videoKey, needsAccountSave } from '../../tools/engineer/session.js';
 const fx = n => JSON.parse(readFileSync(new URL(`../body/fixtures/${n}.review.json`, import.meta.url), 'utf8'));
 const data = { fps: 15, start: 0, frames: [null, { nose: [0.5, 0.1, 0.99, 0] }] };
 const typed = { ft: 6, in: 2, lb: 190, loadLb: 25, view: 'front' };
@@ -93,4 +93,16 @@ test('reviewFailure sorts the server\'s codes into the four kinds; a second clip
   s = addClip({ ...s, typed: { ...s.typed, view: 'side' } }, { data, size: [1080, 1920] });
   assert.equal(s.state, 'tracked'); assert.equal(s.remoteId, 'r1'); assert.equal(analyseLabel(s), 'Analyse');
   assert.equal(videoKey(s, 'c1'), s.id); assert.equal(videoKey(s, 'c2'), s.id + ':c2');
+});
+
+test('needsAccountSave: only a reviewed session with no remote id, and only where there is a server', () => {
+  const base = addClip(newSession({ clientUid: null, label: '', typed }), { data, size: [1080, 1920] });
+  const reviewed = afterReview(base, 'c1', { review: fx('goblet-front'), fit: { schema: 1 }, engineVersion: '1' });
+  const api = {};
+  assert.equal(needsAccountSave(reviewed, api), true);
+  assert.equal(needsAccountSave(reviewed, null), false);
+  assert.equal(needsAccountSave({ ...reviewed, remoteId: 'r1' }, api), false);
+  assert.equal(needsAccountSave({ ...reviewed, remoteId: 'r1', state: 'saved' }, api), false);
+  assert.equal(needsAccountSave(base, api), false);
+  assert.equal(needsAccountSave(afterReview(base, 'c1', { error: 'x', kind: 'network' }), api), false);
 });

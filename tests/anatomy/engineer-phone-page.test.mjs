@@ -54,6 +54,24 @@ test('capture.js and save.js import under Node (no browser API at load) and main
 test('every button and field on the capture screen is at least 44 px tall, and the doors 64', () => {
   const html = read('engineer/index.html');
   assert.match(html, /--tap:44px/);
-  assert.match(html, /input\[type="text"\], input\[type="number"\][^}]*min-height:var\(--tap\)/);
+  assert.match(html, /#capture input\[type="text"\], #capture input\[type="number"\] \{[^}]*min-height:var\(--tap\)/);
+  assert.ok(!/(^|\n)\s*input\[type=/.test(html), 'the field rule is scoped to #capture, so the Adjust sheet is untouched');
   assert.match(html, /#capture \.door \{[^}]*min-height:64px/);
+});
+
+test('Save video reaches the share sheet with no wait, a closed screen opens nothing, and a failed account save can be retried', () => {
+  const cap = read('engineer/capture.js'), main = read('engineer/main.js');
+  // saveSessionVideo calls saveVideo before any await or then; the buttons call it straight from the tap
+  const fn = cap.match(/export function saveSessionVideo\(([^)]*)\) \{([\s\S]*?)\n\}/)[2];
+  assert.ok(fn.indexOf('saveVideo(') >= 0 && !/await/.test(fn.slice(0, fn.indexOf('saveVideo('))));
+  const tap = cap.match(/const b = button\(only \?[\s\S]*?\{ className: 'cap-save' \}\)/)[0];
+  assert.ok(!/await|getVideo|getSession/.test(tap), 'no awaited work in the tap handler');
+  assert.match(main, /onSaveVideo: video \? \(\) => saveSessionVideo\(current, clip\.clipId, video\)/);
+  // analyse stops short of the breakdown once the screen is gone
+  const analyse = cap.slice(cap.indexOf('async function analyse('));
+  assert.match(analyse, /if \(!gone\) onBreakdown\(session\)/); assert.match(analyse, /gone \? undefined : analyseStep\(\)/);
+  assert.match(main, /onClose: \(\) => \{ if \(!capture\) openCapture\(\);/);
+  // the retry: on open, on the Analyse step and rows, and before Confirm talks to the server
+  assert.match(cap, /await retrySave\(s\)/); assert.match(cap, /'Save to account'/); assert.match(main, /needsAccountSave\(next, who\?\.api\)/);
+  assert.ok(!cap.includes("inputMode: 'numeric'") && cap.includes("inputMode: 'decimal'"));
 });
