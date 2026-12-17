@@ -3,7 +3,7 @@
 // heel, knee against the big-toe line). `buildGui` takes a fourth argument, `hooks`, for the one
 // thing the shared page owns that a folder control needs: `hooks.onPlay(on)` (restarts the rep clock).
 import { V } from '../core/math.js';
-import { PRESETS, DEFAULTS, applyAliases, EXERCISES, STANCE, presetsFor } from './model.js';
+import { PRESETS, DEFAULTS, applyAliases, applyCave, EXERCISES, STANCE, presetsFor } from './model.js';
 import { LowerRig, renderLowerReadout } from './rig.js';
 
 const CAMS = {
@@ -31,6 +31,10 @@ export function footFolder(gui, P, touch) {
 // Returns the folder; `stanceCtls` (on it) holds the two stance-only controls, which the Lower region shows for Single-leg stance.
 export function hipKneeFolder(gui, P, touch) {
   const hk = gui.addFolder('Hip & knee');
+  // The cave amount writes six sliders (knee, glute med and the four foot ones), so every controller redraws.
+  hk.add(P, 'cave', 0, 1, .01).name('Knee cave (pelvis driven)').onChange(v => {
+    applyCave(P, v); gui.controllersRecursive?.().forEach(c => c.updateDisplay()); touch();
+  });
   hk.add(P, 'knee', -1, 1, .01).name('Knee vs big-toe line (in ↔ out)').onChange(touch);
   hk.add(P, 'gluteMed', 0, 1, .01).name('Glute med weakness').onChange(touch);
   hk.add(P, 'lean', -15, 25, 1).name('Extra trunk lean (°)').onChange(touch);

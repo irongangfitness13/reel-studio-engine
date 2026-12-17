@@ -58,17 +58,42 @@ const lerpTable = (t, x) => {
 // outside); pronation alone is not a fault: past the controlled amount it pulls the knee inside the line (the cave).
 // Since 1.11 every pattern also sets the two stance sliders (hipShift, hipDrop: 0 for the squat patterns, which they
 // never touch: they act only in Single-leg stance), so picking a pattern always resets them.
+// Knees caving, built from the coach's chain: the pelvis tips forward and the thigh starts turned out, then the knee
+// drops inside the big-toe line as the foot rolls. `cave` (0..1) is how far along that chain the rep goes; each row
+// holds the slider values the pattern sets at that amount (exact at a row, linear between). The coach tunes these on
+// the phone. One row per line, plain numbers only: the engine's copy is checked against these lines.
+export const CAVE_ROWS = [
+  [0, { knee: 0, pronation: 0.3, gluteMed: 0, heel: 0.42, big: 0.42, little: 0.16 }],
+  [0.3, { knee: -0.2, pronation: 0.05, gluteMed: 0.3, heel: 0.30, big: 0.25, little: 0.45 }],
+  [0.7, { knee: -0.4, pronation: 0.35, gluteMed: 0.5, heel: 0.28, big: 0.40, little: 0.32 }],
+  [1.0, { knee: -0.5, pronation: 0.9, gluteMed: 0.6, heel: 0.25, big: 0.55, little: 0.10 }],
+];
+// The six foot and knee sliders for a cave amount (clamped to 0..1).
+export function caveSliders(cave) {
+  const c = clamp(+cave || 0, 0, 1);
+  const exact = CAVE_ROWS.find(([k]) => k === c);
+  if (exact) return { ...exact[1] };
+  const i = CAVE_ROWS.findIndex(([k]) => k > c), [k0, a] = CAVE_ROWS[i - 1], [k1, b] = CAVE_ROWS[i], t = (c - k0) / (k1 - k0);
+  return Object.fromEntries(Object.keys(a).map(k => [k, a[k] + (b[k] - a[k]) * t]));
+}
+// Set a pattern's cave amount and the sliders it drives.
+export function applyCave(P, cave) {
+  P.cave = cave;
+  return Object.assign(P, caveSliders(cave));
+}
+
 export const PRESETS = {
-  'Ideal':              { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.42, big: 0.42, little: 0.16, lean: 0, hipShift: 0,   hipDrop: 0 },
-  'Knees caving':       { pronation: 0.8, gluteMed: 0.2, knee: -0.3, heel: 0.25, big: 0.50, little: 0.10, lean: 0, hipShift: 0,   hipDrop: 0 },
-  'Knees shoved out':   { pronation: 0,   gluteMed: 0,   knee: 0.8,  heel: 0.45, big: 0.30, little: 0.25, lean: 0, hipShift: 0,   hipDrop: 0 },
-  'Weight on the toes': { pronation: 0.2, gluteMed: 0,   knee: 0.1,  heel: 0.08, big: 0.55, little: 0.37, lean: -6, hipShift: 0,  hipDrop: 0 },
-  'Weak glute medius':  { pronation: 0.2, gluteMed: 0.9, knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0, hipShift: 0,   hipDrop: 0 },
+  'Ideal':              { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.42, big: 0.42, little: 0.16, lean: 0, hipShift: 0,   hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
+  // The cave 0.7 row (caveSliders(0.7)) on a pelvis tipped 12 deg forward and a thigh starting 15 deg turned out.
+  'Knees caving':       { pronation: 0.35, gluteMed: 0.5, knee: -0.4, heel: 0.28, big: 0.40, little: 0.32, lean: 0, hipShift: 0, hipDrop: 0,   pelvisTilt: 12, femurBias: 15, cave: 0.7 },
+  'Knees shoved out':   { pronation: 0,   gluteMed: 0,   knee: 0.8,  heel: 0.45, big: 0.30, little: 0.25, lean: 0, hipShift: 0,   hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
+  'Weight on the toes': { pronation: 0.2, gluteMed: 0,   knee: 0.1,  heel: 0.08, big: 0.55, little: 0.37, lean: -6, hipShift: 0,  hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
+  'Weak glute medius':  { pronation: 0.2, gluteMed: 0.9, knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0, hipShift: 0,   hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
   // Single-leg stance only (the Week 6 row: "if your hip shifts out or the other side drops"). Hip shifts out: the
   // pelvis slides out over the standing foot, the trunk leans the other way to stay balanced and the weight rolls to
   // the outside of the foot. Other hip drops: the pelvis drops on the free side.
-  'Hip shifts out':     { pronation: 0,   gluteMed: 0,   knee: 0,    heel: 0.36, big: 0.24, little: 0.40, lean: 0, hipShift: 0.9, hipDrop: 0 },
-  'Other hip drops':    { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0, hipShift: 0,   hipDrop: 0.9 },
+  'Hip shifts out':     { pronation: 0,   gluteMed: 0,   knee: 0,    heel: 0.36, big: 0.24, little: 0.40, lean: 0, hipShift: 0.9, hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
+  'Other hip drops':    { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.40, big: 0.40, little: 0.20, lean: 0, hipShift: 0,   hipDrop: 0.9, pelvisTilt: 0,  femurBias: 0,  cave: 0 },
 };
 // The patterns each movement offers (the squat patterns stay as they were; the stance offers its own three).
 const SQUAT_PATTERNS = ['Ideal', 'Knees caving', 'Knees shoved out', 'Weight on the toes', 'Weak glute medius'];
