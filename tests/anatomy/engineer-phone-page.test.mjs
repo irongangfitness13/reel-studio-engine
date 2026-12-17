@@ -75,3 +75,12 @@ test('Save video reaches the share sheet with no wait, a closed screen opens not
   assert.match(cap, /await retrySave\(s\)/); assert.match(cap, /'Save to account'/); assert.match(main, /needsAccountSave\(next, who\?\.api\)/);
   assert.ok(!cap.includes("inputMode: 'numeric'") && cap.includes("inputMode: 'decimal'"));
 });
+
+test('no append call writes a null child as the text "null"', () => {
+  for (const f of ['capture.js', 'breakdown.js']) {
+    const src = read('engineer/' + f);
+    for (const m of src.matchAll(/\.append\(([^;]*)\);/g)) assert.ok(!/:\s*null\b/.test(m[1]), `${f}: ${m[0]}`);
+    // the element helper drops null children before it appends them
+    assert.match(src, /n\.append\(\.\.\.kids\.filter\(Boolean\)\)/, f);
+  }
+});

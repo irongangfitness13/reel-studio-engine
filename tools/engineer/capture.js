@@ -108,7 +108,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     list.replaceChildren(...all.map(s => {
       const open = button('', () => openSession(s), { className: 'cap-row' });
       open.append(el('b', { text: nameOf(s) }), el('span', { text: dateOf(s) }),
-        s.videoOnDevice ? el('span', { className: 'note', text: 'Video saved' }) : null, el('span', { className: 'note', text: analyseLabel(s) }));
+        ...(s.videoOnDevice ? [el('span', { className: 'note', text: 'Video saved' })] : []), el('span', { className: 'note', text: analyseLabel(s) }));
       const row = el('div', { className: 'cap-item' }, open);
       let cur = s;
       s.clips.forEach(c => saveButton(() => cur, next => { cur = next; }, c, s.clips.length === 1).then(b => { if (b && !gone) row.append(b); }));

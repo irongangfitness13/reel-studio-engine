@@ -20,7 +20,7 @@ export function mount(root, { video, review, fit, pose, onConfirm, onOpenStudio,
   const el = (tag, props = {}, ...kids) => {
     const n = doc.createElement(tag);
     for (const [k, v] of Object.entries(props)) { if (k === 'text') n.textContent = v; else if (k in n) n[k] = v; else n.setAttribute(k, v); }
-    n.append(...kids);
+    n.append(...kids.filter(Boolean));   // a null child is skipped, never written as the text "null"
     return n;
   };
   const button = (text, onClick, props = {}) => { const b = el('button', { type: 'button', text, ...props }); b.addEventListener('click', onClick); return b; };
