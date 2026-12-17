@@ -13,7 +13,7 @@
 ## Where the work runs
 
 - **Engine (Tasks 1 to 3):** worktree `/Users/joshgangaware/Documents/reel-studio-engine/.worktrees/week-6`, branch `feature/engineer-phone-part-2`, created off `feature/engineer-phone-design` at 744cf7f. Its PR targets `feature/engineer-phone-design` (stacks on PR #16). Node suite: `export PATH="$HOME/.cache/reel-engine-dev/node/bin:$PATH"; node --import ./tests/anatomy/register.mjs --test tests/anatomy/*.test.mjs`. Python suite (`PYTHONPATH=. ~/.local/share/reel-engine/venv/bin/python3.14 -m unittest discover tests`) must stay at Ran 361, OK; `tests/test_anatomy_studio.py` runs the Node suite inside it.
-- **App (Tasks 4 to 7):** repo `/Users/joshgangaware/iron-gang-training`. Before Task 4: `git fetch origin && git worktree add .worktrees/engineer-phone -b engineer-phone origin/main` and work there (the main checkout is on another branch with its own open PR; `.worktrees/` joins `.gitignore` in Task 4's commit, so it shows as untracked in the main checkout until then). Its PR targets `main`. Tests: `node --test tests/engineer-*.test.mjs`. **Never deploy in this plan**; Josh deploys (pull main, `npm run build`, then deploy).
+- **App (Tasks 4 to 7):** repo `/Users/joshgangaware/iron-gang-training`. Before Task 4: `git fetch origin && git worktree add .claude/worktrees/engineer-phone -b engineer-phone origin/main` and work there (the repo's existing worktree folder, excluded locally; the main checkout is on another branch with its own open PR). The Firebase emulators need Java: `export PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH` before `npm run dev`. Its PR targets `main`. Tests: `node --test tests/engineer-*.test.mjs`. **Never deploy in this plan**; Josh deploys (pull main, `npm run build`, then deploy).
 - The shell's cwd resets between Bash calls: start every command with `cd` to the right worktree.
 - Pushes only on Josh's word. Never force push, never merge, never enable auto merge. The engine repo is public: never a client name in a file, commit message, PR body or URL (a workflow fails the push if one appears).
 
@@ -382,7 +382,7 @@ git commit -m "Add the Engineer phone page: the Studio for a thumb with the chai
 ### Task 4: The sync script (training app)
 
 **Files:**
-- Modify: `package.json` (devDependencies `"three": "0.170.0"`, `"lil-gui": "0.19.2"`, `"jszip": "3.10.1"`; script `"sync:engineer": "node scripts/sync-engineer.mjs"`; script `"test:engineer": "node --test tests/engineer-*.test.mjs"`), `package-lock.json` (by `npm install`), `.gitignore` (two lines: `.worktrees/` and `web/engineer/gate.js`, the second because `npm run build` writes that file)
+- Modify: `package.json` (devDependencies `"three": "0.170.0"`, `"lil-gui": "0.19.2"`, `"jszip": "3.10.1"`; script `"sync:engineer": "node scripts/sync-engineer.mjs"`; script `"test:engineer": "node --test tests/engineer-*.test.mjs"`), `package-lock.json` (by `npm install`), `.gitignore` (one line: `web/engineer/gate.js`, because `npm run build` writes that file)
 - Create: `scripts/sync-engineer.mjs`
 - Test: `tests/engineer-sync.test.mjs`
 
@@ -402,7 +402,7 @@ Behaviour:
 
 - [ ] **Step 1: Install the libraries and write the failing test**
 
-Run: `cd /Users/joshgangaware/iron-gang-training/.worktrees/engineer-phone && npm install --save-dev three@0.170.0 lil-gui@0.19.2 jszip@3.10.1`
+Run: `cd /Users/joshgangaware/iron-gang-training/.claude/worktrees/engineer-phone && npm install --save-dev three@0.170.0 lil-gui@0.19.2 jszip@3.10.1`
 
 ```js
 // tests/engineer-sync.test.mjs
@@ -476,7 +476,7 @@ describe("sync-engineer", () => {
 
 - [ ] **Step 2: Run it, expect failure**
 
-Run: `cd /Users/joshgangaware/iron-gang-training/.worktrees/engineer-phone && node --test tests/engineer-sync.test.mjs`
+Run: `cd /Users/joshgangaware/iron-gang-training/.claude/worktrees/engineer-phone && node --test tests/engineer-sync.test.mjs`
 Expected: FAIL, cannot find `scripts/sync-engineer.mjs`.
 
 - [ ] **Step 3: Write `scripts/sync-engineer.mjs`** (ESM, `node:fs`, `node:path`, `node:child_process`; the CLI runs when `import.meta.url` matches `process.argv[1]`). The manifest's icons come from `web/manifest.webmanifest` next to `out`'s parent when that file exists, else the three literal entries the app uses today.
@@ -609,7 +609,7 @@ describe("hosting and manifest", () => {
 
 - [ ] **Step 2: Run it, expect failure**
 
-Run: `cd /Users/joshgangaware/iron-gang-training/.worktrees/engineer-phone && node --test tests/engineer-sw.test.mjs`
+Run: `cd /Users/joshgangaware/iron-gang-training/.claude/worktrees/engineer-phone && node --test tests/engineer-sw.test.mjs`
 Expected: FAIL (no engineer cache, no redirect, no shortcut).
 
 - [ ] **Step 3: Implement** the `firebase.json`, `web/sw.js` and `web/manifest.webmanifest` changes above. Keep the shell's existing behaviour byte for byte apart from the version comment and the new branches. If the sandbox misses a global the worker uses, add the global to the sandbox in the test rather than bending the worker to the test.
@@ -700,7 +700,7 @@ git commit -m "Gate the Engineer page behind the coach sign in, with a way back"
 
 - [ ] **Step 1: Sync and build**
 
-Run: `cd /Users/joshgangaware/iron-gang-training/.worktrees/engineer-phone && node scripts/sync-engineer.mjs /Users/joshgangaware/Documents/reel-studio-engine/.worktrees/week-6 feature/engineer-phone-part-2 && npm run build && node --test tests/engineer-*.test.mjs`
+Run: `cd /Users/joshgangaware/iron-gang-training/.claude/worktrees/engineer-phone && node scripts/sync-engineer.mjs /Users/joshgangaware/Documents/reel-studio-engine/.worktrees/week-6 feature/engineer-phone-part-2 && npm run build && node --test tests/engineer-*.test.mjs`
 Expected: the sync prints the commit and a file count above 60; the build succeeds; 17 tests pass; `cat web/engineer/VERSION` equals `git -C /Users/joshgangaware/Documents/reel-studio-engine/.worktrees/week-6 rev-parse feature/engineer-phone-part-2`; `grep -rl "cdn.jsdelivr.net" web/engineer | wc -l` prints 0; `git status --short` lists `web/engineer/` files and `web/sw.js` and no `gate.js`.
 
 - [ ] **Step 2: Client name scan** before committing: `git diff --cached` after `git add` must not contain any client first name (the controller knows the list; the implementer greps for the pattern the controller supplies in the dispatch). Expected: 0 hits.
@@ -714,7 +714,7 @@ git commit -m "Sync the Engineer page from engine <first 7 of the hash> and docu
 
 - [ ] **Step 4: Emulator check (the controller runs it, in the browser pane)**
 
-Start the app's own local stack: `npm run dev` in the background (it builds, then starts the emulators with the demo project), then `COACH_EMAIL=<an address of Josh's choosing, never a client's> npm run seed:local`. The seed prints where to request a sign in link (`http://127.0.0.1:5050`) and where the link appears (`http://127.0.0.1:4000/auth`). In the browser pane at 375 by 812:
+Start the app's own local stack: `export PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH` then `npm run dev` in the background (it builds, then starts the emulators with the demo project), then `COACH_EMAIL=<an address of Josh's choosing, never a client's> npm run seed:local`. The seed prints where to request a sign in link (`http://127.0.0.1:5050`) and where the link appears (`http://127.0.0.1:4000/auth`). In the browser pane at 375 by 812:
 1. `http://127.0.0.1:5050/engineer` → redirected to `/engineer/` → signed out, lands on `/` (the sign in screen). Request the link for the seeded coach, open it from the emulator's auth page → the app returns to `/engineer/` by itself and shows the figure. Console: no errors; network: every module and `three.module.js` from `127.0.0.1:5050/engineer/...`, nothing from `cdn.jsdelivr.net`.
 2. Chips, the Knees caving story through step 5, Compare, Adjust, Share: as in Task 3's check. Screenshot step 3 and the Compare view.
 3. Resize to 375 by 600: the canvas is at least 240 px tall and the chip row is visible without scrolling (Review Focus 5).
