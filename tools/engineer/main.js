@@ -1,5 +1,5 @@
 // The Engineer on the phone: the Anatomy Studio's figure, patterns and chain story for one thumb. The figure, its
-// maths, GUI folders and readout all come from the Studio's own modules; this file owns the page around them, as the
+// maths and GUI folders all come from the Studio's own modules; this file owns the page around them, as the
 // Studio's main.js owns its own (layout, update, setCam, repPhase and the frame loop follow it). Pure logic for chips,
 // story steps and read lines is in shell.js. `highlight` is a render key only: it lives here, never on P or in a link.
 import * as THREE from 'three';
@@ -11,7 +11,7 @@ import { lower } from '../anatomy-studio/lower/region.js';
 import { upper } from '../anatomy-studio/upper/region.js';
 import { full } from '../anatomy-studio/full/region.js';
 import { chipsFor, storyFor, selectPattern, stepFigure, highlightFor, readLines, figureLabels } from './shell.js';
-import { closeSheet, toggleSheet, isOpen } from './sheet.js';
+import { closeSheet, toggleSheet } from './sheet.js';
 import { renderStep, attachSwipe } from './story-view.js';
 
 const REGIONS = [lower, upper, full];
@@ -71,7 +71,6 @@ function run(who) {
     rigB.update({ ...pB, highlight });
     if (P.compare) rigA.update({ ...region.paramsFor(P, 'A'), [pk]: pB[pk] });
     ground.visible = P.ground;
-    if (isOpen(sheet)) renderReadout();
     if (phaseOverride == null) commit();
   }
   // The bar and the link follow P once per change, not per rep frame (Safari throttles replaceState).
@@ -79,7 +78,6 @@ function run(who) {
     syncBar();
     try { history.replaceState(null, '', '#' + saveState(P)); } catch (e) {}
   }
-  const renderReadout = () => region.renderReadout($('readout'), P, rigA, rigB, camState().camera);
   function setCam(name) {
     const [pos, tgt] = region.cams(P)[name];
     const close = pos.distanceTo(tgt) < 2;
@@ -110,7 +108,7 @@ function run(who) {
   // ---------- the Adjust sheet: every region's Studio folders, built once ---------------------------------------
   const gui = new GUI({ container: $('gui'), title: 'Adjust' });
   const refreshGui = () => gui.controllersRecursive().forEach(c => c.updateDisplay());
-  const touch = () => { dirty = true; if (storyFor(region, P) !== story) resetStory(); drawChips(); };
+  const touch = () => { dirty = true; if (storyFor(region, P) !== story) resetStory(); else refreshCard(); drawChips(); };
   const regionGui = new Map();
   const camState = () => regionGui.get(region).cam;
   for (const r of REGIONS) {
@@ -126,14 +124,14 @@ function run(who) {
     for (const [r, g] of regionGui) for (const f of g.folders) f.show(r === region);
     regionGui.get(region).afterShow?.();
   }
-  $('adjust').addEventListener('click', () => { if (toggleSheet(sheet)) renderReadout(); });
+  $('adjust').addEventListener('click', () => toggleSheet(sheet));
   $('sheetClose').addEventListener('click', () => closeSheet(sheet));
 
   // ---------- the bar: depth, Play, Compare, Share ------------------------------------------------------------
   // The depth slider takes the region's own name for its phase control ('Lift the other leg' for the stance).
   const phaseCtl = () => regionGui.get(region).folders.flatMap(f => f.controllersRecursive()).find(c => c.property === region.phaseKey);
   const phase = $('phase');
-  phase.addEventListener('input', () => { P[region.phaseKey] = Number(phase.value); refreshGui(); dirty = true; });
+  phase.addEventListener('input', () => { P[region.phaseKey] = Number(phase.value); refreshGui(); dirty = true; refreshCard(); });
   const stepNoPlay = () => stepIndex != null && story[stepIndex].play === false;
   function syncBar() {
     phase.value = P[region.phaseKey];
@@ -141,7 +139,7 @@ function run(who) {
     const play = $('play');
     play.disabled = stepNoPlay();
     play.setAttribute('aria-pressed', String(!!P.playing));
-    play.textContent = P.playing ? '❚❚ Pause' : '▶ Play';
+    play.textContent = P.playing ? '❚❚\uFE0E Pause' : '▶\uFE0E Play';
     $('compare').setAttribute('aria-pressed', String(!!P.compare));
   }
   $('play').addEventListener('click', () => {
@@ -195,8 +193,17 @@ function run(who) {
     Object.assign(P, stepFigure(P, step));
     highlight = highlightFor(step);
     update(); dirty = false; refreshGui();
-    renderStep(card, { index: i, count: story.length, step, lines: readLines(step, rigB.S, rigB.ms),
+    drawCard();
+  }
+  function drawCard() {
+    const step = story[stepIndex];
+    renderStep(card, { index: stepIndex, count: story.length, step, lines: readLines(step, rigB.S, rigB.ms),
       onPrev: () => move(-1), onNext: () => move(1) });
+  }
+  // A slider moved on a story step: pose rigB now so the card's read lines follow, keeping the step where it is.
+  function refreshCard() {
+    if (!story || stepIndex == null) return;
+    update(); dirty = false; drawCard();
   }
   function move(dir) {
     if (!story) return;
@@ -234,7 +241,7 @@ function run(who) {
   if (typeof who?.signOut === 'function') {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'signout'; b.textContent = 'Sign out';
-    b.addEventListener('click', async () => { await who.signOut(); location.reload(); });
+    b.addEventListener('click', () => who.signOut());       // signOut replaces the page with "/"
     $('signout').append(b);
   }
 

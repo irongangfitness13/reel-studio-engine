@@ -172,7 +172,9 @@ export class LowerRig {
       else if (part === 'force') o.visible = hi.includes('foot');
       else if (part === 'foot') o.visible = hi.includes('foot');       // the pressure plate (the bones already took a material)
       else if (part === 'muscle' && !(hi.includes('glutes') && GLUTES.includes(o.userData.muscle))) {
-        o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .2;
+        // muscleMat gives each tube its own material on every update, so it is faded in place: no clone, no new
+        // material per frame, and the next update without a highlight draws the full material again.
+        const m = o.material; m.transparent = true; m.opacity = .2; m.depthWrite = false;
       }
     });
   }

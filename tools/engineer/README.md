@@ -23,8 +23,11 @@ Studio's own three entries); on the phone the training app serves them itself.
   view. With Compare on, each figure carries its pattern name.
 - **Depth:** the region's own phase slider, with the Studio's name for it (Lift the other leg for the single leg stance).
 - **Play** plays the rep; **Compare** puts a second figure beside; **Adjust** opens a sheet with the Studio's sliders
-  for the region and its readout; **Share** shares the link, or copies it where the phone has no share sheet. The
-  link is the Studio's own hash, so it opens in the Mac's Studio too.
+  for the region; **Share** shares the link, or copies it where the phone has no share sheet. The link opens this
+  gated phone page; only its hash is the Studio's own, so the hash pasted after the Studio's address opens the same
+  figure on the Mac.
+- **The Adjust sheet** holds the Studio's sliders only (no readout); the sliders keep the Studio's own labels. Moving
+  one on a story step keeps the step and refreshes the card's read lines.
 - **Chips:** one per pattern the movement offers, the active one filled. With Compare on, a second row (Beside)
   picks the pattern of the figure beside it.
 - **The story:** when the pattern has one (Knees caving in the squat), a card shows the step, its line, the reads it

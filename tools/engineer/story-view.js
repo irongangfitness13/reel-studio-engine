@@ -22,7 +22,7 @@ export function renderStep(el, { index, count, step, lines, onPrev, onNext }) {
   for (const l of lines) el.append(lineNode(l));
   for (const n of step.notes ?? []) el.append(node('div', 'note', n));
   const nav = node('div', 'nav');
-  const prev = node('button', null, '◀ Back'), next = node('button', null, 'Next ▶');
+  const prev = node('button', null, '◀\uFE0E Back'), next = node('button', null, 'Next ▶\uFE0E');
   prev.type = next.type = 'button';
   prev.disabled = index === 0; next.disabled = index === count - 1;
   prev.addEventListener('click', onPrev); next.addEventListener('click', onNext);

@@ -68,10 +68,6 @@
   #sheet .top { display:flex; justify-content:flex-end; }
   #gui .lil-gui.root { width:100%; --background-color:var(--panel); --widget-color:var(--line); --font-size:14px;
     --input-font-size:16px; --widget-height:44px; --title-height:44px; --checkbox-size:24px; --name-width:50%; }
-  #readout { padding:8px 4px; font-size:13px; }
-  #readout h1 { font-size:15px; margin:0 0 2px; }
-  #readout h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:14px 0 6px; }
-  #readout .sub { color:var(--muted); font-size:12px; margin-bottom:6px; }
   .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:9px; background:var(--line); color:var(--muted); }
   .legend span { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px -1px 8px; }
   .maps { display:flex; gap:10px; align-items:flex-end; margin:6px 0 2px; }
@@ -92,7 +88,7 @@
 </head>
 <body>
 <header>
-  <a class="back" href="../" aria-label="Back to the app">&#9664;</a>
+  <a class="back" href="../" aria-label="Back to the app">&#9664;&#xFE0E;</a>
   <div class="who"><h1>Engineer</h1><div id="signout"></div></div>
   <select id="region" aria-label="Body region"></select>
 </header>
@@ -100,7 +96,7 @@
 <div id="controls">
   <div id="depth"><label for="phase" id="phaseName">Depth</label><input id="phase" type="range" min="0" max="1" step="0.01"></div>
   <div id="bar">
-    <button id="play" type="button" aria-pressed="false">&#9654; Play</button>
+    <button id="play" type="button" aria-pressed="false">&#9654;&#xFE0E; Play</button>
     <button id="compare" type="button" aria-pressed="false">Compare</button>
     <button id="adjust" type="button" aria-controls="sheet" aria-expanded="false">Adjust</button>
     <button id="share" type="button">Share</button>
@@ -112,7 +108,6 @@
 <div id="sheet" aria-hidden="true">
   <div class="top"><button id="sheetClose" type="button">Done</button></div>
   <div id="gui"></div>
-  <div id="readout"></div>
 </div>
 <div id="toast" role="status"></div>
 <script type="module" src="./boot.js"></script>

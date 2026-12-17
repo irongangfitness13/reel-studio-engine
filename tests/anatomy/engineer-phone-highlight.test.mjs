@@ -53,3 +53,18 @@ test('foot: plate and force arrow stay, pelvis dims, foot bones lit', () => {
   assert.ok(L.filter(m => m.part === 'foot' && m.mat === 'hi').length >= 5);
   assert.ok(L.filter(m => m.part === 'pelvis').every(m => m.mat === 'dim'));
 });
+
+test('the highlight makes no material of its own: faint muscles keep the one muscleMat gave them, update after update', () => {
+  const r = rig(), made = new Set(), own = r.muscleMat.bind(r);
+  r.muscleMat = (p, s) => { const m = own(p, s); made.add(m); return m; };
+  const faint = () => { const out = []; r.dyn.traverse(o => { if (o.userData.part === 'muscle' && o.isMesh) out.push(o.material); }); return out; };
+  for (let i = 0; i < 2; i++) {
+    made.clear(); r.update({ ...base, highlight: ['knee'] });
+    const mats = faint();
+    assert.ok(mats.length > 5);
+    for (const m of mats) { assert.ok(made.has(m), 'a muscle drew a material muscleMat did not make'); assert.equal(m.opacity, 0.2); assert.equal(m.depthWrite, false); }
+    assert.equal(new Set(mats).size, mats.length, 'one material per tube');
+  }
+  r.update(base);
+  for (const m of faint()) assert.ok(m.opacity > 0.5, 'the highlight clears');
+});
