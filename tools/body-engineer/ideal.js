@@ -47,9 +47,15 @@ export class Ideal {
     // The suggested pattern keeps its review sliders (a fault pattern's are the client's measured degree; Ideal's are
     // its preset's); any other pattern takes its Studio preset's sliders, through `presets` (the review's
     // suggestion.presets: pattern -> Studio preset) with the Studio's own PRESETS[name] as the fallback.
-    // Stance, toe-out, depth and load are the client's either way.
+    // Stance, toe-out, depth and load are the client's either way. A key the review's studio block lacks (an older
+    // review has no pelvisTilt, femurBias or cave) takes the pattern's own slider, else the Studio's lower default, so
+    // a value set by another pattern never stays behind.
     const sliders = presetSliders(name, presets, PRESETS);
-    if (name === this.studio.preset) { for (const k of PATTERN_SLIDERS) if (this.studio[k] !== undefined) this.P[k] = this.studio[k]; }
+    if (name === this.studio.preset) {
+      for (const k of PATTERN_SLIDERS) {
+        this.P[k] = this.studio[k] !== undefined ? this.studio[k] : sliders && sliders[k] !== undefined ? sliders[k] : LOWER_DEFAULTS[k];
+      }
+    }
     else if (sliders) Object.assign(this.P, sliders);
     this.P.preset = name;
     this.ghostKey = null; this._dirty = true;

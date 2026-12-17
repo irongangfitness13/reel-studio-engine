@@ -131,10 +131,15 @@ class SuggestTests(unittest.TestCase):
 
     def test_caving_pelvis_tilt_from_a_side_read_is_clamped_and_none_keeps_twelve(self):
         s, f = summary("side")
+        self.assertEqual(card.THRESHOLDS["pelvis_tilt"], 10.0)
         s["pelvis_tilt"] = {**s["pelvis_tilt"], "mean": 28.0}
         self.assertEqual(card.studio_settings("Knees caving", s, f, None)["pelvisTilt"], 20)
-        s["pelvis_tilt"] = {**s["pelvis_tilt"], "mean": 6.0}
-        self.assertEqual(card.studio_settings("Knees caving", s, f, None)["pelvisTilt"], 6)
+        s["pelvis_tilt"] = {**s["pelvis_tilt"], "mean": 12.0}
+        self.assertEqual(card.studio_settings("Knees caving", s, f, None)["pelvisTilt"], 12.0)
+        s["pelvis_tilt"] = {**s["pelvis_tilt"], "mean": 10.0}   # at the threshold: the read stands
+        self.assertEqual(card.studio_settings("Knees caving", s, f, None)["pelvisTilt"], 10.0)
+        s["pelvis_tilt"] = {**s["pelvis_tilt"], "mean": 6.0}   # below the card's threshold: noise, the 12 stands
+        self.assertEqual(card.studio_settings("Knees caving", s, f, None)["pelvisTilt"], 12)
         s["pelvis_tilt"] = {k: None for k in s["pelvis_tilt"]} | {"unit": "deg", "tag": "inferred"}
         self.assertEqual(card.studio_settings("Knees caving", s, f, None)["pelvisTilt"], 12)
 

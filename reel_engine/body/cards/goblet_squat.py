@@ -868,10 +868,13 @@ def studio_settings(pattern, summary, fit, load_kg):
     preset's, so the Ideal does not mirror the client and the differences against it stay visible.
     `preset` is the pattern's name; the sliders start from its Studio preset (STUDIO_PRESET_OF).
     Knees caving maps the knee line to `cave` (cave_from_knee, the preset's 0.7 without a knee read) and sets the six
-    foot and knee sliders from it (cave_sliders); its `pelvisTilt` is this clip's pelvis tilt read clamped to -10..20,
-    else the preset's 12, and its `femurBias` is the preset's 15. Builder's call: the spec wants the pelvis tilt from
-    the session's side clip, but this function sees only the clip's own summary, so a side clip uses its own read
-    and a front clip uses 12; reading the session's other clip waits for Part 3's session model (one merged fit).
+    foot and knee sliders from it (cave_sliders); its `pelvisTilt` is this clip's pelvis tilt read clamped to -10..20
+    when the read's mean is at or above THRESHOLDS["pelvis_tilt"], else the preset's 12, and its `femurBias` is the
+    preset's 15. The read is unsigned (a tuck can read like a forward tip), so below the card's threshold it is noise
+    and the pattern's 12 stands; Part 3's merged session must sign the read before relying on it. Builder's call: the
+    spec wants the pelvis tilt from the session's side clip, but this function sees only the clip's own summary, so a
+    side clip uses its own read and a front clip uses 12; reading the session's other clip waits for Part 3's session
+    model (one merged fit).
     "Pelvis tucks at the bottom" draws a pelvis tipped back (`pelvisTilt` -10). "Pelvis drops to one side" sets
     `hipDrop` from the pelvis lateral tilt read (mean |deg| / 10, clamped to 0..1), else 0.6.
     Every other pattern keeps its preset's `pelvisTilt`, `femurBias` and `cave`.
@@ -891,7 +894,7 @@ def studio_settings(pattern, summary, fit, load_kg):
         out["cave"] = cave
         out.update(cave_sliders(cave))
         tilt = _vals(summary, "pelvis_tilt", "mean")
-        out["pelvisTilt"] = _clamp(tilt[0], -10, 20) if tilt else 12
+        out["pelvisTilt"] = _clamp(tilt[0], -10, 20) if tilt and tilt[0] >= THRESHOLDS["pelvis_tilt"] else 12
     elif pattern == "Pelvis tucks at the bottom":
         out["pelvisTilt"] = -10
     elif pattern == "Pelvis drops to one side":

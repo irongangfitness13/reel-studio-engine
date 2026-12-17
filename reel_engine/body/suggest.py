@@ -6,8 +6,9 @@
   suggest(card, summary, fit, load_kg=None) -> {"pattern", "also", "ranked", "studio_ideal", "studio_fault", "studio",
                                                 "presets", "cue"}
 
-Drivers first: when any pattern with a driver (card.DRIVER) scores above 0, every driverless fault pattern (the
-knees) is capped just under the best driver score, so a knee read never outranks the driver behind it.
+Drivers first: when any pattern with a driver (card.DRIVER) scores above 0, every driverless fault pattern is capped
+just under the best driver score, so a knee read never outranks the driver behind it. Of the knee patterns only Knees
+shoved out is driverless and capped; Knees caving is driven by the pelvis since 1.13.
 `presets` is card.STUDIO_PRESET_OF (pattern -> the Studio preset that draws it); `cue` is the top pattern's
 card.CUES block without its "draft" flag. `also` is runner_up(ranked): a near-tie the lesson's verdict names as a
 second pattern (None when there is none).
@@ -34,8 +35,8 @@ def rank(card, summary):
 
 def runner_up(ranked, within=0.05):
     """The second pattern of `ranked` when it is not "Ideal" and scores within `within` of the first, else None."""
-    # The knee patterns are capped at driver - 0.001, so a knee pattern that outscores its driver always lands
-    # within `within`: intended, the card says both.
+    # Knees shoved out (the only driverless knee pattern; Knees caving is driven by the pelvis since 1.13) is capped at
+    # driver - 0.001, so when it outscores its driver it always lands within `within`: intended, the card says both.
     if len(ranked) < 2 or ranked[1][0] == "Ideal" or ranked[0][1] - ranked[1][1] > within + 1e-9:
         return None
     return ranked[1][0]

@@ -76,12 +76,15 @@ export function caveSliders(cave) {
   const i = CAVE_ROWS.findIndex(([k]) => k > c), [k0, a] = CAVE_ROWS[i - 1], [k1, b] = CAVE_ROWS[i], t = (c - k0) / (k1 - k0);
   return Object.fromEntries(Object.keys(a).map(k => [k, a[k] + (b[k] - a[k]) * t]));
 }
-// Set a pattern's cave amount and the sliders it drives.
+// Set a pattern's cave amount (clamped to 0..1) and the sliders it drives.
 export function applyCave(P, cave) {
-  P.cave = cave;
-  return Object.assign(P, caveSliders(cave));
+  const c = clamp(+cave || 0, 0, 1);
+  P.cave = c;
+  return Object.assign(P, caveSliders(c));
 }
 
+// One preset per line, written as 'Name': { key: 0.3, ... } with plain number literals (no .3, no expressions, no
+// line breaks inside the braces): tests/body/test_cards.py parses these lines by regex to check the engine's copy.
 export const PRESETS = {
   'Ideal':              { pronation: 0.3, gluteMed: 0,   knee: 0,    heel: 0.42, big: 0.42, little: 0.16, lean: 0, hipShift: 0,   hipDrop: 0,   pelvisTilt: 0,  femurBias: 0,  cave: 0 },
   // The cave 0.7 row (caveSliders(0.7)) on a pelvis tipped 12 deg forward and a thigh starting 15 deg turned out.

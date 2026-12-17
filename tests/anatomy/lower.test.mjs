@@ -206,6 +206,7 @@ test('Ideal is unchanged to the digit; Knees caving is the 0.7 row on a tipped p
   for (const [name, v] of Object.entries(PRESETS)) if (name !== 'Knees caving') { assert.equal(v.pelvisTilt, 0, name); assert.equal(v.femurBias, 0, name); assert.equal(v.cave, 0, name); }
   const P = applyCave({ ...DEFAULTS, ...PRESETS['Knees caving'] }, 1.0);
   assert.equal(P.cave, 1.0); assert.equal(P.knee, -0.5); assert.equal(P.pelvisTilt, 12);
+  assert.equal(applyCave({}, 3).cave, 1);
 });
 
 test('as cave rises the knee goes further inside the line, the little toe unloads, the inner knee loads, the glutes grey', () => {
