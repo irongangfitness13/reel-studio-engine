@@ -62,6 +62,7 @@ model for `pose` lines.
 | `reel-engine alpha-clip FRAMES.zip -o OUT.mov [--loop N] [--fps 30]` | Turns transparent PNG frames (the [Anatomy Studio](tools/anatomy-studio/README.md) export, or any folder of PNGs) into a ProRes 4444 `.mov` or VP9 `.webm` that keeps the transparency, for a cutaway with `"alpha": true`. |
 | `reel-engine review VIDEO... --exercise goblet-squat --session DIR [--render \| --compose OVERLAY.zip [--no-review]] [-o OUT.mp4]` | Human Body Engineer: tracks the set, writes `fit.json` and `<video>.review.json` into the session folder, and with `--render` / `--compose` the review MP4 (skeleton, and the page's Ideal overlay). `--compose` renders the review already in the session (no second review) on the overlay zip's layout and schedule. See [Body Engineer](#body-engineer). |
 | `reel-engine lesson VIDEO --session DIR --plan [--name NAME] [--slow 1\|2] [--freezes N] [--show ideal\|fault]` then `reel-engine lesson VIDEO --session DIR [--overlay ZIP] [-o OUT.mp4]` | Human Body Engineer teaching video from a session's review (needs a typed height). `--plan` writes `<video>.lesson.json` for the page; the page exports `<video>_lesson_overlay.zip`; the second command composes `<video>.lesson.mp4` with its spec and skeleton zip beside it. See [Body Engineer](#body-engineer). |
+| `reel-engine anatomy-clip --setup JSON -o OUT.mov [--size 1080x1920] [--hold] [--seconds S] [--loop N] [--list]` | Renders an [Anatomy Studio](tools/anatomy-studio/README.md) shot headless (Node + Playwright's Chromium, no clicking) and makes the transparent clip in one step. `--setup` names the studio's controls as it shows them, applied in order: `'{"Region": "Lower", "Pattern": "Knees caving", "Side by side": true, "Left figure": "Ideal", "Camera": "Front"}'`. `--list` prints every control and its options for a setup. About 1.5 s a frame without a GPU (one 3 s rep at 1080x1920: about 2 minutes). |
 | `reel-engine doctor` | Checks the setup. Exits with 1 if anything is missing. |
 
 `render` options:
@@ -99,6 +100,7 @@ end card. Clip `in`/`out` and freeze `at` are measured in the **source video's o
   "watermark": true,             // logo in the corner (brand setting by default)
   "endcard": true,               // append the brand end card
   "loudnorm": true,              // normalise loudness to -14 LUFS
+  "music": "track.mp3",          // background music under the whole reel (see Background music); off by default
   "crf": 18, "preset": "medium", // x264 quality (0-51, lower = better; 18 default, 16 for 4K masters) / speed
   "sfx": [                       // sound effects on the finished timeline, mixed under the voice (see Parody effects)
     {"at": 0.0, "sound": "boom", "gain_db": -3},     // built-in: boom | riser | whoosh | air_horn_synth
@@ -412,6 +414,9 @@ the demo → back to you", or a picture-in-picture beside you.
   `margin`, `border` px at 1080 wide (default 6), `border_color`). Picture-in-picture stays inside the app safe zones.
 - `alpha: true` for transparent renders (3D anatomy, motion graphics): ProRes 4444 `.mov` or VP9 `.webm` with
   alpha. The whole render fits the frame (or the pip box) and the reel shows through the transparent parts.
+- `backdrop` (transparent cutaways only): `"dim"` blurs and darkens the reel inside the cutaway's box while it shows,
+  `"dark"` lays a near-black panel there. Use one whenever the figure must read over busy footage (a 3D model over the
+  gym); leave it out to keep the reel sharp behind a small overlay.
 - `fade` (default 0.12 s), and `volume` (default 0: picture only) to mix the b-roll's own sound in.
 - Cutaways sit above pose lines and below text and captions. Auto-placed text still keeps clear of the person in
   the reel underneath, not of the b-roll.
@@ -422,7 +427,8 @@ the demo → back to you", or a picture-in-picture beside you.
 pressure and hip control change the knee, the force line and the muscles in a squat or single-leg squat, and (Upper
 region) how shoulder blades, shoulder rotation and the elbow share a bar hold, an overhead reach or a push-up, side by
 side with the ideal if you like. The Full region shows the whole body together, starting with a shoulder-elevated hip
-extension (ribs and pelvis stacked vs the low back arching). It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
+extension (ribs and pelvis stacked vs the low back arching), and a kettlebell deadlift (legs pushing the floor away vs
+shrugging or yanking back and leaning at lockout). It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
 the clip.
 
 **AI b-roll:** clips made with ElevenLabs Image & Video (Veo, Sora, Kling...) or anything else are just video files:
@@ -634,6 +640,22 @@ bodies come out smaller than side by side. Side by side is the better layout for
 - `--dry-run` prints the chosen positions under `placements`, the captions' `y`, and each clip's final
   zoom under `framing`.
 
+### Background music
+
+```jsonc
+"music": {
+  "file": "track.mp3",   // relative to the spec file; use only tracks you hold a commercial licence for
+  "volume": 0.15,        // 0 to 2. 0.10 to 0.15 under talking, 0.3 to 0.5 under muted demo clips
+  "start": 0,            // seconds into the track to start (skip a slow intro)
+  "fade_in": 0.5,
+  "fade_out": 1.5        // ends on the last frame of the end card
+}
+```
+
+A plain string (`"music": "track.mp3"`) uses those defaults. The track runs under the main reel and the end card,
+loops if it is shorter than the reel, and is mixed in before loudness normalisation, so the finished file still lands at
+-14 LUFS. Covers and still frames ignore it.
+
 ### Finding reps
 
 ```bash
@@ -696,6 +718,10 @@ python -m unittest discover tests      # unit tests; no video or models needed
 REEL_ENGINE_E2E=1 python -m unittest tests.test_parody_e2e tests.test_voiceover_e2e   # real renders, measured
 ```
 
+GitHub runs the unit tests and the Anatomy Studio model tests (`node --import ./tests/anatomy/register.mjs --test
+tests/anatomy/*.test.mjs`) on every pull request and every push to main
+([`.github/workflows/tests.yml`](.github/workflows/tests.yml)). The end-to-end renders run only on your Mac.
+
 ## How it works
 
 | Step | Tool |
@@ -745,6 +771,11 @@ the page's controls and the file formats are in the tool's README.
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.12.0** adds the Human Body Engineer (`reel-engine review` and the page in `tools/body-engineer`) and a Goblet position in Anatomy Studio. 1.11.0 added a single-leg stance. 1.10.0 adds a Full-body region (hip extension) to Anatomy Studio, moves the squat's foot model to the big-toe ball
-and inside heel, and adds a weekly build task. 1.9.0 added the upper body (shoulder blades, shoulder rotation and
-the elbow in a bar hold, overhead reach and push-up). 1.8.0 added Anatomy Studio itself and `reel-engine alpha-clip`.
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.17.0** (unreleased) puts the Human Body Engineer on the phone
+(`tools/engineer`: film a set, track it, break it down, save the video), and **1.16.0** (unreleased) adds the Human Body
+Engineer itself (`reel-engine review`, `reel-engine lesson` and the page in `tools/body-engineer`) and a Goblet position
+in Anatomy Studio. 1.15.1 has the weekly anatomy build read the content runs' near misses, 1.15.0 added the kettlebell
+deadlift to Full (week 8), 1.14.0 the dumbbell skull crusher to Upper (week 7). 1.12.2 runs the tests on GitHub for every
+pull request. 1.12.1 made the weekly task read its instructions from main, and 1.12.0 joined background music
+(`"music"` in the spec) with the Anatomy Studio line. 1.11.0 added the single-leg stance, 1.10.0 a Full-body region
+(hip extension) and a weekly build task, 1.9.0 the upper body, and 1.8.0 Anatomy Studio itself and `reel-engine alpha-clip`.

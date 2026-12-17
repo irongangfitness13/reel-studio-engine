@@ -37,9 +37,9 @@ test('stackAngles: ribs down, pelvis level is neutral (lumbarExt and ribFlare wi
   assert.ok(Math.abs(a.lumbarExt) <= 3 && Math.abs(a.ribFlare) <= 3);
 });
 
-test('presets: Ideal first, all apply to Hip extension, defaults are Ideal\'s sliders', () => {
+test('presets: Ideal first, Hip extension offers its three, defaults are Ideal\'s sliders', () => {
   assert.equal(Object.keys(F_PRESETS)[0], 'Ideal');
-  assert.deepEqual(F_POSITIONS, ['Hip extension']);
+  assert.deepEqual(F_POSITIONS, ['Hip extension', 'Deadlift']);
   assert.deepEqual(presetsFor('Hip extension'), ['Ideal', 'Low back arching', 'No adductor squeeze']);
   assert.deepEqual(F_PRESETS['Low back arching'], { fRib: 0.9, fTilt: 0.8, fHipFinish: 0.4, fSqueeze: 1 });
   assert.deepEqual(F_PRESETS['No adductor squeeze'], { fRib: 0.2, fTilt: 0.2, fHipFinish: 0.8, fSqueeze: 0 });
@@ -60,7 +60,7 @@ test('region interface: contract members and keys', () => {
   assert.equal(full.id, 'Full');
   assert.deepEqual([full.presetKey, full.compareKey, full.phaseKey], ['fPreset', 'fCompareTo', 'fPhase']);
   assert.equal(full.defaultCam, 'Side, above');
-  assert.deepEqual(Object.keys(full.cams(F_DEFAULTS)), ['Front', 'Side', 'Side, above', '45°', 'Back', 'Lower back close-up']);
+  assert.deepEqual(Object.keys(full.cams(F_DEFAULTS)), ['Front', 'Side', 'Side, above', '45°', 'Back', 'Lower back close-up', 'Shoulders close-up']);
   assert.ok(full.defaultCam in full.cams(F_DEFAULTS));
   assert.equal(full.paramsFor(F_DEFAULTS, 'A').fRib, 0.9);
   assert.equal(full.paramsFor(F_DEFAULTS, 'B'), F_DEFAULTS);
@@ -76,7 +76,7 @@ test('sanitize: bad position, out-of-range sliders and unknown patterns become d
 
 // ---------- Week 5: shoulder-elevated hip extension ----------------------------------------------------------------
 const at = (name, fPhase = 1, extra = {}) => solveFull({ ...applyPreset(F_DEFAULTS, name), fPhase, ...extra });
-const PATTERNS = Object.keys(F_PRESETS);
+const PATTERNS = presetsFor('Hip extension');
 const sagAngle = v => Math.atan2(v.z, v.y) * 180 / Math.PI;     // 0 = up, 90 = forward (+z), +-180 = down
 const wrap = a => ((a + 540) % 360) - 180;
 

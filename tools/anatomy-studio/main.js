@@ -140,6 +140,32 @@ showRegionFolders();
 layout();
 frame();
 
+// Set controls by their on-screen names, in order, as a person would click them (a pattern sets its sliders; Region
+// switches the region first). Only controls the active region shows are matched. Used by the headless exporter
+// (headless/export.cjs). configure({Region: 'Lower', Movement: 'Squat', Pattern: 'Knees caving', 'Side by side': true,
+// 'Left figure': 'Ideal', Camera: 'Front'}) -> P. An unknown name or value throws and lists what this setup offers.
+function shownControls() {
+  const shown = c => { for (let g = c.parent; g; g = g.parent) if (g._hidden) return false; return !c._hidden; };
+  return gui.controllersRecursive().filter(shown);
+}
+function configure(settings) {
+  for (const [name, value] of Object.entries(settings || {})) {
+    const cs = shownControls(), c = cs.find(x => x._name === name);
+    if (!c) throw new Error(`no control named "${name}" here; controls: ${[...new Set(cs.map(x => x._name))].join(', ')}`);
+    if (c._values && !c._values.includes(value))
+      throw new Error(`"${name}" has no option "${value}"; options: ${c._values.join(', ')}`);
+    c.setValue(value);
+  }
+  gui.controllersRecursive().forEach(c => c.updateDisplay());
+  dirty = true; update();
+  return JSON.parse(JSON.stringify(P));
+}
+// The controls the active region shows, with their options, for the headless exporter's --list.
+function controlList() {
+  return shownControls().filter(c => !(c.object && typeof c.object[c.property] === 'function'))
+    .map(c => ({ name: c._name, value: c.getValue(), options: c._values ? [...c._values] : undefined }));
+}
+
 // solve is the Lower solve (documented in the README), solveUpper the Upper one (the numbers behind its readout).
-window.__studio = { P, solve, solveUpper, solveFull, exportFrames, setRegion, update: () => { dirty = true; },
+window.__studio = { P, solve, solveUpper, solveFull, exportFrames, setRegion, configure, controls: controlList, update: () => { dirty = true; },
   get rig() { return rigB; }, get region() { return region.id; } };

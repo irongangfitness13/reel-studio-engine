@@ -20,6 +20,10 @@
     passes ~1 cm from the head centre in the bar hold. Only the drawn tube moves; lengths and efforts are muscles.js's.
   - The push-up hand is drawn from arm.hand / arm.handQ (the planted hand bends further than arm() would allow).
   - Push-up winging lifts the blade's inner border (wingLift along wingDir), fading to none 8 cm out, as the muscles do.
+  - Skull crusher: the lying legs come from US.plank as the push-up's (heels on the pad, not lifted), the bench from
+    US.bench (a pad on two posts), a dumbbell in each hand (handle along the thumb axis through arm.hand) and gold spots
+    where the hand presses the handle: three spots (thumb, index-finger knuckle, pinky side), each sized by its share of
+    US.hand, as the foot's pressure map: between the index finger and thumb (Ideal) or on the pinky side (uPinky).
 */
 import * as THREE from 'three';
 import { V, clamp } from '../core/math.js';
@@ -45,6 +49,9 @@ export const MATS = {
   blade: new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: .65, side: THREE.DoubleSide }),
   bar: new THREE.MeshStandardMaterial({ color: 0x9a9ca3, roughness: .35, metalness: .8 }),
   contact: new THREE.MeshBasicMaterial({ color: 0xd4b896, transparent: true, opacity: .35, depthWrite: false }),
+  bench: new THREE.MeshStandardMaterial({ color: 0x3a3d44, roughness: .8, transparent: true, opacity: .55, depthWrite: false }),
+  // Drawn over everything (the spots sit where the palm meets the handle, inside the fist): an overlay, like a pressure map.
+  pressure: new THREE.MeshBasicMaterial({ color: 0xffc34d, depthTest: false, transparent: true, opacity: .95 }),
 };
 // A load above its position's threshold glows. Each sits above everything Ideal reaches in that position and below
 // each pattern's headline load (peaks over the rep): bar hold Ideal lower back .310 < .33 < Limited ER wrist .353;
@@ -54,7 +61,11 @@ export const MATS = {
 // the rest lower); the knee, hips and ankle glows are drawn by the legs' own rig (LowerRig, loads on), where Ideal's
 // knee and hips (.47-.71, a quad / hip-extensor demand scaled by the load) are not glow spots and Knees caving lights
 // the inner knee.
-export const GLOW_ON = { 'Bar hold': 0.33, 'Overhead': 0.15, 'Push-up': 0.30, 'Goblet': 0.33 };
+// Pinned front of the shoulder .337; skull crusher Ideal inner elbow .280 < .32 < Wrist bent back wrist .340 at lockout
+// (Pinky-side pressure inner elbow .358 by mid-rep). The halo's opacity ramps up from the same threshold.
+export const GLOW_ON = { 'Bar hold': 0.33, 'Overhead': 0.15, 'Push-up': 0.30, 'Goblet': 0.33, 'Skull crusher': 0.32 };
+// Skull crusher dumbbell: handle half-length and radius, each head's inner and outer end along the handle, head radius.
+export const DB = { handle: 0.065, r: 0.015, inner: 0.07, outer: 0.115, head: 0.042 };
 
 // The rib cage's own axes in world.
 const tDir = (T, x, y, z) => V(x, y, z).applyQuaternion(T.q).normalize();
@@ -77,7 +88,7 @@ class Pool {
     const m = it.mesh;
     if (it.key !== key) { m.geometry.dispose(); m.geometry = makeGeometry(); it.key = key; }
     if (!this.ownMat) m.material = mat;
-    m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1);
+    m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1); m.renderOrder = 0;   // (the pressure spots set it)
     if (m.parent !== this.group) this.group.add(m);
     return m;
   }
@@ -148,6 +159,10 @@ export class UpperRig {
       for (const h of US.plank.hands) this.contact(h, 0.055);
       for (const f of US.plank.feet) this.contact(f, 0.035);
     }
+    if (US.bench) {
+      this.benchMesh(US.bench);
+      for (const s of US.sides) this.dumbbell(s.arm, s.side, US.hand);
+    }
     // ---- muscles
     this.ms = upperMuscleState(p, US);
     if (p.muscles) for (const st of this.ms) this.muscleTube(st, US.sides.find(s => s.side === st.side).arm.shoulder, p);
@@ -181,7 +196,7 @@ export class UpperRig {
       const thumb = V(0, 0, 1).applyQuaternion(a.handQ); thumb.addScaledVector(axis, -thumb.dot(axis)).normalize();
       this.cap(0.0085, F(-0.01, 0.012, -0.012), a.wrist.clone().addScaledVector(thumb, -0.012), MAT.bone);   // ulna
       this.cap(0.009, F(0.016, -0.012, 0.004), a.wrist.clone().addScaledVector(thumb, 0.013), MAT.bone);     // radius
-      this.handMeshes(a, side, US.position === 'Bar hold');
+      this.handMeshes(a, side, US.position === 'Bar hold' || US.position === 'Skull crusher' || US.position === 'Deadlift');
     }
     if (p.ghost) {
       this.cap(0.045, a.shoulder, a.elbow, MAT.ghost);
@@ -214,7 +229,7 @@ export class UpperRig {
         this.cap(0.014, knee, ankle, MAT.bone);
         this.sph(0.02, ankle, MAT.bone);
         this.cap(0.012, ankle, ball, MAT.bone);                                              // foot, heel up
-        this.sph(0.02, ankle.clone().add(pl.dir.clone().multiplyScalar(-0.05)), MAT.bone);   // heel
+        this.sph(0.02, pl.heels ? pl.heels[i] : ankle.clone().add(pl.dir.clone().multiplyScalar(-0.05)), MAT.bone);   // heel
       }
       if (p.ghost) { this.cap(0.075, hip, knee, MAT.ghost); this.cap(0.05, knee, ankle, MAT.ghost); }
     });
@@ -276,6 +291,25 @@ export class UpperRig {
     seg(bar.radius, -BAR_HALF + 0.14, BAR_HALF - 0.14);
     for (const s of [1, -1]) { seg(0.03, s * (BAR_HALF - 0.14), s * (BAR_HALF - 0.12)); seg(0.025, s * (BAR_HALF - 0.12), s * BAR_HALF); }
   }
+  // The skull crusher's bench: the pad (top at bench.y) on two posts to the floor.
+  benchMesh(b) {
+    const len = b.z1 - b.z0, T = 0.06, L = Math.round(len * 1e4) / 1e4;
+    const m = this.bones.mesh(`bench|${L}`, () => new THREE.BoxGeometry(2 * b.halfWidth, T, L), MATS.bench);
+    m.position.set(0, b.y - T / 2, (b.z0 + b.z1) / 2);
+    for (const z of [b.z0 + 0.15, b.z1 - 0.15]) this.cap(0.025, V(0, b.y - T, z), V(0, 0.025, z), MATS.bench);
+  }
+  // A dumbbell in the hand: the handle along the thumb axis through the grip centre, a head at each end, and the
+  // pressure spots on the palm side of the handle, one per part of the hand, sized by its share (hand: US.hand).
+  dumbbell(a, side, hand) {
+    const c = a.hand, th = V(0, 0, 1).applyQuaternion(a.handQ), back = V(side, 0, 0).applyQuaternion(a.handQ);
+    const at = d => c.clone().addScaledVector(th, d);
+    this.cap(DB.r, at(-DB.handle), at(DB.handle), MATS.bar);
+    for (const s of [1, -1]) this.cap(DB.head, at(s * DB.inner), at(s * DB.outer), MATS.bar);
+    for (const k of HAND_KEYS) {                                    // the palm faces -back
+      const r = spotRadius(hand[k]);
+      this.sph(1, at(HAND_SPOT[k]).addScaledVector(back, -(DB.r + 0.003)), MATS.pressure, V(r, r, r)).renderOrder = 10;
+    }
+  }
   contact(p, r) {
     const m = this.bones.mesh(`d${r}`, () => new THREE.CircleGeometry(r, 32), MATS.contact);
     m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.001, p.z);
@@ -292,6 +326,13 @@ export class UpperRig {
 }
 
 // ---------- drawing helpers ------------------------------------------------------------------------------------------
+// Where the hand presses the dumbbell handle, along the thumb axis from the grip centre (m): between the index finger
+// and the thumb (+.022) at uPinky 0, under the little finger (-.03) at 1.
+// Where each part of the hand presses the handle, along the thumb axis from the grip centre (m), and the spot's radius
+// for a share of the pressure (0 .. 1): 4 mm with none, 20 mm with all of it.
+export const HAND_KEYS = ['thumb', 'index', 'pinky'];
+export const HAND_SPOT = { thumb: 0.034, index: 0.014, pinky: -0.032 };
+export const spotRadius = share => 0.004 + 0.016 * clamp(share || 0, 0, 1);
 export const frontZ = (x, y) => RC * Math.sqrt(Math.max(0, 1 - (x / RA) ** 2 - (y / RB) ** 2));
 // Rib hoop i (0 the lowest .. 9) in the rib cage's local coordinates: sloping down toward the front, just inside the
 // surface.
@@ -421,8 +462,21 @@ export function bar(label, v) {
   return `<div class="row"><span>${label}</span><b>${Math.round(clamp(v, 0, 1.2) * 100)}%</b></div>
     <div class="bar"><i class="hot" style="width:${clamp(v, 0, 1) * 100}%"></i></div>`;
 }
+// Where the hand presses, in words.
+export const pressureWords = pinky => (pinky < 0.15 ? 'between the index finger and thumb'
+  : pinky > 0.6 ? `on the pinky side (${fmt(pinky * 100)}%)` : `drifting to the pinky side (${fmt(pinky * 100)}%)`);
 export function upperReadoutRows(US) {
   const A = US.angles, pos = US.position, rows = [];
+  if (pos === 'Skull crusher') {
+    rows.push(['Upper arm (vs trunk)', `${fmt(A.elevation)}°`]);
+    rows.push(['Elbow bend', `${fmt(A.elbowFlex)}°`]);
+    rows.push(['Wrist bent back', A.wristExt < 0.5 ? 'stacked' : `${fmt(A.wristExt)}°`]);
+    rows.push(['Hand tipped to the pinky side', A.wristDev < 0.5 ? 'no' : `${fmt(A.wristDev)}°`]);
+    rows.push(['Hand pressure', pressureWords(A.pinky)]);
+    const h = US.hand;
+    rows.push(['Thumb · index knuckle · pinky side', `${fmt(h.thumb * 100)} · ${fmt(h.index * 100)} · ${fmt(h.pinky * 100)}`]);
+    return rows;
+  }
   rows.push(['Arm raised (vs trunk)', `${fmt(A.elevation)}°`]);
   rows.push(['Shoulder joint elevation', `${fmt(A.ghElevation)}°`]);
   rows.push(['Blade upward rotation', `${fmt(A.upRot)}°`]);
@@ -479,7 +533,7 @@ export function renderUpperReadout(el, P, rigA, rigB) {
     ${upperReadoutRows(US).map(([l, v]) => row(l, v)).join('')}
     <h2>Load on the joint (relative)</h2>
     ${gob ? `${bar('Knee', L.knee)}${bar('Hips', L.hips)}${bar('Inner knee (pulled in)', L.innerKnee)}${bar('Outer knee', L.outerKnee)}${bar('Hip abductors', L.hipAbd)}${bar('Ankle', L.ankle)}` : ''}
-    ${bar('Inner elbow (pulled open)', L.innerElbow)}
+    ${bar(US.position === 'Skull crusher' ? 'Inner elbow' : 'Inner elbow (pulled open)', L.innerElbow)}
     ${bar('Wrist', L.wrist)}
     ${bar('Front of the shoulder', L.frontShoulder)}
     ${bar('Squeeze under the acromion', L.subacromial)}

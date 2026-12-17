@@ -1,7 +1,7 @@
 # Anatomy Studio
 
 A 3D teaching model for reels with three regions: Lower, Upper and Full. Change how the foot loads the ground, how the hip
-controls the knee and keeps the pelvis level on one leg, how the shoulder blades and shoulder joint share a movement, or how the rib cage and pelvis stack
+controls the knee and keeps the pelvis level on one leg, how the shoulder blades and shoulder joint share a movement, how the hand and wrist carry a dumbbell, or how the rib cage and pelvis stack
 in a hip extension, and watch what the bones, joints and muscles do, then export the shot as transparent frames for a cutaway.
 
 It is a single HTML page (Three.js). Nothing to install; it needs an internet connection the first time to load
@@ -128,14 +128,17 @@ Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the s
     region's squat patterns (*Lower pattern*) and its *Foot* and *Hip & knee* folders apply, so Knees caving and the
     others show on the goblet squat too. The panel gives trunk lean, hip, knee and ankle bend, and each knee against
     the big-toe line.
-- **Shoulder sliders:** *Shoulder joint ER available* (external rotation in the joint itself), *Shoulder blade
+  - *Skull crusher* is a dumbbell skull crusher lying on a bench (see below).
+- **Shoulder sliders** (not shown for the skull crusher): *Shoulder joint ER available* (external rotation in the joint itself), *Shoulder blade
   freedom*, and *Lat / pec minor stiffness*.
 - **Patterns:** each position offers the ones that tell its story. If you change position and your pattern isn't
-  offered there, it becomes *Ideal* (*Limited ER + pinned blades* becomes *Pinned shoulder blades*).
+  offered there, it becomes *Ideal* (*Limited ER + pinned blades* becomes *Pinned shoulder blades* where that is
+  offered).
   - Bar hold: *Ideal*, *Limited shoulder ER*, *Pinned shoulder blades*, *Limited ER + pinned blades*.
   - Overhead: the same four plus *Tight lats*.
   - Push-up: *Ideal*, *Pinned shoulder blades*, *Elbows flared* (the push-up asks little ER, so there are no
     limited-ER patterns).
+  - Skull crusher: *Ideal*, *Pinky-side pressure*, *Wrist bent back*.
 - **What it shows:** where the shoulder blades, shoulder joint, elbow and wrist take the movement, the range each one
   still has, joint load glow (inner elbow, wrist, front of the shoulder, under the acromion, lower back), and the
   muscles coloured by effort or length. The panel lists the numbers.
@@ -144,14 +147,44 @@ Pick **Region: Upper**. Pick a **Position**, a **Pattern**, then fine-tune the s
   takes more load. With limited shoulder ER the elbows and wrists take the range instead (inner elbow, wrist loads).
 - **Side by side** works in every position: a comparison figure on the left (any pattern the position offers) and your
   settings on the right.
-- **Cameras for Upper:** front, side, 45°, back, shoulder blades (behind) and elbow close-up, plus mouse orbit / zoom.
-  The whole-figure views back off until the whole movement fits.
+- **Cameras for Upper:** front, side, 45°, back, shoulder blades (behind), elbow close-up and wrist close-up (side),
+  plus mouse orbit / zoom. The whole-figure views back off until the whole movement fits.
+
+### Skull crusher
+
+Pick **Position: Skull crusher**. Dumbbells in a semi-pronated grip (palms turned 45°, halfway
+between facing each other and facing the feet), lying on your back on a flat bench (legs along the
+pad); **Skull crusher: lockout → bottom** takes it from arms straight up to the elbows bent 100° with the dumbbells
+beside and behind the head, and *Play the rep* lowers and lifts it.
+
+- **Patterns:** *Ideal* (pressure between the index finger and thumb, wrists stacked; the coach cues: pressure between
+  the index finger and thumb, strong stacked wrists), *Pinky-side pressure* (the pressure sits on the little-finger side and
+  the hand tips toward it) and *Wrist bent back* (35°: the dumbbell hangs behind the forearm).
+- **Sliders** under Position options, shown for the skull crusher only: *Hand pressure: index + thumb ↔ pinky side*
+  and *Wrist bent back (°)*.
+- **Hand pressure** works like the foot's: shared between the thumb, the index-finger knuckle and the pinky side. Ideal
+  keeps it between the index finger and thumb with just enough on the pinky side (40 · 45 · 15). It shows as gold
+  spots on the handle, sized by their share and drawn over the hand, and as numbers in the panel.
+- **What it shows:** the elbow bend, the wrist angle and the hand tipped to the pinky side; the inner elbow and wrist loads (Pinky-side
+  pressure lights the inner elbow, Wrist bent back the wrist and the inner elbow). Muscles: the triceps work hardest
+  at the bottom; with pinky-side pressure the wrist flexors / pronators (on the inner elbow) work harder; with the
+  wrist bent back they read grey, not holding the wrist stacked. This is a coaching model of where the load goes, not
+  a measurement or a diagnosis.
+- **Camera:** *Wrist close-up (side)*, the left hand and wrist, all but straight side on, leaning toward the
+  back of the hand so the near dumbbell head does not hide it. It frames the pose as it stands when you pick it, so set
+  the pattern and the depth first (to re-aim it, pick another camera and come back): export it with *Hold this pose* and *Fit
+  figure to frame* off.
+
+**Week 7 shot** (Elbow Pain on Skull Crushers? Check Your Hands First): *Wrist close-up (side)*, *Hold this pose*, Fit
+off, exported once with *Ideal* and once with *Wrist bent back* (then *Pinky-side pressure*), at lockout or the
+bottom, and put side by side afterwards. For the whole rep, *Side* or *45°* with *One rep*.
 
 ## Full body
 
 Pick **Region: Full**. It is for movements that need the legs, pelvis, spine, rib cage and arms together. The first
 position is **Hip extension**: shoulder-elevated hip extension on a bench, with your feet on the floor, your upper
-back on the bench edge and an object squeezed between your thighs.
+back on the bench edge and an object squeezed between your thighs. The second is **Deadlift** (kettlebell, standing;
+see below).
 
 - **Controls:** *Hip extension: start → finish* (and *Play the rep*), **Rib flare**, **Pelvic tilt: posterior ↔
   anterior**, **Hip finish** and **Adductor squeeze**. The lower-back arch follows the rib flare and the pelvic tilt,
@@ -161,7 +194,7 @@ back on the bench edge and an object squeezed between your thighs.
 - **What it shows:** load on the lower back, the front of the hip and the high glute (a sign to look at, not a
   diagnosis), and the muscles glute max, hamstrings, adductors, hip flexors (psoas and rectus femoris), erector
   spinae, rectus abdominis and obliques, coloured by effort or length. The panel lists the numbers.
-- **Cameras for Full:** front, side, *Side, above* (the default), 45°, back and lower back close-up.
+- **Cameras for Full:** front, side, *Side, above* (the default), 45°, back, lower back close-up and shoulders close-up.
 - **Side by side:** a label sits at each figure's feet and a caption says which is which for the camera in use:
   *nearer* and *behind* from the side views, *left* and *right* from the front or back. The caption follows the
   Camera dropdown, not a camera you have orbited by hand.
@@ -169,6 +202,36 @@ back on the bench edge and an object squeezed between your thighs.
 **Week 5 shot** (Full Hip Extension vs Low Back Arching): two side views stacked, *Ideal* on top and *Low back
 arching* below, each exported on its own and put together afterwards. Turn the muscles off; the arch reads best with
 just the bones and the load glow.
+
+### Deadlift
+
+Pick **Position: Deadlift** (Region: Full). A kettlebell deadlift: the bell between the feet, over the middle of the
+foot, hands on the handle in an overhand grip, arms straight ("your arms are ropes"). *Hip extension: start → finish*
+(the slider keeps its name) takes it from the bell on the floor to lockout; *Play the rep* animates it. No bench.
+
+- **Controls (folder Deadlift):** **Shrug at the top** (the shoulder blades lift at lockout and carry the bell up with
+  them), **Yank back and lean at the top** (the blades pull back, the hips drift forward and the low back arches, so
+  the shoulders finish behind the hips) and **Leg drive (push the floor away)** (less, and the knees lock early and the
+  trunk stays level longer, so the low back and the shoulders are left to finish the pull). **Rib flare** and
+  **Pelvic tilt** work here too, at lockout. Hip finish and Adductor squeeze do nothing for the deadlift.
+- **Patterns:** *Ideal* (legs push the floor away, shoulders stacked over the hips at the top and reaching forward a
+  little, no shrug), *Shrugging at the top* and *Yanking back and leaning*. Both faults carry less leg drive, the
+  cause the Week 8 row names.
+- **What it shows:** the panel reads the hip hinge, knee bend, trunk lean, **shoulders vs hips** (stacked, or how many
+  cm in front or behind: the row's self test), the shoulder blades lifted or pulled back, the low-back arch, the rib
+  flare and the leg drive. Loads glow on the lower back, the top of the shoulders and neck (the shrug) and the front
+  of the shoulder (the yank back; a sign, not a diagnosis). Muscles: the Hip extension ones plus the upper trapezius,
+  mid trap + rhomboids and lats, coloured by effort or length.
+- **Cameras:** the same names as Hip extension, aimed at the standing figure. *Side* is the row's own view ("film a
+  light deadlift from the side"); **Shoulders close-up** (new, in both positions) looks at the left shoulder from the
+  side, where the shrug and the yank show. Side by side, the standing figures stand closer (0.5 m from the middle):
+  *45°* or *Front* keep them apart; from *Side* the near one hides the far one.
+- The bell is about a 24 kg kettlebell. The model does not draw foot pressure: the row's cue is whole-foot pressure
+  (see the open question in the Week 8 pull request).
+
+**Week 8 shot** (Stop Pulling With Your Shoulders on Deadlifts): *Side*, *One rep*, exported once with *Ideal* and
+once with *Yanking back and leaning* (then *Shrugging at the top*, best in *Shoulders close-up* with *Hold this pose*
+at lockout), put side by side afterwards.
 
 The settings live in the page address (the part after `#`), so a bookmark or *Copy link to this setup* brings a set-up back.
 
@@ -202,17 +265,35 @@ one-rep export.
                "mode": "pip", "pip": {"corner": "top-right", "width": 0.45}}]}
 ```
 
+## Export without clicking (headless)
+
+`reel-engine anatomy-clip` sets up a shot by the names on screen and renders it in headless Chromium:
+
+```bash
+reel-engine anatomy-clip --setup '{"Region": "Lower", "Movement": "Squat", "Pattern": "Knees caving",
+  "Side by side": true, "Left figure": "Ideal", "Camera": "Front"}' -o anatomy/caving.mov --loop 2
+reel-engine anatomy-clip --setup '{"Region": "Upper", "Position": "Overhead"}' --list   # controls and options
+```
+
+Keys are applied in order, as clicks would be (pick Region, then Movement or Position, then Pattern, then sliders).
+It needs Node, Playwright's Chromium and, once, `npm install --prefix ~/.cache/reel-engine-dev/node three@0.170.0
+lil-gui@0.19.2 jszip@3.10.1` (the page's libraries are served from there, not from jsDelivr). The labels the studio
+draws over the figures are page text, not part of the frames: put labels on in the reel spec. In a reel, use the clip
+full frame with `"backdrop": "dim"`; a side-by-side pair shrunk into a corner is too small to read on a phone.
+
 ## Weekly builds
 
-`weekly/` holds a small picker (`ledger.mjs`) and the prompt (`TASK.md`) for a scheduled task on the coach's Mac that
-runs Mondays at 06:00. Each run:
+`weekly/` holds a small picker (`ledger.mjs`) and the instructions (`TASK.md`) for a scheduled task on the coach's Mac
+that runs Mondays at 06:00. The scheduled task itself only says to fetch the repo and follow `TASK.md` as it is on
+`origin/main`, so a change to `TASK.md` reaches the Monday runs once it is merged to main. Each run:
 
 1. Reads the Publishing Calendar in the Video Idea Tracker (read only) and picks the lowest week not yet handled
    whose Film By date is within 24 days.
 2. Reads that week's Video Ideas row and works out the shot: the movement, the ideal and the fault patterns, the
    camera, what glows and which muscles change. The row wins over the studio when they disagree.
 3. Builds it on a new branch (in a separate worktree, so your checkout is never touched), adds tests, updates the
-   README and CHANGELOG, bumps the minor version and opens **one pull request** for you to review. If a row needs no
+   README and CHANGELOG, bumps the version to the next minor above every open pull request's (so no two open pull
+   requests share a number) and opens **one pull request** for you to review. If a row needs no
    anatomy, it records that and stops.
 4. Records the week in the ledger, then sends a macOS notification with the result: the pull request link, "no
    anatomy needed", "nothing due", "waiting for the foundation", or what went wrong.

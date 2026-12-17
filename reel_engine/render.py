@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import color, cover, deadtime, fx, geometry, media, pose, reps, speech, voice
+from . import color, cover, deadtime, fx, geometry, media, music, pose, reps, speech, voice
 from .brand import Brand
 from .text import TextRenderer
 
@@ -1931,7 +1931,9 @@ class Job:
 
     # ---- cutaways -----------------------------------------------------------------------------------
     CUT_KEYS = {"source", "at", "in", "duration", "mode", "pip", "zoom", "focus_x", "focus_y", "alpha", "fade",
-                "volume", "fit"}
+                "volume", "fit", "backdrop"}
+    BACKDROPS = {"dim": "boxblur=24:2,eq=brightness=-0.32:saturation=0.6",   # the reel, blurred and darkened
+                 "dark": "drawbox=x=0:y=0:w=iw:h=ih:color=0x0d0d0d@0.92:t=fill"}   # near-black, a hint of the reel
 
     def prepare_cutaways(self):
         """B-roll over the reel: full frame or picture-in-picture, while the reel's own sound carries on.
@@ -1965,7 +1967,11 @@ class Job:
             if mode not in ("full", "pip"):
                 raise SpecError(f'{where}: mode is "full" or "pip"')
             alpha = bool(e.get("alpha", False))
+            backdrop = e.get("backdrop")
+            if backdrop is not None and (not alpha or backdrop not in self.BACKDROPS):
+                raise SpecError(f'{where}: "backdrop" is "dim" or "dark", for a transparent ("alpha": true) cutaway')
             cw = {"src": src, "info": info, "t0": t0, "dur": dur, "in": a, "mode": mode, "alpha": alpha,
+                  "backdrop": backdrop,
                   "fade": float(e.get("fade", 0.12)), "volume": float(e.get("volume", 0)),
                   "view": {k: e[k] for k in ("zoom", "focus_x", "focus_y") if e.get(k) is not None},
                   "fit": e.get("fit", "fit" if alpha else "fill")}
@@ -2020,6 +2026,12 @@ class Job:
         if f > 0:
             chain += f",fade=t=in:st=0:d={f:.3f}:alpha=1,fade=t=out:st={cw['dur'] - f:.3f}:d={f:.3f}:alpha=1"
         graph.append(f"[{vi}:v]fps={FPS},{chain},setpts=PTS-STARTPTS+{cw['t0']:.3f}/TB[cw{k}]")
+        if cw.get("backdrop"):                         # blur / darken the reel inside the box while the cutaway shows
+            on = f"enable='between(t,{cw['t0']:.3f},{cw['t0'] + cw['dur']:.3f})'"
+            graph.append(f"[{cur}]split[cwa{k}][cwb{k}]")
+            graph.append(f"[cwb{k}]crop={w}:{h}:{x}:{y},{self.BACKDROPS[cw['backdrop']]}[cwd{k}]")
+            graph.append(f"[cwa{k}][cwd{k}]overlay=x={x}:y={y}:{on}[cwbg{k}]")
+            cur = f"cwbg{k}"
         graph.append(f"[{cur}][cw{k}]overlay=x={xo}:y={yo}:eof_action=pass[cwo{k}]")
         return f"cwo{k}"
 
@@ -2068,7 +2080,7 @@ class Job:
         if getattr(self, "cutaway_list", None):
             out["cutaways"] = [{"at": round(cw["t0"], 3), "duration": round(cw["dur"], 3), "source": cw["src"].name,
                                 "in": cw["in"], "mode": cw["mode"], "box": cw["box"], "alpha": cw["alpha"],
-                                "volume": cw["volume"]} for cw in self.cutaway_list]
+                                "backdrop": cw.get("backdrop"), "volume": cw["volume"]} for cw in self.cutaway_list]
         return out
 
     def seg_view(self, sg):
@@ -2546,19 +2558,25 @@ class Job:
             graph.append("[araw]anullsink")
             return args + ["-filter_complex", ";".join(graph), "-map", "[vout]", "-ss", f"{still[0]:.3f}",
                            "-frames:v", "1", "-update", "1", str(still[1])], total
+        mixed = "araw"
+        mu = music.parse(self.spec.get("music"), self.spec_dir)
+        if mu:
+            mi = inp(*music.input_args(mu))
+            graph += music.audio_filters(mu, "araw", mi, total, "amusic")
+            mixed = "amusic"
         if loud == "measure":                        # pass 1 of 2: measure the finished mix, render nothing
             graph.append("[vout]nullsink")
-            graph.append("[araw]loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json[aout]")
+            graph.append(f"[{mixed}]loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json[aout]")
             return args + ["-filter_complex", ";".join(graph), "-map", "[aout]", "-f", "null", "-"], total
         if loud:                                     # pass 2 of 2: exact, linear gain to -14 LUFS
-            graph.append(f"[araw]loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={loud['input_i']}:"
+            graph.append(f"[{mixed}]loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={loud['input_i']}:"
                          f"measured_TP={loud['input_tp']}:measured_LRA={loud['input_lra']}:"
                          f"measured_thresh={loud['input_thresh']}:offset={loud['target_offset']}:linear=true,"
                          f"aresample=48000[aout]")
-        elif self.spec.get("loudnorm", True) and sound:
-            graph.append("[araw]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
+        elif self.spec.get("loudnorm", True) and (sound or mu):
+            graph.append(f"[{mixed}]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
         else:
-            graph.append("[araw]anull[aout]")
+            graph.append(f"[{mixed}]anull[aout]")
         crf = self.spec.get("crf", 18)
         if not isinstance(crf, (int, float)) or not 0 <= crf <= 51:
             raise SpecError("crf must be a number from 0 (lossless) to 51; 18 is the default, 14-16 for archive quality")
@@ -2574,6 +2592,9 @@ class Job:
         cv = self.cover_opts(cover_only)
         if cover_only and not cover.needs_video(cv):
             return self.cover_without_video(cv, cover_out, dry_run)
+        mu = None if cover_only else music.parse(self.spec.get("music"), self.spec_dir)   # fail fast on a bad track
+        if mu:
+            self.log(f"  music: {mu['file'].name} at volume {mu['volume']:g}")
         self.build_timeline()
         self.log(f"  timeline: {len(self.segs)} segments, {self.main_dur:.2f} s before end card")
         self.resolve_words()

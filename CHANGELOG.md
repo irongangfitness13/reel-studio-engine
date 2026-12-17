@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.13.0 (unreleased)
+## 1.17.0 (unreleased)
 
 - **Packaging.** The package's own dependencies are now empty; the video tools (Pillow, numpy, ffmpeg, whisper, MediaPipe, OpenCV) are the `[video]` extra. `reel_engine.body.review` imports none of them, so a server can run the review alone.
 - **`review_pose`.** `reel_engine.body.review.review_pose(data, size, exercise, view, height_m, weight_kg, load_kg, clean_reps, stem, session_fits)` runs the goblet squat review from a landmark file alone (no video, no disk) and returns `(review_doc, fit_doc)`; `session_fits(fit_doc)` turns an earlier fit document into the list it takes. `run_review` goes through it, so the CLI and the review fixtures are unchanged. The fit's `px_per_m`, `cameras` and `videos` are now rebuilt from the session's fits plus the new clip, so a third or later video that an old fit.json still listed is no longer carried (a session has two parts, length and stance).
@@ -100,7 +100,7 @@
   the Studio (the engine's gate lets everyone in; the training app swaps in its coach sign in). See
   tools/engineer/README.md.
 
-## 1.12.0 (unreleased)
+## 1.16.0 (unreleased)
 
 - **Human Body Engineer, phase 1 (goblet squat).** See tools/body-engineer/README.md.
   - **`reel-engine review`:** tracks a set, finds the reps, fits the client (segment lengths, scale, camera angle),
@@ -132,6 +132,110 @@
     figure about 2x at the bottom of a front-view squat).
 - **Anatomy Studio: Goblet (Upper region).** A squat holding a load at the chest: the load is drawn at the hands, the
   figure squats it with the Lower patterns, Foot and Hip & knee folders, and the panel reads the knee against the big-toe line.
+
+## 1.15.1 (2026-12-17)
+
+- **Weekly anatomy builds read the content runs' near misses.** When a content run meets a fault no pattern models, it
+  notes it in the tracker. The Monday build now reads those notes: it builds one in the same movement as that week's
+  shot, and lists the rest in its pull request for the coach to choose.
+- No engine or studio behaviour changes; no readings move.
+
+## 1.15.0 (2026-12-14)
+
+Week 8 (Crimes Against Technique, "Stop Pulling With Your Shoulders on Deadlifts"), built by the weekly task.
+
+- **Full: a new position, Deadlift.** A kettlebell deadlift, standing: the bell (about 24 kg) between the feet over
+  the middle of the foot, overhand grip, arms straight and hanging ("your arms are ropes"), from the bell on the floor
+  (a hip hinge, shins near vertical, solved so the bell rests on the floor) to lockout. *Play the rep* animates it. No
+  bench. The model is `full/deadlift.js`; `solveFull` picks it by position.
+- **Patterns** (the deadlift offers its own): *Ideal*, *Shrugging at the top* (the shoulder blades lift 22° at
+  lockout and lift the bell with them) and *Yanking back and leaning* (the blades pull back, the hips drift forward,
+  the low back arches, and the shoulders finish 14 cm behind the hips). Both faults carry less leg drive. A new folder,
+  **Deadlift**, has three sliders: *Shrug at the top*, *Yank back and lean at the top*, *Leg drive (push the floor
+  away)*.
+- **What it shows:** shoulders vs hips (the row's self test), the shrug and the pull-back, the trunk lean, the arch;
+  glows on the lower back, the top of the shoulders and neck, and the front of the shoulder (a sign, not a
+  diagnosis); the upper trapezius, mid trap + rhomboids and lats join the Full muscles for this position. A teaching
+  model of where the load goes, not a measurement.
+- **New camera in both Full positions:** *Shoulders close-up*. The Full cameras now follow the position (the deadlift's
+  are aimed at the standing figure; same names).
+- Ideal now also sets the three deadlift sliders (0, 0, 1). Hip extension never reads them.
+- Upper's hand drawing grips for the Deadlift position (`upper/rig.js`, one condition); no Upper position changes.
+- **No earlier reading moves.** Every Hip extension pattern was compared before and after at five phases (angles,
+  loads, muscle efforts and lengths, every drawn mesh, the side panel): identical. Lower and Upper are untouched. Old
+  links open as before; a link without the new sliders gets Ideal's.
+- Tests: `tests/anatomy/deadlift.test.mjs` (each pattern moves its readings the right way against Ideal, the leg
+  drive, the geometry, links, cameras, the drawing); the Full tests now expect two positions and seven cameras.
+
+## 1.14.0 (2026-12-13)
+
+Week 7 (Where It Hurts, "Elbow Pain on Skull Crushers? Check Your Hands First", Client A), built by the weekly task.
+
+- **Upper: a new position, Skull crusher.** Dumbbells in the coach's semi-pronated grip (palms halfway, 45°, between
+  facing each other and facing the feet), lying on the back on a flat bench (legs along the pad), from lockout (arms straight up) to the bottom (elbows bent 100°, the dumbbells beside and behind the
+  head). *Play the rep* animates it. A bench and the two dumbbells are drawn.
+- **Patterns** (the skull crusher offers its own three): *Ideal* (pressure between the index finger and thumb, wrist
+  stacked), *Pinky-side pressure* (the pressure on the little-finger side; the hand tips toward it) and *Wrist bent
+  back* (35°, so the dumbbell sits behind the forearm). Two new sliders under Position options: *Hand pressure: index
+  + thumb ↔ pinky side* and *Wrist bent back (°)*. The Shoulder sliders are hidden for this position.
+- **Hand pressure works like the foot's:** shared between the thumb, the index-finger knuckle and the pinky side (40 ·
+  45 · 15 in Ideal, 12 · 14 · 75 in Pinky-side pressure), drawn as gold spots sized by their share and listed in the
+  panel.
+- **What it shows:** the inner elbow and wrist glow (Pinky-side
+  pressure lights the inner elbow; Wrist bent back the wrist and the inner elbow); the triceps work hardest at the
+  bottom; with pinky-side pressure the wrist flexors / pronators work harder, with the wrist bent back they read grey
+  (not holding the wrist). A coaching model of where the load goes, not a measurement.
+- **New camera in every Upper position:** *Wrist close-up (side)*, the left hand and wrist, all but straight
+  side on, leaning toward the back of the hand so the near dumbbell head does not hide it at any point of the rep.
+- `skeleton.arm()` takes an optional `wristDev` (ulnar deviation, 0 by default).
+- **No earlier reading moves.** Every Bar hold, Overhead and Push-up pattern was compared before and after at five
+  phases (angles, loads, arm positions, muscle lengths and efforts): identical. Old links open as before; a link
+  without the two new sliders gets Ideal's.
+- Tests: `tests/anatomy/skull-crusher.test.mjs` (each pattern moves its readings the right way against Ideal, the
+  geometry, links, the camera, the drawing); the Upper tests now expect seven cameras and six sliders per pattern.
+
+## 1.12.2 (2026-12-13)
+
+- **Tests run on GitHub.** A new workflow, `.github/workflows/tests.yml`, runs on every pull request and every push
+  to main: the Anatomy Studio model tests under Node 22 with Three.js 0.170.0, and the engine unit tests under
+  Python 3.14 with the pinned packages from `requirements.txt`. A pull request now shows whether both pass before
+  anyone opens it, including the unattended weekly builds. The end-to-end renders stay on the Mac.
+- **The Lower and Upper feet check allows a last-digit difference.** It compared the drawn feet to saved numbers
+  rounded to 6 decimals, and on GitHub's Linux machines a few land one unit away (0.202495 against 0.202496) from
+  floating-point rounding on a different processor. It now allows 0.0000015 (about a thousandth of a millimetre);
+  any real change still fails it.
+- No engine or studio behaviour changes; no readings move.
+
+## 1.12.1 (2026-12-12)
+
+- **Weekly anatomy builds read their instructions from main.** The scheduled task's prompt now only says to fetch
+  the repo and follow `tools/anatomy-studio/weekly/TASK.md` from `origin/main`, instead of carrying a frozen copy, so
+  improvements to `TASK.md` reach the Monday runs once merged.
+- **No two open pull requests share a version.** A weekly build now bumps to the next minor above the highest version
+  on the base and on every open pull request (before, Week 7 would have taken 1.13.0, which the open Body Engineer
+  pull request already uses).
+- **`CLAUDE.md`:** the coach's standing rules (branches and pull requests only, never merge, commit author, version
+  and CHANGELOG on every change, no Anthropic API, the tracker read only, the web app untouched), so every session
+  follows them, including the unattended Monday runs.
+- `build/` is ignored by git.
+- No engine or studio behaviour changes; no readings move.
+
+## 1.12.0 (2026-12-08)
+
+- **One line of releases again.** Main carried background music as 1.6.0 while the Anatomy Studio line carried
+  parody effects, voiceover, cutaways and Anatomy Studio as 1.6.0 to 1.11.0. 1.12.0 joins them: everything from both.
+- **Music with voiceover and two-pass loudness:** the music bed is mixed in before loudness, so the -14 LUFS
+  measure pass and the final pass both see the finished mix with music.
+- **`reel-engine anatomy-clip`:** renders an Anatomy Studio shot with no one clicking (headless Chromium through
+  Node and Playwright) and makes the transparent clip in one step. Set the shot with the studio's own control names
+  (`--setup '{"Region": "Lower", "Pattern": "Knees caving", "Camera": "Front"}'`); `--list` shows every control and
+  option. Three.js, lil-gui and JSZip load from a local `node_modules`, never the CDN, so it works where jsDelivr is
+  blocked. `doctor` reports whether it is ready.
+- **Anatomy Studio `configure()` and `controls()`** on `window.__studio`: set controls by name, in order, as a click
+  would (a pattern sets its sliders), or list them. An unknown name or option stops with the list of valid ones.
+- **`"backdrop"` on transparent cutaways:** `"dim"` (the reel blurred and darkened behind the figure) or `"dark"`
+  (a near-black panel), only while the cutaway shows. A small side-by-side pair in a corner is too small to read on a
+  phone; a full-frame cutaway on a dim backdrop is.
 
 ## 1.11.0 (2026-12-07)
 
@@ -312,6 +416,13 @@ Parody-commercial effects, so an over-the-top fake-commercial intro and the talk
   picture/sound sync at the clip boundary and after a speed ramp, loudness and captions.
 - **Compatibility:** specs that don't use the new fields render exactly as in 1.5.0 (identical dry runs for 8 test
   specs; byte-identical MP4s for three of them). The brand gains an `impact` style and `parody.json`.
+
+## 1.6.0 (music, released on main)
+
+- **Background music**: `"music": "track.mp3"` or `{"file", "volume", "start", "fade_in", "fade_out"}` mixes a track
+  under the whole reel, end card included. Short tracks loop; the mix happens before loudnorm. A missing or invalid
+  track stops the render before any slow work.
+- **Compatibility:** specs without `"music"` render exactly as in 1.5.0.
 
 ## 1.5.0
 

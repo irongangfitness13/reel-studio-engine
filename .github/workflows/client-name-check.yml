@@ -1,0 +1,61 @@
+name: Client name check
+
+# Fails when a client name from the CLIENT_NAMES secret appears in the files
+# or in a pushed commit message. This repo is public, so the names live only
+# in the secret, and the log shows file and line numbers, never the text.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      - name: Scan for client names
+        env:
+          CLIENT_NAMES: ${{ secrets.CLIENT_NAMES }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -u
+          if [ -z "${CLIENT_NAMES:-}" ]; then
+            echo "::error::The CLIENT_NAMES secret is not set, so nothing was checked. Add it under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          # Public names that share a first name with a client.
+          ALLOW='Dan Garner|Alex Hormozi'
+          found=0
+          while IFS= read -r name; do
+            name="$(echo "$name" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            [ -z "$name" ] && continue
+            hits="$(git grep -n -w -F -e "$name" HEAD -- . ':!vendor' ':!.github' \
+              | grep -v -E "$ALLOW" | cut -d: -f2,3 || true)"
+            if [ -n "$hits" ]; then
+              found=1
+              echo "$hits" | while IFS= read -r loc; do echo "::error file=${loc%%:*},line=${loc##*:}::A client name is in this line."; done
+            fi
+            if [ -n "${BEFORE:-}" ] && ! echo "$BEFORE" | grep -qE '^0+$' && git cat-file -e "$BEFORE" 2>/dev/null; then
+              range="$BEFORE..$AFTER"
+            else
+              range="-1 $AFTER"
+            fi
+            msgs="$(git log --format='%h %B' $range | grep -v -E "$ALLOW" | grep -w -F -e "$name" || true)"
+            if [ -n "$msgs" ]; then
+              found=1
+              echo "::error::A client name is in a commit message in this push."
+            fi
+          done < <(echo "$CLIENT_NAMES" | tr ',' '\n')
+          if [ "$found" = 1 ]; then
+            echo "Replace each client name with Client A, Client B and so on, then push again."
+            exit 1
+          fi
+          echo "No client names found."

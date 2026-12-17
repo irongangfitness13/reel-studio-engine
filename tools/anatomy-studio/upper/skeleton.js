@@ -56,6 +56,9 @@
     pronation   0 = neutral (thumb forward, palm toward the thigh), +90 = pronated (palm back), -90 = supinated
                 (palm forward); clamped to [-90, 90]. Shown on the hand; the forearm frame is the ulna's (hinge only).
     wristExt    + = extension (hand bends toward its back), - = flexion; clamped to [-80, 80].
+    wristDev    + = the hand tips toward the little finger (ulnar deviation), - = toward the thumb; clamped to
+                [-30, 30]; 0 by default (the skull crusher's pinky-side pressure is the only user). Applied after
+                wristExt, about the palm's normal.
   Bone frames (humerusQ, forearmQ, handQ): local -y runs down the bone (proximal -> distal), +z is anterior and +x
   toward the subject's left in the anatomical rest pose (arm hanging, neutral rotation, elbow straight). The hand's
   palm faces local -x and its thumb local +z.
@@ -298,14 +301,17 @@ const wrap180 = a => ((a + 540) % 360) - 180;
 const shoulderOf = (glenoid, scapQ, side) => glenoid.clone().add(mv(HEAD_OFF, side).applyQuaternion(scapQ));
 
 export function arm(glenoid, scapQ, side, { elevation = 0, plane = 0, er = 0, elbowFlex = 0, pronation = 0,
-  wristExt = 0 } = {}) {
+  wristExt = 0, wristDev = 0 } = {}) {
   const flex = clamp(elbowFlex, 0, 150);
   const geo = planeToGeo(plane);
   const qGH = QG.clone().multiply(swing(geo, elevation)).multiply(aa(Y, SP + er - erShift(geo, elevation)));
   const humerusQ = scapQ.clone().multiply(mq(qGH, side));
   const forearmQ = humerusQ.clone().multiply(aa(X, -flex));
-  const handQ = forearmQ.clone().multiply(mq(aa(Y, -clamp(pronation, -90, 90))
-    .multiply(aa(Z, clamp(wristExt, -80, 80))), side));
+  const wristQ = aa(Y, -clamp(pronation, -90, 90)).multiply(aa(Z, clamp(wristExt, -80, 80)));
+  // Ulnar deviation: about the palm's normal (local x), fingers toward the little finger (-z). Skipped at 0, so every
+  // pose without it keeps exactly the numbers it had.
+  if (wristDev) wristQ.multiply(aa(X, clamp(wristDev, -30, 30)));
+  const handQ = forearmQ.clone().multiply(mq(wristQ, side));
   const shoulder = shoulderOf(glenoid, scapQ, side);
   const elbow = shoulder.clone().add(V(0, -UA.upperArm, 0).applyQuaternion(humerusQ));
   const wrist = elbow.clone().add(V(0, -UA.forearm, 0).applyQuaternion(forearmQ));
