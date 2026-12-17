@@ -46,8 +46,39 @@ class CardTests(unittest.TestCase):
             self.assertIn(c.STUDIO_PRESET_OF[p], c.STUDIO_PRESETS)
             for word in ("measured", "inferred", "eye"):
                 self.assertNotIn(word, json.dumps(c.CUES[p]).lower())
-        self.assertEqual(c.DRIVER["Knees caving"], None); self.assertEqual(c.DRIVER["Rib cage tips forward"], "ribs")
+        self.assertEqual(c.DRIVER["Knees caving"], "pelvis"); self.assertEqual(c.DRIVER["Rib cage tips forward"], "ribs")
         self.assertEqual(c.freeze_line("com_over_midfoot"), "Your weight is {value} ahead of midfoot. Knees and low back are carrying what the hips should.")
+
+    def test_studio_presets_and_cave_rows_match_the_studio_model(self):
+        """Python does not read JS, so parse lower/model.js and fail when the copy drifts."""
+        import re
+        from pathlib import Path
+        c = get_card("goblet-squat")
+        js = (Path(__file__).resolve().parents[2] / "tools/anatomy-studio/lower/model.js").read_text()
+        block = js[js.index("export const PRESETS = {"):]
+        block = block[:block.index("\n};")]
+        studio = {m.group(1): {k: float(v) for k, v in re.findall(r"(\w+):\s*(-?\d+(?:\.\d+)?)", m.group(2))}
+                  for m in re.finditer(r"'([^']+)':\s*\{([^}]*)\}", block)}
+        for name, want in c.STUDIO_PRESETS.items():
+            self.assertEqual({k: float(v) for k, v in want.items()}, studio[name], name)
+        rows = js[js.index("export const CAVE_ROWS"):]
+        rows = rows[:rows.index("];")]
+        parsed = [(float(m.group(1)), {k: float(v) for k, v in re.findall(r"(\w+):\s*(-?\d+(?:\.\d+)?)", m.group(2))})
+                  for m in re.finditer(r"\[\s*(-?\d+(?:\.\d+)?)\s*,\s*\{([^}]*)\}\s*\]", rows)]
+        self.assertEqual([(cv, {k: float(v) for k, v in row.items()}) for cv, row in c.CAVE_ROWS], parsed)
+
+    def test_cave_sliders_and_the_knee_line_backwards(self):
+        c = get_card("goblet-squat")
+        self.assertEqual(c.cave_sliders(0.3), {"knee": -0.2, "pronation": 0.05, "gluteMed": 0.3, "heel": 0.30, "big": 0.25, "little": 0.45})
+        self.assertEqual(c.cave_sliders(1.0), {"knee": -0.5, "pronation": 0.9, "gluteMed": 0.6, "heel": 0.25, "big": 0.55, "little": 0.10})
+        self.assertAlmostEqual(c.cave_sliders(0.5)["knee"], -0.3)
+        self.assertEqual(c.cave_sliders(0.0), {k: c.STUDIO_PRESETS["Ideal"][k] for k in ("knee", "pronation", "gluteMed", "heel", "big", "little")})
+        self.assertEqual(c.STUDIO_PRESETS["Knees caving"], {**c.cave_sliders(0.7), "lean": 0, "hipShift": 0, "hipDrop": 0, "pelvisTilt": 12, "femurBias": 15, "cave": 0.7})
+        for name, v in c.STUDIO_PRESETS.items():
+            self.assertEqual(set(v), {"pronation", "gluteMed", "knee", "heel", "big", "little", "lean", "hipShift", "hipDrop", "pelvisTilt", "femurBias", "cave"}, name)
+        self.assertEqual(c.cave_from_knee(0.0), 0.3); self.assertEqual(c.cave_from_knee(-0.2), 0.3)
+        self.assertAlmostEqual(c.cave_from_knee(-0.3), 0.5); self.assertAlmostEqual(c.cave_from_knee(-0.45), 0.85)
+        self.assertEqual(c.cave_from_knee(-0.5), 1.0); self.assertEqual(c.cave_from_knee(-1.0), 1.0)
 
     def test_cues_follow_the_client_copy_rules(self):
         c = get_card("goblet-squat")

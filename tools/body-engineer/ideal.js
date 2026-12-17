@@ -17,7 +17,7 @@ import { highlightKey } from './diff.js';
 import { presetSliders } from './review.js';
 
 const STUDIO_DEPTH = 0.85, GHOST_TOL = 0.05;
-const PATTERN_SLIDERS = ['pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean', 'hipShift', 'hipDrop'];
+const PATTERN_SLIDERS = ['pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean', 'hipShift', 'hipDrop', 'pelvisTilt', 'femurBias', 'cave'];
 
 export class Ideal {
   // studio = review.suggestion.studio (Lower sliders + uLoad + uDepthMax); camera = review.camera ({ yaw_deg }).

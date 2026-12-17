@@ -71,8 +71,8 @@ VIEWS = {
     },
 }
 
-# The patterns, in order. Each fault pattern but the two knee ones names a driver (the centre of mass, the rib
-# cage or the pelvis); the distal reads are its evidence.
+# The patterns, in order. Each fault pattern but Knees shoved out names a driver (the centre of mass, the rib
+# cage or the pelvis: Knees caving is the pelvis tipping forward, the coach's chain); the distal reads are its evidence.
 PATTERNS = ["Ideal", "Centre of mass drifts forward", "Rib cage tips forward", "Rib cage flares back",
             "Pelvis tucks at the bottom",
             "Pelvis drops to one side", "Rib cage leans or turns", "Knees caving", "Knees shoved out"]
@@ -80,7 +80,7 @@ PATTERNS = ["Ideal", "Centre of mass drifts forward", "Rib cage tips forward", "
 DRIVER = {"Ideal": None, "Centre of mass drifts forward": "com", "Rib cage tips forward": "ribs",
           "Rib cage flares back": "ribs",
           "Pelvis tucks at the bottom": "pelvis", "Pelvis drops to one side": "pelvis",
-          "Rib cage leans or turns": "ribs", "Knees caving": None, "Knees shoved out": None}
+          "Rib cage leans or turns": "ribs", "Knees caving": "pelvis", "Knees shoved out": None}
 
 # The reads that show each pattern; the first is the primary read.
 EVIDENCE = {
@@ -95,7 +95,9 @@ EVIDENCE = {
     "Knees shoved out": ["knee_vs_toe_line"],
 }
 
-# The Studio Lower preset that draws each pattern (the Studio has no rib or pelvis tilt presets: those draw Ideal).
+# The Studio Lower preset that draws each pattern (the Studio has no rib presets: those draw Ideal). The Studio has a
+# pelvis tilt driver but no pelvis presets: the pelvis patterns start from Ideal or Weak glute medius and
+# studio_settings sets their pelvisTilt or hipDrop.
 STUDIO_PRESET_OF = {"Ideal": "Ideal", "Centre of mass drifts forward": "Weight on the toes",
                     "Rib cage tips forward": "Ideal", "Rib cage flares back": "Ideal",
                     "Pelvis tucks at the bottom": "Ideal",
@@ -713,12 +715,47 @@ THRESHOLDS = {"knee_vs_toe_line": 1.5, "trunk_angle": 5.0, "load_over_midfoot": 
 
 # Copied from tools/anatomy-studio/lower/model.js PRESETS (Python does not read JS); keep in step.
 STUDIO_PRESETS = {
-    "Ideal":              {"pronation": 0.3, "gluteMed": 0,   "knee": 0,    "heel": 0.42, "big": 0.42, "little": 0.16, "lean": 0, "hipShift": 0, "hipDrop": 0},
-    "Knees caving":       {"pronation": 0.8, "gluteMed": 0.2, "knee": -0.3, "heel": 0.25, "big": 0.50, "little": 0.10, "lean": 0, "hipShift": 0, "hipDrop": 0},
-    "Knees shoved out":   {"pronation": 0,   "gluteMed": 0,   "knee": 0.8,  "heel": 0.45, "big": 0.30, "little": 0.25, "lean": 0, "hipShift": 0, "hipDrop": 0},
-    "Weight on the toes": {"pronation": 0.2, "gluteMed": 0,   "knee": 0.1,  "heel": 0.08, "big": 0.55, "little": 0.37, "lean": -6, "hipShift": 0, "hipDrop": 0},
-    "Weak glute medius":  {"pronation": 0.2, "gluteMed": 0.9, "knee": 0,    "heel": 0.40, "big": 0.40, "little": 0.20, "lean": 0, "hipShift": 0, "hipDrop": 0},
+    "Ideal":              {"pronation": 0.3, "gluteMed": 0,   "knee": 0,    "heel": 0.42, "big": 0.42, "little": 0.16, "lean": 0, "hipShift": 0, "hipDrop": 0, "pelvisTilt": 0,  "femurBias": 0,  "cave": 0},
+    "Knees caving":       {"pronation": 0.35, "gluteMed": 0.5, "knee": -0.4, "heel": 0.28, "big": 0.40, "little": 0.32, "lean": 0, "hipShift": 0, "hipDrop": 0, "pelvisTilt": 12, "femurBias": 15, "cave": 0.7},
+    "Knees shoved out":   {"pronation": 0,   "gluteMed": 0,   "knee": 0.8,  "heel": 0.45, "big": 0.30, "little": 0.25, "lean": 0, "hipShift": 0, "hipDrop": 0, "pelvisTilt": 0,  "femurBias": 0,  "cave": 0},
+    "Weight on the toes": {"pronation": 0.2, "gluteMed": 0,   "knee": 0.1,  "heel": 0.08, "big": 0.55, "little": 0.37, "lean": -6, "hipShift": 0, "hipDrop": 0, "pelvisTilt": 0,  "femurBias": 0,  "cave": 0},
+    "Weak glute medius":  {"pronation": 0.2, "gluteMed": 0.9, "knee": 0,    "heel": 0.40, "big": 0.40, "little": 0.20, "lean": 0, "hipShift": 0, "hipDrop": 0, "pelvisTilt": 0,  "femurBias": 0,  "cave": 0},
 }
+
+# Copied from tools/anatomy-studio/lower/model.js CAVE_ROWS (Python does not read JS); keep in step. Knees caving's
+# cave amount (0..1, how far along the coach's chain the rep goes) and the six foot and knee sliders it sets:
+# exact at a row, linear between.
+CAVE_ROWS = [
+    (0.0, {"knee": 0,    "pronation": 0.3,  "gluteMed": 0,   "heel": 0.42, "big": 0.42, "little": 0.16}),
+    (0.3, {"knee": -0.2, "pronation": 0.05, "gluteMed": 0.3, "heel": 0.30, "big": 0.25, "little": 0.45}),
+    (0.7, {"knee": -0.4, "pronation": 0.35, "gluteMed": 0.5, "heel": 0.28, "big": 0.40, "little": 0.32}),
+    (1.0, {"knee": -0.5, "pronation": 0.9,  "gluteMed": 0.6, "heel": 0.25, "big": 0.55, "little": 0.10}),
+]
+
+
+def cave_sliders(cave):
+    """The six foot and knee sliders for a cave amount, as the Studio's caveSliders: clamped to 0..1, exact at a
+    CAVE_ROWS row, linear between."""
+    c = max(0.0, min(1.0, float(cave or 0)))
+    for k, row in CAVE_ROWS:
+        if k == c:
+            return dict(row)
+    i = next(i for i, (k, _) in enumerate(CAVE_ROWS) if k > c)
+    (k0, a), (k1, b) = CAVE_ROWS[i - 1], CAVE_ROWS[i]
+    t = (c - k0) / (k1 - k0)
+    return {k: a[k] + (b[k] - a[k]) * t for k in a}
+
+
+def cave_from_knee(knee):
+    """The cave amount whose knee slider is `knee`: CAVE_ROWS' knee column read backwards from the 0.3 row on (a
+    caving pattern is at least the 0.3 row), linear between rows, clamped to 0.3..1.0."""
+    rows = [(k, row["knee"]) for k, row in CAVE_ROWS if k >= 0.3]
+    if knee >= rows[0][1]:
+        return rows[0][0]
+    for (c0, k0), (c1, k1) in zip(rows, rows[1:]):
+        if knee >= k1:
+            return c0 + (c1 - c0) * (knee - k0) / (k1 - k0)
+    return rows[-1][0]
 
 
 def _vals(summary, rid, key):
@@ -830,6 +867,14 @@ def studio_settings(pattern, summary, fit, load_kg):
     lean only set a fault pattern's `knee` / `lean` (to show the client's degree of it); "Ideal" keeps its
     preset's, so the Ideal does not mirror the client and the differences against it stay visible.
     `preset` is the pattern's name; the sliders start from its Studio preset (STUDIO_PRESET_OF).
+    Knees caving maps the knee line to `cave` (cave_from_knee, the preset's 0.7 without a knee read) and sets the six
+    foot and knee sliders from it (cave_sliders); its `pelvisTilt` is this clip's pelvis tilt read clamped to -10..20,
+    else the preset's 12, and its `femurBias` is the preset's 15. Builder's call: the spec wants the pelvis tilt from
+    the session's side clip, but this function sees only the clip's own summary, so a side clip uses its own read
+    and a front clip uses 12; reading the session's other clip waits for Part 3's session model (one merged fit).
+    "Pelvis tucks at the bottom" draws a pelvis tipped back (`pelvisTilt` -10). "Pelvis drops to one side" sets
+    `hipDrop` from the pelvis lateral tilt read (mean |deg| / 10, clamped to 0..1), else 0.6.
+    Every other pattern keeps its preset's `pelvisTilt`, `femurBias` and `cave`.
     suggest.suggest calls it twice: for "Ideal" (the figure the page draws) and for the suggested fault pattern."""
     out = {"uPosition": STUDIO["uPosition"], "preset": pattern}
     fault = pattern != "Ideal"
@@ -839,6 +884,19 @@ def studio_settings(pattern, summary, fit, load_kg):
     knees = _vals(summary, "knee_vs_toe_line", "mean")
     if knees and fault:
         out["knee"] = _clamp(sum(knees) / len(knees) / 5.0, -1.0, 1.0)
+    if pattern == "Knees caving":
+        # Rounded first, as the output is: the sliders are then exactly what the Studio's caveSliders gives for the
+        # cave value the link carries.
+        cave = round(cave_from_knee(out["knee"]), 3) if knees else STUDIO_PRESETS["Knees caving"]["cave"]
+        out["cave"] = cave
+        out.update(cave_sliders(cave))
+        tilt = _vals(summary, "pelvis_tilt", "mean")
+        out["pelvisTilt"] = _clamp(tilt[0], -10, 20) if tilt else 12
+    elif pattern == "Pelvis tucks at the bottom":
+        out["pelvisTilt"] = -10
+    elif pattern == "Pelvis drops to one side":
+        lat = _vals(summary, "pelvis_lateral_tilt", "mean")
+        out["hipDrop"] = _clamp(abs(lat[0]) / 10.0, 0.0, 1.0) if lat else 0.6
     seg = fit.get("segments_m") or {}
     leg = (seg.get("thigh") + seg.get("shank")) / STANDARD_LEG if seg.get("thigh") and seg.get("shank") else 1.0
     drop = _vals(summary, "hip_drop", "mean")
@@ -849,5 +907,5 @@ def studio_settings(pattern, summary, fit, load_kg):
     if trunk and fault:
         out["lean"] = _clamp(trunk[0] - (8 + 38 * out["uDepthMax"]), -15, 25)
     keys = ("uPosition", "preset", "stance", "toeOut", "pronation", "gluteMed", "knee", "heel", "big", "little",
-            "lean", "hipShift", "hipDrop", "uDepthMax", "uLoad")
+            "lean", "hipShift", "hipDrop", "pelvisTilt", "femurBias", "cave", "uDepthMax", "uLoad")
     return {k: (round(float(out[k]), 3) if k != "uPosition" and k != "preset" else out[k]) for k in keys}

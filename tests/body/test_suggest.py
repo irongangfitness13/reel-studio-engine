@@ -80,7 +80,7 @@ class SuggestTests(unittest.TestCase):
         s, f = summary("front", knee_cm=-4)
         out = suggest.suggest(card, s, f)
         self.assertEqual(out["pattern"], "Knees caving")
-        self.assertLess(out["studio"]["knee"], -0.5)
+        self.assertLessEqual(out["studio"]["knee"], -0.4); self.assertGreaterEqual(out["studio"]["cave"], 0.7)
         self.assertEqual(out["studio"]["uLoad"], 0)
 
     def test_weight_on_toes_from_side(self):
@@ -109,7 +109,47 @@ class SuggestTests(unittest.TestCase):
         self.assertEqual(ideal["knee"], card.STUDIO_PRESETS["Ideal"]["knee"])
         caving, _ = summary("front", knee_cm=-4)
         self.assertEqual(card.studio_settings("Ideal", caving, f, None)["knee"], card.STUDIO_PRESETS["Ideal"]["knee"])
-        self.assertLess(card.studio_settings("Knees caving", caving, f, None)["knee"], -0.5)
+        cav = card.studio_settings("Knees caving", caving, f, None)
+        self.assertLessEqual(cav["knee"], -0.4); self.assertGreaterEqual(cav["cave"], 0.7)
+
+    def test_caving_maps_the_knee_line_to_cave_and_sets_the_chain(self):
+        s, f = summary("front", knee_cm=-2.5)                       # a mean knee between the 0.3 and 1.0 rows
+        out = card.studio_settings("Knees caving", s, f, None)
+        self.assertTrue(0.3 < out["cave"] < 1.0, out["cave"])
+        self.assertAlmostEqual(out["knee"], card.cave_sliders(out["cave"])["knee"], places=3)
+        self.assertAlmostEqual(out["pronation"], card.cave_sliders(out["cave"])["pronation"], places=3)
+        self.assertEqual(out["pelvisTilt"], 12); self.assertEqual(out["femurBias"], 15)
+        ideal = card.studio_settings("Ideal", s, f, None)
+        self.assertEqual((ideal["cave"], ideal["pelvisTilt"], ideal["femurBias"]), (0, 0, 0))
+        mild = card.studio_settings("Knees caving", summary("front", knee_cm=-0.5)[0], f, None)
+        self.assertEqual(mild["cave"], 0.3); self.assertEqual(mild["knee"], -0.2)   # the floor
+
+    def test_caving_without_a_knee_read_keeps_the_preset_cave(self):
+        s, f = summary("side")
+        out = card.studio_settings("Knees caving", s, f, None)
+        self.assertEqual(out["cave"], 0.7); self.assertEqual(out["knee"], card.STUDIO_PRESETS["Knees caving"]["knee"])
+
+    def test_caving_pelvis_tilt_from_a_side_read_is_clamped_and_none_keeps_twelve(self):
+        s, f = summary("side")
+        s["pelvis_tilt"] = {**s["pelvis_tilt"], "mean": 28.0}
+        self.assertEqual(card.studio_settings("Knees caving", s, f, None)["pelvisTilt"], 20)
+        s["pelvis_tilt"] = {**s["pelvis_tilt"], "mean": 6.0}
+        self.assertEqual(card.studio_settings("Knees caving", s, f, None)["pelvisTilt"], 6)
+        s["pelvis_tilt"] = {k: None for k in s["pelvis_tilt"]} | {"unit": "deg", "tag": "inferred"}
+        self.assertEqual(card.studio_settings("Knees caving", s, f, None)["pelvisTilt"], 12)
+
+    def test_pelvis_patterns_draw_a_tilt_and_a_drop(self):
+        s, f = summary("front")
+        self.assertEqual(card.studio_settings("Pelvis tucks at the bottom", s, f, None)["pelvisTilt"], -10)
+        s["pelvis_lateral_tilt"] = {**s["pelvis_lateral_tilt"], "mean": -6.0}
+        self.assertAlmostEqual(card.studio_settings("Pelvis drops to one side", s, f, None)["hipDrop"], 0.6)
+        self.assertEqual(card.studio_settings("Knees shoved out", s, f, None)["cave"], 0)
+
+    def test_knees_caving_is_a_driver_and_is_not_capped(self):
+        self.assertEqual(card.DRIVER["Knees caving"], "pelvis"); self.assertIsNone(card.DRIVER["Knees shoved out"])
+        s = {"knee_vs_toe_line": {"left": {"worst": -8.0, "mean": -8.0}, "right": {"worst": -8.0, "mean": -8.0}}}
+        ranked = suggest.rank(card, s)
+        self.assertEqual(ranked[0][0], "Knees caving"); self.assertEqual(dict(ranked)["Knees caving"], dict(card.RULES)["Knees caving"](s))
 
     def test_thresholds(self):
         self.assertEqual(card.THRESHOLDS["knee_vs_toe_line"], 1.5)
@@ -122,7 +162,7 @@ class SuggestTests(unittest.TestCase):
         self.assertEqual(out["studio_ideal"]["preset"], "Ideal")
         self.assertEqual(out["studio_ideal"]["knee"], card.STUDIO_PRESETS["Ideal"]["knee"])
         self.assertEqual(out["studio_fault"]["preset"], "Knees caving")
-        self.assertLess(out["studio_fault"]["knee"], -0.5)
+        self.assertLessEqual(out["studio_fault"]["knee"], -0.4); self.assertGreaterEqual(out["studio_fault"]["cave"], 0.7)
         self.assertEqual(out["studio_ideal"]["uDepthMax"], out["studio_fault"]["uDepthMax"])   # the client's depth either way
         self.assertEqual(out["studio"], out["studio_fault"])
 
