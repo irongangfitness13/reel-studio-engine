@@ -2,15 +2,15 @@
 // Save video to the device. Screens are built inside mount, and the browser (navigator, localStorage, document) is
 // touched only inside functions, so this file imports under Node. The video never leaves the phone: the clip Blob goes
 // to the phone's own store, the landmark file to the server through who.api, nothing else.
-import { clipCheck, trackVideo, loadLandmarker } from './track.js';
+import { clipCheck, trackVideo, loadLandmarker, MEDIAPIPE_DIR } from './track.js';
 import * as store from './store.js';
 import { saveVideo, download } from './save.js';
 import { FILM, newSession, addClip, reviewPayload, afterReview, reviewFailure, analyseLabel, sessionDoc, clipDocs,
   rememberTyped, videoFileName, markVideoSaved, videoKey, needsAccountSave, saveFailureCopy, accountWrite, synced,
   syncFailed, markFilmed, filmedKey, nextViews, typedFields, deleteCopy } from './session.js';
 
-// Where the page serves the six MediaPipe files from (the Mac: tools/engineer/vendor/mediapipe/, git ignored).
-const MEDIAPIPE = () => new URL('./vendor/mediapipe/', import.meta.url).href;
+// Where the page serves the six MediaPipe files from (the Mac: tools/engineer/vendor/mediapipe/<version>/, git ignored).
+const MEDIAPIPE = () => new URL(`./${MEDIAPIPE_DIR}/`, import.meta.url).href;
 const VIEWS = [['front', 'Front'], ['side', 'Side'], ['auto', 'Auto']];
 // A landmarker per clip, not one for the page: in video mode MediaPipe wants timestamps that only go up, and each clip
 // starts again at zero.

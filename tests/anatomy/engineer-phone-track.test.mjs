@@ -104,3 +104,14 @@ test('trackVideo: a seek that stalls (the page went to the background) is asked 
   assert.equal(data.frames.length, 4); assert.equal(seekHooks.reseek, null);
   assert.deepEqual(video.seeks.slice(0, 2), [1 / 15, 1 / 15]);   // the same frame, asked twice
 });
+
+test('MediaPipe lives in a versioned folder: the script\'s DIR is the page\'s MEDIAPIPE_DIR, and its version is the download\'s', async () => {
+  const { MEDIAPIPE_DIR } = await import('../../tools/engineer/track.js');
+  const { DIR, urlOf, FILES } = await import('../../tools/engineer/vendor-mediapipe.mjs');
+  assert.equal(DIR, MEDIAPIPE_DIR);
+  const version = DIR.match(/^vendor\/mediapipe\/(\d+\.\d+\.\d+)$/)[1];
+  const npm = FILES.filter(f => f !== 'pose_landmarker_full.task').map(urlOf);
+  assert.ok(npm.length === 5 && npm.every(u => u.includes(`@mediapipe/tasks-vision@${version}/`)), npm.join(' '));
+  const cap = readFileSync(new URL('../../tools/engineer/capture.js', import.meta.url), 'utf8');
+  assert.match(cap, /new URL\(`\.\/\$\{MEDIAPIPE_DIR\}\/`, import\.meta\.url\)/);
+});

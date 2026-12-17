@@ -74,7 +74,7 @@ the 25 names of `KEEP` in `reel_engine/pose.py`, x and y normalised to the frame
 `store.js` keeps each session and its clip Blobs in the phone's IndexedDB (`igt-engineer`).
 
 MediaPipe is not in git and has no CDN fallback. `node tools/engineer/vendor-mediapipe.mjs` downloads the six files
-(`@mediapipe/tasks-vision@0.10.14` and the model, about 28 MB in all) into `tools/engineer/vendor/mediapipe/`
+(`@mediapipe/tasks-vision@0.10.14` and the model, about 28 MB in all) into `tools/engineer/vendor/mediapipe/0.10.14/` (versioned: `DIR` in the script, `MEDIAPIPE_DIR` in `track.js`)
 (git-ignored), checks each against the SHA-256 in its `PINS` table and skips a file it already has. A hash that does not
 match is an error, never a silent update. The Mac page needs that folder; when the model is missing it says "The pose
 model is not installed. Run node tools/engineer/vendor-mediapipe.mjs." The training app's build calls the same

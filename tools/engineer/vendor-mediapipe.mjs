@@ -1,5 +1,5 @@
 // Downloads the MediaPipe files the phone tracker needs, checks each against a SHA-256 pin, and writes them under
-// tools/engineer/vendor/mediapipe/ (git-ignored: nothing downloaded is ever committed). Node 22, no dependencies.
+// tools/engineer/vendor/mediapipe/<version>/ (DIR; git-ignored: nothing downloaded is ever committed). Node 22, no dependencies.
 //   node tools/engineer/vendor-mediapipe.mjs [outDir]
 //   node tools/engineer/vendor-mediapipe.mjs --print-pins     (download and print the hashes; writes nothing)
 // The training app's build imports vendorMediapipe() so its sync serves the same files.
@@ -10,9 +10,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MEDIAPIPE_FILES } from './track.js';
 
 export const FILES = MEDIAPIPE_FILES;
-const NPM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/';
+// The folder the files go in, relative to the engineer folder; the version is the tasks-vision version below, and
+// track.js's MEDIAPIPE_DIR (where the page loads them) is the same string. The app's build copies to web/engineer/<DIR>/.
+export const DIR = 'vendor/mediapipe/0.10.14';
+export const NPM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
-const DEFAULT_OUT = join(dirname(fileURLToPath(import.meta.url)), 'vendor', 'mediapipe');
+const DEFAULT_OUT = join(dirname(fileURLToPath(import.meta.url)), ...DIR.split('/'));
 
 // SHA-256 of each file as downloaded from the URLs above. A later mismatch is an error, never a silent update.
 export const PINS = {

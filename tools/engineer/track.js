@@ -13,6 +13,10 @@ export const INDEX = {
   lPinky: 17, rPinky: 18, lIndex: 19, rIndex: 20, lThumb: 21, rThumb: 22,
 };
 
+// The folder the six files are served from, relative to the engineer page: versioned, so a new MediaPipe is a new
+// path and no phone mixes a cached old file with a new one. vendor-mediapipe.mjs's DIR is the same string.
+export const MEDIAPIPE_DIR = 'vendor/mediapipe/0.10.14';
+
 // The six files the phone needs from MediaPipe, relative to the folder the app serves them from.
 export const MEDIAPIPE_FILES = [
   'vision_bundle.mjs',
