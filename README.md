@@ -749,7 +749,8 @@ characters, breaks at pauses and sentence ends), overlay motion and the −14 LU
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.12.2** runs the tests on GitHub for every pull request. 1.12.1 made the
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.14.0** adds the dumbbell skull crusher to the Anatomy Studio's Upper
+region (hand pressure and wrist patterns, week 7). 1.12.2 runs the tests on GitHub for every pull request. 1.12.1 made the
 weekly task read its instructions from main, and 1.12.0 joined background music (`"music"` in the spec) with the
 Anatomy Studio line. 1.11.0 added the single-leg stance, 1.10.0 a Full-body region (hip extension) and a weekly build
 task, 1.9.0 the upper body, and 1.8.0 Anatomy Studio itself and `reel-engine alpha-clip`.

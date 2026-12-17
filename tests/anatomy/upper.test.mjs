@@ -32,14 +32,14 @@ function lineSeg(p0, u, a, b) {
 
 test('defaults and patterns', () => {
   assert.deepEqual(U_DEFAULTS, { uPosition: 'Bar hold', uPhase: 0.6, uPreset: 'Ideal', uCompareTo: 'Ideal', uER: 90,
-    uBlade: 1, uLat: 0, uGrip: 0.40, uBar: 'High bar', uFlare: 45 });
+    uBlade: 1, uLat: 0, uGrip: 0.40, uBar: 'High bar', uFlare: 45, uPinky: 0, uWristBack: 0 });
   assert.equal(Object.keys(U_PRESETS)[0], 'Ideal', 'Ideal first (state.js falls back to it)');
-  assert.deepEqual(U_PRESETS.Ideal, { uER: 90, uBlade: 1, uLat: 0, uFlare: 45 });
+  assert.deepEqual(U_PRESETS.Ideal, { uER: 90, uBlade: 1, uLat: 0, uFlare: 45, uPinky: 0, uWristBack: 0 });
   for (const [name, v] of Object.entries(U_PRESETS)) {
-    assert.deepEqual(Object.keys(v).sort(), ['uBlade', 'uER', 'uFlare', 'uLat'], `${name} sets all four sliders`);
+    assert.deepEqual(Object.keys(v).sort(), ['uBlade', 'uER', 'uFlare', 'uLat', 'uPinky', 'uWristBack'], `${name} sets all six sliders`);
     assert.ok(U_PRESET_POSITIONS[name].length > 0 && U_PRESET_POSITIONS[name].every(p => U_POSITIONS.includes(p)));
   }
-  assert.deepEqual(U_PRESETS['Limited ER + pinned blades'], { uER: 35, uBlade: 0.15, uLat: 0, uFlare: 45 });
+  assert.deepEqual(U_PRESETS['Limited ER + pinned blades'], { uER: 35, uBlade: 0.15, uLat: 0, uFlare: 45, uPinky: 0, uWristBack: 0 });
   assert.deepEqual(U_PRESET_POSITIONS['Tight lats'], ['Overhead']);
   assert.deepEqual(U_PRESET_POSITIONS['Elbows flared'], ['Push-up']);
   assert.deepEqual(BAR_PRESETS, ['Ideal', 'Limited shoulder ER', 'Pinned shoulder blades', 'Limited ER + pinned blades']);

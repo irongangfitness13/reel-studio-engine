@@ -47,6 +47,9 @@
     Limited ER bar hold: the flexor-pronators and subscapularis rise with the inner-elbow load (it grows with the
     ER deficit and with pinning); the infraspinatus works more holding the end of the range.
     Tight lats overhead: the lat (and pec minor) read lengthened, and their effort rises with uLat and the stretch.
+    Skull crusher (lying on the bench; its pelvis is US.plank's, laid on its back): the triceps work hardest at the
+    bottom; pinky-side pressure raises the wrist flexors / pronators (they pull on the inner elbow); a wrist bent back
+    past WRIST_GREY greys them (they are not holding the wrist stacked). A coaching model, not EMG.
 */
 import { V, clamp } from '../core/math.js';
 import { UA, thorax, scapula, clavicle, arm, ribDistance } from './skeleton.js';
@@ -60,6 +63,7 @@ const ATTACH_CLEAR = 0.001; // m: a blade / clavicle attachment is kept at least
 const PIECE = 0.012;       // m: wrapped segments are split into pieces this short
 const PIN_ON = 0.35;       // k past this: pinned (rhomboids / middle trap locked on, serratus / lower trap weak)
 const WING_GREY = 0.2;     // push-up: grey while the blade wings at least this much (winging = k * (1 - phase))
+const WRIST_GREY = 15;     // deg: skull crusher wrist bent back past this, the wrist flexors read grey
 const RAISED = 30;         // deg thoraco-humeral elevation past which overhead asks for upward rotation
 const STRETCH_OK = 0.12;   // stretch past rest that costs no effort
 const STIFF = 0.5;         // passive stiffness of a normal muscle (the lat and pec minor add 3 * uLat)
@@ -217,6 +221,19 @@ function demand(US, s, p) {
       biceps: 0.08, triceps: 0.06 + 0.25 * e, flexPron: 0.08,
     };
   }
+  if (US.position === 'Skull crusher') {
+    // The triceps lower and lift the weight, hardest stretched at the bottom; the lats and rear deltoid hold the upper
+    // arm from tipping back toward the head. Pinky-side pressure: the wrist flexors / pronators (on the inner elbow)
+    // fight the hand tipping toward the little finger. A wrist bent back is a wrist they have let go (grey, see
+    // underWorking).
+    const pinky = A.pinky || 0;
+    return {
+      uTrap: 0.08, mTrap: 0.12, lTrap: 0.10, rhomb: 0.15, serr: 0.15, pecMin: 0.08, pecMaj: 0.12,
+      lat: 0.20 + 0.20 * phase, dAnt: 0.15, dMid: 0.08, dPost: 0.15 + 0.10 * phase,
+      infra: 0.15, subscap: 0.12, biceps: 0.05, triceps: 0.35 + 0.45 * phase,
+      flexPron: 0.15 + 0.10 * phase + 0.50 * pinky * (0.4 + 0.6 * phase),
+    };
+  }
   // Push-up: chest, front deltoid and triceps grow with depth; the serratus holds the protracted top.
   const flare = clamp(p.uFlare, 15, 90), top = 1 - phase;
   return {
@@ -232,6 +249,8 @@ function demand(US, s, p) {
 
 // Is this muscle switched off where the position needs it (grey)?
 function underWorking(US, s, k, id) {
+  // Skull crusher: a wrist bent back is one the wrist flexors are not holding stacked (the blades are not its story).
+  if (US.position === 'Skull crusher') return id === 'flexPron' && US.angles.wristExt > WRIST_GREY;
   if (k <= PIN_ON || (id !== 'serr' && id !== 'lTrap')) return false;
   if (US.position === 'Overhead') return s.arm.thElevation > RAISED;
   if (US.position === 'Push-up') return US.winging >= WING_GREY;
