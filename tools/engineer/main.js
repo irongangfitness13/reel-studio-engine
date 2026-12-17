@@ -9,6 +9,10 @@ import { loadState, saveState, regionById } from '../anatomy-studio/core/state.j
 import { labelPlace } from '../anatomy-studio/core/labels.js';
 import { applyFit, fitFromJson, resetFit } from '../anatomy-studio/core/fit.js';
 import { mount as mountBreakdown } from './breakdown.js';
+import { mount as mountCapture, saveSessionVideo } from './capture.js';
+import { putSession, getVideo } from './store.js';
+import { sessionPattern } from './breakdown-logic.js';
+import { videoKey } from './session.js';
 import { lower } from '../anatomy-studio/lower/region.js';
 import { upper } from '../anatomy-studio/upper/region.js';
 import { full } from '../anatomy-studio/full/region.js';
@@ -260,7 +264,7 @@ function run(who) {
   drawChips();
   frame();
 
-  // ---------- the breakdown (Task 5 calls this with a session: { video, review, fit, pose, onConfirm, onSaveVideo, onClose }) ----
+  // ---------- the breakdown (called with { video, review, fit, pose, onConfirm, onSaveVideo, beforeStudio, onClose }) ----
   let breakdown = null;
   function closeBreakdown() {
     breakdown?.dispose(); breakdown = null;
@@ -276,9 +280,48 @@ function run(who) {
       video: session.video ?? null, review: session.review, fit: session.fit, pose: session.pose,
       onConfirm: session.onConfirm ?? (async () => {}),
       // The Studio shell reads its state from the link when the page opens, so the handover is a reload with the link.
-      onOpenStudio: hash => { history.replaceState(null, '', hash); location.reload(); },
+      // The session is kept on the phone first, so nothing it holds is lost to the reload.
+      onOpenStudio: async hash => {
+        try { await session.beforeStudio?.(); } catch (e) { /* the handover still goes ahead */ }
+        history.replaceState(null, '', hash); location.reload();
+      },
       onSaveVideo: session.onSaveVideo ?? null,
       onClose: () => { closeBreakdown(); session.onClose?.(); },
+    });
+  }
+
+  // ---------- Film: the capture screen, and the breakdown it opens for an analysed session ----------
+  let capture = null, current = null;
+  function closeCapture() { capture?.dispose(); capture = null; $('capture').hidden = true; }
+  function openCapture() {
+    closeCapture();
+    $('capture').hidden = false;
+    capture = mountCapture($('capture'), { who, toast, onClose: closeCapture, onBreakdown: showBreakdown });
+  }
+  $('film').addEventListener('click', openCapture);
+
+  async function showBreakdown(session) {
+    current = session;
+    const clip = session.clips.find(c => c.review);
+    if (!clip) return;
+    const video = await getVideo(videoKey(session, clip.clipId)).catch(() => null);
+    $('capture').hidden = true;
+    openBreakdown({
+      video, review: clip.review, fit: session.fit, pose: clip.data,
+      // Confirm keeps the pattern on the phone and, when the session is on the server, there too.
+      onConfirm: async (pattern, studio) => {
+        const next = { ...current, pattern: sessionPattern(pattern, studio) };
+        current = next;
+        await putSession(next);
+        if (next.remoteId && who?.api) await who.api.updateSession(next.remoteId, { pattern: next.pattern });
+      },
+      // Save video goes to the device only; a cancelled share shows nothing.
+      onSaveVideo: video ? async () => {
+        const next = await saveSessionVideo(current, clip.clipId);
+        if (next) { current = next; toast('Saved to this phone'); }
+      } : null,
+      beforeStudio: () => putSession(current),
+      onClose: () => { $('capture').hidden = false; capture?.open(current); },
     });
   }
 

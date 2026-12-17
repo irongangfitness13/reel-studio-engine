@@ -53,7 +53,8 @@ test('handover carries the fit, the yaw and the pattern into a Studio hash', () 
 test('main.js applies a handed over fit and yaw; breakdown.js never imports the desktop modules', () => {
   const main = readFileSync(new URL('../../tools/engineer/main.js', import.meta.url), 'utf8');
   assert.match(main, /fitFromJson\(P\.fit\)/);
-  assert.match(main, /function closeBreakdown\(\) \{[^}]*?resetFit\(\)/s);   // Done puts the shell's own fit back assert.match(main, /P\.yaw/);
+  assert.match(main, /function closeBreakdown\(\) \{[^}]*?resetFit\(\)/s);   // Done puts the shell's own fit back
+  assert.match(main, /P\.yaw/);
   const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
   for (const m of ['panel.js', 'body-engineer/main.js', 'export.js', 'zip.js', 'outline.js']) assert.ok(!bd.includes(m), m);
   for (const m of ['review.js', 'ideal.js', 'skeleton.js', 'align.js', 'camera.js', 'pose.js', 'phase.js', 'schedule.js']) assert.ok(bd.includes(`../body-engineer/${m}`), m);

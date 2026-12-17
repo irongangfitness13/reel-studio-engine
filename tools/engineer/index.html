@@ -93,6 +93,36 @@
   #breakdown .chips { padding:8px 0; flex-wrap:wrap; overflow-x:visible; }
   #breakdown .bd-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
   #breakdown .bd-actions button { flex:1 1 40%; }
+  input[type="text"], input[type="number"] { font:inherit; font-size:16px; color:var(--text); background:var(--panel); border:1px solid var(--line);
+    border-radius:10px; min-height:var(--tap); padding:0 12px; width:100%; min-width:0; }
+  #capture { position:fixed; inset:0; z-index:14; overflow:auto; background:var(--bg); padding:calc(8px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom)); }
+  #capture .cap-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #capture h2 { font-size:17px; margin:4px 0; }
+  #capture h3 { font-size:15px; margin:18px 0 6px; }
+  #capture > button { display:block; width:100%; margin-top:10px; }
+  #capture button.primary { min-height:56px; background:var(--accent); border-color:var(--accent); color:#111214; font-weight:600; }
+  #capture button.primary:disabled { background:var(--panel); border-color:var(--line); color:var(--muted); }
+  #capture .chips { padding:8px 0; flex-wrap:wrap; overflow-x:visible; }
+  #capture .cap-doors { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 10px; }
+  #capture .door { position:relative; display:flex; align-items:center; justify-content:center; min-height:64px; padding:0 12px; text-align:center;
+    font-weight:600; background:var(--panel); border:1px solid var(--line); border-radius:12px; touch-action:manipulation; }
+  #capture .door:focus-within { border-color:var(--accent); }
+  #capture .vh { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:0; }
+  #capture .cap-film p { margin:4px 0; color:var(--muted); }
+  #capture .cap-error { color:var(--text); border-left:3px solid var(--punch); padding:4px 10px; margin:10px 0; }
+  #capture .cap-error:empty { display:none; }
+  #capture .cap-field { display:block; margin:10px 0; }
+  #capture .cap-field > span { display:block; color:var(--muted); font-size:12px; margin-bottom:4px; }
+  #capture .cap-pair { display:flex; gap:8px; }
+  #capture select { width:100%; }
+  #capture .cap-item { margin:6px 0; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:2px 6px 6px; }
+  #capture .cap-row { display:flex; flex-direction:column; align-items:flex-start; width:100%; padding:6px 6px; border:0; background:none; text-align:left; }
+  #capture .cap-row .note { margin:0; }
+  #capture .cap-save { width:100%; margin-top:2px; }
+  #capture .cap-saves { display:flex; flex-direction:column; gap:8px; }
+  #capture .cap-saves:not(:empty) { margin-top:10px; }
+  #capture .cap-clips { margin:8px 0; padding-left:18px; }
+  #capture .bar { height:10px; }
   #toast { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:30;
     background:var(--accent); color:#111214; font-weight:600; padding:10px 16px; border-radius:22px; display:none; }
   #toast.show { display:block; }
@@ -109,6 +139,7 @@
 <header>
   <a class="back" href="../" aria-label="Back to the app">&#9664;&#xFE0E;</a>
   <div class="who"><h1>Engineer</h1><div id="signout"></div></div>
+  <button id="film" type="button">Film</button>
   <select id="region" aria-label="Body region"></select>
 </header>
 <div id="view"><div id="compareLabels"><div id="labA"></div><div id="labB"></div></div></div>
@@ -128,6 +159,7 @@
   <div class="top"><button id="sheetClose" type="button">Done</button></div>
   <div id="gui"></div>
 </div>
+<section id="capture" aria-label="Film a set" hidden></section>
 <section id="breakdown" aria-label="Breakdown" hidden></section>
 <div id="toast" role="status"></div>
 <script type="module" src="./boot.js"></script>

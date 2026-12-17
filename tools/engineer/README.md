@@ -40,9 +40,10 @@ Studio's own three entries); on the phone the training app serves them itself.
 - `index.html`: the layout, the import map, the phone metas and the manifest link. Its only script is `boot.js`.
 - `boot.js`: imports `gate.js`, waits for `pass()`, then imports `main.js` and calls `start(who)`. Nothing of the
   Studio loads before the gate passes.
-- `gate.js`: the gate contract. `pass()` resolves `{ email, signOut }`: `email` a string or null, `signOut` a
-  function returning a promise, or null. The engine's stub lets everyone in at once (`{ email: null, signOut: null }`).
-  The training app replaces this file with its sign in gate of the same shape, which lets only a coach through.
+- `gate.js`: the gate contract. `pass()` resolves `{ email, signOut, api }`: `email` a string or null, `signOut` a
+  function returning a promise, or null, `api` null or the server calls (see Film and break down). The engine's stub
+  lets everyone in at once (`{ email: null, signOut: null, api: null }`). The training app replaces this file with its
+  sign in gate of the same shape, which lets only a coach through.
 - `main.js`: `start(who)`; the stage, rigs, frame loop, bar, chips, story and sheet. Sets `window.__engineer`
   (`P`, `update`, `setRegion`, `step(i)`, `rig`) for checks.
 - `shell.js`, `units.js`: the pure logic (chips, story steps, read lines, figure labels) and the client facing units
@@ -107,3 +108,45 @@ showing: ...".
 `mount(root, { video, review, fit, pose, onConfirm, onOpenStudio, onSaveVideo, onClose })` returns `{ dispose() }`.
 `window.__engineer.openBreakdown(session)` opens it full screen over the page. Without a clip the canvas draws the
 skeleton alone on the review's own frame size, on a clock.
+
+## Film and break down
+
+The header's **Film** button opens `capture.js` over the figure. `session.js` is its pure side (no DOM, no storage),
+`save.js` saves a clip to the device, `store.js` keeps everything on the phone.
+
+**The doors.** *Film a set* opens the camera (a file input with `capture`), *Pick a video* the camera roll (the same
+input without it); both take a video of up to 90 seconds, and a longer or empty one stops here with "Film one set, up
+to 90 seconds". The filming line for the chosen view (Front, Side, Auto) sits under them, copied from the goblet squat
+card. Under the filming line, "Earlier sessions" lists what the phone holds: a label or the client, the date, "Video
+saved" when the clip went to the device, and where it stands.
+
+**Before you analyse.** Height in feet and inches, weight and load in pounds (converted to metres and kilograms before
+any call), the view, and the client: a picker over the workspace's athletes, or *No one yet* with a label for your own
+reference. No field asks for a name. The typed values are remembered per client in `localStorage`
+(`igt-engineer-typed:<uid or none>`).
+
+**Tracking** runs on the phone with no signal (a progress bar and Cancel); the clip Blob goes to `store.js` and the
+landmark file stays in the session record.
+
+**Analyse.** One button, labelled from where the session stands: *Analyse* (`tracked`), *Analyse when connected* (a
+network failure, the session stays on the phone with its landmarks and typed values), *Analyse again* (the engine or the
+server refused: the footage message, "Only a coach can analyse a set.", or a clip over the limits), *Analysed*. On
+success `api.saveSession` stores the session and its landmarks, the session becomes `saved` with a `remoteId`, and the
+breakdown opens. After a review, *Add the other view* films a second clip into the same session; its review carries the
+first clip's fit so the merged fit takes its lengths from the side and its stance from the front. A session's state is
+`tracked`, `pending`, `reviewed` or `saved`.
+
+**Save video** (on the Analyse step, on every earlier session whose clip is still on the phone, and on the
+breakdown) saves the clip to the device: the share sheet where the phone can share files (iOS offers Save Video to
+Photos), a plain download elsewhere; a toast says "Saved to this phone", and a cancelled share shows nothing. The file
+is named by date and view only (`engineer-2026-12-17-front.mov`), never the label, since it lands in Photos. The
+session record's `videoOnDevice` is the phone's own note; the Firestore `videoSaved` stays `false`, and nothing about
+the video is ever sent to a server.
+
+**What the Mac can and cannot do.** The gate stub gives `api: null`: tracking works (with the model vendored, see
+Tracking), Analyse reads "Not on this device", and *Download landmarks* saves `<view>.pose.json`, the landmark file,
+so `reel-engine review` can run on it. The review, the sessions list in the account and the client picker need the
+training app's gate.
+
+The gate's `api`, when the app supplies it: `review(payload) -> { review, fit, engineVersion }`,
+`athletes() -> [{ uid, name }]`, `saveSession(doc, clips) -> id`, `updateSession(id, patch) -> void`.

@@ -1,0 +1,104 @@
+// One filming session on the phone: the typed values, the clips' landmark files, the engine's review and where the
+// session stands. Pure data and functions, no DOM, no storage. Every function returns a new object; the page keeps
+// the session in IndexedDB (store.js) and, once analysed, in Firestore through the gate's api (sessionDoc, clipDocs).
+// `videoOnDevice` is the phone's own note that the clip was saved to this phone; it never goes to the server.
+import { ftInToM, lbToKg } from './units.js';
+import { sessionPattern } from './breakdown-logic.js';
+
+// The card's filming lines (reel_engine/body/cards/goblet_squat.py), copied as data.
+export const FILM = {
+  front: 'Film from the front, phone at hip height, whole body in frame including the feet. One set.',
+  side: 'Film from the side, phone at hip height, whole body in frame including the feet. One set.',
+};
+
+const blank = v => v == null || String(v).trim() === '';
+const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
+
+export function newSession({ clientUid, label, typed }) {
+  return {
+    id: newId(), createdAt: Date.now(), clientUid: clientUid ?? null, label: label ?? '', exercise: 'goblet-squat', typed,
+    heightM: ftInToM(Number(typed.ft) || 0, Number(typed.in) || 0), weightKg: lbToKg(Number(typed.lb) || 0),
+    loadKg: blank(typed.loadLb) ? null : lbToKg(Number(typed.loadLb)),
+    clips: [], fit: null, pattern: null, state: 'tracked', remoteId: null, engineVersion: null,
+    error: null, errorKind: null, videoOnDevice: false,
+  };
+}
+
+export function addClip(session, { data, size }) {
+  const n = session.clips.length + 1, view = session.typed.view;
+  const clip = { clipId: 'c' + n, view, stem: view === 'auto' ? 'clip' + n : view, size, data, review: null };
+  // A new clip is not analysed yet: the session goes back to tracked (a remote id, if it has one, stays).
+  return { ...session, clips: [...session.clips, clip], state: 'tracked', error: null, errorKind: null };
+}
+
+const clipOf = (session, clipId) => session.clips.find(c => c.clipId === clipId);
+
+// Where a clip's video Blob sits in store.js: the first clip under the session id, any other under id:clipId.
+export const videoKey = (session, clipId) => (session.clips[0]?.clipId === clipId ? session.id : session.id + ':' + clipId);
+
+export function reviewPayload(session, clipId) {
+  const c = clipOf(session, clipId);
+  return {
+    data: c.data, size: c.size, exercise: session.exercise, view: c.view, heightM: session.heightM, weightKg: session.weightKg,
+    loadKg: session.loadKg, cleanReps: 3, stem: c.stem, sessionFit: session.fit,
+  };
+}
+
+const WORDS = { network: 'No signal. Analyse when connected.', denied: 'Only a coach can analyse a set.' };
+
+export function afterReview(session, clipId, result) {
+  if ('error' in result) {
+    return { ...session, state: 'pending', errorKind: result.kind, error: WORDS[result.kind] ?? result.error };
+  }
+  const { review, fit, engineVersion } = result;
+  return {
+    ...session,
+    clips: session.clips.map(c => (c.clipId === clipId ? { ...c, review } : c)),
+    fit, engineVersion, state: 'reviewed', error: null, errorKind: null,
+    pattern: session.pattern ?? sessionPattern(review.suggestion.pattern, review.suggestion.studio_fault),
+  };
+}
+
+// A failed api.review call as afterReview wants it. The server's codes: permission-denied (not the coach),
+// invalid-argument (a clip too long or too big), failed-precondition (the engine's own footage message); anything
+// else, including a call that never reached the server, is the network.
+const KINDS = ['network', 'engine', 'denied', 'invalid'];
+export function reviewFailure(e) {
+  const code = String(e?.code ?? '').replace(/^functions\//, '');
+  const kind = KINDS.includes(e?.kind) ? e.kind
+    : code === 'permission-denied' || code === 'unauthenticated' ? 'denied'
+    : code === 'invalid-argument' ? 'invalid'
+    : code === 'failed-precondition' ? 'engine' : 'network';
+  return { error: e?.message || '', kind };
+}
+
+export function analyseLabel(session) {
+  if (session.state === 'reviewed' || session.state === 'saved') return 'Analysed';
+  if (session.state === 'pending') return session.errorKind === 'network' ? 'Analyse when connected' : 'Analyse again';
+  return 'Analyse';
+}
+
+// The Firestore document of the spec (the server adds createdAt). videoSaved is the cloud's meaning and is always
+// false; the phone's own videoOnDevice never goes in.
+export function sessionDoc(session) {
+  return {
+    clientUid: session.clientUid, label: session.label, exercise: session.exercise, heightM: session.heightM,
+    weightKg: session.weightKg, loadKg: session.loadKg, fit: session.fit, pattern: session.pattern,
+    engineVersion: session.engineVersion,
+    clips: session.clips.map(c => ({ view: c.view, review: c.review, videoSaved: false })),
+  };
+}
+
+export const clipDocs = session => session.clips.map(c => ({ clipId: c.clipId, view: c.view, stem: c.stem, size: c.size, data: c.data }));
+
+export const rememberTyped = session => ({ key: 'igt-engineer-typed:' + (session.clientUid ?? 'none'), value: session.typed });
+
+const pad = n => String(n).padStart(2, '0');
+// By date and view only. The file lands in the phone's Photos, so no label and no client's name travels with it.
+export function videoFileName(session, clipId, mimeType) {
+  const d = new Date(session.createdAt), c = clipOf(session, clipId);
+  return `engineer-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${c.stem}.${mimeType === 'video/quicktime' ? 'mov' : 'mp4'}`;
+}
+
+export const markVideoSaved = session => ({ ...session, videoOnDevice: true });
