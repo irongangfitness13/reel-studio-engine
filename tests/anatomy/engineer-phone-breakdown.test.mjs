@@ -44,6 +44,7 @@ test('handover carries the fit, the yaw and the pattern into a Studio hash', () 
   assert.equal(h.region, 'Lower'); assert.equal(h.exercise, 'Squat'); assert.equal(h.preset, 'Knees caving');
   assert.deepEqual(h.fit, fit); assert.equal(h.yaw, 0); assert.equal(h.compare, false); assert.equal(h.playing, false);
   assert.equal(handover(side, fit, 'Ideal').yaw, side.camera.yaw_deg < 0 ? -90 : 90);
+  assert.equal(handover(front, fit, 'Pelvis drops to one side').preset, front.suggestion.presets['Pelvis drops to one side']);
   const hash = studioHash(h);
   assert.ok(hash.startsWith('#')); assert.deepEqual(JSON.parse(decodeURIComponent(hash.slice(1))), h);
   assert.deepEqual(sessionPattern('Ideal', { a: 1 }), { name: 'Ideal', studio: { a: 1 } });

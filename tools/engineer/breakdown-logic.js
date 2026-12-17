@@ -40,16 +40,19 @@ export function patternChoices(review) {
 
 export const patternSummary = review => ({ lead: review.suggestion.pattern, also: review.suggestion.also ?? null });
 
+// The Studio preset the review maps a pattern to (the Studio knows its own names, not the card's).
+const studioPreset = (review, pattern) => review.suggestion.presets?.[pattern] ?? pattern;
+
 export function studioFor(review, pattern) {
   const s = review.suggestion;
   if (pattern === s.pattern) return pickStudio(s, 'fault');
   if (pattern === 'Ideal') return pickStudio(s, 'ideal');
-  return { ...pickStudio(s, 'ideal'), ...presetSliders(pattern, s.presets, PRESETS), preset: pattern };
+  return { ...pickStudio(s, 'ideal'), ...presetSliders(pattern, s.presets, PRESETS), preset: studioPreset(review, pattern) };
 }
 
 export function handover(review, fit, pattern) {
   return {
-    region: 'Lower', exercise: 'Squat', ...studioFor(review, pattern), preset: pattern,
+    region: 'Lower', exercise: 'Squat', ...studioFor(review, pattern), preset: studioPreset(review, pattern),
     fit: { height_m: fit.height_m, segments_m: fit.segments_m, stance_half_m: fit.stance_half_m, toe_out_deg: fit.toe_out_deg },
     yaw: renderYaw(review.camera), compare: false, playing: false,
   };
