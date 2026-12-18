@@ -89,5 +89,10 @@ export const sessionPattern = (pattern, studio) => ({ name: pattern, studio });
 // on the first phone test (12/17). Over stays one tap away, and the last pick is kept on this phone. The desktop Body
 // Engineer keeps its own rule (review.js defaultMode: beside for a landscape clip, over for a portrait one).
 export const LAYOUT_KEY = 'igt-engineer-layout';
-export const LAYOUT_LABELS = { beside: 'Beside', overlay: 'Over' };
-export const startLayout = saved => (saved === 'overlay' ? 'overlay' : 'beside');
+// Anatomy (round two): the Studio's Lower figure of the client's pattern beside the Ideal, offered only when the card
+// has a Studio figure; a phone that saved Anatomy opens Beside on a card without one.
+export const LAYOUT_LABELS = { beside: 'Beside', overlay: 'Over', anatomy: 'Anatomy' };
+export const startLayout = (saved, hasStudio = true) => (saved === 'overlay' ? 'overlay' : saved === 'anatomy' && hasStudio ? 'anatomy' : 'beside');
+// A readout row's segment ('shin-left', 'foot-right', 'trunk', ...) as the Lower figure's story parts.
+export const partsFor = segments => [...new Set(segments.map(s => s.startsWith('shin') ? 'tibia' : s.startsWith('foot') ? 'foot' : 'spine'))];
+export const anatomyCaption = pattern => pattern === 'Ideal' ? 'Both figures show the Ideal.' : `Left: ${pattern}. Right: the Ideal.`;

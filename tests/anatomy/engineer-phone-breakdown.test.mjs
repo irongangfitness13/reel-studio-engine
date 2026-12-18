@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PRESETS } from '../../tools/anatomy-studio/lower/model.js';
-import { READ_LABELS, summaryLines, warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, sessionPattern, openingPattern, startLayout, LAYOUT_KEY, LAYOUT_LABELS } from '../../tools/engineer/breakdown-logic.js';
+import { READ_LABELS, summaryLines, warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, sessionPattern, openingPattern, startLayout, LAYOUT_KEY, LAYOUT_LABELS, partsFor, anatomyCaption } from '../../tools/engineer/breakdown-logic.js';
 const fx = n => JSON.parse(readFileSync(new URL(`../body/fixtures/${n}.review.json`, import.meta.url), 'utf8'));
 const front = fx('goblet-front'), side = fx('goblet-side-roll5');
 const fit = { height_m: 1.88, segments_m: { thigh: 0.46, shank: 0.46, ankle: 0.07, torso: 0.56 }, stance_half_m: 0.2, toe_out_deg: 12 };
@@ -111,12 +111,17 @@ test('the phone opens Beside whatever the clip\'s orientation; Over only when th
   for (const saved of [null, undefined, '', 'beside', 'nonsense']) assert.equal(startLayout(saved), 'beside', String(saved));
   assert.equal(startLayout('overlay'), 'overlay');
   assert.equal(LAYOUT_LABELS.beside, 'Beside'); assert.equal(LAYOUT_LABELS.overlay, 'Over');
+  assert.equal(startLayout('anatomy'), 'anatomy'); assert.equal(startLayout('anatomy', false), 'beside');
+  assert.deepEqual(Object.keys(LAYOUT_LABELS), ['beside', 'overlay', 'anatomy']);
+  assert.deepEqual(partsFor(['shin-left', 'foot-right', 'trunk', 'shin-right']), ['tibia', 'foot', 'spine']);
+  assert.equal(anatomyCaption('Ideal'), 'Both figures show the Ideal.');
+  assert.equal(anatomyCaption('Knees caving'), 'Left: Knees caving. Right: the Ideal.');
   assert.match(LAYOUT_KEY, /^igt-engineer-/);
   const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
   assert.ok(!bd.includes('defaultMode'), 'the phone does not use the orientation rule');
   assert.match(bd, /let mode = startLayout\(/);
   assert.match(bd, /function applyLayout\(/);
-  assert.match(bd, /ideal\.setMode\(m\)/);                        // the Ideal follows the toggle
+  assert.match(bd, /ideal\.setMode\(m\b/);                         // the Ideal follows the toggle
   assert.match(bd, /LAYOUT_LABELS\[/);                            // the chips carry the labels
   const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');
   assert.match(html, /\.bd-row\.portrait \{[^}]*flex-direction:\s*row/);      // a portrait clip and the Ideal side by side
@@ -133,4 +138,18 @@ test('the breakdown builds its readout from the Mac page\'s reads, the Ideal at 
   assert.match(bd, /'data-read': r\.id, 'data-side': r\.side/);          // rows are found again after a rebuild
   assert.match(bd, /tr\.dataset\.read === focused\.dataset\.read && tr\.dataset\.side === focused\.dataset\.side\)\?\.focus\(/);
   assert.match(bd, /pointerdown', e => \{ dragging = true; heldRep = null;/);   // a scrub lets go of it
+});
+test('the Anatomy layout: the Studio\'s Lower figure of the pattern beside the Ideal, offered only with a Studio figure', () => {
+  const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
+  assert.match(bd, /import \{[^}]*\bAnatomyPane\b[^}]*\} from '\.\/anatomy-pane\.js'/);
+  assert.ok(bd.includes('partsFor('), 'the lit segments reach the pane');
+  assert.ok(bd.includes('anatomyCaption('), 'the caption under the stage');
+  assert.match(bd, /cardFor\(review\.exercise\)\?\.studio/);              // offered only when the card has a Studio figure
+  assert.match(bd, /startLayout\(.*, hasStudio\)/);                     // a saved Anatomy without one opens Beside
+  assert.match(bd, /applyLayout\(mode, false\)/);                          // ... and the saved pick is not overwritten
+  assert.match(bd, /pane\.update\(phaseNow\(t\)\)/);                       // both figures on the clip's clock
+  assert.match(bd, /pane\.dispose\(\)/);                                   // no WebGL context left behind on Close
+  for (const w of ['-', '–', '—']) for (const p of ['Ideal', 'Knees caving']) assert.ok(!anatomyCaption(p).includes(w));
+  const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');
+  assert.match(html, /\.bd-anatomy/);
 });

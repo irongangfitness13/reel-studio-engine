@@ -12,8 +12,10 @@ import { applyTo, smoothT, holdTransform } from '../body-engineer/align.js';
 import { idealReadsFrom } from '../body-engineer/diff.js';
 import { solveUpper } from '../anatomy-studio/upper/model.js';
 import { DEFAULTS as LOWER_DEFAULTS } from '../anatomy-studio/lower/model.js';
-import { warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, openingPattern, startLayout, LAYOUT_KEY, LAYOUT_LABELS } from './breakdown-logic.js';
+import { warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, openingPattern, startLayout, LAYOUT_KEY, LAYOUT_LABELS, partsFor, anatomyCaption } from './breakdown-logic.js';
 import { readoutRows, worstRep, seekTime } from './readout.js';
+import { cardFor } from './cards.js';
+import { AnatomyPane } from './anatomy-pane.js';
 
 const IDEAL_ALPHA = 0.55;
 
@@ -31,7 +33,8 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
 
   const [W, H] = review.size || [1080, 1920];
   const storage = (() => { try { return doc.defaultView?.localStorage || null; } catch { return null; } })();
-  let mode = startLayout(storage ? storage.getItem(LAYOUT_KEY) : null);
+  const hasStudio = !!cardFor(review.exercise)?.studio;   // Anatomy needs the card's Studio figure
+  let mode = startLayout(storage ? storage.getItem(LAYOUT_KEY) : null, hasStudio);
   const px = pxPerM(review, fit);
   const choices = patternChoices(review), { lead, also } = patternSummary(review);
   let pattern = openingPattern(review, confirmed), studio = studioFor(review, pattern);
@@ -45,12 +48,16 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const overlay = el('canvas', { className: 'bd-overlay', width: W, height: H });
   stage.append(overlay);
   const idealHost = el('div', { className: 'bd-ideal hidden' });
+  // Anatomy: the Studio's Lower figure of the client's pattern takes the clip's place, on the left of the Ideal.
+  const anatomyHost = el('div', { className: 'bd-anatomy hidden' });
   // The clip and the Ideal share a row: side by side for a portrait clip, one over the other for a landscape one.
-  const row = el('div', { className: `bd-row ${W > H ? 'landscape' : 'portrait'}` }, stage, idealHost);
+  const row = el('div', { className: `bd-row ${W > H ? 'landscape' : 'portrait'}` }, stage, anatomyHost, idealHost);
+  const caption = el('p', { className: 'note bd-caption', hidden: true });
   const timeline = el('canvas', { className: 'bd-timeline', 'aria-label': 'Timeline' });
   const playBtn = button('Play', () => toggle());
   const clock = el('span', { className: 'bd-clock', text: '0.0 s' });
-  const layoutBtns = Object.keys(LAYOUT_LABELS).map(m => button(LAYOUT_LABELS[m], () => applyLayout(m), { 'aria-pressed': String(m === mode) }));
+  const layouts = Object.keys(LAYOUT_LABELS).filter(m => m !== 'anatomy' || hasStudio);
+  const layoutBtns = layouts.map(m => button(LAYOUT_LABELS[m], () => applyLayout(m), { 'aria-pressed': String(m === mode) }));
   const layoutGroup = el('div', { className: 'chips bd-layout', role: 'group', 'aria-label': 'Layout' }, ...layoutBtns);
   const controls = el('div', { className: 'bd-controls' }, playBtn, clock, layoutGroup);
 
@@ -90,7 +97,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const doneBtn = button('Done', () => onClose?.());
   const actions = el('div', { className: 'bd-actions' }, confirmBtn, changeBtn, studioBtn, ...(saveBtn ? [saveBtn] : []), doneBtn);
 
-  root.replaceChildren(row, controls, timeline, ...(viewSwitch ? [viewSwitch] : []), reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status);
+  root.replaceChildren(row, caption, controls, timeline, ...(viewSwitch ? [viewSwitch] : []), reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status);
 
   // ---------- the Ideal ----------
   let ideal = null;
@@ -98,6 +105,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     if (studio) {
       ideal = new Ideal(idealHost, fit, studio, { ...review.camera, yaw_deg: renderYaw(review.camera) });   // the angle the Studio gets in the handover
       ideal.setScale(px, H);
+      ideal.stage.controls.addEventListener('change', () => { dirty = true; });   // an orbit beside the clip draws while paused
     }
   } catch (e) { ideal = null; idealHost.hidden = true; status.textContent = 'The Ideal could not be drawn here. The skeleton still shows.'; }
 
@@ -109,24 +117,51 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   };
   solveIdealReads();
 
-  // Lay the Ideal out: beside the clip at the client's scale, or over it (then its stage renders off screen at a fixed
-  // size and the overlay draws it onto the clip). Re-framing happens after the host has its new size.
-  function applyLayout(m) {
+  // ---------- the Anatomy pane: built the first time Anatomy is shown ----------
+  let pane = null;
+  const ensurePane = () => {
+    if (pane) return pane;
+    try { pane = new AnatomyPane(anatomyHost, { ...LOWER_DEFAULTS, ...studioFor(review, pattern) }, renderYaw(review.camera)); pane.onChange = () => { dirty = true; }; }
+    catch (e) { pane = null; status.textContent = 'The anatomy figure could not be drawn here.'; }
+    return pane;
+  };
+  // In Anatomy the right figure is the Ideal itself, so the two are like for like; elsewhere it shows the pattern, as
+  // before. The readout's Ideal column is solved in choose() and does not change with the layout.
+  const idealStudio = () => (mode === 'anatomy' ? studioFor(review, 'Ideal') || studio : studio);
+  const showIdealStudio = () => { if (ideal && studio) ideal.setStudio({ ...LOWER_DEFAULTS, ...idealStudio() }); };
+
+  // Lay the Ideal out: beside the clip at the client's scale, over it (then its stage renders off screen at a fixed
+  // size and the overlay draws it onto the clip), or beside the anatomy figure with the clip out of sight (it keeps
+  // playing: both figures follow its clock). Re-framing happens after the hosts have their new size.
+  function applyLayout(m, keep = true) {
     mode = m;
-    idealHost.className = m === 'beside' ? 'bd-ideal beside' : 'bd-ideal hidden';
-    if (m === 'beside') { idealHost.style.aspectRatio = `${W} / ${H}`; idealHost.style.width = ''; idealHost.style.height = ''; }
+    const anatomy = m === 'anatomy', aspect = W > H ? '3 / 4' : `${W} / ${H}`;
+    row.classList.toggle('anatomy', anatomy);
+    stage.classList.toggle('away', anatomy);
+    anatomyHost.className = anatomy ? 'bd-anatomy' : 'bd-anatomy hidden';
+    anatomyHost.style.aspectRatio = aspect;
+    idealHost.className = m === 'overlay' ? 'bd-ideal hidden' : 'bd-ideal beside';
+    if (m !== 'overlay') { idealHost.style.aspectRatio = anatomy ? aspect : `${W} / ${H}`; idealHost.style.width = ''; idealHost.style.height = ''; }
     else { idealHost.style.aspectRatio = ''; idealHost.style.width = '480px'; idealHost.style.height = `${Math.round(480 * H / W)}px`; }
-    for (const [i, k] of Object.keys(LAYOUT_LABELS).entries()) layoutBtns[i].setAttribute('aria-pressed', String(k === m));
-    if (ideal) { ideal.setMode(m); ideal.resize(); }
+    caption.hidden = !anatomy;
+    caption.textContent = anatomy ? anatomyCaption(pattern) : '';
+    for (const [i, k] of layouts.entries()) layoutBtns[i].setAttribute('aria-pressed', String(k === m));
+    showIdealStudio();
+    if (ideal) { ideal.setMode(m === 'overlay' ? 'overlay' : 'beside'); ideal.resize(); }
+    if (anatomy) ensurePane()?.resize();
     tf = null; hold = null; dirty = true;
-    try { storage?.setItem(LAYOUT_KEY, m); } catch { /* private mode: the pick lasts this screen */ }
+    if (keep) try { storage?.setItem(LAYOUT_KEY, m); } catch { /* private mode: the pick lasts this screen */ }
   }
 
   function choose(name) {
     pattern = name; studio = studioFor(review, name);
     if (ideal && studio) { ideal.studio = studio; ideal.setStudio({ ...LOWER_DEFAULTS, ...studio }); }   // a fresh pattern, nothing left over from the last
     showing.textContent = name === lead ? '' : `Showing: ${name}`;
-    solveIdealReads(); drawChips(); dirty = true;
+    solveIdealReads();
+    showIdealStudio();   // Anatomy: the right figure stays the Ideal
+    pane?.setSettings({ ...LOWER_DEFAULTS, ...studioFor(review, name) });
+    if (mode === 'anatomy') caption.textContent = anatomyCaption(name);
+    drawChips(); dirty = true;
   }
   drawChips();
 
@@ -205,7 +240,9 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     shownT = t;
     clock.textContent = `${t.toFixed(1)} s`;
     if (ideal) { ideal.update(phaseNow(t)); ideal.highlight(lit); ideal.render(); }   // update re-solves and drops the tint: light it again
-    drawOverlay(t); drawTimeline(t); renderReadout(t);
+    if (mode === 'anatomy' && pane) { pane.highlight(partsFor(lit)); pane.update(phaseNow(t)); pane.render(); }
+    else drawOverlay(t);   // the clip and its skeleton are out of sight in Anatomy
+    drawTimeline(t); renderReadout(t);
   }
 
   // The rep under the cursor while it plays or is scrubbed; the rep a tapped row went to while the clip sits there;
@@ -254,11 +291,12 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   timeline.addEventListener('pointerdown', e => { dragging = true; heldRep = null; timeline.setPointerCapture?.(e.pointerId); scrub(e); });
   timeline.addEventListener('pointermove', e => { if (dragging) scrub(e); });
   timeline.addEventListener('pointerup', () => { dragging = false; dirty = true; });
-  const onResize = () => { if (ideal) { ideal.resize(); } dirty = true; };
+  const onResize = () => { if (ideal) { ideal.resize(); } pane?.resize(); dirty = true; };
   const view = doc.defaultView;
   view?.addEventListener('resize', onResize);
 
-  applyLayout(mode);   // after the time state exists: it clears the overlay's held transform
+  applyLayout(mode, false);   // after the time state exists: it clears the overlay's held transform. Not kept: a card
+  // without a Studio figure opens Beside and must not overwrite a saved Anatomy
   sync();
   raf = requestAnimationFrame(tick);
 
@@ -269,6 +307,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
       if (videoEl) { videoEl.pause(); videoEl.removeAttribute('src'); videoEl.load?.(); }
       if (url) URL.revokeObjectURL(url);
       if (ideal) ideal.dispose();
+      if (pane) pane.dispose();   // its WebGL context goes too: a second open must not run out of them
       root.replaceChildren();
     },
   };
