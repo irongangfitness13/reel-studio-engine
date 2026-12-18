@@ -102,7 +102,7 @@ git commit -m "Cards: the squat card, kinds, and an alias for goblet-squat"
 ### Task 2: The squat card is bodyweight: filming rules, load handling, evidence on the suggestion
 
 **Files:**
-- Modify: `reel_engine/body/cards/squat.py`, `reel_engine/body/suggest.py`
+- Modify: `reel_engine/body/cards/squat.py`, `reel_engine/body/suggest.py`, `tools/engineer/session.js` (:9 `FILM`: the same two strings, so `engineer-phone-session.test.mjs:12-15` stays green until Task 6 retires it)
 - Test: `tests/body/test_cards.py`, `tests/body/test_reads.py`, `tests/body/test_suggest.py`
 
 **Interfaces:**
@@ -123,13 +123,11 @@ side:  "Film from the side, phone at hip height, whole body in frame including t
 def test_film_rules_name_the_three_rules(self):
     for v in ("front", "side"):
         self.assertIs(squat.VIEWS[v]["film"], squat.FILM[v])
-        for rule in ("Stand still for a second", "straight", "does not move"):
-            self.assertIn(rule, squat.FILM[v])   # "straight" is satisfied by "Film from the front/side"
+        for rule in ("Film from the", "Stand still for a second", "does not move"):
+            self.assertIn(rule, squat.FILM[v])
     self.assertEqual(squat.LOAD, {"kind": "hands", "entry": "lb", "optional": True})
     self.assertEqual(squat.STUDIO, {"region": "Lower", "exercise": "Squat", "uPosition": "Goblet"})
 ```
-Adjust the `"straight"` check to a word that is in the copy above (use `"phone at hip height"` if you keep the copy verbatim).
-
 `test_reads.py` (use the existing side synth clip and the `_reads` harness there):
 ```python
 def test_load_row_only_when_there_is_a_load(self):
@@ -153,7 +151,7 @@ Run: `... -m unittest tests.body.test_cards tests.body.test_reads tests.body.tes
 
 - [ ] **Step 3: Implement in `squat.py`**
 
-Replace `_FRONT_FILM`/`_SIDE_FILM` with `FILM`, point `VIEWS[v]["film"]` at it. Set `LOAD` and `STUDIO` to the values above (`studio_settings` keeps reading `STUDIO["uPosition"]`). In `_reads` (:651), skip the spec whose id is `load_over_midfoot` when `not c.load_kg` (the import time check at :573 compares function ids to `VIEWS`, so leave both tables alone). `summarise` already iterates only ids present.
+Replace `_FRONT_FILM`/`_SIDE_FILM` with `FILM`, each view's copy as one string literal (Task 6's test looks for the whole string in the file), and point `VIEWS[v]["film"]` at it. Put the same two strings in `tools/engineer/session.js` `FILM`. Set `LOAD` and `STUDIO` to the values above (`studio_settings` keeps reading `STUDIO["uPosition"]`). In `_reads` (:651), skip the spec whose id is `load_over_midfoot` when `not c.load_kg` (the import time check at :573 compares function ids to `VIEWS`, so leave both tables alone). `summarise` already iterates only ids present.
 
 - [ ] **Step 4: Implement in `suggest.py`**
 
@@ -161,12 +159,12 @@ In `suggest(card, summary, fit, load_kg=None)` add `"evidence": list(card.EVIDEN
 
 - [ ] **Step 5: Run the full Python suite, then the Node suite**
 
-The Node test `engineer-phone-session.test.mjs:12-15` (FILM substrings of the Python file) will fail until Task 6 replaces it; note it and move on only if that is the single failure. Expected otherwise: Python OK, Node 339 pass 1 fail (that test).
+Expected: Python OK, Node 340 pass.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add -- reel_engine/body/cards/squat.py reel_engine/body/suggest.py tests/body/test_cards.py tests/body/test_reads.py tests/body/test_suggest.py
+git add -- reel_engine/body/cards/squat.py reel_engine/body/suggest.py tools/engineer/session.js tests/body/test_cards.py tests/body/test_reads.py tests/body/test_suggest.py
 git commit -m "Squat card: filming rules, no load row without a load, evidence on the suggestion"
 ```
 
@@ -539,7 +537,9 @@ test('worstRep and seekTime point at the worst moment', () => {
   const rv = fx('goblet-side');
   const i = worstRep(rv, 'trunk_angle', null);
   assert.ok(Number.isInteger(i));
-  assert.ok(seekTime(rv, i) > rv.reps[i].start && seekTime(rv, i) < rv.reps[i].end);
+  const t = seekTime(rv, i);
+  assert.ok(t > 0 && t < rv.duration);
+  if (i > 0) assert.ok(t > seekTime(rv, i - 1));   // the rep fields are the ones phaseAt reads
 });
 test('diffText', () => {
   assert.equal(diffText(3.2, 'deg'), '+3°'); assert.equal(diffText(-2.4, 'deg'), '−2°');
