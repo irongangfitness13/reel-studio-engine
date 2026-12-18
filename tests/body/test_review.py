@@ -22,7 +22,7 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(rv["video"], "front.mov"); self.assertEqual(rv["view"], "front"); self.assertEqual(rv["clean_reps"], 3)
         self.assertEqual(rv["suggestion"]["pattern"], "Knees caving")
         self.assertEqual(len(rv["reps"]), 5); self.assertEqual(len(rv["reads"]["per_rep"]), 5)
-        self.assertEqual(rv["load"], {"kg": 16, "kind": "goblet"})
+        self.assertEqual(rv["load"], {"kg": 16, "kind": "hands"})
         self.assertAlmostEqual(rv["suggestion"]["studio"]["uLoad"], 0.2)
         self.assertIn("skeleton_in", rv["schedule"])
         self.assertEqual(rv["thresholds"]["knee_vs_toe_line"], 1.5)

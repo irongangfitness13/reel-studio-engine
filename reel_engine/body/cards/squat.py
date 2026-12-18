@@ -26,10 +26,10 @@ ID = "squat"
 NAME = "Squat"
 KIND = "reps-on-feet"
 
-_FRONT_FILM = ("Film from the front, phone at hip height, whole body in frame including the feet. "
-               "Wear something that shows the knees. One set.")
-_SIDE_FILM = ("Film from the side, phone at hip height, whole body in frame including the feet. "
-              "Either side is fine. One set.")
+FILM = {
+    "front": "Film from the front, phone at hip height, whole body in frame including the feet. Stand still for a second before the first rep. Put the phone on something that does not move. Wear something that shows the knees. One set.",
+    "side": "Film from the side, phone at hip height, whole body in frame including the feet. Either side is fine. Stand still for a second before the first rep. Put the phone on something that does not move. One set.",
+}
 
 
 def _read(id, label, unit, tag, per_side=False):
@@ -38,7 +38,7 @@ def _read(id, label, unit, tag, per_side=False):
 
 VIEWS = {
     "front": {
-        "film": _FRONT_FILM,
+        "film": FILM["front"],
         "reads": [
             _read("pelvis_lateral_tilt", "Pelvis lateral tilt", "deg", "measured"),
             _read("rib_lateral_tilt", "Rib lateral tilt", "deg", "measured"),
@@ -54,7 +54,7 @@ VIEWS = {
         "rep_signal": "hip_height",
     },
     "side": {
-        "film": _SIDE_FILM,
+        "film": FILM["side"],
         "reads": [
             _read("com_over_midfoot", "Centre of mass over midfoot", "cm", "inferred"),
             _read("rib_tilt", "Rib tilt", "deg", "measured"),
@@ -130,9 +130,9 @@ PATTERN_THRESHOLDS = {("Rib cage flares back", "rib_tilt"): 6.0}
 # The per-rep (and summary) key a pattern reads for a read; "worst" when not listed.
 WORST_KEY_OF = {("Rib cage flares back", "rib_tilt"): "worst_back"}
 
-LOAD = {"kind": "goblet", "entry": "kg"}
+LOAD = {"kind": "hands", "entry": "lb", "optional": True}
 
-STUDIO = {"uPosition": "Goblet"}
+STUDIO = {"region": "Lower", "exercise": "Squat", "uPosition": "Goblet"}
 
 
 # ---- reads -------------------------------------------------------------------------------------
@@ -655,6 +655,8 @@ def _reads(view, fns, data, fit, found_reps, size, frame=None):
         c = Ctx(data, fit, rep, found_reps, size, overlap=(view == "side"), cache=cache, frame=frame)
         row = {}
         for spec in VIEWS[view]["reads"]:
+            if spec["id"] == "load_over_midfoot" and not c.load_kg:
+                continue
             fn = fns[spec["id"]]
             row[spec["id"]] = ({name: _one(spec, fn, c, s) for name, s in SIDES} if spec["per_side"]
                                else _one(spec, fn, c))

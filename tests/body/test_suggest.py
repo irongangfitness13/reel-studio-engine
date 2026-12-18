@@ -15,6 +15,11 @@ def summary(view, **kw):
     return card.summarise(per_rep), f
 
 class SuggestTests(unittest.TestCase):
+    def test_suggestion_carries_the_pattern_evidence(self):
+        s, f = summary("front")
+        out = suggest.suggest(card, s, f)
+        self.assertEqual(out["evidence"], card.EVIDENCE[out["pattern"]])
+
     def test_runner_up_within_five_hundredths_and_not_ideal(self):
         self.assertEqual(suggest.runner_up([("Pelvis drops to one side", 0.463), ("Knees shoved out", 0.462)]), "Knees shoved out")
         self.assertIsNone(suggest.runner_up([("Centre of mass drifts forward", 0.5), ("Ideal", 0.5)]))

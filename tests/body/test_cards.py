@@ -21,6 +21,15 @@ class CardTests(unittest.TestCase):
                 self.assertIn(r["tag"], ("measured", "inferred", "eye"))
                 self.assertTrue(r["id"] and r["label"] and "unit" in r)
 
+    def test_film_rules_name_the_three_rules(self):
+        squat = get_card("squat")
+        for v in ("front", "side"):
+            self.assertIs(squat.VIEWS[v]["film"], squat.FILM[v])
+            for rule in ("Film from the", "Stand still for a second", "does not move"):
+                self.assertIn(rule, squat.FILM[v])
+        self.assertEqual(squat.LOAD, {"kind": "hands", "entry": "lb", "optional": True})
+        self.assertEqual(squat.STUDIO, {"region": "Lower", "exercise": "Squat", "uPosition": "Goblet"})
+
     def test_goblet_read_ids(self):
         card = get_card("goblet-squat")
         front = {r["id"] for r in card.VIEWS["front"]["reads"]}
