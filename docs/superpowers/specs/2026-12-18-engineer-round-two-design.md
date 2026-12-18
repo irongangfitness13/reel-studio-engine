@@ -1,6 +1,6 @@
 # Engineer round two: the Body Engineer in your hand
 
-Status: draft for Josh's approval, 2026-12-18. Builder check pending.
+Status: for Josh's approval, 2026-12-18. Builder check done; its answers are folded in and the calls it forced are listed at the end.
 
 ## Intent
 
@@ -46,7 +46,8 @@ exported video. Nothing on the phone is client facing except the exported video 
 - How load changes the body. Later, on top of the bodyweight Ideal.
 - A story for every pattern. Knees caving keeps its story; the readout and the glow carry the analysis this round.
 - Rep grading (tempo, range, positions). Parked separately.
-- Changes to the Mac Body Engineer page or to the exported review video's clean reps rule.
+- Changes to the Mac Body Engineer page or to the exported review video's clean reps rule, beyond two shared pieces
+  it inherits: `diff.js` gains the Ideal's centre of mass row, and the Studio hides the bell at zero load.
 
 ## Anti goals
 
@@ -98,12 +99,15 @@ keep working. The back arrow on every screen returns to the home. The home shows
 
 The capture screen gains, above the height and weight fields:
 
-- **Movement**: a picker listing the cards the engine has (`squat` only this round). The picker reads the registry,
-  so a new card appears when it ships. The session document stores the card id in `exercise`.
+- **Movement**: a picker listing the cards the engine has (`squat` only this round). The phone keeps a hand written
+  card list (`tools/engineer/cards.js`: id, name, kind, filming lines, Studio settings) with a test that holds it
+  equal to the Python registry, the way the page already mirrors other engine constants, so a new card is one entry
+  in each place. The session document stores the card id in `exercise`.
 - **Load**: three choices. *None* (the default), *Loaded* with a pounds field, *Assisted*. Stored as
-  `load: { kind: 'none' | 'loaded' | 'assisted', lb: number | null }` beside the existing `loadKg`, which keeps its
-  meaning for a loaded set and is null otherwise. The review is the same whatever the choice this round; the choice
-  is kept so that load's effect can be built later and so the coach sees what the set was.
+  `load: { kind: 'none' | 'loaded' | 'assisted', lb: number | null }`. The review never receives a load this round:
+  `loadKg` goes to the function as null for every set, so the Ideal is always at `uLoad` 0 and the centre of mass read
+  is the body alone. The note is kept so that load's effect can be built later and so the coach sees what the set
+  was.
 - **Before the set**, in the card's own words: stand still for a second before rep one; film straight from the
   front or the side; put the phone on something that does not move. These replace the two FILM lines, per card.
 
@@ -118,10 +122,14 @@ From top to bottom, in portrait:
 2. **The clock.** The scrubber across the set with the reps and holds marked, as the Mac timeline, and Play.
 3. **Pattern chips.** The suggested pattern first and filled; the rest in the card's order; Ideal last.
 4. **The readout.** One row per read the card names, in this order: the reads that decided the pattern, then the
-   rest. Columns: the read's plain label, the client's value, the Ideal's value, the difference. A row past the
-   card's threshold is red. The client's value is the rep under the cursor, or the set's worst when nothing is
-   playing, as the Mac page. Values are in inches and whole degrees; an inferred read reads "about". Tapping a row
-   seeks the clock to that read's worst moment and lights the part on both figures.
+   rest. Columns: the read's plain label, the client's value, the Ideal's value, the difference. The Ideal's value
+   comes from the Studio solve where the solve has one: the knee against the big toe line, the trunk lean, the heel
+   lift and, added this round, the centre of mass over the midfoot; the other rows say "no figure value" in the Ideal
+   and difference columns. A row is red when the client's value passes the card's threshold, which is how the engine
+   scores it; the difference column is shown only where both values exist. The client's value is the rep under the
+   cursor while playing and the set's mean otherwise, as the Mac page. Values are in inches and whole degrees; an
+   inferred read reads "about". Tapping a row seeks the clock to that read's worst moment and lights the part on
+   both figures.
 5. **Warnings**, in the engine's words, each one line.
 6. **Actions**: Confirm the pattern, Change, Open in Studio, Save video, Done.
 
@@ -134,11 +142,13 @@ Nothing is recomputed on the phone that the Mac page does not already compute.
 
 ### 4. The Anatomy view
 
-With Anatomy chosen, the left pane holds a Lower region figure built from the Studio's own rig with the client's
-pattern settings (`studioFor(review, pattern)`, the same settings the Ideal and the Studio handover use), bones and
-muscles on, colour by activity, the camera at the same yaw as the Ideal's. Its depth and the Ideal's depth both come
-from the clip's clock through the same hip driven phase the Ideal already follows, so a pause at the client's bottom
-holds both figures at that bottom. The glow a readout row lights appears on both figures. One finger orbits either
+With Anatomy chosen, both panes become the Studio's Lower figure, the one the Studio shows for the Squat and the one
+Josh teaches from: legs and pelvis with the muscles coloured by activity and the rib cage as a frame. The left pane
+takes the client's pattern settings (`studioFor(review, pattern)`, the same settings the Studio handover uses) and
+the right pane the Ideal's, so the two are like for like. In Beside and Over the Ideal stays the whole body Goblet
+figure it is today. The camera sits at the same yaw as the Ideal's. Both figures take their depth from the clip's
+clock through the same hip driven phase the Ideal already follows, so a pause at the client's bottom holds both at
+that bottom. The glow a readout row lights appears on both figures. One finger orbits either
 pane, a double tap returns the camera. Open in Studio still opens the full Studio with Compare available.
 
 For Ideal as the chosen pattern, Anatomy shows two Ideals; that is allowed and says so in a caption.
@@ -166,7 +176,8 @@ accepted by the function without a second edit.
   at the chest. With no load the Ideal's `uLoad` is 0 and the `load_over_midfoot` row is left out of the readout and
   the review's summary, since there is no load to place; `com_over_midfoot` carries that meaning. With a load the
   row stays, read as today.
-- The Ideal is the Studio's Goblet figure at `uLoad` 0. The coach reference (`reel-engine reference`) is built from
+- The Ideal is the Studio's Goblet figure at `uLoad` 0, and the Studio stops drawing the held bell when `uLoad` is
+  0, in the Studio itself, so the Studio page and the Mac page's Ideal follow. The coach reference (`reel-engine reference`) is built from
   bodyweight model sets; the builder refuses a session whose typed load is not zero unless `--allow-load`, and the
   reference JSON records `load: 0`.
 - The pattern rules and thresholds do not change. The 12/18 cable assisted set is judged as a squat against the
@@ -174,9 +185,11 @@ accepted by the function without a second edit.
 
 ### 7. Filming guardrails
 
-- The fit records the camera's yaw. A side view more than 20° from square, or a front view more than 20° from
-  square, adds a footage warning: "The phone was about N degrees off square. The side reads are less exact. Film
-  straight from the side next time." (front: "the front reads", "straight from the front"). Reads are not dropped.
+- The fit records the camera's yaw. A side view more than 20° from square adds a footage warning: "The phone was
+  about N degrees off square. The side reads are less exact. Film straight from the side next time." Reads are not
+  dropped. The front view keeps its existing 35° band: the yaw estimate near a front view rests on shoulder and hip
+  widths, which vary 10 percent between people, and a 20° front warning would fire on square clips. A better front
+  measure is its own small piece of work.
 - The standing still warning stays as it is. The Film screen's rules make it rarer.
 
 ### 8. The model set guide
@@ -204,3 +217,18 @@ Engine 1.20.0, tagged v2026.12.2 so the app's review function can pin it. The ap
 
 1. The pelvis tilt sign, and whether the phone's Adjust sheet counts as client facing.
 2. The knee line threshold: the reference will carry the coach's own line; the review still flags against 1.5 cm.
+
+## Calls made after the builder check
+
+The reviewer's questions and how they were settled; Josh can flip any of these.
+
+1. A loaded set is judged exactly as a bodyweight set this round: the load is recorded, never sent to the review,
+   the Ideal is always at zero load, and the load over the midfoot row is gone. Josh's words: compare any loaded
+   movement to a bodyweight version; how load changes the body comes later.
+2. The Anatomy view uses the Studio's Lower figure in both panes, the Ideal included, because it is the figure with
+   the muscles Josh teaches from. The whole body Goblet figure stays the Ideal in Beside and Over.
+3. The readout's Ideal column shows a value only where the Studio solve gives one, and gains the centre of mass over
+   the midfoot. Rows go red on the client's value against the card's threshold, as the engine scores them.
+4. The Studio hides the bell at zero load. The Mac page's Ideal follows, which the non goals now allow.
+5. The off square warning is for the side view only; the front keeps its wider band.
+6. The movement picker is a hand kept list on the phone with a test against the engine's registry.
