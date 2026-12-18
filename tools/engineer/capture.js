@@ -1,6 +1,6 @@
-// The capture flow: two doors (film a set, pick a video), the typed values, tracking, Analyse, the earlier sessions and
-// Save video to the device. Screens are built inside mount, and the browser (navigator, localStorage, document) is
-// touched only inside functions, so this file imports under Node. The video never leaves the phone: the clip Blob goes
+// The capture flow: two doors (film a set, pick a video), the typed values, tracking, Analyse and Save video to the
+// device; the list of sets the phone holds is sets.js. Screens are built inside mount, and the browser (navigator,
+// localStorage, document) is touched only inside functions, so this file imports under Node. The video never leaves the phone: the clip Blob goes
 // to the phone's own store, the landmark file to the server through who.api, nothing else.
 import { clipCheck, trackVideo, loadLandmarker, MEDIAPIPE_DIR } from './track.js';
 import * as store from './store.js';
@@ -8,7 +8,7 @@ import { saveVideo, download } from './save.js';
 import { cardFor, cardList, filmLines } from './cards.js';
 import { LOAD_KINDS, loadNote, newSession, addClip, reviewPayload, afterReview, reviewFailure, analyseLabel, sessionDoc, clipDocs,
   rememberTyped, videoFileName, markVideoSaved, videoKey, needsAccountSave, saveFailureCopy, accountWrite, synced,
-  syncFailed, markFilmed, filmedKey, nextViews, typedFields, deleteCopy } from './session.js';
+  syncFailed, markFilmed, filmedKey, nextViews, typedFields } from './session.js';
 
 // Where the page serves the six MediaPipe files from (the Mac: tools/engineer/vendor/mediapipe/<version>/, git ignored).
 const MEDIAPIPE = () => new URL(`./${MEDIAPIPE_DIR}/`, import.meta.url).href;
@@ -59,7 +59,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
   let session = null;        // the session being worked on (has at least one clip)
   let draft = null;          // a session with the typed values and no clip yet
   let chosen = null;         // the picked video: { blob, video, url, duration }
-  let resume = null;         // a filmed session being tracked again from Earlier sessions (its id is kept)
+  let resume = null;         // a filmed session being tracked again from Sets (its id is kept)
   let athletes = [];
   let exerciseId = null;     // the movement picked on the door screen or the form; the two selects agree
   let abort = null, gone = false;
@@ -104,7 +104,6 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const pickRow = adding ? null : el('label', { className: 'cap-field cap-pick' }, el('span', { text: 'Movement' }), pick);
     drawFilming();
     const chips = viewChips(() => view, v => { view = v; drawFilming(); }, allowed);
-    const list = el('div', { className: 'cap-list' });
     screen(
       header(adding ? 'Add the other view' : 'Film a set'),
       pickRow,
@@ -114,45 +113,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
         el('label', { className: 'door' }, 'Pick a video', input(false))),
       filming,
       message ? el('p', { className: 'cap-error', role: 'alert', text: message }) : null,
-      adding ? button('Back', () => analyseStep()) : el('h3', { text: 'Earlier sessions' }),
-      adding ? null : list);
-    if (!adding) earlier(list);
-  }
-
-  async function earlier(list) {
-    let all = [];
-    try { all = await store.allSessions(); } catch { /* no store: no list */ }
-    if (gone) return;
-    if (!all.length) { list.replaceChildren(note('Nothing yet.')); return; }
-    list.replaceChildren(...all.map(s => {
-      const open = button('', () => openSession(s), { className: 'cap-row' });
-      open.append(el('b', { text: nameOf(s) }), el('span', { text: dateOf(s) }),
-        ...(s.videoOnDevice ? [el('span', { className: 'note', text: 'Video saved' })] : []), el('span', { className: 'note', text: analyseLabel(s) }));
-      const row = el('div', { className: 'cap-item' }, open);
-      let cur = s;
-      if (needsAccountSave(s, api)) row.append(accountButton(() => cur, next => { cur = next; }, () => earlier(list)));
-      const del = button('Delete', () => askDelete(row, del, () => cur, list), { className: 'cap-save cap-delete' });
-      row.append(del);
-      s.clips.forEach(c => saveButton(() => cur, next => { cur = next; }, c, s.clips.length === 1).then(b => { if (b && !gone) row.insertBefore(b, del); }));
-      return row;
-    }));
-  }
-
-  // Delete asks once, in the row (the page's own markup, not the browser's dialog), then takes the session and its videos off
-  // this phone. The account's copy, if any, is not touched.
-  function askDelete(row, del, get, list) {
-    del.hidden = true;
-    const ask = el('div', { className: 'cap-ask', role: 'alertdialog', 'aria-label': 'Delete this set' });
-    const keep = button('Keep', () => { ask.remove(); del.hidden = false; del.focus?.(); });
-    const yes = button('Delete', async () => {
-      yes.disabled = true; keep.disabled = true;
-      try { await store.deleteSession(get().id); } catch { toast('Could not delete it. Try again.'); ask.remove(); del.hidden = false; return; }
-      toast('Deleted from this phone');
-      earlier(list);
-    }, { className: 'cap-danger' });
-    ask.append(el('p', { text: deleteCopy(get()) }), el('div', { className: 'cap-pair' }, yes, keep));
-    row.append(ask);
-    keep.focus?.();
+      adding ? button('Back', () => analyseStep()) : null);
   }
 
   // The Save video button for one clip, or null when its video is no longer in the store. The Blob is loaded now, so the
@@ -187,14 +148,6 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     return (await saveToAccount(api, s)).session ?? s;
   }
 
-  async function openSession(s) {
-    if (s.state === 'filmed') return resumeFilmed(s);
-    s = await retrySave(s);
-    if (gone) return;
-    session = s;
-    if (s.state === 'reviewed' || s.state === 'saved') onBreakdown(s); else analyseStep();
-  }
-
   // Load a kept clip (a filmed session's, or a second view waiting in session.filmed) from the store into `chosen`.
   async function loadFilmed(s) {
     const key = filmedKey(s);
@@ -207,7 +160,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     chosen.key = key;
   }
 
-  // A filmed session from Earlier sessions: the typed form, with the clip loaded, then tracking as for a new clip.
+  // A filmed session from Sets: the typed form, with the clip loaded, then tracking as for a new clip.
   async function resumeFilmed(s) {
     try { await loadFilmed(s); } catch (e) { return gone ? undefined : doors(e.message); }
     if (gone) return disposeChosen();
@@ -356,7 +309,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     if (s.clips.length) { session = s; return analyseStep(message); }
     screen(header('Tracking'),
       el('p', { className: 'cap-error', role: 'alert', text: message }),
-      note('The clip is kept on this phone, under Earlier sessions.'),
+      note('The clip is kept on this phone, under Sets.'),
       button('Track again', () => trackAgain(s), { className: 'primary' }),
       button('Back', () => doors()));
   }
@@ -430,8 +383,13 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
 
   doors();
   return {
-    // Show a session's Analyse step (the breakdown's Done comes back here, where the other view can be added).
-    open(s) { session = s; analyseStep(); retrySave(s).then(next => { if (next !== s && !gone && session?.id === next.id) { session = next; analyseStep(); } }); },
+    // Show a session's Analyse step (the breakdown's Done comes back here, where the other view can be added). A set
+    // filmed and never tracked (from Sets) goes to the typed form with its clip loaded.
+    open(s) {
+      if (s.state === 'filmed') return resumeFilmed(s);
+      session = s; analyseStep();
+      retrySave(s).then(next => { if (next !== s && !gone && session?.id === next.id) { session = next; analyseStep(); } });
+    },
     dispose() { gone = true; abort?.abort(); disposeChosen(); root.replaceChildren(); },
   };
 }

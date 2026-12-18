@@ -26,10 +26,31 @@
   button[aria-pressed="true"], button[aria-expanded="true"] { border-color:var(--accent); color:var(--accent); }
   header { display:flex; align-items:center; gap:8px; padding:4px 8px; flex:none; }
   header .back { display:inline-flex; align-items:center; justify-content:center; min-width:var(--tap); min-height:var(--tap);
-    color:var(--accent); text-decoration:none; font-size:18px; }
-  header .who { flex:1; min-width:0; }
-  header h1 { font-size:17px; margin:0; letter-spacing:.02em; }
-  header .signout { min-height:var(--tap); padding:0; border:0; background:none; color:var(--muted); text-decoration:underline; font-size:13px; }
+    padding:0; border:0; background:none; color:var(--accent); font-size:18px; }
+  header h1 { flex:1; min-width:0; font-size:17px; margin:0; letter-spacing:.02em; }
+  #home, #sets { flex:1 1 0; min-height:0; overflow:auto; padding:8px 12px calc(16px + env(safe-area-inset-bottom)); }
+  #studio { flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
+  #home .doors { display:flex; flex-direction:column; gap:10px; }
+  #home .door { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; width:100%;
+    min-height:64px; padding:12px 16px; text-align:left; background:var(--panel); border:1px solid var(--line); border-radius:12px; }
+  #home .door:active { border-color:var(--accent); }
+  #home .door:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  #home .door-name { font-size:17px; font-weight:600; color:var(--text); }
+  #home .door-line { font-size:14px; color:var(--muted); }
+  #home .home-who { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:18px; color:var(--muted); font-size:13px; }
+  #home .home-who span { min-width:0; overflow-wrap:anywhere; }
+  #home .signout { flex:none; padding:0 4px; border:0; background:none; color:var(--muted); text-decoration:underline; font-size:13px; }
+  #sets .set-item { margin:0 0 10px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:2px 6px 6px; }
+  #sets .set-row { display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; min-height:64px; padding:8px 6px;
+    border:0; background:none; text-align:left; }
+  #sets .set-row b { font-size:16px; }
+  #sets .set-row .note { margin:0; }
+  #sets .set-save { display:block; width:100%; margin-top:8px; }
+  #sets .set-ask { margin-top:8px; padding:6px 4px 0; border-top:1px solid var(--line); }
+  #sets .set-ask p { margin:4px 2px 8px; }
+  #sets .set-pair { display:flex; gap:8px; }
+  #sets .set-pair button { flex:1; }
+  #sets .set-danger { border-color:var(--punch); }
   #view { flex:1 1 0; min-height:40vh; position:relative; overflow:hidden; }
   #view canvas { position:absolute; inset:0; touch-action:none; }
   #view .error { padding:24px; color:var(--text); }
@@ -124,14 +145,7 @@
   #capture .cap-load { padding:0; }
   #capture .cap-load button { flex:1; min-height:var(--tap); }
   #capture [hidden] { display:none; }
-  #capture .cap-item { margin:6px 0; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:2px 6px 6px; }
-  #capture .cap-row { display:flex; flex-direction:column; align-items:flex-start; width:100%; padding:6px 6px; border:0; background:none; text-align:left; }
-  #capture .cap-row .note { margin:0; }
   #capture .cap-save { width:100%; margin-top:2px; }
-  #capture .cap-ask { margin-top:6px; padding:6px 4px 0; border-top:1px solid var(--line); }
-  #capture .cap-ask p { margin:4px 2px 8px; }
-  #capture .cap-ask button { flex:1; min-height:var(--tap); }
-  #capture .cap-danger { border-color:var(--punch); }
   #capture .cap-saves { display:flex; flex-direction:column; gap:8px; }
   #capture .cap-saves:not(:empty) { margin-top:10px; }
   #capture .cap-clips { margin:8px 0; padding-left:18px; }
@@ -150,11 +164,13 @@
 </head>
 <body>
 <header>
-  <a class="back" href="../" aria-label="Back to the app">&#9664;&#xFE0E;</a>
-  <div class="who"><h1>Engineer</h1><div id="signout"></div></div>
-  <button id="film" type="button">Film</button>
-  <select id="region" aria-label="Body region"></select>
+  <button id="back" class="back" aria-label="Back">&#9664;&#xFE0E;</button>
+  <h1 id="title">Engineer</h1>
+  <select id="region" aria-label="Body region" hidden></select>
 </header>
+<section id="home" aria-label="Home"></section>
+<section id="sets" aria-label="Sets" hidden></section>
+<section id="studio" aria-label="Studio" hidden>
 <div id="view"><div id="compareLabels"><div id="labA"></div><div id="labB"></div></div></div>
 <div id="controls">
   <div id="depth"><label for="phase" id="phaseName">Depth</label><input id="phase" type="range" min="0" max="1" step="0.01"></div>
@@ -172,6 +188,7 @@
   <div class="top"><button id="sheetClose" type="button">Done</button></div>
   <div id="gui"></div>
 </div>
+</section>
 <section id="capture" aria-label="Film a set" hidden></section>
 <section id="breakdown" aria-label="Breakdown" hidden></section>
 <div id="toast" role="status"></div>
