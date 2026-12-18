@@ -111,10 +111,11 @@ Curves (side clip, normalised so they fit any body):
 | `trunk_lean_deg` | `_trunk_angle` | none (degrees from vertical, toward the toes) |
 | `shin_deg` | `_shin_angle` | none |
 | `hip_drop` | `_hip_drop` | leg length (thigh + shank) from `fit.json` |
-| `hip_back` | hip-mid x behind ankle-mid x, toward the toes negative | leg length |
+| `hip_back` | hip-mid x behind ankle-mid x, positive behind the ankle | leg length (report only, a check on the geometry, not applied) |
 
-Curves (front clip): `knee_line` per side (`_knee_vs_toe_line`, normalised by height), averaged across sides into one
-curve with the left-right difference kept as `knee_line_asym` for the report only. `stance_half` and `toe_out` are
+Curves (front clip): `knee_line` per side (`_knee_vs_toe_line`, normalised by height; positive is outside the big-toe
+line, negative inside, the read's own sign), averaged across sides into one curve with the left-right difference kept
+as `knee_line_asym` for the report only. `stance_half` and `toe_out` are
 recorded for the report but not applied: those stay the client's.
 
 The command prints a report (per curve: the eleven values, the spread across reps at the bottom, how many samples per
@@ -135,29 +136,34 @@ Without `--write` it only reports, so the coach can look at a model set before i
 Studio's Lower and Upper regions and Body Engineer pass it for `exercise: 'Squat'` (so the Goblet and the plain
 squat), never for the single-leg exercises. With `p.reference` null nothing changes.
 
-With a reference, for depth `d` (the client's `uDepthMax * phase`, 0..1 where 1 is the client's own bottom), the
-depth the curves are read at is `dc = d * (client_bottom / coach_bottom)`, so a client who stops short reads the
-coach's curves part way down and a client who goes deeper reads past 1.0 by linear extension of the last two bins,
-capped at 1.25. Then:
+With a reference, depth means **the coach's bottom is 1.0**: `uDepthMax` is the client's bottom as a fraction of the
+coach's (section 4), and the solver's `d = uDepthMax * phase` is read straight off the curves. A client who stops short
+reads them part way down; a client who goes deeper reads past 1.0 by linear extension of the last two bins, capped at
+1.25. (Today `uDepthMax` is a fraction of the Studio's fixed 0.47 m drop; that meaning goes away with the reference.)
+Then:
 
 - `hipY = ANKLE_H + L1 + L2 - 0.012 - hip_drop(dc) * (L1 + L2)` replaces `d * 0.47`. This also fixes today's flaw
   that the fixed 0.47 m leaves a tall client's hip well above the knee at "full depth".
 - `lean = trunk_lean_deg(dc) + p.lean + LEAN_BLOCKED * kOut * d` replaces `8 + 38 * d + ...`. The fault presets' `lean`
   stays an offset.
-- The pelvis's fore-aft place comes from the shin: the knee sits at `ankle + L2 * (sin shin(dc), cos shin(dc))` in
-  the sagittal plane, and the pelvis z is the point at `hipY` a thigh length from that knee, on the side `hip_back(dc)`
-  says. The centre-of-mass balance loop is skipped for the reference path (the coach's set was balanced in life;
-  the loads readout still computes `comFwd` from the figure as before). The knee's sideways place keeps today's rule
-  (the big-toe line plus the `knee`, pronation and glute med sliders) with `knee_line(dc)` added as the Ideal's own
-  offset, so the Ideal's knee tracks where the coach's knee tracks and the fault sliders move it from there.
+- The pelvis's fore-aft place comes from the shin alone: the knee sits at `ankle + L2 * (sin shin(d), cos shin(d))`
+  in the sagittal plane, and the pelvis z is the point at `hipY` a thigh length behind that knee (the hip is always
+  behind the knee in a squat; `hip_back` in the report is the check that the measured hip agrees). Hip drop, shin and
+  thigh length fix the pelvis, so nothing else is matched. The centre-of-mass balance loop is skipped for the reference
+  path (the coach's set was balanced in life; the loads readout still computes `comFwd` from the figure as before). The
+  knee's sideways place keeps today's rule (the big-toe line plus the `knee`, pronation and glute med sliders) with
+  `knee_line(d) * client_height` added to it in metres as the Ideal's own offset, positive outward, so the Ideal's knee
+  tracks where the coach's knee tracks and the fault sliders move it from there.
+- The reference applies to the Studio's `Squat` exercise whether or not a load is held (the Lower region's plain squat
+  and the Goblet position both solve it); the held load changes only the loads readout, as today.
 - Pelvis tilt keeps `10 * d` plus the sliders: the review's `pelvis_tilt` read is an unsigned hint and not fit to drive
   the figure. Noted as a later improvement once the side pelvis read is signed.
 
 `tests/anatomy/lower.test.mjs` and the solve fixtures keep passing unchanged (reference off). A new
-`reference.test.mjs` checks: reference off is byte-identical to today; with the reference, the figure at the coach's
-own fit and depth reproduces his bottom numbers within 1 degree of trunk and shin and 1 cm of hip height; the
-extension past 1.0 is linear and capped; each fault preset still moves the figure off the Ideal in the same direction
-as before.
+`reference.test.mjs` checks, with a **test reference** (see section 7): reference off is byte-identical to today; with
+the reference, the figure at the coach's own fit and depth reproduces his bottom numbers within 1 degree of trunk and
+shin and 1 cm of hip height; the extension past 1.0 is linear and capped; each fault preset still moves the figure off
+the Ideal in the same direction as before.
 
 ### 4. The engine follows the reference
 
@@ -167,7 +173,8 @@ instead of `- (8 + 38 * uDepthMax)`. `tests/body/synth.py` builds its synthetic 
 JSON gains `reference: {exercise, made}` so a page can say which Ideal it was judged against; a review with no
 reference gets a footage note "Judged against the built-in figure, not the coach's reference."
 
-The ghost line (`STUDIO_DEPTH`) means "the coach's bottom" and is drawn at `coach_bottom` when a reference exists.
+The ghost line (`STUDIO_DEPTH`, today the depth fraction 0.85) means "the coach's bottom" when a reference exists: it is
+drawn at depth 1.0 and shown when the client's `uDepthMax` is under 1.0 by the existing tolerance.
 
 ### 5. The loop closes
 
@@ -175,7 +182,9 @@ The ghost line (`STUDIO_DEPTH`) means "the coach's bottom" and is drawn at `coac
 (hip drop non-decreasing, shin non-decreasing) and within sane bounds; and, run against the model session's own
 reviews regenerated with the reference in place, both clips' `suggestion.pattern` is `Ideal`. That last test is the
 one that tells the coach when a threshold disagrees with his squat. It is skipped when the session is not on the
-machine (CI has no footage), and the README records its last pass by hand, with the date.
+machine (CI has no footage), and the README records its last pass by hand, with the date. **A failure stops the
+reference from shipping**: the builder brings the coach the numbers (which read, by how much, against which
+threshold) and the coach rules; moving a threshold is his decision and is not part of this work.
 
 ### 6. What the coach sees
 
@@ -183,6 +192,15 @@ Nothing new to tap. The Ideal in the Studio, in Body Engineer and on the phone s
 client's depth. The Studio's readout panel shows "Ideal: coach reference, <date>" or "Ideal: built-in figure" so the
 source is never in doubt. The Studio's `Ideal` preset values are unchanged (they are slider offsets, all zero but foot
 pressure).
+
+### 7. What ships first, before the model sets exist
+
+The first change carries the command, the solver path, the engine's reference-aware settings and the tests, with
+**no shipped reference**: the Studio and the phone keep the built-in figure and say so. The tests use a reference built
+by the command from the coach's 12/10 session (numbers only, under `tests/body/fixtures/`, made and regenerated like
+the review fixtures, never shipped as the Ideal: the coach chose fresh model sets for that). When the model sets are
+filmed and reviewed, the command writes the real reference in a second, small change, and the loop-closing check runs
+for the first time.
 
 ## Open rulings (the coach's)
 
