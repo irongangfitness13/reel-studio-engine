@@ -61,6 +61,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
   let chosen = null;         // the picked video: { blob, video, url, duration }
   let resume = null;         // a filmed session being tracked again from Earlier sessions (its id is kept)
   let athletes = [];
+  let exerciseId = null;     // the movement picked on the door screen or the form; the two selects agree
   let abort = null, gone = false;
   const readTyped = uid => { try { return JSON.parse(doc.defaultView.localStorage.getItem(rememberTyped({ clientUid: uid }).key)); } catch { return null; } };
   const keepTyped = s => { try { const { key, value } = rememberTyped(s); doc.defaultView.localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: nothing to remember */ } };
@@ -93,13 +94,20 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       return i;
     };
     const filming = el('div', { className: 'cap-film' });
-    const card = cardFor((session ?? draft)?.exercise ?? 'squat') ?? cardFor('squat');
+    const startId = session?.exercise ?? exerciseId ?? typedFields(readTyped(draft?.clientUid ?? null)).exercise;
+    let card = cardFor(startId) ?? cardFor('squat');
     const drawFilming = () => filming.replaceChildren(...filmLines(card, view).map(t => el('p', { text: t })));
+    const pick = el('select', { id: 'exercise-door', 'aria-label': 'Movement' });
+    for (const c of cardList()) pick.add(new Option(c.name, c.id));
+    pick.value = card.id;
+    pick.addEventListener('change', () => { exerciseId = pick.value; card = cardFor(pick.value); drawFilming(); });
+    const pickRow = adding ? null : el('label', { className: 'cap-field cap-pick' }, el('span', { text: 'Movement' }), pick);
     drawFilming();
     const chips = viewChips(() => view, v => { view = v; drawFilming(); }, allowed);
     const list = el('div', { className: 'cap-list' });
     screen(
       header(adding ? 'Add the other view' : 'Film a set'),
+      pickRow,
       chips,
       el('div', { className: 'cap-doors' },
         el('label', { className: 'door' }, 'Film a set', input(true)),
@@ -247,7 +255,8 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const ft = num('Feet', v0.ft), inch = num('Inches', v0.in), lb = num('Weight in pounds', v0.lb), load = num('Load in pounds', v0.loadLb);
     const exercise = el('select', { id: 'exercise', 'aria-label': 'Movement' });
     for (const c of cardList()) exercise.add(new Option(c.name, c.id));
-    exercise.value = cardFor(v0.exercise) ? cardFor(v0.exercise).id : 'squat';
+    exercise.value = (cardFor(exerciseId) ?? cardFor(v0.exercise) ?? cardFor('squat')).id;
+    exercise.addEventListener('change', () => { exerciseId = exercise.value; });
     const loadChips = el('div', { className: 'chips cap-load', role: 'group', 'aria-label': 'Load' });
     const loadRow = el('label', { className: 'cap-field' }, el('span', { text: 'Load in pounds' }), load);
     const drawLoad = () => {
@@ -266,7 +275,8 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       uid = picker.value; showLabel();
       const mine = readTyped(uid || null), f = typedFields(mine);
       ft.value = f.ft; inch.value = f.in; lb.value = f.lb; load.value = f.loadLb;   // nothing remembered: cleared
-      exercise.value = cardFor(f.exercise)?.id ?? 'squat'; loadKind = f.loadKind; drawLoad();
+      if (mine?.exercise) { exercise.value = cardFor(f.exercise)?.id ?? 'squat'; exerciseId = exercise.value; }
+      loadKind = f.loadKind; drawLoad();
       if (mine?.view) { view = mine.view; chips.replaceWith(chips = makeChips()); }
     });
     const makeChips = () => viewChips(() => view, v => { view = v; });
