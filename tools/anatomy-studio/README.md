@@ -104,9 +104,9 @@ None ships yet. To ship one, from the engine repo root:
    depth bin (bin 0 is the standing window; a thin bin is filled from its neighbours), the spread at the bottom and
    any skipped samples. A clip with footage warnings is refused: film again rather than pass `--allow-warnings`.
 4. Write it: `python3.14 -m reel_engine reference --session "$S" --write --repo .`. Both files land under `--repo`
-   (`reel_engine/body/reference/goblet_squat.json` and `tools/anatomy-studio/lower/reference.js`); the engine then
-   reads the JSON from the package it is imported from, so run it from the repo root with the editable install and
-   the two agree. Never edit either file by hand.
+   (`reel_engine/body/reference/squat.json` and `tools/anatomy-studio/lower/reference.js`; the old id
+   `goblet-squat` writes and reads the same file); the engine then reads the JSON from the package it is imported
+   from, so run it from the repo root with the editable install and the two agree. Never edit either file by hand.
 5. Run both suites with `IGT_MODEL_SESSION="$S"` set, so the loop test runs: the coach's own model sets must review
    as Ideal against the reference built from them. Write the date it passed in the CHANGELOG.
 6. Regenerate the ten review fixtures (`tests/body/fixtures/README.md`): with a reference, depth, a fault's lean

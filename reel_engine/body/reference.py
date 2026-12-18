@@ -41,16 +41,24 @@ def at(values, d):
     return values[i] + (values[i + 1] - values[i]) * (f - i)
 
 
+def card_id(exercise):
+    """The card id an exercise name stands for: an old id (cards.ALIASES, "goblet-squat") is the card that took its
+    place, so the reference is written and read under one name. Imported here, not at the top: the cards import
+    this module."""
+    from .cards import ALIASES
+    return ALIASES.get(exercise, exercise)
+
+
 def package_json_path(exercise="squat"):
     """Where the shipped reference for a card lives inside the package."""
-    return Path(__file__).parent / "reference" / f"{exercise.replace('-', '_')}.json"
+    return Path(__file__).parent / "reference" / f"{card_id(exercise).replace('-', '_')}.json"
 
 
 def repo_paths(repo, exercise="squat"):
     """Where --write puts the pair inside an engine checkout: the package JSON and the Studio's module. Both come
     from the checkout, so an installed (non-editable) engine never writes one of them into site-packages."""
     repo = Path(repo)
-    return (repo / "reel_engine" / "body" / "reference" / f"{exercise.replace('-', '_')}.json",
+    return (repo / "reel_engine" / "body" / "reference" / f"{card_id(exercise).replace('-', '_')}.json",
             repo / "tools" / "anatomy-studio" / "lower" / "reference.js")
 
 

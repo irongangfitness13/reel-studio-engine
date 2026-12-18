@@ -30,6 +30,11 @@ class CurveTests(unittest.TestCase):
     def test_load_is_none_without_a_file(self):
         self.assertIsNone(reference.load("no-such-card"))
 
+    def test_an_old_card_id_writes_and_reads_the_card_s_own_file(self):
+        self.assertEqual(reference.package_json_path("goblet-squat"), reference.package_json_path("squat"))
+        self.assertEqual(reference.package_json_path("squat").name, "squat.json")
+        self.assertEqual(reference.repo_paths("/r", "goblet-squat"), reference.repo_paths("/r", "squat"))
+
     def test_fallbacks_without_a_reference(self):
         self.assertEqual(reference.trunk_lean_deg(0.5, None), 27)
         self.assertAlmostEqual(reference.hip_drop_m(1.0, 0.491 * 1.78, None), 0.47, places=9)
