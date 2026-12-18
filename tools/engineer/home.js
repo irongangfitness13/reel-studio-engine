@@ -26,7 +26,7 @@ export function mount(root, { who, onFilm, onSets, onStudio }) {
   root.replaceChildren(...[
     el('nav', { className: 'doors', 'aria-label': 'Engineer' },
       door('door-film', 'Film a set', 'One set, front or side, judged against the Ideal', onFilm),
-      door('door-sets', 'Sets', 'Every set on this phone and on the account', onSets),
+      door('door-sets', 'Sets', 'Every set on this phone', onSets),
       door('door-studio', 'Studio', 'The Ideal figure, muscles and forces', onStudio)),
     coach,
   ].filter(Boolean));

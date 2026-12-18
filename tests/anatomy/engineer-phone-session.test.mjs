@@ -211,4 +211,9 @@ test('loadNote records the load and never sends it', () => {
   assert.equal(newSession({ clientUid: null, label: '', typed }).exercise, 'squat');
   assert.deepEqual(typedFields(null), { ft: '', in: '', lb: '', loadLb: '', exercise: 'squat', loadKind: 'none' });
   assert.equal(typedFields({ exercise: 'goblet-squat', loadKind: 'loaded' }).loadKind, 'loaded');
+  // a remembered load from before the load kinds: Loaded, so the pounds field shows it; none or zero stays None
+  assert.equal(typedFields({ ft: 6, in: 0, lb: 190, loadLb: 25 }).loadKind, 'loaded');
+  assert.equal(typedFields({ ft: 6, in: 0, lb: 190, loadLb: 25 }).loadLb, 25);
+  for (const loadLb of ['', 0, undefined]) assert.equal(typedFields({ ft: 6, loadLb }).loadKind, 'none', String(loadLb));
+  assert.equal(typedFields({ loadLb: 25, loadKind: 'assisted' }).loadKind, 'assisted');   // a kept kind wins
 });

@@ -140,8 +140,9 @@ export const clipDocs = session => session.clips.map(c => ({ clipId: c.clipId, v
 
 export const rememberTyped = session => ({ key: 'igt-engineer-typed:' + (session.clientUid ?? 'none'), value: session.typed });
 // The typed form's fields from what was remembered for a client: empty when nothing was, never another person's.
+// A remembered load in pounds from before the load kinds (no loadKind) opens as Loaded, so the pounds field shows it.
 export const typedFields = mine => ({ ft: mine?.ft ?? '', in: mine?.in ?? '', lb: mine?.lb ?? '', loadLb: mine?.loadLb ?? '',
-  exercise: mine?.exercise ?? 'squat', loadKind: mine?.loadKind ?? 'none' });
+  exercise: mine?.exercise ?? 'squat', loadKind: mine?.loadKind ?? (Number(mine?.loadLb) > 0 ? 'loaded' : 'none') });
 
 const pad = n => String(n).padStart(2, '0');
 // By date and view only. The file lands in the phone's Photos, so no label and no client's name travels with it.

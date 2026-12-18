@@ -18,8 +18,8 @@ Studio's own three entries); on the phone the training app serves them itself.
 
 ## The screens
 
-The page opens on a home with three doors: **Film a set**, **Sets** and **Studio**. The figure below is built only
-when the Studio opens.
+The page opens on a home with three doors: **Film a set**, **Sets** and **Studio**, and under them the signed in
+coach with Sign out when the gate gives one. The figure below is built only when the Studio opens.
 
 - **Film a set** opens the Film screen (see Film and break down).
 - **Sets** lists every set the phone holds, each with the client's name from the account (a set with no client shows
@@ -29,7 +29,7 @@ when the Studio opens.
 
 ## The Studio screen
 
-- **Header:** the title, Sign out under it when the gate gives one, and the region (Lower, Upper, Full).
+- **Header:** the title and the region (Lower, Upper, Full). Sign out is on the home.
 - **The figure:** one finger orbits, two fingers zoom (pan is off), a double tap goes back to the region's default
   view. With Compare on, each figure carries its pattern name.
 - **Depth:** the region's own phase slider, with the Studio's name for it (Lift the other leg for the single leg stance).
@@ -151,8 +151,9 @@ review: every set is judged against a bodyweight Ideal, so the review gets no lo
 **Old sessions.** A session saved as `goblet-squat` (with a load) resolves to the Squat card through the engine's
 alias (`ALIASES = {"goblet-squat": "squat"}`), keeps its load row, and opens on the phone as before.
 
-**Before you analyse.** Height in feet and inches, weight and load in pounds (converted to metres and kilograms before
-any call), the view, and the client: a picker over the workspace's athletes, or *No one yet* with a label for your own
+**Before you analyse.** Height in feet and inches and weight in pounds (converted to metres and kilograms before any
+call), the load as None, Loaded with pounds, or Assisted (a note kept on the set, never sent: the review is always
+against a bodyweight Ideal), the view, and the client: a picker over the workspace's athletes, or *No one yet* with a label for your own
 reference. No field asks for a name. The typed values are remembered per client in `localStorage`
 (`igt-engineer-typed:<uid or none>`).
 

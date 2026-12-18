@@ -58,7 +58,7 @@ test('home.js and sets.js import under Node and carry the doors, the coach line 
   assert.equal(typeof home.mount, 'function'); assert.equal(typeof sets.mount, 'function');
   const h = readFileSync(new URL('../../tools/engineer/home.js', import.meta.url), 'utf8');
   for (const id of ['door-film', 'door-sets', 'door-studio']) assert.ok(h.includes(`'${id}'`), id);
-  for (const t of ['One set, front or side, judged against the Ideal', 'Every set on this phone and on the account', 'The Ideal figure, muscles and forces'])
+  for (const t of ['One set, front or side, judged against the Ideal', 'Every set on this phone', 'The Ideal figure, muscles and forces'])
     assert.ok(h.includes(t), t);
   assert.match(h, /Signed in as /); assert.match(h, /typeof who\?\.signOut === 'function'/);
   const s = readFileSync(new URL('../../tools/engineer/sets.js', import.meta.url), 'utf8');
