@@ -10,7 +10,8 @@ const ctx2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...a) => ({ addCo
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }), getElementById: () => null };
 const { LowerRig } = await import('../../tools/anatomy-studio/lower/rig.js');
 const { scene, MAT } = await import('../../tools/anatomy-studio/core/scene.js');
-const { paneParams, paneDepth, paneCamera } = await import('../../tools/engineer/anatomy-pane.js');
+const THREE = await import('three');
+const { paneParams, paneDepth, paneCamera, fitView } = await import('../../tools/engineer/anatomy-pane.js');
 
 const mats = (rig, part) => { const out = []; rig.dyn.traverse(o => { if ((o.isMesh || o.isLine) && o.userData.part === part) out.push(o.material); }); return out; };
 
@@ -28,6 +29,24 @@ test('the pane\'s recipe solves the Studio\'s Lower figure for a pattern, and a 
   const fem = mats(rig, 'femur').filter(m => m === MAT.bone || m === MAT.boneHi || m === MAT.boneDim);
   assert.ok(tib.length >= 5 && tib.every(m => m === MAT.boneHi), 'the shin bones stay full bone, lit');
   assert.ok(fem.length >= 4 && fem.every(m => m === MAT.boneDim), 'the thigh goes dim');
+  rig.update({ ...P, depth: 0.85, highlight: ['pelvis'] });   // a trunk read: the pelvis lights
+  assert.ok(mats(rig, 'pelvis').filter(m => m === MAT.bone || m === MAT.boneHi || m === MAT.boneDim).every(m => m === MAT.boneHi) && mats(rig, 'pelvis').includes(MAT.boneHi));
+});
+
+test('the fitted camera keeps the Side direction and holds the whole figure, standing and at the bottom, in a half width pane', () => {
+  const P = paneParams({ ...PRESETS['Knees caving'] }), rig = new LowerRig(scene), box = new THREE.Box3();
+  for (const ph of [0, 1]) { rig.update({ ...P, depth: paneDepth(P, ph) }); box.expandByObject(rig.root); }
+  for (const yaw of [90, -90]) {
+    const [pos, tgt] = paneCamera(yaw), [fp, ft] = fitView(box, pos, tgt, 32, 0.56);
+    const d0 = tgt.clone().sub(pos).normalize(), d1 = ft.clone().sub(fp).normalize();
+    assert.ok(d0.angleTo(d1) < 1e-9, 'same direction');
+    const cam = new THREE.PerspectiveCamera(32, 0.56, 0.05, 50); cam.position.copy(fp); cam.lookAt(ft); cam.updateMatrixWorld();
+    let m = 0;
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+      const q = new THREE.Vector3(x, y, z).project(cam); m = Math.max(m, Math.abs(q.x), Math.abs(q.y));
+    }
+    assert.ok(m <= 1 && m > 0.7, `the box fills the pane with a margin: ${m}`);
+  }
 });
 
 test('depth follows the clip\'s phase up to the client\'s own depth, or the Ideal\'s bottom without one', () => {

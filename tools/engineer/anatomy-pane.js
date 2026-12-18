@@ -22,6 +22,22 @@ export function paneCamera(yawDeg) {
   return [tgt.clone().add(off), tgt.clone()];
 }
 
+// The camera fitted to a figure's box: the same direction (from `pos` to `tgt`, so the Side view and the yaw stay),
+// aimed at the box centre, back far enough that the box's height and width fit the vertical and horizontal fields of
+// view with `margin` to spare. [position, target].
+export function fitView(box, pos, tgt, fovDeg, aspect, margin = 0.08) {
+  const c = box.getCenter(new THREE.Vector3()), dir = tgt.clone().sub(pos).normalize();
+  const right = new THREE.Vector3().crossVectors(dir, Y).normalize(), up = new THREE.Vector3().crossVectors(right, dir);
+  let w = 0, h = 0, d = 0;
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+    const q = new THREE.Vector3(x, y, z).sub(c);
+    w = Math.max(w, Math.abs(q.dot(right))); h = Math.max(h, Math.abs(q.dot(up))); d = Math.max(d, Math.abs(q.dot(dir)));
+  }
+  const tv = Math.tan(fovDeg * Math.PI / 360), th = tv * aspect;
+  const dist = Math.max(h / tv, w / th) * (1 + margin) + d;
+  return [c.clone().addScaledVector(dir, -dist), c];
+}
+
 export class AnatomyPane {
   constructor(host, settings, yawDeg) {
     this.host = host; this.yawDeg = yawDeg;
@@ -47,10 +63,20 @@ export class AnatomyPane {
     controls.addEventListener('change', this._change);
     renderer.domElement.addEventListener('touchend', this._touchend);
     renderer.domElement.addEventListener('dblclick', this._dblclick);
+    this.fit();
+  }
+  // Fit the Side camera to the figure from standing to the bottom (feet to the top of the rib frame), then go there.
+  // The fitted view is the double tap's reset target.
+  fit() {
+    const box = new THREE.Box3();
+    for (const ph of [0, 1]) { this.rig.update({ ...this.P, depth: paneDepth(this.P, ph), highlight: [] }); box.expandByObject(this.rig.root); }
+    this.phase = null; this.dirty = true;           // the next update solves the real phase again
+    const { camera } = this.stage, [pos, tgt] = paneCamera(this.yawDeg);
+    this.home = box.isEmpty() ? [pos, tgt] : fitView(box, pos, tgt, camera.fov, camera.aspect);
     this.resetCam();
   }
   resetCam() {
-    const { camera, controls } = this.stage, [pos, tgt] = paneCamera(this.yawDeg);
+    const { camera, controls } = this.stage, [pos, tgt] = this.home;
     camera.position.copy(pos); controls.target.copy(tgt); controls.update();
   }
   setSettings(partial) { Object.assign(this.P, partial); this.dirty = true; }
@@ -66,7 +92,7 @@ export class AnatomyPane {
     this.P.depth = paneDepth(this.P, phase);
     this.rig.update({ ...this.P, highlight: this.parts });
   }
-  resize() { this.stage.resize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight)); }
+  resize() { this.stage.resize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight)); this.fit(); }
   render() { this.stage.controls.update(); this.stage.renderer.render(this.stage.scene, this.stage.camera); }
   // Mirrors Ideal.dispose: a second open must not leave a WebGL context behind (phones have few).
   dispose() {

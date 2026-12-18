@@ -113,7 +113,7 @@ test('the phone opens Beside whatever the clip\'s orientation; Over only when th
   assert.equal(LAYOUT_LABELS.beside, 'Beside'); assert.equal(LAYOUT_LABELS.overlay, 'Over');
   assert.equal(startLayout('anatomy'), 'anatomy'); assert.equal(startLayout('anatomy', false), 'beside');
   assert.deepEqual(Object.keys(LAYOUT_LABELS), ['beside', 'overlay', 'anatomy']);
-  assert.deepEqual(partsFor(['shin-left', 'foot-right', 'trunk', 'shin-right']), ['tibia', 'foot', 'spine']);
+  assert.deepEqual(partsFor(['shin-left', 'foot-right', 'trunk', 'shin-right']), ['tibia', 'foot', 'pelvis']);
   assert.equal(anatomyCaption('Ideal'), 'Both figures show the Ideal.');
   assert.equal(anatomyCaption('Knees caving'), 'Left: Knees caving. Right: the Ideal.');
   assert.match(LAYOUT_KEY, /^igt-engineer-/);

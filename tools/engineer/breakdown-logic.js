@@ -93,6 +93,7 @@ export const LAYOUT_KEY = 'igt-engineer-layout';
 // has a Studio figure; a phone that saved Anatomy opens Beside on a card without one.
 export const LAYOUT_LABELS = { beside: 'Beside', overlay: 'Over', anatomy: 'Anatomy' };
 export const startLayout = (saved, hasStudio = true) => (saved === 'overlay' ? 'overlay' : saved === 'anatomy' && hasStudio ? 'anatomy' : 'beside');
-// A readout row's segment ('shin-left', 'foot-right', 'trunk', ...) as the Lower figure's story parts.
-export const partsFor = segments => [...new Set(segments.map(s => s.startsWith('shin') ? 'tibia' : s.startsWith('foot') ? 'foot' : 'spine'))];
+// A readout row's segment ('shin-left', 'foot-right', 'trunk', ...) as the Lower figure's story parts. The trunk is the
+// pelvis there: the rig hides its spine on any highlight, so lighting 'spine' would light nothing.
+export const partsFor = segments => [...new Set(segments.map(s => s.startsWith('shin') ? 'tibia' : s.startsWith('foot') ? 'foot' : 'pelvis'))];
 export const anatomyCaption = pattern => pattern === 'Ideal' ? 'Both figures show the Ideal.' : `Left: ${pattern}. Right: the Ideal.`;
