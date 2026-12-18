@@ -1,0 +1,52 @@
+// tests/anatomy/engineer-phone-readout.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { readOrder, readoutRows, worstRep, seekTime } from '../../tools/engineer/readout.js';
+import { diffText } from '../../tools/engineer/units.js';
+const fx = n => JSON.parse(readFileSync(new URL(`../body/fixtures/${n}.review.json`, import.meta.url), 'utf8'));
+
+test('readOrder puts the evidence first and copes without it', () => {
+  const rv = fx('goblet-side');
+  const withEv = { ...rv, suggestion: { ...rv.suggestion, evidence: ['rib_tilt'] } };
+  assert.equal(readOrder(withEv)[0], 'rib_tilt');
+  const { evidence, ...rest } = withEv.suggestion;
+  assert.deepEqual(readOrder({ ...rv, suggestion: rest }), Object.keys(rv.reads.summary));
+});
+test('readoutRows: client, Ideal, difference, red by the card threshold', () => {
+  const rv = fx('goblet-side');
+  const ideal = { trunk_angle: { value: 20 }, knee_vs_toe_line: { left: { value: 1 }, right: { value: 1 } } };
+  const rows = readoutRows(rv, null, ideal);
+  const trunk = rows.find(r => r.id === 'trunk_angle');
+  assert.match(trunk.client, /^\d+°$/); assert.equal(trunk.ideal, '20°'); assert.match(trunk.diff, /^(\+|−)\d+°$|^same$/);
+  const com = rows.find(r => r.id === 'com_over_midfoot');
+  assert.equal(com.ideal, 'no figure value'); assert.equal(com.diff, '');
+  assert.equal(com.red, Math.abs(rv.reads.summary.com_over_midfoot.mean) > rv.thresholds.com_over_midfoot);
+  assert.ok(rows.some(r => r.id === 'load_over_midfoot'), 'an old review with a load keeps its load row');
+  // The side view has no knee line read (heel_lift is its sided read); the front fixture carries one.
+  assert.ok(readoutRows(fx('goblet-front'), null, ideal).find(r => r.id === 'knee_vs_toe_line' && r.side === 'left').segment === 'shin-left');
+  assert.equal(rows.find(r => r.id === 'heel_lift' && r.side === 'right').segment, 'foot-right');
+  for (const r of rows) {
+    const text = `${r.label} ${r.client} ${r.ideal} ${r.diff}`;
+    for (const w of ['measured', 'inferred', 'confirmed', '-']) assert.ok(!text.includes(w), `${r.id}: ${w}`);
+    assert.doesNotMatch(text, /\d ?(cm|m)\b/, r.id);
+  }
+  // a length keeps its sign, so the three columns agree: the side fixture's centre of mass is behind the midfoot
+  const comIdeal = readoutRows(rv, null, { com_over_midfoot: { value: 2.286 } }).find(r => r.id === 'com_over_midfoot');
+  assert.equal(comIdeal.client, 'about \u22121.1 in'); assert.equal(comIdeal.ideal, '0.9 in'); assert.equal(comIdeal.diff, '\u22122.0 in');
+  assert.equal(readoutRows(rv, null, { trunk_angle: { value: -0.3 } }).find(r => r.id === 'trunk_angle').ideal, '0°');   // never a signed zero
+  const rep0 = readoutRows(rv, 0, ideal).find(r => r.id === 'trunk_angle');
+  assert.match(rep0.client, /^\d+°$/);
+});
+test('worstRep and seekTime point at the worst moment', () => {
+  const rv = fx('goblet-side');
+  const i = worstRep(rv, 'trunk_angle', null);
+  assert.ok(Number.isInteger(i));
+  const t = seekTime(rv, i);
+  assert.ok(t > 0 && t < rv.duration);
+  if (i > 0) assert.ok(t > seekTime(rv, i - 1));   // the rep fields are the ones phaseAt reads
+});
+test('diffText', () => {
+  assert.equal(diffText(3.2, 'deg'), '+3°'); assert.equal(diffText(-2.4, 'deg'), '−2°');
+  assert.equal(diffText(2.54, 'cm'), '+1.0 in'); assert.equal(diffText(0, 'cm'), 'same');
+});

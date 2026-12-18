@@ -26,3 +26,13 @@ export function readValue(worst, unit, tag) {
   const text = unit === 'deg' ? deg(worst) : unit === 'cm' ? cmToIn(worst) : unit === 'm' ? inches(worst) : pct(worst);
   return tag === 'measured' ? text : `about ${text}`;
 }
+// The client's value less the Ideal's, signed in client units: '+3°', '−2°' (U+2212), '+1.2 in'. Nothing at the
+// shown precision reads 'same'.
+export function diffText(delta, unit) {
+  const a = Math.abs(delta);
+  const [n, text] = unit === 'deg' ? [Math.round(a), `${Math.round(a)}°`]
+    : unit === 'cm' ? [Number((a / 2.54).toFixed(1)), cmToIn(a)]
+    : unit === 'm' ? [Number((a / IN).toFixed(1)), inches(a)]
+    : [Math.round(a * 100), `${Math.round(a * 100)}%`];
+  return n === 0 ? 'same' : `${delta < 0 ? '−' : '+'}${text}`;
+}

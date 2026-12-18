@@ -92,7 +92,7 @@ test('main.js applies a handed over fit and yaw; breakdown.js never imports the 
   assert.match(main, /P\.yaw/);
   const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
   for (const m of ['panel.js', 'body-engineer/main.js', 'export.js', 'zip.js', 'outline.js']) assert.ok(!bd.includes(m), m);
-  for (const m of ['review.js', 'ideal.js', 'skeleton.js', 'align.js', 'camera.js', 'pose.js', 'phase.js', 'schedule.js']) assert.ok(bd.includes(`../body-engineer/${m}`), m);
+  for (const m of ['review.js', 'ideal.js', 'skeleton.js', 'align.js', 'camera.js', 'pose.js', 'phase.js']) assert.ok(bd.includes(`../body-engineer/${m}`), m);
 });
 test('Arch drops reads in inches of ankle drift, not a bare ratio; the constant is the engine\'s', async () => {
   const { PRONATION_FULL_CM, pronationText } = await import('../../tools/engineer/units.js');
@@ -121,4 +121,11 @@ test('the phone opens Beside whatever the clip\'s orientation; Over only when th
   const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');
   assert.match(html, /\.bd-row\.portrait \{[^}]*flex-direction:\s*row/);      // a portrait clip and the Ideal side by side
   assert.match(html, /\.bd-row\.landscape \{[^}]*flex-direction:\s*column/);  // a landscape clip over the Ideal
+});
+test('the breakdown builds its readout from the Mac page\'s reads, the Ideal at its bottom, no schedule', () => {
+  const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
+  assert.match(bd, /import \{[^}]*\breadoutRows\b[^}]*\} from '\.\/readout\.js'/);
+  assert.match(bd, /import \{[^}]*\bidealReadsFrom\b[^}]*\} from '\.\.\/body-engineer\/diff\.js'/);
+  assert.ok(!bd.includes('schedule.js'), 'the skeleton draws from the first frame');
+  assert.ok(bd.includes('uPhase: 1'));
 });

@@ -1,0 +1,65 @@
+// The breakdown's readout, as the Mac Body Engineer page shows it: per read the client's value, the Ideal's value
+// and the difference, in client units. Rows run in the card's evidence order first (the reads behind the suggested
+// pattern), then the summary's order. Red is the client's own value past the card's threshold. Pure; no DOM.
+import { READ_LABELS } from './breakdown-logic.js';
+import { readValue, diffText } from './units.js';
+
+const SIDES = ['left', 'right'];
+const isSided = r => !!r && ('left' in r || 'right' in r);
+// A value with its sign, so the client, the Ideal and the difference agree (readValue drops the sign of a length).
+// A minus in a number is the U+2212 sign, never a hyphen.
+const signed = (v, text) => (v != null && v < 0 && /[1-9]/.test(text) && !/^(about )?[-\u2212]/.test(text) ? text.replace(/^(about )?/, '$1-') : text)
+  .replace(/^(about )?-/, '$1\u2212');
+
+// The figure segment a read lights, as the card's SEGMENT_OF (reel_engine/body/cards/squat.py).
+const SEGMENT_OF = { knee_vs_toe_line: s => `shin-${s}`, heel_lift: s => `foot-${s}`, shin_angle: () => 'shin-left' };
+const segmentOf = (id, side) => (SEGMENT_OF[id] ? SEGMENT_OF[id](side) : 'trunk');
+
+export function readOrder(review) {
+  const ids = Object.keys(review.reads?.summary ?? {});
+  const first = (review.suggestion?.evidence ?? []).filter((id, i, a) => ids.includes(id) && a.indexOf(id) === i);
+  return [...first, ...ids.filter(id => !first.includes(id))];
+}
+
+// repIdx null: the whole set (each read's mean); else that rep's own value.
+export function readoutRows(review, repIdx, idealReads) {
+  const summary = review.reads?.summary ?? {}, rep = repIdx != null ? review.reads?.per_rep?.[repIdx] ?? {} : null;
+  const th = review.thresholds ?? {};
+  const rows = [];
+  for (const id of readOrder(review)) {
+    const s = summary[id], r = rep ? rep[id] : s;
+    const sides = isSided(s) ? SIDES : [null];
+    for (const side of sides) {
+      const one = side ? r?.[side] : r, meta = (side ? s[side] : s) ?? {};
+      const v = one ? (rep ? one.value : one.mean) : null;
+      const unit = one?.unit ?? meta.unit, tag = one?.tag ?? meta.tag;
+      const g = side ? idealReads?.[id]?.[side] : idealReads?.[id];
+      const gv = Number.isFinite(g?.value) ? g.value : null, has = Number.isFinite(v);
+      rows.push({
+        id, side, label: side ? `${READ_LABELS[id] || id}, ${side}` : READ_LABELS[id] || id,
+        client: signed(has ? v : null, readValue(has ? v : null, unit, tag)),
+        ideal: gv != null ? signed(gv, readValue(gv, unit, 'measured')) : 'no figure value',
+        diff: has && gv != null ? diffText(v - gv, unit) : '',
+        red: th[id] != null && has && Math.abs(v) > th[id],
+        segment: segmentOf(id, side),
+      });
+    }
+  }
+  return rows;
+}
+
+// The rep whose value for this read (and side) is largest in size, or null when no rep has one.
+export function worstRep(review, id, side) {
+  let best = null, size = -1;
+  (review.reads?.per_rep ?? []).forEach((rep, i) => {
+    const r = side ? rep?.[id]?.[side] : rep?.[id], v = r?.value;
+    if (Number.isFinite(v) && Math.abs(v) > size) { size = Math.abs(v); best = i; }
+  });
+  return best;
+}
+
+// The middle of that rep's hold, in seconds (the hold is the [from, to] phaseAt reads), or null.
+export function seekTime(review, repIdx) {
+  const rep = repIdx != null ? review.reps?.[repIdx] : null;
+  return rep && rep.hold ? (rep.hold[0] + rep.hold[1]) / 2 : null;
+}

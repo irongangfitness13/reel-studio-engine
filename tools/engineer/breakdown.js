@@ -1,19 +1,21 @@
-// The breakdown screen: the clip with the skeleton and the fitted Ideal on Body Engineer's schedule, the reads, the
-// engine's footage notes, the suggested pattern, Confirm and Change, and the handover to the Studio. Body Engineer's
-// own modules do the drawing and the timing (no rim pass: that is desktop weight). All DOM is built inside mount, so
-// this file imports under Node.
+// The breakdown screen: the clip with the skeleton (from the first frame) and the fitted Ideal, the Mac page's readout
+// (the client, the Ideal, the difference; tap a row to see it), the engine's footage notes, the suggested pattern,
+// Confirm and Change, and the handover to the Studio. Body Engineer's own modules do the drawing (no rim pass: that is
+// desktop weight). All DOM is built inside mount, so this file imports under Node.
 import { pxPerM } from '../body-engineer/review.js';
 import { renderYaw } from '../body-engineer/camera.js';
-import { overlaySchedule } from '../body-engineer/schedule.js';
 import { poseAt } from '../body-engineer/pose.js';
 import { draw } from '../body-engineer/skeleton.js';
 import { phaseAt, depthPhase } from '../body-engineer/phase.js';
 import { Ideal } from '../body-engineer/ideal.js';
 import { applyTo, smoothT, holdTransform } from '../body-engineer/align.js';
+import { idealReadsFrom } from '../body-engineer/diff.js';
+import { solveUpper } from '../anatomy-studio/upper/model.js';
 import { DEFAULTS as LOWER_DEFAULTS } from '../anatomy-studio/lower/model.js';
-import { summaryLines, warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, openingPattern, startLayout, LAYOUT_KEY, LAYOUT_LABELS } from './breakdown-logic.js';
+import { warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, openingPattern, startLayout, LAYOUT_KEY, LAYOUT_LABELS } from './breakdown-logic.js';
+import { readoutRows, worstRep, seekTime } from './readout.js';
 
-const FADE = 0.5, IDEAL_ALPHA = 0.55;
+const IDEAL_ALPHA = 0.55;
 
 // `confirmed` is the pattern the coach confirmed for the session (or null): the breakdown opens on it. `views`, when the
 // session has two analysed clips, is [{ name, active, onPick }]: a Front and Side switch above the reads.
@@ -31,7 +33,6 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const storage = (() => { try { return doc.defaultView?.localStorage || null; } catch { return null; } })();
   let mode = startLayout(storage ? storage.getItem(LAYOUT_KEY) : null);
   const px = pxPerM(review, fit);
-  const schedule = overlaySchedule(review.reps, review.clean_reps ?? 3, review.duration, 'auto');
   const choices = patternChoices(review), { lead, also } = patternSummary(review);
   let pattern = openingPattern(review, confirmed), studio = studioFor(review, pattern);
 
@@ -53,9 +54,11 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const layoutGroup = el('div', { className: 'chips bd-layout', role: 'group', 'aria-label': 'Layout' }, ...layoutBtns);
   const controls = el('div', { className: 'bd-controls' }, playBtn, clock, layoutGroup);
 
-  // ---------- the reads, the engine's footage notes, the pattern ----------
-  const reads = el('div', { className: 'bd-reads' }, el('h3', { text: 'Reads' }));
-  for (const l of summaryLines(review)) reads.append(el('div', { className: 'row' }, el('span', { text: l.label }), el('b', { text: l.value })));
+  // ---------- the readout, the engine's footage notes, the pattern ----------
+  const readWhen = el('p', { className: 'bd-when', text: 'Whole set' });
+  const readBody = el('tbody');
+  const readTable = el('table', {}, el('thead', {}, el('tr', {}, ...['Read', 'You', 'Ideal', 'Difference'].map(h => el('th', { scope: 'col', text: h })))), readBody);
+  const reads = el('div', { className: 'bd-readout' }, el('h3', { text: 'Reads' }), readWhen, readTable);
   const warnings = warningLines(review);
   const warnBlock = warnings.length ? el('div', { className: 'bd-warnings', role: 'note' }, ...warnings.map(w => el('p', { text: w }))) : null;
 
@@ -98,6 +101,14 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     }
   } catch (e) { ideal = null; idealHost.hidden = true; status.textContent = 'The Ideal could not be drawn here. The skeleton still shows.'; }
 
+  // ---------- the readout table: the Ideal read at its own bottom, as the Mac page does ----------
+  let idealReads = null, lit = [], litKey = null, tableKey = null;
+  const solveIdealReads = () => {
+    try { idealReads = ideal ? idealReadsFrom(solveUpper({ ...ideal.P, uPhase: 1 })) : null; } catch { idealReads = null; }
+    tableKey = null;
+  };
+  solveIdealReads();
+
   // Lay the Ideal out: beside the clip at the client's scale, or over it (then its stage renders off screen at a fixed
   // size and the overlay draws it onto the clip). Re-framing happens after the host has its new size.
   function applyLayout(m) {
@@ -115,15 +126,15 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     pattern = name; studio = studioFor(review, name);
     if (ideal && studio) { ideal.studio = studio; ideal.setStudio({ ...LOWER_DEFAULTS, ...studio }); }   // a fresh pattern, nothing left over from the last
     showing.textContent = name === lead ? '' : `Showing: ${name}`;
-    drawChips(); dirty = true;
+    solveIdealReads(); drawChips(); dirty = true;
   }
   drawChips();
 
   // ---------- time: the video's own, or a clock when there is no picture ----------
-  let useVideo = !!videoEl, manualT = 0, last = performance.now(), playing = false, looping = false, dirty = true, tf = null, tfT = null, hold = null, raf = 0, gone = false;
+  let useVideo = !!videoEl, manualT = 0, last = performance.now(), playing = false, dragging = false, dirty = true, tf = null, tfT = null, hold = null, raf = 0, gone = false;
   const now = () => (useVideo ? videoEl.currentTime || 0 : manualT);
   const setTime = t => { if (useVideo) videoEl.currentTime = t; else manualT = t; dirty = true; };
-  const seek = t => { looping = false; setTime(Math.max(0, Math.min(review.duration, t))); };   // the finger took over: no replay loop
+  const seek = t => setTime(Math.max(0, Math.min(review.duration, t)));
   function toggle() {
     playing = !playing;
     if (useVideo) { if (playing) videoEl.play().catch(() => { playing = false; sync(); }); else videoEl.pause(); }
@@ -131,10 +142,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   }
   const sync = () => { playBtn.textContent = playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-pressed', String(playing)); };
   if (videoEl) {
-    videoEl.addEventListener('ended', () => {
-      const rp = schedule.mode === 'replay' && schedule.replay;
-      if (rp) { looping = true; videoEl.currentTime = rp.from; videoEl.play().catch(() => {}); } else { playing = false; sync(); }
-    });
+    videoEl.addEventListener('ended', () => { playing = false; sync(); });
     videoEl.addEventListener('seeked', () => { dirty = true; });
     videoEl.addEventListener('error', () => {      // a format this browser cannot play: the skeleton carries on without the picture
       useVideo = false; videoEl.hidden = true; manualT = 0; playing = false; sync();
@@ -142,11 +150,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     });
   }
 
-  // ---------- what is drawn at time t (Body Engineer's rules, no rim) ----------
-  const inReplay = (t) => !!schedule.replay && (looping || !playing) && t >= schedule.replay.from && t <= schedule.replay.to;
-  const skeletonAlpha = t => schedule.mode === 'replay' ? (inReplay(t) ? 1 : 0)
-    : schedule.skeleton_in == null || t < schedule.skeleton_in ? 0 : Math.min(1, (t - schedule.skeleton_in) / FADE);
-  const idealVisible = t => schedule.mode === 'replay' ? inReplay(t) : schedule.ideal_in != null && t >= schedule.ideal_in;
+  // ---------- what is drawn at time t (Body Engineer's drawing, no rim): the skeleton and the Ideal from frame one ----------
   const phaseNow = t => {
     const d = depthPhase(poseAt(pose, t), review.hip_levels);
     if (d != null) return d;
@@ -172,12 +176,11 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     ctx.clearRect(0, 0, W, H);
     const lm = poseAt(pose, t);
     if (ideal && mode === 'overlay') {
-      if (idealVisible(t)) drawIdealOverlay(ctx, lm, t); else { tf = null; hold = null; }
+      drawIdealOverlay(ctx, lm, t);
       tfT = t;
     }
-    const alpha = skeletonAlpha(t);
-    // No read labels on the picture: the figure's numbers are in the list below, in inches and degrees.
-    if (alpha > 0) draw(ctx, lm, [W, H], {}, { alpha, thresholds: review.thresholds || {}, height_m: fit && fit.height_m, pxPerM: px });
+    // No read labels on the picture: the figure's numbers are in the table below, in inches and degrees.
+    draw(ctx, lm, [W, H], {}, { alpha: 1, thresholds: review.thresholds || {}, height_m: fit && fit.height_m, pxPerM: px, highlight: lit });
   }
 
   function drawTimeline(t) {
@@ -193,8 +196,6 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
       ctx.fillStyle = 'rgba(212,184,150,.45)'; ctx.fillRect(x(rep.start), top + 3, Math.max(1, x(rep.end) - x(rep.start)), bot - top - 6);
       ctx.fillStyle = '#D4B896'; ctx.fillRect(x(rep.hold[0]), top + 3, Math.max(2, x(rep.hold[1]) - x(rep.hold[0])), bot - top - 6);
     }
-    if (schedule.skeleton_in != null) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x(schedule.skeleton_in), 0); ctx.lineTo(x(schedule.skeleton_in), h); ctx.stroke(); ctx.setLineDash([]); }
-    else if (schedule.replay) { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(x(schedule.replay.from), top, x(schedule.replay.to) - x(schedule.replay.from), bot - top); }
     ctx.strokeStyle = '#A82323'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x(t), 0); ctx.lineTo(x(t), h); ctx.stroke();
   }
 
@@ -202,31 +203,52 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   function render(t) {
     shownT = t;
     clock.textContent = `${t.toFixed(1)} s`;
-    if (ideal) { ideal.update(phaseNow(t)); ideal.render(); }
-    drawOverlay(t); drawTimeline(t);
+    if (ideal) { ideal.update(phaseNow(t)); ideal.highlight(lit); ideal.render(); }   // update re-solves and drops the tint: light it again
+    drawOverlay(t); drawTimeline(t); renderReadout(t);
+  }
+
+  // The rep under the cursor while it plays or is scrubbed, else the whole set.
+  const repNow = t => { if (!playing && !dragging) return null; const i = review.reps.findIndex(r => t >= r.start && t < r.end); return i < 0 ? null : i; };
+  function renderReadout(t) {
+    const repIdx = repNow(t), key = `${repIdx}|${lit.join()}`;
+    if (key === tableKey) return;
+    tableKey = key;
+    readWhen.textContent = repIdx == null ? 'Whole set' : `Rep ${repIdx + 1}`;
+    readBody.replaceChildren(...readoutRows(review, repIdx, idealReads).map(readRow));
+  }
+  function readRow(r) {
+    const on = litKey === `${r.id}|${r.side}`;
+    const tr = el('tr', { role: 'button', tabIndex: 0, className: [r.red ? 'over' : '', on ? 'lit' : ''].filter(Boolean).join(' '), 'aria-pressed': String(on) },
+      el('th', { scope: 'row', text: r.label }), el('td', { text: r.client }), el('td', { text: r.ideal }), el('td', { text: r.diff }));
+    const pick = () => showRead(r);
+    tr.addEventListener('click', pick);
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    return tr;
+  }
+  // A tapped row: the clip goes to that read's worst rep and holds there, and its segment lights on both figures.
+  function showRead(r) {
+    const i = worstRep(review, r.id, r.side), t = seekTime(review, i);
+    if (playing) toggle();
+    if (t != null) seek(t);
+    lit = [r.segment]; litKey = `${r.id}|${r.side}`; tableKey = null; dirty = true;
   }
   function tick() {
     if (gone) return;
     raf = requestAnimationFrame(tick);
     const nowMs = performance.now(), dt = (nowMs - last) / 1000; last = nowMs;
-    const rp = schedule.replay;
     if (!useVideo && playing) {
       manualT += dt;
-      if (manualT >= review.duration) {
-        if (rp && schedule.mode === 'replay') { looping = true; manualT = rp.from; } else { playing = false; manualT = 0; sync(); }
-      }
+      if (manualT >= review.duration) { playing = false; manualT = 0; sync(); }
     }
-    if (looping && rp && playing && now() >= rp.to) setTime(rp.from);
     const t = now();
     if (dirty || playing || t !== shownT) { dirty = false; render(t); }
   }
 
   // The timeline scrubs by finger or mouse.
-  let dragging = false;
   const scrub = e => { const r = timeline.getBoundingClientRect(); seek(((e.clientX - r.left - 8) / (r.width - 16)) * review.duration); };
   timeline.addEventListener('pointerdown', e => { dragging = true; timeline.setPointerCapture?.(e.pointerId); scrub(e); });
   timeline.addEventListener('pointermove', e => { if (dragging) scrub(e); });
-  timeline.addEventListener('pointerup', () => { dragging = false; });
+  timeline.addEventListener('pointerup', () => { dragging = false; dirty = true; });
   const onResize = () => { if (ideal) { ideal.resize(); } dirty = true; };
   const view = doc.defaultView;
   view?.addEventListener('resize', onResize);
