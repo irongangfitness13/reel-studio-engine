@@ -1,6 +1,6 @@
 # Engineer round two: the Body Engineer in your hand
 
-Status: for Josh's approval, 2026-12-18. Builder check done; its answers are folded in and the calls it forced are listed at the end.
+Status: approved by Josh as written, 2026-12-18. Builder check done; its answers are folded in and the calls it forced are listed at the end.
 
 ## Intent
 
@@ -207,8 +207,9 @@ Engine 1.20.0, tagged v2026.12.2 so the app's review function can pin it. The ap
 
 ## Left to the builder
 
-- The exact layout at 375 and 430 px widths, the picker's look, the Sets rows and the readout's column widths. These
-  are settled on mockups with the UI skill before the plan, and critiqued once built.
+- The exact layout at 375 and 430 px widths, the picker's look, the Sets rows and the readout's column widths. Josh
+  approved the design without mockups (2026-12-18), so the builder settles these with the ui-ux-pro-max skill's
+  mobile rules, and a design critique pass runs on the built screens before the branch is finished.
 - How the Anatomy pane sizes against the Ideal pane in portrait and landscape.
 - The glow mapping from a read to the Studio's highlight names for reads the Mac page does not glow today.
 - Test fixtures for the picker, the load note, the yaw warning and the readout rows.
