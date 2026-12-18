@@ -228,6 +228,16 @@ class FootageCheckTests(unittest.TestCase):
         gone = dict(d, frames=[None] * (len(d["frames"]) * 2 // 3) + d["frames"][: len(d["frames"]) // 3])
         self.assertFalse(footage.body_found(gone))
 
+    def test_side_off_square_warns_and_front_does_not(self):
+        off = run(synth.squat("side", yaw_deg=22), view="side")
+        self.assertTrue(any(w.startswith("The phone was about") and "off square" in w for w in off["warnings"]))
+        self.assertIsNotNone(off["side_off_square_deg"])
+        square = run(synth.squat("side"), view="side")
+        self.assertFalse(any("off square" in w and "side reads" in w for w in square["warnings"]))
+        self.assertIsNone(square["side_off_square_deg"])
+        front = run(synth.squat("front", yaw_deg=22), view="front")
+        self.assertFalse(any("side reads" in w for w in front["warnings"]))
+
     def test_warnings_use_no_dashes(self):
         for d in (degrade.roll(synth.squat("front"), 12.0, SIZE), degrade.shrink(synth.squat("front"), 0.5, SIZE)):
             for w in run(d)["warnings"]:

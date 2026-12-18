@@ -67,6 +67,10 @@ STAGGERED = ("One foot is ahead of the other while standing, so the phone's leve
              "feet. Angles are not corrected. Line the toes up before the set.")
 OFF_SQUARE = ("The phone is off to one side, not straight in front, so the phone's level could not be read from "
               "the feet. Angles are not corrected. Film straight on next time.")
+SIDE_OFF_SQUARE_DEG = 20.0      # a side view this many degrees or more off square gets the warning below
+SIDE_OFF_SQUARE = ("The phone was about {deg} degrees off square. The side reads are less exact. Film straight from "
+                   "the side next time.")
+NO_CAMERA_YAW = "Could not see the feet, head and shoulders clearly"    # the camera estimate's no pairs fallback
 TILTED_A_LOT = "Phone tilted about {n} degrees. Angles are corrected from the feet, but level the phone next time."
 SIDE_TILTED = ("The phone may be tilted about {n} degrees (or the body leans while standing). A side view's angles "
                "are not corrected; level the phone next time.")
@@ -186,6 +190,14 @@ def check(data, size, window, found_reps, view, fit, frame):
         warnings.append(TILTED.format(n=round(abs(roll))))
     if view == "side" and lean is not None and abs(lean) > SIDE_LEAN_DEG:
         warnings.append(SIDE_TILTED.format(n=round(abs(lean))))
+    side_off = None
+    cam = fit.get("camera") or {}
+    if (view == "side" and cam.get("yaw_deg") is not None
+            and not any(w.startswith(NO_CAMERA_YAW) for w in cam.get("warnings", []))):
+        off_deg = 90.0 - abs(cam["yaw_deg"])
+        if off_deg >= SIDE_OFF_SQUARE_DEG:
+            side_off = 5 * round(off_deg / 5)
+            warnings.append(SIDE_OFF_SQUARE.format(deg=side_off))
     if drift["fired"]:
         span_in = 0.0
         if frame.standing_span and frame.px_per_m:      # the toe span change at the body's scale, in inches
@@ -195,5 +207,5 @@ def check(data, size, window, found_reps, view, fit, frame):
         warnings.append(TRACKING_LOST.format(n=round(lost * 100)))
     return {"roll_deg": int(round(roll)), "body_frac": round(body_frac, 3), "scale_drift": round(drift["scale"], 3),
             "anchor_drift_in": round(drift["anchor_in"], 1), "lost_frac": round(lost, 3),
-            "standing_still": bool(still), "staggered": bool(frame.staggered), "off_square": bool(frame.off_square), "lean_deg": None if lean is None else int(round(lean)),
+            "standing_still": bool(still), "staggered": bool(frame.staggered), "off_square": bool(frame.off_square), "side_off_square_deg": side_off, "lean_deg": None if lean is None else int(round(lean)),
             "scale_from": scale_from, "warnings": warnings}
