@@ -94,7 +94,10 @@ is drawn: "Ideal: coach reference" with the date it was made, or "Ideal: built-i
 
 None ships yet. To ship one, from the engine repo root:
 
-1. Film the coach's goblet squat model sets fresh for this, one from the front and one from the side.
+1. Film the coach's squat model sets fresh for this, bodyweight, one from the front and one from the side
+   (`docs/model-sets.md` lists the whole filming session). The builder refuses a clip filmed with a load: the
+   reference is bodyweight, and every set is judged against a bodyweight Ideal. `--allow-load` builds from a loaded
+   clip anyway; use it only as a deliberate exception.
 2. Review them into a scratch session folder (never the Dropbox folder): `python3.14 -m reel_engine review
    front.mov side.mov --exercise goblet-squat --view auto --session "$S" --height ... --weight ... --load ...`.
 3. Run `python3.14 -m reel_engine reference --session "$S"` and read the report: the clips it used, samples per

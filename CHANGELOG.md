@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.20.0 (unreleased)
+
+- **Cards: the squat card, kinds and an alias.** The goblet squat card is now the Squat (`id` `squat`, kind `reps-on-feet`), with `kinds.py` (`KINDS`, `KindNotReady`) and `ALIASES = {"goblet-squat": "squat"}` so old reviews and sessions still resolve.
+- **The squat card carries its filming rules, no load row without a load, and evidence.** Filming copy per view, an optional `LOAD` (pounds on the hands), a `STUDIO` entry; `load_over_midfoot` is skipped when the review has no load, and `suggest` adds `evidence` to the suggestion.
+- **Footage: a side clip off square.** A side view 20 degrees or more off square warns (`SIDE_OFF_SQUARE`), and the footage return carries `side_off_square_deg`.
+- **Reference: bodyweight model sets only.** `reference.build(..., allow_load=False)` refuses a clip filmed with a load; `--allow-load` on the CLI lets a deliberate exception through. The reference JSON has a top level `load`, and `synth_session.session(..., load_kg=None)`.
+- **Studio: no bell at zero load.** The bell is hidden with no load, and `idealReadsFrom` returns `com_over_midfoot`.
+- **Phone: the load note.** The card list is mirrored in `tools/engineer/cards.js` (a test holds it equal to the Python), and the Film screen records a load note (None, Loaded with pounds, Assisted) on the session and never sends it to the review.
+- **Phone: Film screen.** A Movement picker on the door screen and the form, and the card's filming rules; a resumed clip keeps its own movement and a finished set clears the pick.
+- **Phone: a home.** Three doors (Film a set, Sets, Studio); the figure is built only when the Studio opens.
+- **Phone: Sets.** Every set the phone holds, with the client's name from the account; a set never reviewed says "Not reviewed yet" and reopens the Film screen.
+- **Phone: the breakdown's readout.** The Mac page's table (Read, You, Ideal, Difference), red by the difference where the Ideal has a value, tap a row to see its rep, and the skeleton from frame one.
+- **Phone: Anatomy.** A third layout with the client's pattern as the Studio's Lower figure beside the Ideal on the clip's clock, offered only when the card has a Studio figure and the Ideal drew; a trunk read lights the pelvis, and the camera fits the figure.
+- **Phone: the Ideal is bodyweight.** `studioFor` returns `uLoad: 0`, so every set is judged against a bodyweight Ideal, and the Anatomy pane's depth is the Ideal's.
+- **Docs.** `docs/model-sets.md` lists the filming session for the coach's model sets; the READMEs describe the three screens, the picker, the readout and the alias.
+
 ## 1.19.0 (unreleased)
 
 - **The Ideal from the coach's own squat.** `reel-engine reference --session DIR` builds the goblet squat Ideal as curves over depth (eleven bins from standing to the coach's own bottom: trunk lean, shin angle, hip drop, hips back, knee line) from a reviewed session of the coach's model sets. It prints the reference and a report, `--out` writes the JSON, and `--write` writes both the package JSON (`reel_engine/body/reference/goblet_squat.json`) and the Studio's `tools/anatomy-studio/lower/reference.js`. A clip with footage warnings is refused unless `--allow-warnings`; thin depth bins are filled from their neighbours.
