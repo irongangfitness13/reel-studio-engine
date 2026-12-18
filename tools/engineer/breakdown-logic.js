@@ -24,7 +24,7 @@ const about = (text, tag) => (tag === 'measured' ? text : `about ${text}`);
 // hip_below_knee is hip y less knee y in image cm, y pointing down, so + is the hip below the knee; trunk_minus_shin
 // is trunk angle less shin angle in degrees, each + when it leans toward the toes, so + is the trunk more forward
 // than the shin and minus the trunk more upright.
-const SIGNED = {
+export const SIGNED = {
   knee_vs_toe_line: (v, tag) => { const t = kneeLineText(v / 100); return t === 'over it' ? t : about(t, tag); },
   hip_below_knee: (v, tag) => (Math.abs(v) / 2.54 < 0.05 ? 'Hip level with the knee'
     : about(`Hip ${cmToIn(v)} ${v < 0 ? 'above' : 'below'} the knee`, tag)),

@@ -130,5 +130,7 @@ test('the breakdown builds its readout from the Mac page\'s reads, the Ideal at 
   assert.ok(bd.includes('uPhase: 1'));
   assert.match(bd, /function showRead\(r\) \{[^}]*heldRep = i;/);          // a tapped row shows its rep
   assert.match(bd, /if \(!playing && !dragging\) return heldRep;/);
+  assert.match(bd, /'data-read': r\.id, 'data-side': r\.side/);          // rows are found again after a rebuild
+  assert.match(bd, /tr\.dataset\.read === focused\.dataset\.read && tr\.dataset\.side === focused\.dataset\.side\)\?\.focus\(/);
   assert.match(bd, /pointerdown', e => \{ dragging = true; heldRep = null;/);   // a scrub lets go of it
 });

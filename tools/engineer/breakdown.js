@@ -216,11 +216,13 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     if (key === tableKey) return;
     tableKey = key;
     readWhen.textContent = repIdx == null ? 'Whole set' : `Rep ${repIdx + 1}`;
+    const focused = readBody.contains(doc.activeElement) ? doc.activeElement.closest('tr') : null;   // the rebuild must not drop a keyboard user
     readBody.replaceChildren(...readoutRows(review, repIdx, idealReads).map(readRow));
+    if (focused) [...readBody.rows].find(tr => tr.dataset.read === focused.dataset.read && tr.dataset.side === focused.dataset.side)?.focus({ preventScroll: true });
   }
   function readRow(r) {
     const on = litKey === `${r.id}|${r.side}`;
-    const tr = el('tr', { role: 'button', tabIndex: 0, className: [r.red ? 'over' : '', on ? 'lit' : ''].filter(Boolean).join(' '), 'aria-pressed': String(on) },
+    const tr = el('tr', { role: 'button', tabIndex: 0, className: [r.red ? 'over' : '', on ? 'lit' : ''].filter(Boolean).join(' '), 'aria-pressed': String(on), 'data-read': r.id, 'data-side': r.side ?? '' },
       el('th', { scope: 'row', text: r.label }), el('td', { text: r.client }), el('td', { text: r.ideal }), el('td', { text: r.diff }));
     const pick = () => showRead(r);
     tr.addEventListener('click', pick);

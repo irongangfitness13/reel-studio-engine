@@ -41,6 +41,21 @@ test('readoutRows: client, Ideal, difference, red by the card threshold', () => 
   const rep0 = readoutRows(rv, 0, ideal).find(r => r.id === 'trunk_angle');
   assert.match(rep0.client, /^\d+°$/);
 });
+test('You and Ideal use the phone\'s own read wording; the difference stays a number', () => {
+  const side = fx('goblet-side'), front = fx('goblet-front');
+  const sideRows = readoutRows(side, null, { trunk_angle: { value: 20 } }), frontRows = readoutRows(front, null, { knee_vs_toe_line: { left: { value: 1 }, right: { value: 1 } } });
+  // bottom_tuck is a 0..1 score with no phone formatter: its percent is the page's own wording, as summaryLines shows it
+  for (const r of [...sideRows, ...frontRows].filter(r => r.id !== 'bottom_tuck')) {
+    assert.ok(!r.client.endsWith('%') && !r.ideal.endsWith('%'), `${r.label}: ${r.client} / ${r.ideal}`);
+  }
+  for (const r of frontRows.filter(r => r.id === 'pronation')) assert.match(r.client, /in( or more)?$|^no read$/, r.label);
+  assert.ok(frontRows.some(r => r.id === 'pronation'));
+  const knee = frontRows.filter(r => r.id === 'knee_vs_toe_line');
+  assert.equal(knee.length, 2);
+  for (const r of knee) { assert.match(r.client, /outside|inside/); assert.match(r.ideal, /outside|inside|over it/); assert.match(r.diff, /^(\+|\u2212)[\d.]+ in$|^same$/); }
+  assert.match(sideRows.find(r => r.id === 'hip_below_knee').client, /above|below|level/);
+  assert.match(sideRows.find(r => r.id === 'trunk_minus_shin').client, /upright|forward|in line/);
+});
 test('worstRep and seekTime point at the worst moment', () => {
   const rv = fx('goblet-side');
   const i = worstRep(rv, 'trunk_angle', null);

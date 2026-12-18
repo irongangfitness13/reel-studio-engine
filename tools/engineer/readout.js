@@ -2,7 +2,7 @@
 // and the difference, in client units. Rows run in the card's evidence order first (the reads behind the suggested
 // pattern), then the summary's order. Red follows the Mac page (panel.js): where the Ideal has a value, the difference
 // past the card's threshold; else the client's own value past it. Pure; no DOM.
-import { READ_LABELS } from './breakdown-logic.js';
+import { READ_LABELS, SIGNED } from './breakdown-logic.js';
 import { readValue, diffText } from './units.js';
 
 const SIDES = ['left', 'right'];
@@ -11,6 +11,11 @@ const isSided = r => !!r && ('left' in r || 'right' in r);
 // A minus in a number is the U+2212 sign, never a hyphen.
 const signed = (v, text) => (v != null && v < 0 && /[1-9]/.test(text) && !/^(about )?[-\u2212]/.test(text) ? text.replace(/^(about )?/, '$1-') : text)
   .replace(/^(about )?-/, '$1\u2212');
+
+// One value in the phone's own words where it has them (the knee line inside or outside, hip above or below the knee,
+// trunk more upright or forward than the shin, arch drop in inches: breakdown-logic.js SIGNED), else readValue with
+// its sign. The Difference column stays a signed number for every read.
+const valueText = (id, v, unit, tag) => (v == null ? 'no read' : SIGNED[id] ? SIGNED[id](v, tag) : signed(v, readValue(v, unit, tag)));
 
 // The figure segment a read lights, as the card's SEGMENT_OF (reel_engine/body/cards/squat.py).
 const SEGMENT_OF = { knee_vs_toe_line: s => `shin-${s}`, heel_lift: s => `foot-${s}`, shin_angle: () => 'shin-left' };
@@ -38,8 +43,8 @@ export function readoutRows(review, repIdx, idealReads) {
       const gv = Number.isFinite(g?.value) ? g.value : null, has = Number.isFinite(v);
       rows.push({
         id, side, label: side ? `${READ_LABELS[id] || id}, ${side}` : READ_LABELS[id] || id,
-        client: signed(has ? v : null, readValue(has ? v : null, unit, tag)),
-        ideal: gv != null ? signed(gv, readValue(gv, unit, 'measured')) : 'no figure value',
+        client: valueText(id, has ? v : null, unit, tag),
+        ideal: gv != null ? valueText(id, gv, unit, 'measured') : 'no figure value',
         diff: has && gv != null ? diffText(v - gv, unit) : '',
         red: th[id] != null && has && Math.abs(gv != null ? v - gv : v) > th[id],
         segment: segmentOf(id, side),
