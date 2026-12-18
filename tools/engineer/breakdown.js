@@ -131,12 +131,13 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   drawChips();
 
   // ---------- time: the video's own, or a clock when there is no picture ----------
-  let useVideo = !!videoEl, manualT = 0, last = performance.now(), playing = false, dragging = false, dirty = true, tf = null, tfT = null, hold = null, raf = 0, gone = false;
+  let useVideo = !!videoEl, manualT = 0, last = performance.now(), playing = false, dragging = false, heldRep = null, dirty = true, tf = null, tfT = null, hold = null, raf = 0, gone = false;
   const now = () => (useVideo ? videoEl.currentTime || 0 : manualT);
   const setTime = t => { if (useVideo) videoEl.currentTime = t; else manualT = t; dirty = true; };
   const seek = t => setTime(Math.max(0, Math.min(review.duration, t)));
   function toggle() {
     playing = !playing;
+    if (playing) heldRep = null;   // playing on: the rep follows the cursor again
     if (useVideo) { if (playing) videoEl.play().catch(() => { playing = false; sync(); }); else videoEl.pause(); }
     sync();
   }
@@ -207,8 +208,9 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     drawOverlay(t); drawTimeline(t); renderReadout(t);
   }
 
-  // The rep under the cursor while it plays or is scrubbed, else the whole set.
-  const repNow = t => { if (!playing && !dragging) return null; const i = review.reps.findIndex(r => t >= r.start && t < r.end); return i < 0 ? null : i; };
+  // The rep under the cursor while it plays or is scrubbed; the rep a tapped row went to while the clip sits there;
+  // else the whole set.
+  const repNow = t => { if (!playing && !dragging) return heldRep; const i = review.reps.findIndex(r => t >= r.start && t < r.end); return i < 0 ? null : i; };
   function renderReadout(t) {
     const repIdx = repNow(t), key = `${repIdx}|${lit.join()}`;
     if (key === tableKey) return;
@@ -230,6 +232,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     const i = worstRep(review, r.id, r.side), t = seekTime(review, i);
     if (playing) toggle();
     if (t != null) seek(t);
+    heldRep = i;   // the seek counts as a scrub: the table shows that rep while the clip sits there
     lit = [r.segment]; litKey = `${r.id}|${r.side}`; tableKey = null; dirty = true;
   }
   function tick() {
@@ -246,7 +249,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
 
   // The timeline scrubs by finger or mouse.
   const scrub = e => { const r = timeline.getBoundingClientRect(); seek(((e.clientX - r.left - 8) / (r.width - 16)) * review.duration); };
-  timeline.addEventListener('pointerdown', e => { dragging = true; timeline.setPointerCapture?.(e.pointerId); scrub(e); });
+  timeline.addEventListener('pointerdown', e => { dragging = true; heldRep = null; timeline.setPointerCapture?.(e.pointerId); scrub(e); });
   timeline.addEventListener('pointermove', e => { if (dragging) scrub(e); });
   timeline.addEventListener('pointerup', () => { dragging = false; dirty = true; });
   const onResize = () => { if (ideal) { ideal.resize(); } dirty = true; };

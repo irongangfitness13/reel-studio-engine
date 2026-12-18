@@ -35,6 +35,9 @@ test('readoutRows: client, Ideal, difference, red by the card threshold', () => 
   const comIdeal = readoutRows(rv, null, { com_over_midfoot: { value: 2.286 } }).find(r => r.id === 'com_over_midfoot');
   assert.equal(comIdeal.client, 'about \u22121.1 in'); assert.equal(comIdeal.ideal, '0.9 in'); assert.equal(comIdeal.diff, '\u22122.0 in');
   assert.equal(readoutRows(rv, null, { trunk_angle: { value: -0.3 } }).find(r => r.id === 'trunk_angle').ideal, '0°');   // never a signed zero
+  // red by the difference where the Ideal has a value: the client's trunk is near 29°
+  assert.equal(trunk.red, true);                                                         // |29 − 20| > 5
+  assert.equal(readoutRows(rv, null, { trunk_angle: { value: 27 } }).find(r => r.id === 'trunk_angle').red, false);   // within 5°
   const rep0 = readoutRows(rv, 0, ideal).find(r => r.id === 'trunk_angle');
   assert.match(rep0.client, /^\d+°$/);
 });

@@ -1,6 +1,7 @@
 // The breakdown's readout, as the Mac Body Engineer page shows it: per read the client's value, the Ideal's value
 // and the difference, in client units. Rows run in the card's evidence order first (the reads behind the suggested
-// pattern), then the summary's order. Red is the client's own value past the card's threshold. Pure; no DOM.
+// pattern), then the summary's order. Red follows the Mac page (panel.js): where the Ideal has a value, the difference
+// past the card's threshold; else the client's own value past it. Pure; no DOM.
 import { READ_LABELS } from './breakdown-logic.js';
 import { readValue, diffText } from './units.js';
 
@@ -40,7 +41,7 @@ export function readoutRows(review, repIdx, idealReads) {
         client: signed(has ? v : null, readValue(has ? v : null, unit, tag)),
         ideal: gv != null ? signed(gv, readValue(gv, unit, 'measured')) : 'no figure value',
         diff: has && gv != null ? diffText(v - gv, unit) : '',
-        red: th[id] != null && has && Math.abs(v) > th[id],
+        red: th[id] != null && has && Math.abs(gv != null ? v - gv : v) > th[id],
         segment: segmentOf(id, side),
       });
     }

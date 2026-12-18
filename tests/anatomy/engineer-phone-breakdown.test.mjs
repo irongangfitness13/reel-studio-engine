@@ -128,4 +128,7 @@ test('the breakdown builds its readout from the Mac page\'s reads, the Ideal at 
   assert.match(bd, /import \{[^}]*\bidealReadsFrom\b[^}]*\} from '\.\.\/body-engineer\/diff\.js'/);
   assert.ok(!bd.includes('schedule.js'), 'the skeleton draws from the first frame');
   assert.ok(bd.includes('uPhase: 1'));
+  assert.match(bd, /function showRead\(r\) \{[^}]*heldRep = i;/);          // a tapped row shows its rep
+  assert.match(bd, /if \(!playing && !dragging\) return heldRep;/);
+  assert.match(bd, /pointerdown', e => \{ dragging = true; heldRep = null;/);   // a scrub lets go of it
 });
