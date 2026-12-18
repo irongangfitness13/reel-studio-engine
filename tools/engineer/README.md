@@ -135,7 +135,7 @@ skeleton alone on the review's own frame size, on a clock.
 
 ## Film and break down
 
-The header's **Film** button opens `capture.js` over the figure. `session.js` is its pure side (no DOM, no storage),
+The **Film a set** door on the home opens `capture.js`. `session.js` is its pure side (no DOM, no storage),
 `save.js` saves a clip to the device, `store.js` keeps everything on the phone.
 
 **The doors.** *Film a set* opens the camera (a file input with `capture`), *Pick a video* the camera roll (the same
