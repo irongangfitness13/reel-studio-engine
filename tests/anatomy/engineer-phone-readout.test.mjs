@@ -53,6 +53,8 @@ test('You and Ideal use the phone\'s own read wording; the difference stays a nu
   const knee = frontRows.filter(r => r.id === 'knee_vs_toe_line');
   assert.equal(knee.length, 2);
   for (const r of knee) { assert.match(r.client, /outside|inside/); assert.match(r.ideal, /outside|inside|over it/); assert.match(r.diff, /^(\+|\u2212)[\d.]+ in$|^same$/); }
+  // a twist shows its size only (the front fixture carries the twists; its rib turn mean is negative)
+  for (const id of ['rib_twist', 'hip_twist']) assert.ok(!frontRows.find(r => r.id === id).client.includes('\u2212'), id);
   assert.match(sideRows.find(r => r.id === 'hip_below_knee').client, /above|below|level/);
   assert.match(sideRows.find(r => r.id === 'trunk_minus_shin').client, /upright|forward|in line/);
 });

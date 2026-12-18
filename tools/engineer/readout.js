@@ -14,8 +14,11 @@ const signed = (v, text) => (v != null && v < 0 && /[1-9]/.test(text) && !/^(abo
 
 // One value in the phone's own words where it has them (the knee line inside or outside, hip above or below the knee,
 // trunk more upright or forward than the shin, arch drop in inches: breakdown-logic.js SIGNED), else readValue with
-// its sign. The Difference column stays a signed number for every read.
-const valueText = (id, v, unit, tag) => (v == null ? 'no read' : SIGNED[id] ? SIGNED[id](v, tag) : signed(v, readValue(v, unit, tag)));
+// its sign. A twist shows its size only, as the reads list did: its sign is a side the engine keeps for itself. The
+// Difference column stays a signed number for every read.
+const SIZE_ONLY = new Set(['rib_twist', 'hip_twist']);
+const valueText = (id, v, unit, tag) => (v == null ? 'no read' : SIGNED[id] ? SIGNED[id](v, tag)
+  : SIZE_ONLY.has(id) ? readValue(Math.abs(v), unit, tag) : signed(v, readValue(v, unit, tag)));
 
 // The figure segment a read lights, as the card's SEGMENT_OF (reel_engine/body/cards/squat.py).
 const SEGMENT_OF = { knee_vs_toe_line: s => `shin-${s}`, heel_lift: s => `foot-${s}`, shin_angle: () => 'shin-left' };
