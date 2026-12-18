@@ -8,7 +8,7 @@
   reel-engine review VIDEO... --exercise squat --session DIR [--view front|side|auto] [--height M] [--weight KG] [--load KG]
                      [--clean-reps 1-5] [--render | --compose OVERLAY.zip [--no-review]] [-o OUT.mp4] [--layout over|beside]
                                                   # Human Body Engineer: fit.json + <video>.review.json per video
-  reel-engine reference --session DIR [--exercise squat] [--reps 1-5] [--allow-warnings] [--out JSON] [--write] [--repo DIR]
+  reel-engine reference --session DIR [--exercise squat] [--reps 1-5] [--allow-warnings] [--allow-load] [--out JSON] [--write] [--repo DIR]
                                                   # the coach's reference curves from a reviewed session: print, --out, or --write
   reel-engine lesson VIDEO --session DIR (--plan | [--overlay ZIP]) [--name NAME] [--slow 1|2] [--freezes N]
                      [--show ideal|fault] [-o OUT.mp4]
@@ -156,7 +156,7 @@ def cmd_review(a):
 
 def cmd_reference(a):
     from .body import reference
-    out = reference.build(a.session, a.exercise, a.reps, a.allow_warnings)
+    out = reference.build(a.session, a.exercise, a.reps, a.allow_warnings, a.allow_load)
     doc, rep = out["reference"], out["report"]
     if a.write:
         # Both files from --repo, checked before either is written, so the pair never splits.
@@ -414,6 +414,7 @@ def main(argv=None):
     rf.add_argument("--exercise", default="squat")
     rf.add_argument("--reps", type=reps_arg, default=None, help="reps to use, 1-based: a range 1-5 or a list 1,3,5 (default all)")
     rf.add_argument("--allow-warnings", action="store_true", help="build from clips that carry footage warnings")
+    rf.add_argument("--allow-load", action="store_true", help="build from clips filmed with a load (the reference is bodyweight)")
     rf.add_argument("--out", help="write the reference JSON here")
     rf.add_argument("--write", action="store_true", help="write the package JSON and the Studio's reference.js, both under --repo")
     rf.add_argument("--repo", default=".", help="engine checkout for --write (default: the current folder)")

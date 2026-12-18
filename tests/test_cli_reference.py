@@ -23,6 +23,15 @@ class ReferenceCommandTests(unittest.TestCase):
             cli.main(["reference", "--session", str(self.session), *args])
         return out.getvalue()
 
+    def test_allow_load_is_passed_through(self):
+        from unittest import mock
+        with mock.patch.object(reference, "build", wraps=reference.build) as build:
+            self.run_cli("--allow-load")
+        self.assertEqual(build.call_args.args[4], True)
+        with mock.patch.object(reference, "build", wraps=reference.build) as build:
+            self.run_cli()
+        self.assertEqual(build.call_args.args[4], False)
+
     def test_reference_prints_and_writes(self):
         target = self.root / "ref.json"
         text = self.run_cli("--out", str(target))

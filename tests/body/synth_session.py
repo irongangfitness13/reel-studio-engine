@@ -5,8 +5,8 @@ from reel_engine.body import review
 from tests.body import synth
 
 
-def session(tmp, front=True, side=True):
-    """A reviewed session of two synthetic clips (depth 0.65, 5 reps, height 1.80 m, 11.3 kg)."""
+def session(tmp, front=True, side=True, load_kg=None):
+    """A reviewed session of two synthetic clips (depth 0.65, 5 reps, height 1.80 m, bodyweight unless load_kg)."""
     data = {"goblet-front": synth.squat("front", depth=0.65, height_m=1.80),
             "goblet-side": synth.squat("side", depth=0.65, height_m=1.80, balanced=False)}
     videos = []
@@ -17,6 +17,6 @@ def session(tmp, front=True, side=True):
             videos.append(path)
     session = Path(tmp) / "session"
     for video in videos:
-        review.run_review([video], "goblet-squat", "auto", session, height_m=1.80, load_kg=11.3,
+        review.run_review([video], "goblet-squat", "auto", session, height_m=1.80, load_kg=load_kg,
                           pose_source=lambda p: data[Path(p).stem], log=lambda *a: None)
     return session

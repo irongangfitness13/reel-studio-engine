@@ -104,6 +104,19 @@ class BuildTests(unittest.TestCase):
             reference.build(_session(self.tmp.name), reps=[2, 9])
         self.assertIn("9", str(cm.exception))
 
+    def test_refuses_a_loaded_session_unless_allowed(self):
+        session = _session(self.tmp.name)
+        with tempfile.TemporaryDirectory() as tmp2:
+            loaded = _session(tmp2, load_kg=11.3)
+            with self.assertRaises(reference.ReferenceError) as cm:
+                reference.build(loaded, "squat")
+            self.assertIn("the reference is bodyweight", str(cm.exception))
+            self.assertIn("11.3 kg", str(cm.exception))
+            self.assertEqual(reference.build(loaded, "squat", allow_load=True)["reference"]["load"], 11.3)
+        doc = reference.build(session, "squat")["reference"]
+        self.assertEqual(doc["load"], 0)
+        self.assertIsNone(doc["source"]["load_kg"])
+
     def test_build_refuses_a_warned_clip(self):
         session = _session(self.tmp.name)
         path = session / "goblet-front.review.json"

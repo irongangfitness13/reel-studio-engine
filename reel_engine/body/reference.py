@@ -210,7 +210,7 @@ def _clip(session, stem, view, reps, allow_warnings, goblet):
             "skipped": skipped}
 
 
-def build(session, exercise="squat", reps=None, allow_warnings=False):
+def build(session, exercise="squat", reps=None, allow_warnings=False, allow_load=False):
     """The reference from a reviewed session (one front and one side clip): {"reference": the JSON to ship,
     "report": what a person checks before trusting it (not shipped)}.
 
@@ -218,7 +218,8 @@ def build(session, exercise="squat", reps=None, allow_warnings=False):
     clip's own deepest hip) and binned in elevenths; bin 0 also takes every frame of the clip's standing window.
     Each bin takes the median of its samples, descent and ascent together. Thin bins are filled from their
     neighbours, and a clip with footage warnings is refused
-    unless allow_warnings, so a reference is not written from bad footage."""
+    unless allow_warnings, so a reference is not written from bad footage. A clip filmed with a load is refused
+    unless allow_load: the reference is bodyweight."""
     from .cards import squat as goblet
 
     session = Path(session)
@@ -234,6 +235,12 @@ def build(session, exercise="squat", reps=None, allow_warnings=False):
     leg_m = fit["segments_m"]["thigh"] + fit["segments_m"]["shank"]
     height = fit["height_m"]
     clips = {v: _clip(session, views[v], v, reps, allow_warnings, goblet) for v in ("front", "side")}
+    if not allow_load:
+        for v, clip in clips.items():
+            kg = clip["review"]["load"]["kg"]
+            if kg:
+                raise ReferenceError(f"{views[v]}: filmed with a load of {kg:g} kg; the reference is bodyweight. "
+                                     "Pass --allow-load to build from it anyway.")
     rep = {"clips": {"front": views["front"], "side": views["side"]}, "samples_per_bin": {}, "spread_at_bottom": {},
            "skipped": []}
     rep["skipped"] = [m for clip in clips.values() for m in clip["skipped"]]
@@ -254,7 +261,7 @@ def build(session, exercise="squat", reps=None, allow_warnings=False):
     rep["knee_line_asym"] = _fill([statistics.median(x) if x else None for x in clips["front"]["asym"]], asym_counts)
     rep["stance_half_m"], rep["toe_out_deg"] = fit["stance_half_m"], fit["toe_out_deg"]
     load = next((c["review"]["load"]["kg"] for c in (clips["side"], clips["front"]) if c["review"]["load"]["kg"]), None)
-    doc = {"schema": SCHEMA, "exercise": exercise, "made": datetime.date.today().isoformat(),
+    doc = {"schema": SCHEMA, "exercise": exercise, "made": datetime.date.today().isoformat(), "load": load or 0,
            "source": {"front": views["front"], "side": views["side"], "height_m": height, "load_kg": load,
                       "reps_used": {"front": clips["front"]["used"], "side": clips["side"]["used"]}},
            "bins": BINS, "coach_bottom": curves["hip_drop"][BINS - 1],
