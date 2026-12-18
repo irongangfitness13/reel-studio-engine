@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { V, clamp, DEG } from '../core/math.js';
 import { MAT, capsule, sphere } from '../core/stage.js';
-import { solve, muscleState, FOOT_PTS, L1, L2, ANKLE_H, REST } from './model.js';
+import { solve, muscleState, FOOT_PTS, L1, L2, ANKLE_H, REST, idealSourceLine } from './model.js';
 
 export const GLUTES = ['gmax', 'gmed'];
 
@@ -248,6 +248,7 @@ export function renderLowerReadout(el, P, rigA, rigB) {
     <div class="row"><span>Femur rotation (thigh turned in / out)</span><b>${l.kneeFlex < 30 ? (l.femurBias > 0 ? 'starts turned out ' + fmt(l.femurBias) + '°' : '–') : fmt(Math.abs(l.femurRot)) + '° ' + (l.femurRot >= 0 ? 'in' : 'out')}</b></div>
     ${P.pelvisTilt ? `<div class="row"><span>Pelvis tilt (set)</span><b>${fmt(Math.abs(P.pelvisTilt))}° ${P.pelvisTilt > 0 ? 'forward' : 'back'}</b></div>` : ''}
     <div class="row"><span>Knee vs ground-force line</span><b>${fmt(Math.abs(l.kneeOffset * 100), 1)} cm ${l.kneeOffset < 0 ? 'inside' : 'outside'}</b></div>
+    <div class="row"><span>Ideal</span><b>${idealSourceLine().replace('Ideal: ', '')}</b></div>
     <h2>Foot pressure</h2>
     <div class="row"><span>Inside heel · big-toe ball · little-toe side · arch</span><b>${[w.heel, w.big, w.little, w.arch].map(v => Math.round(v * 100)).join(' · ')}</b></div>
     <div class="maps">${P.compare ? '<figure><canvas id="mapA" width="64" height="128"></canvas><figcaption>' + P.compareTo.replace(/ \(.*/, '') + '</figcaption></figure>' : ''}<figure><canvas id="mapB" width="64" height="128"></canvas><figcaption>${P.compare ? 'Yours' : 'Left foot'}</figcaption></figure><div class="maplegend">toes ↑<br>inner ← → outer</div></div>

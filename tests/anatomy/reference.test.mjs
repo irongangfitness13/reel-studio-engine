@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { roundAll } from './serialize.mjs';
-import { solve, DEFAULTS, PRESETS, referenceFor, idealDepth, L1, L2, ANKLE_H }
+import { solve, DEFAULTS, PRESETS, referenceFor, idealDepth, idealSourceLine, L1, L2, ANKLE_H }
   from '../../tools/anatomy-studio/lower/model.js';
 import { GOBLET_REFERENCE } from '../../tools/anatomy-studio/lower/reference.js';
 import { curveAt } from '../../tools/anatomy-studio/lower/curves.js';
@@ -101,5 +101,21 @@ test('the ghost constants come from idealDepth', () => {
     const src = read(`../../tools/body-engineer/${file}`);
     assert.match(src, /idealDepth\(\)/, file);
     assert.doesNotMatch(src, /STUDIO_DEPTH = 0\.85/, file);
+  }
+});
+
+test('the readout line names the Ideal\'s source in plain words', () => {
+  const line = idealSourceLine();
+  assert.equal(line, GOBLET_REFERENCE ? `Ideal: coach reference, ${GOBLET_REFERENCE.made}` : 'Ideal: built-in figure');
+  assert.equal(line, 'Ideal: built-in figure');            // this change ships no reference
+  assert.doesNotMatch(line, /[\u2013\u2014]|\s-\s|--/);   // no dash as punctuation (the hyphen in built-in is a compound)
+  assert.doesNotMatch(line, /measured|inferred|confirmed/i);
+});
+
+test('both readouts import and call idealSourceLine', () => {
+  for (const f of ['../../tools/anatomy-studio/lower/rig.js', '../../tools/anatomy-studio/upper/rig.js']) {
+    const src = read(f);
+    assert.match(src, /import\s*\{[^}]*\bidealSourceLine\b[^}]*\}\s*from/, f);
+    assert.match(src, /idealSourceLine\(/, f);
   }
 });
