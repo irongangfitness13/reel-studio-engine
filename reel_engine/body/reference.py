@@ -17,7 +17,7 @@ import json
 import statistics
 from pathlib import Path
 
-from .. import pose, reps as reps_mod
+from .. import reps as reps_mod
 from . import fit as fit_mod, reads as R
 from .frame import FootFrame
 
@@ -126,6 +126,10 @@ def _clip(session, stem, view, reps, allow_warnings, goblet):
     frame = FootFrame(data, size, view, window, read_fit["px_per_m"], read_fit["scale_from"])
     leg = fit["segments_m"]["thigh"] + fit["segments_m"]["shank"]
     used = [i for i in range(1, len(found) + 1) if reps is None or i in reps]
+    unknown = sorted(set(reps or ()) - set(used))
+    if unknown or not used:
+        raise ReferenceError(f"{stem}: reps {unknown or list(reps or ())} not in 1..{len(found)}")
+    lost = {"hip": 0, "read": 0}
     bins = {k: [[] for _ in range(BINS)] for k in CURVES}
     asym = [[] for _ in range(BINS)]
     bottoms = {k: [] for k in CURVES}
@@ -137,6 +141,7 @@ def _clip(session, stem, view, reps, allow_warnings, goblet):
             c.t = t
             depth = _depth_at(data, t, rv["hip_levels"])
             if depth is None:
+                lost["hip"] += 1
                 continue
             b = _bin(depth)
             try:
@@ -148,6 +153,7 @@ def _clip(session, stem, view, reps, allow_warnings, goblet):
                     got = {"knee_line": (left + right) / 2 / 100 / fit["height_m"]}
                     asym[b].append((left - right) / 100 / fit["height_m"])
             except R.Missing:
+                lost["read"] += 1
                 continue
             for k, v in got.items():
                 bins[k][b].append(v)
@@ -156,7 +162,10 @@ def _clip(session, stem, view, reps, allow_warnings, goblet):
         for k, vs in mine.items():
             if vs:
                 bottoms[k].append(statistics.median(vs))
-    return {"bins": bins, "asym": asym, "bottoms": bottoms, "used": used, "review": rv, "fit": fit}
+    skipped = [f"{stem}: {n} samples with {what}" for what, n in
+               (("a hip unseen", lost["hip"]), ("a landmark a read needs unseen", lost["read"])) if n]
+    return {"bins": bins, "asym": asym, "bottoms": bottoms, "used": used, "review": rv, "fit": fit,
+            "skipped": skipped}
 
 
 def build(session, exercise="goblet-squat", reps=None, allow_warnings=False):
@@ -180,6 +189,7 @@ def build(session, exercise="goblet-squat", reps=None, allow_warnings=False):
     height = fit["height_m"]
     clips = {v: _clip(session, views[v], v, reps, allow_warnings, goblet) for v in ("front", "side")}
     rep = {"samples_per_bin": {}, "spread_at_bottom": {}, "skipped": []}
+    rep["skipped"] = [m for clip in clips.values() for m in clip["skipped"]]
     curves = {}
     for v, clip in clips.items():
         for k, per_bin in clip["bins"].items():

@@ -66,6 +66,12 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(c["hip_drop"], sorted(c["hip_drop"]))
         self.assertAlmostEqual(c["trunk_lean_deg"][10], 8 + 38 * 0.65, delta=3)
         self.assertLess(abs(c["knee_line"][10]), 0.02)
+        self.assertAlmostEqual(c["hip_drop"][10], 0.4 * 0.65 / 0.491, delta=0.03)   # synth drop 0.40 H x depth, in leg lengths
+        self.assertGreater(c["hip_back"][10], 0.1)        # hips behind the ankles, positive, as a fraction of the leg
+        self.assertLess(c["hip_back"][10], 0.4)
+        self.assertGreater(c["shin_deg"][10], 20)         # knees ahead of the ankles lean the shin toward the toes
+        self.assertLess(c["shin_deg"][10], 45)
+        self.assertIsInstance(out["report"]["skipped"], list)
         self.assertEqual(doc["coach_bottom"], c["hip_drop"][10])
         self.assertEqual(doc["source"]["reps_used"], {"front": [1, 2, 3, 4, 5], "side": [1, 2, 3, 4, 5]})
         self.assertEqual((doc["schema"], doc["exercise"], doc["bins"]), (1, "goblet-squat", 11))
@@ -76,6 +82,11 @@ class BuildTests(unittest.TestCase):
     def test_build_uses_the_reps_asked_for(self):
         out = reference.build(_session(self.tmp.name), reps=[2, 3])
         self.assertEqual(out["reference"]["source"]["reps_used"], {"front": [2, 3], "side": [2, 3]})
+
+    def test_build_refuses_reps_that_do_not_exist(self):
+        with self.assertRaises(reference.ReferenceError) as cm:
+            reference.build(_session(self.tmp.name), reps=[2, 9])
+        self.assertIn("9", str(cm.exception))
 
     def test_build_refuses_a_warned_clip(self):
         session = _session(self.tmp.name)
