@@ -99,7 +99,7 @@ None ships yet. To ship one, from the engine repo root:
    reference is bodyweight, and every set is judged against a bodyweight Ideal. `--allow-load` builds from a loaded
    clip anyway; use it only as a deliberate exception.
 2. Review them into a scratch session folder (never the Dropbox folder): `python3.14 -m reel_engine review
-   front.mov side.mov --exercise squat --view auto --session "$S" --height ... --weight ... --load ...`.
+   front.mov side.mov --exercise squat --view auto --session "$S" --height ... --weight ...`.
 3. Run `python3.14 -m reel_engine reference --session "$S"` and read the report: the clips it used, samples per
    depth bin (bin 0 is the standing window; a thin bin is filled from its neighbours), the spread at the bottom and
    any skipped samples. A clip with footage warnings is refused: film again rather than pass `--allow-warnings`.
