@@ -153,3 +153,14 @@ test('fixed copy for a failed video save; the gate and README give updateSession
   assert.match(read('engineer/gate.js'), /updateSession\(id, patch, clipDocs = \[\]\)/);
   assert.match(read('engineer/README.md'), /updateSession\(id, patch, clipDocs = \[\]\)/);
 });
+
+test('the Film screen has a movement picker and a load note', () => {
+  const cap = readFileSync(new URL('../../tools/engineer/capture.js', import.meta.url), 'utf8');
+  assert.match(cap, /import \{[^}]*cardList[^}]*\} from '\.\/cards\.js'/);
+  assert.match(cap, /id: 'exercise'/); assert.match(cap, /LOAD_KINDS/); assert.match(cap, /loadNote\(/);
+  assert.doesNotMatch(cap, /\bFILM\b/);
+  const session = readFileSync(new URL('../../tools/engineer/session.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(session, /export const FILM/);
+  const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');
+  assert.match(html, /\.cap-load/); assert.match(html, /\.cap-pick/);
+});

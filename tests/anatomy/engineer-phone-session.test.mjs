@@ -45,6 +45,10 @@ test('sessionDoc is the spec\'s document; clipDocs carry the landmarks apart', (
   assert.ok(!JSON.stringify(d).includes('"frames"'));
   assert.deepEqual(clipDocs(s), [{ clipId: 'c1', view: 'front', stem: 'front', size: [1080, 1920], data }]);
 });
+test('a session saved before the load note still sends a load to Firestore', () => {
+  const { load, ...old } = newSession({ clientUid: 'u1', label: '', typed });
+  assert.deepEqual(sessionDoc(old).load, { kind: 'none', lb: null });
+});
 test('the saved video is named by date and view, never by label, and the device flag never reaches Firestore', () => {
   let s = addClip({ ...newSession({ clientUid: 'u1', label: 'Tuesday prospect', typed }), createdAt: Date.UTC(2026, 11, 17, 15, 0) }, { data, size: [1080, 1920] });
   assert.equal(videoFileName(s, 'c1', 'video/quicktime'), 'engineer-2026-12-17-front.mov');

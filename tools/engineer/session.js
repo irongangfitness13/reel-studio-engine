@@ -4,10 +4,6 @@
 // `videoOnDevice` is the phone's own note that the clip was saved to this phone; it never goes to the server.
 import { ftInToM, lbToKg } from './units.js';
 import { sessionPattern } from './breakdown-logic.js';
-import { CARDS } from './cards.js';
-
-// Task 7 removes this
-export const FILM = CARDS.squat.film;
 
 const blank = v => v == null || String(v).trim() === '';
 export const LOAD_KINDS = [['none', 'None'], ['loaded', 'Loaded'], ['assisted', 'Assisted']];
@@ -134,7 +130,7 @@ export function analyseLabel(session) {
 export function sessionDoc(session) {
   return {
     clientUid: session.clientUid, label: session.label, exercise: session.exercise, heightM: session.heightM,
-    weightKg: session.weightKg, load: session.load, loadKg: session.loadKg, fit: session.fit, pattern: session.pattern,
+    weightKg: session.weightKg, load: session.load ?? { kind: 'none', lb: null }, loadKg: session.loadKg, fit: session.fit, pattern: session.pattern,
     engineVersion: session.engineVersion,
     clips: session.clips.map(c => ({ view: c.view, review: c.review, videoSaved: false })),
   };
