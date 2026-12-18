@@ -115,3 +115,38 @@ test('MediaPipe lives in a versioned folder: the script\'s DIR is the page\'s ME
   const cap = readFileSync(new URL('../../tools/engineer/capture.js', import.meta.url), 'utf8');
   assert.match(cap, /new URL\(`\.\/\$\{MEDIAPIPE_DIR\}\/`, import\.meta\.url\)/);
 });
+
+test('trackVideo: a video that never sends seeked (iPhone Safari, a clip from Photos) still tracks once the time settles', async () => {
+  const { video, canvas, landmarker } = fakes({ duration: 0.2 });
+  video.readyState = 4; video.seeking = false;
+  Object.defineProperty(video, 'currentTime', { set(t) { this._t = t; this.seeks.push(t); }, get() { return this._t; } });  // no seeked, ever
+  const { data } = await trackVideo(video, landmarker, { canvas });
+  assert.equal(data.frames.length, 4);
+  assert.deepEqual(video.seeks, [1 / 15, 2 / 15, 0.19]);   // frame 0 is already there
+});
+
+test('trackVideo: a presented frame at the asked time counts (requestVideoFrameCallback), an older one is waited out', async () => {
+  const { video, canvas, landmarker } = fakes({ duration: 0.2 });
+  const asked = [], cancelled = [];
+  let id = 0, shown = -1;
+  Object.defineProperty(video, 'currentTime', { set(t) { this._t = t; this.seeks.push(t); }, get() { return this._t; } });  // no seeked, no readyState
+  video.requestVideoFrameCallback = (cb) => {
+    const me = ++id; asked.push(me);
+    // the first callback after a seek still shows the previous frame; the next shows the asked one
+    queueMicrotask(() => { shown += 1; cb(0, { mediaTime: shown % 2 ? video._t : video._t - 0.5 }); });
+    return me;
+  };
+  video.cancelVideoFrameCallback = (h) => cancelled.push(h);
+  const { data } = await trackVideo(video, landmarker, { canvas });
+  assert.equal(data.frames.length, 4);
+  assert.equal(asked.length, 6);                 // two callbacks per seek (the stale one, then the right one); frame 0 needs no seek
+  assert.equal(cancelled.length, 0);             // a callback that answered is not cancelled
+});
+
+test('trackVideo: a video with play() is primed once (played muted, then paused) before the first seek', async () => {
+  const { video, canvas, landmarker } = fakes({ duration: 0.2 });
+  const log = [];
+  video.play = async () => { log.push('play'); }; video.pause = () => { log.push('pause'); };
+  await trackVideo(video, landmarker, { canvas });
+  assert.deepEqual(log, ['play', 'pause']);
+});

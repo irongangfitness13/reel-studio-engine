@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.17.2 (unreleased)
+
+- **Engineer on the phone: seeking on an iPhone.** Tracking a set picked from Photos on an iPhone stopped with "The video would not seek": iPhone Safari can leave out the `seeked` event for a blob video (WebKit bugs 236604 and 194986). The tracker now also accepts a frame presented at the asked time (`requestVideoFrameCallback`) or the time settling there with data to draw, primes the decoder with a muted play and pause before the first seek, and names the frame and ready state when it does give up.
+
 ## 1.17.1 (unreleased)
 
 - **Packaging.** A plain install (`pip install`, the git tag the training app pins) now ships `reel_engine.body` and `reel_engine.body.cards`. The package list named only `reel_engine`, so the built package had no review core; an editable install hid it. `tests/test_packaging.py` checks that every package under `reel_engine` is in the list.

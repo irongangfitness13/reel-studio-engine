@@ -69,20 +69,47 @@ export async function loadLandmarker(base) {
   try { return await make('GPU'); } catch { return make('CPU'); }
 }
 
-// Seek and wait for the frame. While the seek is pending, `hooks.reseek` (when hooks is given) asks for the same frame
-// again with a fresh 8 s: the page calls it when it comes back from the background, where a seek can stall.
+// Seek and wait for the frame. `seeked` is the usual answer. iPhone Safari can leave it out for a video picked from
+// Photos (WebKit bugs 236604 and 194986), so two more signs count: a frame presented at the time (the browser's
+// requestVideoFrameCallback, what WebKit's own maintainers advise) or the time settling at the target with data to
+// draw. While the seek is pending, `hooks.reseek` (when hooks is given) asks for the same frame again with a fresh 8 s:
+// the page calls it when it comes back from the background, where a seek can stall.
+const AT = 0.03;   // seconds: a frame counts as the asked one within this (a 60 fps clip lands within 0.017)
 function seek(video, t, hooks) {
   return new Promise((resolve, reject) => {
     if (Math.abs(video.currentTime - t) < 1e-4 && (video.readyState ?? 4) >= 2) return resolve();
-    let timer = null;
-    const done = fn => arg => { clearTimeout(timer); video.removeEventListener('seeked', onSeeked); if (hooks) hooks.reseek = null; fn(arg); };
+    let timer = null, poll = null, frame = null;
+    const done = fn => arg => {
+      clearTimeout(timer); clearInterval(poll);
+      if (frame !== null && typeof video.cancelVideoFrameCallback === 'function') video.cancelVideoFrameCallback(frame);
+      frame = null;
+      video.removeEventListener('seeked', onSeeked); if (hooks) hooks.reseek = null; fn(arg);
+    };
     const onSeeked = done(resolve);
-    const fail = done(() => reject(new Error('The video would not seek.')));
-    const ask = () => { clearTimeout(timer); timer = setTimeout(fail, 8000); video.currentTime = t; };
+    const fail = done(() => reject(new Error(`The video would not seek (the frame at ${t.toFixed(2)} s, readyState ${video.readyState}).`)));
+    const settled = () => video.seeking === false && video.readyState >= 2 && Math.abs(video.currentTime - t) < AT;
+    const onFrame = (now, meta) => {
+      if (Math.abs((meta && typeof meta.mediaTime === 'number' ? meta.mediaTime : video.currentTime) - t) < AT) { frame = null; return onSeeked(); }   // this callback has fired: nothing to cancel
+      frame = video.requestVideoFrameCallback(onFrame);   // an older frame: wait for the next one
+    };
+    const ask = () => {
+      clearTimeout(timer); timer = setTimeout(fail, 8000);
+      video.currentTime = t;
+      if (typeof video.requestVideoFrameCallback === 'function') frame = video.requestVideoFrameCallback(onFrame);
+    };
+    poll = setInterval(() => { if (settled()) onSeeked(); }, 100);
     video.addEventListener('seeked', onSeeked);
     if (hooks) hooks.reseek = ask;
     ask();
   });
+}
+
+// iPhone Safari starts a blob video's decoder only once it has played; a muted, inline play that is paused at once
+// gets the first frames ready for seeking. Anything without play (the tests' fakes) is left alone.
+async function prime(video) {
+  if (typeof video.play !== 'function') return;
+  try { await video.play(); } catch { /* not allowed here: seeking may still work */ }
+  try { video.pause(); } catch { /* nothing to pause */ }
 }
 
 const makeCanvas = () => (typeof document !== 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(1, 1));
@@ -96,6 +123,7 @@ export async function trackVideo(videoEl, landmarker, { onProgress, signal, seek
   const times = sampleTimes(videoEl.duration);
   const n = times.length;
   const frames = [];
+  await prime(videoEl);
   for (let i = 0; i < n; i++) {
     if (signal?.aborted) throw new DOMException('Tracking stopped.', 'AbortError');
     await seek(videoEl, times[i], seekHooks);
