@@ -147,9 +147,10 @@ export function referenceFor(p) {
 // A function so it reads the module's reference live.
 export const idealDepth = () => (GOBLET_REFERENCE ? 1 : 0.85);
 // The one line the Studio readouts show to say which Ideal is drawn. The date is read at call time.
-export function idealSourceLine() {
-  return GOBLET_REFERENCE ? `Ideal: coach reference, ${GOBLET_REFERENCE.made}` : 'Ideal: built-in figure';
+export function idealSourceValue() {
+  return GOBLET_REFERENCE ? `coach reference, ${GOBLET_REFERENCE.made}` : 'built-in figure';
 }
+export const idealSourceLine = () => `Ideal: ${idealSourceValue()}`;
 
 // The pelvis's front-to-back place that puts the shin at the coach's angle as a side camera sees it (atan2 of the
 // shin's forward and upward rise). The knee is planned in the foot's own frame, as the knee solve places it: `target`

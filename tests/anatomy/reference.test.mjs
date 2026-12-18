@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { roundAll } from './serialize.mjs';
-import { solve, DEFAULTS, PRESETS, referenceFor, idealDepth, idealSourceLine, L1, L2, ANKLE_H }
+import { solve, DEFAULTS, PRESETS, referenceFor, idealDepth, idealSourceLine, idealSourceValue, L1, L2, ANKLE_H }
   from '../../tools/anatomy-studio/lower/model.js';
 import { GOBLET_REFERENCE } from '../../tools/anatomy-studio/lower/reference.js';
 import { curveAt } from '../../tools/anatomy-studio/lower/curves.js';
@@ -112,10 +112,11 @@ test('the readout line names the Ideal\'s source in plain words', () => {
   assert.doesNotMatch(line, /measured|inferred|confirmed/i);
 });
 
-test('both readouts import and call idealSourceLine', () => {
-  for (const f of ['../../tools/anatomy-studio/lower/rig.js', '../../tools/anatomy-studio/upper/rig.js']) {
-    const src = read(f);
-    assert.match(src, /import\s*\{[^}]*\bidealSourceLine\b[^}]*\}\s*from/, f);
-    assert.match(src, /idealSourceLine\(/, f);
-  }
+test('both readouts show the Ideal row only where the reference applies', () => {
+  assert.equal(idealSourceLine(), `Ideal: ${idealSourceValue()}`);
+  // The readouts need a live rig and DOM, so the gate is pinned in source: the row sits inside the condition.
+  const lower = read('../../tools/anatomy-studio/lower/rig.js'), upper = read('../../tools/anatomy-studio/upper/rig.js');
+  for (const src of [lower, upper]) assert.match(src, /import\s*\{[^}]*\bidealSourceValue\b[^}]*\}\s*from/);
+  assert.match(lower, /P\.exercise === 'Squat' \? `[^`]*idealSourceValue\(\)/);
+  assert.match(upper, /gob \? \[\['Ideal', idealSourceValue\(\)\]\]/);
 });

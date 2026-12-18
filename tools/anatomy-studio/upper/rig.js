@@ -29,7 +29,7 @@ import * as THREE from 'three';
 import { V, clamp } from '../core/math.js';
 import { MAT, capsule, sphere } from '../core/stage.js';
 import { LowerRig } from '../lower/rig.js';
-import { L1, HIP_HALF, FOOT_PTS, idealSourceLine } from '../lower/model.js';
+import { L1, HIP_HALF, FOOT_PTS, idealSourceValue } from '../lower/model.js';
 import { UA, spineAt } from './skeleton.js';
 import { solveUpper, SHORT_MAX } from './model.js';
 import { upperMuscleState, U_REST } from './muscles.js';
@@ -530,7 +530,7 @@ export function renderUpperReadout(el, P, rigA, rigB) {
     <h1>Anatomy Studio</h1>
     <div class="sub">${US.position} · ${P.compare ? 'right: your settings, left: ' + P.uCompareTo : P.uPreset} · left side</div>
     <h2>Joint angles</h2>
-    ${[...upperReadoutRows(US), ['Ideal', idealSourceLine().replace('Ideal: ', '')]].map(([l, v]) => row(l, v)).join('')}
+    ${[...upperReadoutRows(US), ...(gob ? [['Ideal', idealSourceValue()]] : [])].map(([l, v]) => row(l, v)).join('')}
     <h2>Load on the joint (relative)</h2>
     ${gob ? `${bar('Knee', L.knee)}${bar('Hips', L.hips)}${bar('Inner knee (pulled in)', L.innerKnee)}${bar('Outer knee', L.outerKnee)}${bar('Hip abductors', L.hipAbd)}${bar('Ankle', L.ankle)}` : ''}
     ${bar(US.position === 'Skull crusher' ? 'Inner elbow' : 'Inner elbow (pulled open)', L.innerElbow)}
