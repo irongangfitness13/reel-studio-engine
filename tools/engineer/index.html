@@ -113,7 +113,8 @@
   /* Which pane is which, for the coach and the client beside him: the clip is YOU; a figure pane carries the pattern it
      shows in data-tag (Ideal for the Ideal), set by breakdown.js. */
   #breakdown .bd-stage::after, #breakdown .bd-anatomy::after, #breakdown .bd-ideal.beside::after { position:absolute; top:6px; left:6px; z-index:1;
-    pointer-events:none; font-size:11px; font-weight:700; letter-spacing:.08em; color:var(--accent); background:rgba(0,0,0,.55); padding:2px 8px; border-radius:10px; }
+    pointer-events:none; font-size:11px; font-weight:700; letter-spacing:.08em; color:var(--accent); background:rgba(0,0,0,.55); padding:2px 8px; border-radius:10px;
+    max-width:calc(100% - 28px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }   /* a long pattern name on a half width pane */
   #breakdown .bd-stage::after { content:"YOU"; }
   #breakdown .bd-anatomy::after, #breakdown .bd-ideal.beside::after { content:attr(data-tag); text-transform:uppercase; }
   #breakdown .bd-row:has(.bd-ideal.hidden) .bd-stage::after { content:none; }   /* Over: both are on the clip */
