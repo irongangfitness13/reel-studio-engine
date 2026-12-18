@@ -136,9 +136,10 @@ From top to bottom, in portrait:
 The skeleton shows from the first frame of the clip in the breakdown. The review's schedule (clean reps, replay) is
 kept on the session and still governs the exported video; the breakdown ignores it.
 
-The Ideal's reads come from the Studio solve at the client's current depth (`idealReadsFrom` in
-`tools/body-engineer/diff.js`) and the differences from `differences(thresholds, clientReads, idealReads)` there.
-Nothing is recomputed on the phone that the Mac page does not already compute.
+The Ideal's reads come from the Studio solve at the Ideal's bottom (`idealReadsFrom` in
+`tools/body-engineer/diff.js`, fed the solve at phase 1 as the Mac panel does), because the client's per rep values
+are bottom values and the set value is their mean. Nothing is recomputed on the phone that the Mac page does not
+already compute.
 
 ### 4. The Anatomy view
 
