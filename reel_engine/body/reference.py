@@ -4,6 +4,8 @@
   load(exercise="goblet-squat") -> dict | None
   trunk_lean_deg(d, ref) -> float
   hip_drop_m(d, leg_m, ref) -> float
+  package_json_path(exercise) -> Path
+  js_module_text(doc) / parse_js_module(text) / write_json(doc, path) / write_js(doc, path)
   build(session, exercise="goblet-squat", reps=None, allow_warnings=False) -> {"reference": dict, "report": dict}
 
 A curve is eleven numbers at depths 0, 0.1, ... 1.0 (0 standing, 1 the coach's own bottom), linear between
@@ -38,8 +40,13 @@ def at(values, d):
     return values[i] + (values[i + 1] - values[i]) * (f - i)
 
 
+def package_json_path(exercise="goblet-squat"):
+    """Where the shipped reference for a card lives inside the package."""
+    return Path(__file__).parent / "reference" / f"{exercise.replace('-', '_')}.json"
+
+
 def load(exercise="goblet-squat"):
-    path = Path(__file__).parent / "reference" / f"{exercise.replace('-', '_')}.json"
+    path = package_json_path(exercise)
     if not path.exists():
         return None
     return json.loads(path.read_text())
@@ -215,3 +222,39 @@ def build(session, exercise="goblet-squat", reps=None, allow_warnings=False):
                     "shank": round(fit["segments_m"]["shank"] / height, 4)},
            "curves": {k: curves[k] for k in CURVES}}
     return {"reference": doc, "report": rep}
+
+
+JS_HEADER = "// Written by reel-engine reference --write. Do not edit: run the command again.\n"
+JS_LEAD = "export const GOBLET_REFERENCE = "
+
+
+def _js_value(v, indent=0):
+    """JSON with one key per line and every list on one line, so the module reads well and a regex can slice it."""
+    if isinstance(v, dict):
+        pad = "  " * (indent + 1)
+        rows = [f"{pad}{json.dumps(k)}: {_js_value(x, indent + 1)}" for k, x in v.items()]
+        return "{\n" + ",\n".join(rows) + "\n" + "  " * indent + "}"
+    return json.dumps(v)
+
+
+def js_module_text(doc):
+    """The Studio's reference module: the doc as a JS constant, or null when no reference ships."""
+    return f"{JS_HEADER}{JS_LEAD}{'null' if doc is None else _js_value(doc)};\n"
+
+
+def parse_js_module(text):
+    """The doc a reference module holds (None for null): the text between the constant's `= ` and the last `;`."""
+    start = text.index(JS_LEAD) + len(JS_LEAD)
+    return json.loads(text[start:text.rindex(";")])
+
+
+def write_json(doc, path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, indent=1) + "\n")
+
+
+def write_js(doc, path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(js_module_text(doc))

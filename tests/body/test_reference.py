@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from reel_engine.body import reference, review
-from tests.body import synth
+from reel_engine.body import reference
+from tests.body.synth_session import session as _session
 
 RAMP = [i * 10 for i in range(11)]
 
@@ -22,7 +22,6 @@ class CurveTests(unittest.TestCase):
         self.assertEqual(reference.at([5, 7, 7, 7, 7, 7, 7, 7, 7, 7, 3], 1.25), 3 - 4 * 2.5)
 
     def test_load_is_none_without_a_file(self):
-        self.assertIsNone(reference.load())
         self.assertIsNone(reference.load("no-such-card"))
 
     def test_fallbacks_without_a_reference(self):
@@ -33,23 +32,6 @@ class CurveTests(unittest.TestCase):
         ref = {"curves": {"trunk_lean_deg": RAMP, "hip_drop": [i / 20 for i in range(11)]}}
         self.assertEqual(reference.trunk_lean_deg(0.25, ref), 25)
         self.assertAlmostEqual(reference.hip_drop_m(1.0, 0.9, ref), 0.45, places=9)
-
-
-def _session(tmp, front=True, side=True):
-    """A reviewed session of two synthetic clips (depth 0.65, 5 reps, height 1.80 m, 11.3 kg)."""
-    data = {"goblet-front": synth.squat("front", depth=0.65, height_m=1.80),
-            "goblet-side": synth.squat("side", depth=0.65, height_m=1.80, balanced=False)}
-    videos = []
-    for stem, wanted in (("goblet-front", front), ("goblet-side", side)):
-        if wanted:
-            path = Path(tmp) / f"{stem}.mov"
-            path.write_bytes(b"")
-            videos.append(path)
-    session = Path(tmp) / "session"
-    for video in videos:
-        review.run_review([video], "goblet-squat", "auto", session, height_m=1.80, load_kg=11.3,
-                          pose_source=lambda p: data[Path(p).stem], log=lambda *a: None)
-    return session
 
 
 class BuildTests(unittest.TestCase):
@@ -111,6 +93,31 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(reference.ReferenceError) as cm:
             reference.build(_session(self.tmp.name, side=False))
         self.assertIn("front and one side", str(cm.exception))
+
+
+class WriterTests(unittest.TestCase):
+    DOC = {"schema": 1, "exercise": "goblet-squat", "curves": {"hip_drop": RAMP, "knee_line": [0.0] * 11}}
+
+    def test_js_module_round_trips(self):
+        text = reference.js_module_text(self.DOC)
+        self.assertTrue(text.startswith(
+            "// Written by reel-engine reference --write. Do not edit: run the command again.\n"))
+        self.assertEqual(reference.parse_js_module(text), self.DOC)
+        self.assertIn('"hip_drop": [0, 10, 20', text)           # one key per line, every array on one line
+        self.assertEqual(reference.js_module_text(None).splitlines()[1], "export const GOBLET_REFERENCE = null;")
+        self.assertIsNone(reference.parse_js_module(reference.js_module_text(None)))
+
+    def test_shipped_reference_matches_the_js_module(self):
+        root = Path(__file__).resolve().parents[2]
+        shipped = reference.parse_js_module((root / "tools/anatomy-studio/lower/reference.js").read_text())
+        self.assertEqual(reference.load(), shipped)
+
+    def test_write_json_and_js(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference.write_json(self.DOC, Path(tmp) / "a" / "r.json")
+            reference.write_js(self.DOC, Path(tmp) / "r.js")
+            self.assertEqual(json.loads((Path(tmp) / "a" / "r.json").read_text()), self.DOC)
+            self.assertEqual(reference.parse_js_module((Path(tmp) / "r.js").read_text()), self.DOC)
 
 
 if __name__ == "__main__":

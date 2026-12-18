@@ -26,3 +26,7 @@ reel-engine = "reel_engine.cli:main"
 [tool.setuptools.packages.find]
 # Every package under reel_engine (body, body.cards and any later one), so a plain install ships the review core.
 include = ["reel_engine*"]
+
+[tool.setuptools.package-data]
+# The shipped coach reference (absent until one is built with reel-engine reference --write).
+reel_engine = ["body/reference/*.json"]
