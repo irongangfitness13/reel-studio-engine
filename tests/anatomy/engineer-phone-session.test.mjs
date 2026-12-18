@@ -2,20 +2,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FILM, newSession, addClip, reviewPayload, afterReview, analyseLabel, sessionDoc, clipDocs, rememberTyped, videoFileName, markVideoSaved, reviewFailure, videoKey, needsAccountSave, saveFailureCopy,
+import { LOAD_KINDS, loadNote, newSession, addClip, reviewPayload, afterReview, analyseLabel, sessionDoc, clipDocs, rememberTyped, videoFileName, markVideoSaved, reviewFailure, videoKey, needsAccountSave, saveFailureCopy,
   breakdownClip, clipViews, nextViews, syncFailed, synced, accountWrite, markFilmed, filmedKey, typedFields, deleteCopy } from '../../tools/engineer/session.js';
 const fx = n => JSON.parse(readFileSync(new URL(`../body/fixtures/${n}.review.json`, import.meta.url), 'utf8'));
 const data = { fps: 15, start: 0, frames: [null, { nose: [0.5, 0.1, 0.99, 0] }] };
 const typed = { ft: 6, in: 2, lb: 190, loadLb: 25, view: 'front' };
 const BAN = ['-', '–', '—', 'tripod', 'measured', 'inferred', 'confirmed', 'fixed', 'cured', 'healed', 'pain free'];
 
-test('the filming lines are the card\'s', () => {
-  const py = readFileSync(new URL('../../reel_engine/body/cards/squat.py', import.meta.url), 'utf8');
-  for (const v of ['front', 'side']) assert.ok(py.includes(FILM[v].replace(' One set.', '')), v);
-});
 test('newSession converts the typed values and starts tracked with no clips', () => {
   const s = newSession({ clientUid: null, label: 'Tuesday prospect', typed });
-  assert.equal(s.heightM, 1.88); assert.equal(s.weightKg, 86.2); assert.equal(s.loadKg, 11.3);
+  assert.equal(s.heightM, 1.88); assert.equal(s.weightKg, 86.2); assert.equal(s.loadKg, null); assert.deepEqual(s.load, { kind: 'none', lb: null });
   assert.equal(s.state, 'tracked'); assert.deepEqual(s.clips, []); assert.equal(s.fit, null); assert.equal(s.pattern, null);
   assert.equal(newSession({ clientUid: 'u1', label: '', typed: { ...typed, loadLb: '' } }).loadKg, null);
   assert.deepEqual(rememberTyped(s), { key: 'igt-engineer-typed:none', value: typed });
@@ -24,7 +20,7 @@ test('addClip and reviewPayload: the first clip has no session fit, the second c
   let s = addClip(newSession({ clientUid: 'u1', label: '', typed }), { data, size: [1080, 1920] });
   assert.equal(s.clips[0].clipId, 'c1'); assert.equal(s.clips[0].stem, 'front');
   const p1 = reviewPayload(s, 'c1');
-  assert.deepEqual(p1, { data, size: [1080, 1920], exercise: 'goblet-squat', view: 'front', heightM: 1.88, weightKg: 86.2, loadKg: 11.3, cleanReps: 3, stem: 'front', sessionFit: null });
+  assert.deepEqual(p1, { data, size: [1080, 1920], exercise: 'squat', view: 'front', heightM: 1.88, weightKg: 86.2, loadKg: null, cleanReps: 3, stem: 'front', sessionFit: null });
   const r = fx('goblet-front'); const fit = { schema: 1, height_m: 1.88 };
   s = afterReview(s, 'c1', { review: r, fit, engineVersion: '1.13.0' });
   assert.equal(s.state, 'reviewed'); assert.deepEqual(s.fit, fit); assert.equal(s.pattern.name, r.suggestion.pattern);
@@ -44,7 +40,7 @@ test('sessionDoc is the spec\'s document; clipDocs carry the landmarks apart', (
   let s = addClip(newSession({ clientUid: 'u1', label: '', typed }), { data, size: [1080, 1920] });
   s = afterReview(s, 'c1', { review: fx('goblet-front'), fit: { schema: 1 }, engineVersion: '1.13.0' });
   const d = sessionDoc(s);
-  assert.deepEqual(Object.keys(d).sort(), ['clientUid', 'clips', 'engineVersion', 'exercise', 'fit', 'heightM', 'label', 'loadKg', 'pattern', 'weightKg']);
+  assert.deepEqual(Object.keys(d).sort(), ['clientUid', 'clips', 'engineVersion', 'exercise', 'fit', 'heightM', 'label', 'load', 'loadKg', 'pattern', 'weightKg']);
   assert.deepEqual(d.clips[0], { view: 'front', review: s.clips[0].review, videoSaved: false });
   assert.ok(!JSON.stringify(d).includes('"frames"'));
   assert.deepEqual(clipDocs(s), [{ clipId: 'c1', view: 'front', stem: 'front', size: [1080, 1920], data }]);
@@ -185,8 +181,8 @@ test('filmed: the clip is kept before tracking, and tracking turns it into a tra
 });
 
 test('typedFields: a client with nothing remembered gets empty fields, not the last person\'s', () => {
-  assert.deepEqual(typedFields(null), { ft: '', in: '', lb: '', loadLb: '' });
-  assert.deepEqual(typedFields({ ft: 6, in: 2, lb: 190, loadLb: '', view: 'side' }), { ft: 6, in: 2, lb: 190, loadLb: '' });
+  assert.deepEqual(typedFields(null), { ft: '', in: '', lb: '', loadLb: '', exercise: 'squat', loadKind: 'none' });
+  assert.deepEqual(typedFields({ ft: 6, in: 2, lb: 190, loadLb: '', view: 'side' }), { ft: 6, in: 2, lb: 190, loadLb: '', exercise: 'squat', loadKind: 'none' });
 });
 
 test('deleteCopy: the account copy stays only when there is one', () => {
@@ -194,4 +190,21 @@ test('deleteCopy: the account copy stays only when there is one', () => {
   assert.equal(deleteCopy({ ...s, remoteId: 'r1' }), 'Delete this set from this phone? The account copy stays.');
   assert.equal(deleteCopy(s), 'Delete this set from this phone? It is not in your account, so it will be gone.');
   for (const t of [deleteCopy(s), deleteCopy({ ...s, remoteId: 'r1' })]) for (const w of BAN) assert.ok(!t.includes(w));
+});
+
+test('loadNote records the load and never sends it', () => {
+  assert.deepEqual(LOAD_KINDS, [['none', 'None'], ['loaded', 'Loaded'], ['assisted', 'Assisted']]);
+  assert.deepEqual(loadNote({ loadKind: 'none', loadLb: '' }), { kind: 'none', lb: null });
+  assert.deepEqual(loadNote({}), { kind: 'none', lb: null });
+  assert.deepEqual(loadNote({ loadKind: 'assisted', loadLb: '40' }), { kind: 'assisted', lb: null });
+  assert.deepEqual(loadNote({ loadKind: 'loaded', loadLb: '35' }), { kind: 'loaded', lb: 35 });
+  for (const bad of ['', '0', '-5', 'abc']) assert.throws(() => loadNote({ loadKind: 'loaded', loadLb: bad }), /Enter the load in pounds\./);
+  const s = newSession({ clientUid: null, label: 'x', typed: { ft: 5, in: 10, lb: 180, loadKind: 'loaded', loadLb: 35, view: 'side', exercise: 'squat' } });
+  assert.equal(s.loadKg, null); assert.deepEqual(s.load, { kind: 'loaded', lb: 35 }); assert.equal(s.exercise, 'squat');
+  const c = addClip(s, { data, size: [1080, 1920] });
+  assert.equal(reviewPayload(c, c.clips[0].clipId).loadKg, null);
+  assert.deepEqual(sessionDoc(s).load, { kind: 'loaded', lb: 35 });
+  assert.equal(newSession({ clientUid: null, label: '', typed }).exercise, 'squat');
+  assert.deepEqual(typedFields(null), { ft: '', in: '', lb: '', loadLb: '', exercise: 'squat', loadKind: 'none' });
+  assert.equal(typedFields({ exercise: 'goblet-squat', loadKind: 'loaded' }).loadKind, 'loaded');
 });

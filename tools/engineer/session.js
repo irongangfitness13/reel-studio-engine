@@ -4,22 +4,32 @@
 // `videoOnDevice` is the phone's own note that the clip was saved to this phone; it never goes to the server.
 import { ftInToM, lbToKg } from './units.js';
 import { sessionPattern } from './breakdown-logic.js';
+import { CARDS } from './cards.js';
 
-// The card's filming lines (reel_engine/body/cards/squat.py), copied as data.
-export const FILM = {
-  front: 'Film from the front, phone at hip height, whole body in frame including the feet. Stand still for a second before the first rep. Put the phone on something that does not move. Wear something that shows the knees. One set.',
-  side: 'Film from the side, phone at hip height, whole body in frame including the feet. Either side is fine. Stand still for a second before the first rep. Put the phone on something that does not move. One set.',
-};
+// Task 7 removes this
+export const FILM = CARDS.squat.film;
 
 const blank = v => v == null || String(v).trim() === '';
+export const LOAD_KINDS = [['none', 'None'], ['loaded', 'Loaded'], ['assisted', 'Assisted']];
+
+// What the coach typed about the load, kept as a note on the set. The review never receives it: every set is judged
+// as a bodyweight set. Loaded needs a positive number of pounds; assisted and none carry no pounds.
+export function loadNote(typed) {
+  const kind = typed?.loadKind ?? 'none';
+  if (kind !== 'loaded') return { kind, lb: null };
+  const lb = blank(typed.loadLb) ? NaN : Number(typed.loadLb);
+  if (!(lb > 0)) throw new Error('Enter the load in pounds.');
+  return { kind, lb };
+}
+
 const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
 
 export function newSession({ clientUid, label, typed }) {
   return {
-    id: newId(), createdAt: Date.now(), clientUid: clientUid ?? null, label: label ?? '', exercise: 'goblet-squat', typed,
+    id: newId(), createdAt: Date.now(), clientUid: clientUid ?? null, label: label ?? '', exercise: typed.exercise ?? 'squat', typed,
     heightM: ftInToM(Number(typed.ft) || 0, Number(typed.in) || 0), weightKg: lbToKg(Number(typed.lb) || 0),
-    loadKg: blank(typed.loadLb) ? null : lbToKg(Number(typed.loadLb)),
+    load: loadNote(typed), loadKg: null,
     clips: [], fit: null, pattern: null, state: 'tracked', remoteId: null, engineVersion: null,
     error: null, errorKind: null, videoOnDevice: false, needsSync: false, patternConfirmed: false, filmed: null,
   };
@@ -79,7 +89,7 @@ export function reviewPayload(session, clipId) {
   const c = clipOf(session, clipId);
   return {
     data: c.data, size: c.size, exercise: session.exercise, view: c.view, heightM: session.heightM, weightKg: session.weightKg,
-    loadKg: session.loadKg, cleanReps: 3, stem: c.stem, sessionFit: session.fit,
+    loadKg: null, cleanReps: 3, stem: c.stem, sessionFit: session.fit,
   };
 }
 
@@ -124,7 +134,7 @@ export function analyseLabel(session) {
 export function sessionDoc(session) {
   return {
     clientUid: session.clientUid, label: session.label, exercise: session.exercise, heightM: session.heightM,
-    weightKg: session.weightKg, loadKg: session.loadKg, fit: session.fit, pattern: session.pattern,
+    weightKg: session.weightKg, load: session.load, loadKg: session.loadKg, fit: session.fit, pattern: session.pattern,
     engineVersion: session.engineVersion,
     clips: session.clips.map(c => ({ view: c.view, review: c.review, videoSaved: false })),
   };
@@ -134,7 +144,8 @@ export const clipDocs = session => session.clips.map(c => ({ clipId: c.clipId, v
 
 export const rememberTyped = session => ({ key: 'igt-engineer-typed:' + (session.clientUid ?? 'none'), value: session.typed });
 // The typed form's fields from what was remembered for a client: empty when nothing was, never another person's.
-export const typedFields = mine => ({ ft: mine?.ft ?? '', in: mine?.in ?? '', lb: mine?.lb ?? '', loadLb: mine?.loadLb ?? '' });
+export const typedFields = mine => ({ ft: mine?.ft ?? '', in: mine?.in ?? '', lb: mine?.lb ?? '', loadLb: mine?.loadLb ?? '',
+  exercise: mine?.exercise ?? 'squat', loadKind: mine?.loadKind ?? 'none' });
 
 const pad = n => String(n).padStart(2, '0');
 // By date and view only. The file lands in the phone's Photos, so no label and no client's name travels with it.
