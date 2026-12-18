@@ -10,7 +10,7 @@ const fit = { height_m: 1.88, segments_m: { thigh: 0.46, shank: 0.46, ankle: 0.0
 const BAN = ['-', '–', '—', 'tripod', 'measured', 'inferred', 'confirmed', 'fixed', 'cured', 'healed', 'pain free', 'cm', 'kg'];
 
 test('every read id the card knows has a plain label', () => {
-  const py = readFileSync(new URL('../../reel_engine/body/cards/goblet_squat.py', import.meta.url), 'utf8');
+  const py = readFileSync(new URL('../../reel_engine/body/cards/squat.py', import.meta.url), 'utf8');
   for (const [, id] of py.matchAll(/_read\("([a-z_]+)"/g)) assert.ok(READ_LABELS[id], id);
   for (const l of Object.values(READ_LABELS)) for (const w of BAN) assert.ok(!l.includes(w), l);
 });
@@ -96,7 +96,7 @@ test('main.js applies a handed over fit and yaw; breakdown.js never imports the 
 });
 test('Arch drops reads in inches of ankle drift, not a bare ratio; the constant is the engine\'s', async () => {
   const { PRONATION_FULL_CM, pronationText } = await import('../../tools/engineer/units.js');
-  const py = readFileSync(new URL('../../reel_engine/body/cards/goblet_squat.py', import.meta.url), 'utf8');
+  const py = readFileSync(new URL('../../reel_engine/body/cards/squat.py', import.meta.url), 'utf8');
   assert.equal(PRONATION_FULL_CM, Number(py.match(/^PRONATION_FULL_CM = ([\d.]+)/m)[1]));
   // the front fixture: both sides at the clamp (1.0, inferred): 2 cm of drift or more
   const by = Object.fromEntries(summaryLines(front).map(l => [l.label, l.value]));

@@ -18,6 +18,7 @@ class ReviewTests(unittest.TestCase):
                                 load_kg=16, pose_source=self.src, log=lambda *a: None)
         fit = json.loads(out["fit"].read_text()); rv = json.loads(out["reviews"][0].read_text())
         self.assertEqual(fit["schema"], 1); self.assertEqual(fit["height_m"], 1.75); self.assertEqual(fit["videos"], ["front"])
+        self.assertEqual(rv["exercise"], "squat")
         self.assertEqual(rv["video"], "front.mov"); self.assertEqual(rv["view"], "front"); self.assertEqual(rv["clean_reps"], 3)
         self.assertEqual(rv["suggestion"]["pattern"], "Knees caving")
         self.assertEqual(len(rv["reps"]), 5); self.assertEqual(len(rv["reads"]["per_rep"]), 5)
@@ -219,7 +220,7 @@ class FixtureReviewTests(unittest.TestCase):
                 self.assertIsNone(row["heel_lift"][side]["value"])
 
     def test_fixture_reviews_still_validate(self):
-        from reel_engine.body.cards import goblet_squat
+        from reel_engine.body.cards import squat as goblet_squat
         files = sorted(self.FIXTURES.glob("goblet-*.review.json"))
         if not files:
             self.skipTest("no goblet-*.review.json in tests/body/fixtures/ yet (needs real footage; see its README.md)")
@@ -243,7 +244,7 @@ class FixtureReviewTests(unittest.TestCase):
     # On the 2026-12-10 footage the side set flares back (rib_tilt worst_back 12 to 15 deg every rep) and the front
     # set's pelvis drops to one side.
     def test_fixture_headlines_follow_the_drivers(self):
-        from reel_engine.body.cards import goblet_squat
+        from reel_engine.body.cards import squat as goblet_squat
         side = json.loads((self.FIXTURES / "goblet-side.review.json").read_text())
         front = json.loads((self.FIXTURES / "goblet-front.review.json").read_text())
         self.assertEqual(side["schema"], 3); self.assertEqual(front["schema"], 3)
@@ -260,7 +261,7 @@ class FixtureReviewTests(unittest.TestCase):
 
     def test_fixture_headline_evidence_peaks_inside_a_rep(self):
         # the headline-independent half of the test above, so it runs whatever the coach decides
-        from reel_engine.body.cards import goblet_squat
+        from reel_engine.body.cards import squat as goblet_squat
         for name in ("goblet-side.review.json", "goblet-front.review.json"):
             with self.subTest(fixture=name):
                 rv = json.loads((self.FIXTURES / name).read_text())

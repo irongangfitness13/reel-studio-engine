@@ -20,7 +20,7 @@ export const READ_LABELS = {
 const about = (text, tag) => (tag === 'measured' ? text : `about ${text}`);
 
 // Reads whose sign is the story, told in direction words (never a minus sign). The engine's conventions
-// (reel_engine/body/cards/goblet_squat.py): knee_vs_toe_line is + outside and minus inside the big toe line, in cm;
+// (reel_engine/body/cards/squat.py): knee_vs_toe_line is + outside and minus inside the big toe line, in cm;
 // hip_below_knee is hip y less knee y in image cm, y pointing down, so + is the hip below the knee; trunk_minus_shin
 // is trunk angle less shin angle in degrees, each + when it leans toward the toes, so + is the trunk more forward
 // than the shin and minus the trunk more upright.

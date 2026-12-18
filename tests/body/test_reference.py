@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from reel_engine.body import reference, review
-from reel_engine.body.cards import goblet_squat
+from reel_engine.body.cards import squat as goblet_squat
 from tests.body import synth
 from tests.body.synth_session import session as _session
 
@@ -63,7 +63,7 @@ class BuildTests(unittest.TestCase):
         self.assertIsInstance(out["report"]["skipped"], list)
         self.assertEqual(doc["coach_bottom"], c["hip_drop"][10])
         self.assertEqual(doc["source"]["reps_used"], {"front": [1, 2, 3, 4, 5], "side": [1, 2, 3, 4, 5]})
-        self.assertEqual((doc["schema"], doc["exercise"], doc["bins"]), (1, "goblet-squat", 11))
+        self.assertEqual((doc["schema"], doc["exercise"], doc["bins"]), (1, "squat", 11))
         self.assertEqual((doc["source"]["front"], doc["source"]["side"]), ("goblet-front", "goblet-side"))
         self.assertAlmostEqual(doc["legs"]["thigh"], 0.245, delta=0.03)
         self.assertEqual(sorted(out["report"]["samples_per_bin"]), sorted(c))

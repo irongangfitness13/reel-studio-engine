@@ -1,13 +1,13 @@
 """The coach's own squat as curves over depth, and the helpers that read them.
 
   at(values, d) -> float
-  load(exercise="goblet-squat") -> dict | None
+  load(exercise="squat") -> dict | None
   trunk_lean_deg(d, ref) -> float
   hip_drop_m(d, leg_m, ref) -> float
   package_json_path(exercise) -> Path
   repo_paths(repo, exercise) -> (json Path, js Path)
   js_module_text(doc) / parse_js_module(text) / write_json(doc, path) / write_js(doc, path)
-  build(session, exercise="goblet-squat", reps=None, allow_warnings=False) -> {"reference": dict, "report": dict}
+  build(session, exercise="squat", reps=None, allow_warnings=False) -> {"reference": dict, "report": dict}
 
 A curve is eleven numbers at depths 0, 0.1, ... 1.0 (0 standing, 1 the coach's own bottom), linear between
 bins. Past 1.0 the line through the last two bins carries on and stops at 1.25, the same rule the Studio's
@@ -41,12 +41,12 @@ def at(values, d):
     return values[i] + (values[i + 1] - values[i]) * (f - i)
 
 
-def package_json_path(exercise="goblet-squat"):
+def package_json_path(exercise="squat"):
     """Where the shipped reference for a card lives inside the package."""
     return Path(__file__).parent / "reference" / f"{exercise.replace('-', '_')}.json"
 
 
-def repo_paths(repo, exercise="goblet-squat"):
+def repo_paths(repo, exercise="squat"):
     """Where --write puts the pair inside an engine checkout: the package JSON and the Studio's module. Both come
     from the checkout, so an installed (non-editable) engine never writes one of them into site-packages."""
     repo = Path(repo)
@@ -54,7 +54,7 @@ def repo_paths(repo, exercise="goblet-squat"):
             repo / "tools" / "anatomy-studio" / "lower" / "reference.js")
 
 
-def load(exercise="goblet-squat"):
+def load(exercise="squat"):
     path = package_json_path(exercise)
     if not path.exists():
         return None
@@ -210,7 +210,7 @@ def _clip(session, stem, view, reps, allow_warnings, goblet):
             "skipped": skipped}
 
 
-def build(session, exercise="goblet-squat", reps=None, allow_warnings=False):
+def build(session, exercise="squat", reps=None, allow_warnings=False):
     """The reference from a reviewed session (one front and one side clip): {"reference": the JSON to ship,
     "report": what a person checks before trusting it (not shipped)}.
 
@@ -219,7 +219,7 @@ def build(session, exercise="goblet-squat", reps=None, allow_warnings=False):
     Each bin takes the median of its samples, descent and ascent together. Thin bins are filled from their
     neighbours, and a clip with footage warnings is refused
     unless allow_warnings, so a reference is not written from bad footage."""
-    from .cards import goblet_squat as goblet
+    from .cards import squat as goblet
 
     session = Path(session)
     fit = json.loads((session / "fit.json").read_text())

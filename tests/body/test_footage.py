@@ -204,7 +204,7 @@ class FootageCheckTests(unittest.TestCase):
         self.assertTrue(any(x.startswith("Tracking lost the body for") and x.endswith("the affected reads are dropped.") for x in c["warnings"]))
 
     def test_no_still_standing_moment_warns_and_reviews(self):
-        from reel_engine.body.cards import goblet_squat as card
+        from reel_engine.body.cards import squat as card
         d = synth.squat("front", lead_in_s=0.3, walk_in=True)
         c = run(d)
         self.assertFalse(c["standing_still"])

@@ -5,7 +5,7 @@
 import { ftInToM, lbToKg } from './units.js';
 import { sessionPattern } from './breakdown-logic.js';
 
-// The card's filming lines (reel_engine/body/cards/goblet_squat.py), copied as data.
+// The card's filming lines (reel_engine/body/cards/squat.py), copied as data.
 export const FILM = {
   front: 'Film from the front, phone at hip height, whole body in frame including the feet. One set.',
   side: 'Film from the side, phone at hip height, whole body in frame including the feet. One set.',

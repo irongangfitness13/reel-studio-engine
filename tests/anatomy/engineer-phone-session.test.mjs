@@ -10,7 +10,7 @@ const typed = { ft: 6, in: 2, lb: 190, loadLb: 25, view: 'front' };
 const BAN = ['-', '–', '—', 'tripod', 'measured', 'inferred', 'confirmed', 'fixed', 'cured', 'healed', 'pain free'];
 
 test('the filming lines are the card\'s', () => {
-  const py = readFileSync(new URL('../../reel_engine/body/cards/goblet_squat.py', import.meta.url), 'utf8');
+  const py = readFileSync(new URL('../../reel_engine/body/cards/squat.py', import.meta.url), 'utf8');
   for (const v of ['front', 'side']) assert.ok(py.includes(FILM[v].replace(' One set.', '')), v);
 });
 test('newSession converts the typed values and starts tracked with no clips', () => {

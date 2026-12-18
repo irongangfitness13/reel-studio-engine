@@ -44,7 +44,7 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(t[1]["rib_lateral_tilt"]["tag"], "measured")
 
     def test_rib_lateral_tilt_sign_and_size(self):
-        from reel_engine.body.cards import goblet_squat as gs
+        from reel_engine.body.cards import squat as gs
         c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
         c.xy = lambda lm, n: (lambda q: (q[0] * c.W, q[1] * c.H))(gs.R.pt(lm, n))   # a level phone: no feet frame
         flat = {"lShoulder": (0.6, 0.30, 1.0, 0.0), "rShoulder": (0.4, 0.30, 1.0, 0.0)}
@@ -56,7 +56,7 @@ class ReadTests(unittest.TestCase):
     def test_hip_twist_needs_both_knees_no_ankle_fallback(self):
         per_rep, _ = front(hip_twist_deg=20)
         self.assertIsNotNone(per_rep[1]["hip_twist"]["value"])
-        from reel_engine.body.cards import goblet_squat as gs
+        from reel_engine.body.cards import squat as gs
         from reel_engine.body import reads as R
         c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
         c.xy = lambda lm, n: (lambda q: (q[0] * c.W, q[1] * c.H))(gs.R.pt(lm, n))   # a level phone: no feet frame
@@ -71,7 +71,7 @@ class ReadTests(unittest.TestCase):
             gs._hip_twist(c, full)
 
     def test_twist_reads_need_depth(self):
-        from reel_engine.body.cards import goblet_squat as gs
+        from reel_engine.body.cards import squat as gs
         from reel_engine.body import reads as R
         c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
         c.xy = lambda lm, n: (lambda q: (q[0] * c.W, q[1] * c.H))(gs.R.pt(lm, n))   # a level phone: no feet frame

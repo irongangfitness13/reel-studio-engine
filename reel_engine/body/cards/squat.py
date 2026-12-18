@@ -22,8 +22,9 @@ from .. import reference as reference_mod
 from ..frame import FootFrame
 from .goblet_squat_cues import CUES as _CUES
 
-ID = "goblet-squat"
-NAME = "Goblet squat"
+ID = "squat"
+NAME = "Squat"
+KIND = "reps-on-feet"
 
 _FRONT_FILM = ("Film from the front, phone at hip height, whole body in frame including the feet. "
                "Wear something that shows the knees. One set.")

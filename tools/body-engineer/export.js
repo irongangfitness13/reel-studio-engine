@@ -57,7 +57,7 @@ export const overlayName = (S) => { const { w, h } = overlaySize(S); return `${s
 // overlay's layout and schedule.
 export function reviewCommand(S) {
   const video = (S.review && S.review.video) || '<video>';
-  return `reel-engine review ${video} --exercise goblet-squat --session <session-folder> --compose ${overlayName(S)} --no-review -o ${stemOf(S)}.review.mp4`;
+  return `reel-engine review ${video} --exercise squat --session <session-folder> --compose ${overlayName(S)} --no-review -o ${stemOf(S)}.review.mp4`;
 }
 
 const middle = (lm, a, b, W, H) => (lm && lm[a] && lm[b] ? { x: ((lm[a][0] + lm[b][0]) / 2) * W, y: ((lm[a][1] + lm[b][1]) / 2) * H } : null);
