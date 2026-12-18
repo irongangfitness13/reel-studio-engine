@@ -164,3 +164,9 @@ test('the Film screen has a movement picker and a load note', () => {
   const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');
   assert.match(html, /\.cap-load/); assert.match(html, /\.cap-pick/);
 });
+
+test('a resumed clip keeps its own movement and a finished set clears the pick', () => {
+  const cap = readFileSync(new URL('../../tools/engineer/capture.js', import.meta.url), 'utf8');
+  assert.match(cap, /resume = s;[^\n]*\n\s*exerciseId = s\.typed\?\.exercise \?\? s\.exercise/);
+  assert.match(cap, /session = null; exerciseId = null/);
+});

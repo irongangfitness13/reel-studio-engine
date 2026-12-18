@@ -212,6 +212,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     try { await loadFilmed(s); } catch (e) { return gone ? undefined : doors(e.message); }
     if (gone) return disposeChosen();
     resume = s; draft = s; view = s.filmed?.view ?? s.typed.view;
+    exerciseId = s.typed?.exercise ?? s.exercise ?? 'squat';   // the kept clip's own movement wins over any earlier pick
     typedForm();
   }
 
@@ -397,7 +398,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       done && nextViews(s).length ? button('Add the other view', () => doors()) : null,
       needsAccountSave(s, api) ? accountButton(() => session, next => { session = next; }, () => analyseStep()) : null,
       saves,
-      button('Done', () => { session = null; doors(); }));
+      button('Done', () => { session = null; exerciseId = null; doors(); }));
   }
 
   async function analyse(run, out) {
