@@ -130,8 +130,9 @@
 import * as THREE from 'three';
 import { V, clamp, DEG, orth } from '../core/math.js';
 import { UA, thorax, scapula, clavicle, arm, armToTarget, armAngles, humerusAxis } from './skeleton.js';
-import { solve as solveLower, DEFAULTS as LOWER_DEFAULTS, PRESETS as LOWER_PRESETS, L1, L2, HIP_HALF }
+import { solve as solveLower, DEFAULTS as LOWER_DEFAULTS, PRESETS as LOWER_PRESETS, L1, L2, HIP_HALF, referenceFor }
   from '../lower/model.js';
+import { D_MAX } from '../lower/curves.js';
 
 // ---------- parameters ----------------------------------------------------------------------------------------
 export const U_POSITIONS = ['Bar hold', 'Overhead', 'Push-up', 'Goblet', 'Skull crusher'];
@@ -679,11 +680,13 @@ const GOBLET_LOAD = { alongTrunk: 0.30, forward: 0.12 };       // the load's pla
 
 function solveGoblet(p) {
   const phase = clamp(p.uPhase, 0, 1), k = 1 - clamp(p.uBlade, 0, 1), uER = clamp(p.uER, 0, 110);
-  const uLoad = clamp(p.uLoad, 0, 0.6), uDepthMax = clamp(p.uDepthMax, 0, 1);
+  // With the coach's reference, depth 1 is his bottom and a client may sit deeper, up to D_MAX; without one, 0..1.
+  const uLoad = clamp(p.uLoad, 0, 0.6), uDepthMax = clamp(p.uDepthMax, 0, referenceFor({ ...p, exercise: 'Squat' }) ? D_MAX : 1);
 
   // The whole body squats Phase 1's squat (the Lower patterns pass through) while holding the load at the chest.
   const lowerParams = { ...LOWER_DEFAULTS };
   for (const key of LOWER_SLIDERS) if (p[key] !== undefined) lowerParams[key] = p[key];
+  if (p.reference !== undefined) lowerParams.reference = p.reference;   // a caller's override (null: the built-in figure)
   Object.assign(lowerParams, { exercise: 'Squat', depth: uDepthMax * phase, external: { ...GOBLET_LOAD, frac: uLoad } });
   const lower = solveLower(lowerParams);
 

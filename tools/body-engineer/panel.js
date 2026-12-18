@@ -4,12 +4,11 @@
 import GUI from 'lil-gui';
 import { solveUpper } from '../anatomy-studio/upper/model.js';
 import { footFolder, hipKneeFolder } from '../anatomy-studio/lower/region.js';
-import { presetsFor } from '../anatomy-studio/lower/model.js';
+import { presetsFor, idealDepth } from '../anatomy-studio/lower/model.js';
 import { pickStudio } from './review.js';
 import { upperReadoutRows, bar, row } from '../anatomy-studio/upper/rig.js';
 import { differences, idealReadsFrom } from './diff.js';
 
-const STUDIO_DEPTH = 0.85;
 const ANKLE_BLOCKED = { lean: +12, big: -0.1, little: +0.1 };
 const SIDES = ['left', 'right'];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -65,7 +64,7 @@ export function createPanel(el, api) {
   const refresh = () => ui.gui && ui.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   const clientDepth = () => {
     const st = pickStudio(S.review && S.review.suggestion, 'ideal');
-    return (st && st.uDepthMax) ?? STUDIO_DEPTH;
+    return (st && st.uDepthMax) ?? idealDepth();
   };
 
   // "Ankle blocked": on the Ideal only, a stiff ankle: the trunk leans more and the weight shifts toward the toes.
@@ -131,7 +130,7 @@ export function createPanel(el, api) {
     hipKneeFolder(gui, P, touch);
     const rs = gui.addFolder('Restrictions');
     rs.add(ui, 'ankle').name('Ankle blocked').onChange((on) => { if (on) applyAnkle(); else removeAnkle(); refresh(); touch(); });
-    rs.add(ui, 'limited').name('Limited depth').onChange((on) => { ideal().setStudio({ uDepthMax: on ? clientDepth() : STUDIO_DEPTH }); refresh(); touch(); });
+    rs.add(ui, 'limited').name('Limited depth').onChange((on) => { ideal().setStudio({ uDepthMax: on ? clientDepth() : idealDepth() }); refresh(); touch(); });
     sync();
     render(true);
   }
