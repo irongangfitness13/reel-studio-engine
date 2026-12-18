@@ -120,5 +120,54 @@ class WriterTests(unittest.TestCase):
             self.assertEqual(reference.parse_js_module((Path(tmp) / "r.js").read_text()), self.DOC)
 
 
+class FixtureTests(unittest.TestCase):
+    """The test reference built from the 12/10 session: numbers only, and sane."""
+    PATH = Path(__file__).parent / "fixtures" / "goblet-reference.json"
+
+    def setUp(self):
+        self.ref = json.loads(self.PATH.read_text())
+
+    def _walk(self, node, keys, strings):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                keys.append(k)
+                self._walk(v, keys, strings)
+        elif isinstance(node, list):
+            for v in node:
+                self._walk(v, keys, strings)
+        elif isinstance(node, str):
+            strings.append(node)
+
+    def test_fixture_is_numbers_only(self):
+        import re
+        keys, strings = [], []
+        self._walk(self.ref, keys, strings)
+        longest = max(len(re.sub(r"[^A-Za-z]", "", k)) for k in keys)
+        allowed = {"goblet-front", "goblet-side", self.ref["exercise"]}
+        for s in strings:
+            if s in allowed or re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+                continue
+            self.assertFalse(re.search(r"[A-Za-z]{%d,}" % (longest + 1), s), s)
+        self.assertEqual(self.ref["exercise"], "goblet-squat")
+        self.assertRegex(self.ref["made"], r"^\d{4}-\d{2}-\d{2}$")
+
+    def test_fixture_curves_are_sane(self):
+        c = self.ref["curves"]
+        hd, shin = c["hip_drop"], c["shin_deg"]
+        self.assertEqual(hd[0], 0)
+        self.assertTrue(all(b >= a for a, b in zip(hd, hd[1:])))
+        self.assertTrue(0.4 < hd[10] < 0.8)
+        # The shin rises as the knees travel, then eases back a little near the bottom (the coach's own set:
+        # peak 39 deg at depth 0.8, 34 at the bottom). So: no step falls more than 3 deg, and it climbs overall.
+        self.assertTrue(all(b >= a - 3 for a, b in zip(shin[1:], shin[2:])))
+        self.assertGreater(max(shin), shin[1] + 8)
+        self.assertTrue(25 < shin[10] < 45)
+        self.assertTrue(20 < c["trunk_lean_deg"][10] < 40)
+        self.assertTrue(all(abs(v) < 0.08 for v in c["knee_line"]))
+        self.assertEqual(self.ref["coach_bottom"], hd[10])
+        self.assertTrue(0.2 < self.ref["legs"]["thigh"] < 0.3)
+        self.assertTrue(0.2 < self.ref["legs"]["shank"] < 0.3)
+
+
 if __name__ == "__main__":
     unittest.main()

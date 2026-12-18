@@ -187,6 +187,26 @@ carries a nonzero `cave`, `pelvisTilt` or `femurBias`; Knees caving scores 0.0 i
 lists (order and scores) are unchanged in all ten. The headlines, reps, reads, footage blocks and warnings are byte
 identical. `tests/body/test_review.py` and `tests/body/test_lesson.py` needed no change.
 
+## The test reference
+
+`goblet-reference.json` is the coach's goblet squat as curves over depth (eleven bins, 0 standing to 1 the coach's own
+bottom): trunk lean, shin angle, hip drop in leg lengths, hip back and knee line, plus his thigh and shank lengths.
+It was built on 2026-12-18 from the clean pair above (the 12/10 session, 1.88 m, 11.3 kg bell, reps 1 to 5 of both
+clips) and holds numbers only: the stems `goblet-front` and `goblet-side`, the height, the load and the date.
+
+It is a test fixture, never the shipped Ideal. The Studio's Ideal comes from model sets the coach films fresh for that
+purpose; these curves exist so the tests have a real, sane reference to read. Its bottom bin reads trunk lean 29 deg,
+shin 34 deg, hip drop 0.59 leg lengths, knee line +0.03.
+
+It is regenerated, never edited. After the clean pair is reviewed (the "Regenerating" recipe below, `$S` a scratch
+folder), build it from that session:
+
+    python3.14 -m reel_engine reference --session "$S/clean" --out tests/body/fixtures/goblet-reference.json
+
+The command refuses a session whose footage carries a warning and names it; fix the footage rather than passing
+`--allow-warnings`. Read the printed report (samples per bin, spread at the bottom, skipped samples) before copying
+the file: empty bins are filled from their neighbours and the report says how many.
+
 ## Regenerating
 
 The clean pair, from the repo root (`$S` is any scratch folder, never the Dropbox one):
