@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PRESETS } from '../../tools/anatomy-studio/lower/model.js';
-import { READ_LABELS, summaryLines, warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, sessionPattern, openingPattern } from '../../tools/engineer/breakdown-logic.js';
+import { READ_LABELS, summaryLines, warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, sessionPattern, openingPattern, startLayout, LAYOUT_KEY, LAYOUT_LABELS } from '../../tools/engineer/breakdown-logic.js';
 const fx = n => JSON.parse(readFileSync(new URL(`../body/fixtures/${n}.review.json`, import.meta.url), 'utf8'));
 const front = fx('goblet-front'), side = fx('goblet-side-roll5');
 const fit = { height_m: 1.88, segments_m: { thigh: 0.46, shank: 0.46, ankle: 0.07, torso: 0.56 }, stance_half_m: 0.2, toe_out_deg: 12 };
@@ -103,4 +103,22 @@ test('Arch drops reads in inches of ankle drift, not a bare ratio; the constant 
   assert.equal(by['Arch drops'], 'Left: about 0.8 in or more, right: about 0.8 in or more');
   assert.equal(pronationText(0.5, 'inferred'), 'about 0.4 in'); assert.equal(pronationText(0, 'measured'), '0.0 in');
   assert.ok(!/%/.test(by['Arch drops']));
+});
+
+test('the phone opens Beside whatever the clip\'s orientation; Over only when this phone last picked it', () => {
+  // The Ideal laid over the clip hid both the client and the figure on the first phone test (12/17), so Beside is the
+  // default; the desktop Body Engineer keeps its own orientation rule (review.js defaultMode).
+  for (const saved of [null, undefined, '', 'beside', 'nonsense']) assert.equal(startLayout(saved), 'beside', String(saved));
+  assert.equal(startLayout('overlay'), 'overlay');
+  assert.equal(LAYOUT_LABELS.beside, 'Beside'); assert.equal(LAYOUT_LABELS.overlay, 'Over');
+  assert.match(LAYOUT_KEY, /^igt-engineer-/);
+  const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
+  assert.ok(!bd.includes('defaultMode'), 'the phone does not use the orientation rule');
+  assert.match(bd, /let mode = startLayout\(/);
+  assert.match(bd, /function applyLayout\(/);
+  assert.match(bd, /ideal\.setMode\(m\)/);                        // the Ideal follows the toggle
+  assert.match(bd, /LAYOUT_LABELS\[/);                            // the chips carry the labels
+  const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');
+  assert.match(html, /\.bd-row\.portrait \{[^}]*flex-direction:\s*row/);      // a portrait clip and the Ideal side by side
+  assert.match(html, /\.bd-row\.landscape \{[^}]*flex-direction:\s*column/);  // a landscape clip over the Ideal
 });

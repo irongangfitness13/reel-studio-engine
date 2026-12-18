@@ -83,3 +83,11 @@ export function handover(review, fit, pattern) {
 export const studioHash = h => '#' + saveState(h);
 
 export const sessionPattern = (pattern, studio) => ({ name: pattern, studio });
+
+// ---------- the layout: the clip and the Ideal side by side, or the Ideal laid over the clip ----------
+// Beside is the phone's default whatever the clip's orientation: laid over, the figure and the client hid each other
+// on the first phone test (12/17). Over stays one tap away, and the last pick is kept on this phone. The desktop Body
+// Engineer keeps its own rule (review.js defaultMode: beside for a landscape clip, over for a portrait one).
+export const LAYOUT_KEY = 'igt-engineer-layout';
+export const LAYOUT_LABELS = { beside: 'Beside', overlay: 'Over' };
+export const startLayout = saved => (saved === 'overlay' ? 'overlay' : 'beside');
