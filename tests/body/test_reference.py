@@ -7,6 +7,7 @@ from unittest import mock
 
 from reel_engine.body import reference, review
 from reel_engine.body.cards import goblet_squat
+from tests.body import synth
 from tests.body.synth_session import session as _session
 
 RAMP = [i * 10 for i in range(11)]
@@ -45,7 +46,8 @@ class BuildTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def test_build_recovers_the_synthetic_curves(self):
-        out = reference.build(_session(self.tmp.name))
+        with mock.patch.object(reference, "load", return_value=None):      # the synth's built-in figure
+            out = reference.build(_session(self.tmp.name))
         doc, c = out["reference"], out["reference"]["curves"]
         for name, v in c.items():
             self.assertEqual(len(v), 11, name)
@@ -65,6 +67,33 @@ class BuildTests(unittest.TestCase):
         self.assertEqual((doc["source"]["front"], doc["source"]["side"]), ("goblet-front", "goblet-side"))
         self.assertAlmostEqual(doc["legs"]["thigh"], 0.245, delta=0.03)
         self.assertEqual(sorted(out["report"]["samples_per_bin"]), sorted(c))
+
+    def test_build_seeds_standing_from_the_standing_window(self):
+        # Bin 0 is the clip's standing window (the rep window holds almost no standing samples): the synthetic
+        # figure stands with an upright trunk and shin, whatever the deeper bins hold.
+        with mock.patch.object(reference, "load", return_value=None):
+            out = reference.build(_session(self.tmp.name))
+        c, counts = out["reference"]["curves"], out["report"]["samples_per_bin"]
+        self.assertLess(abs(c["trunk_lean_deg"][0]), 2)
+        self.assertLess(abs(c["shin_deg"][0]), 3)
+        self.assertLess(abs(c["hip_back"][0]), 0.03)        # the unbalanced synth stands its hips over the ankles
+        self.assertNotEqual(c["trunk_lean_deg"][0], c["trunk_lean_deg"][2])
+        # Standing, the synth's knees sit over the ankles, outside the big-toe line by its shift toward the midline.
+        self.assertAlmostEqual(c["knee_line"][0], synth.TOE_LINE_SHIFT * synth.FOOT_LEN, delta=0.003)
+        self.assertEqual(c["hip_drop"][0], 0.0)
+        for name in c:
+            self.assertGreaterEqual(counts[name][0], reference.MIN_SAMPLES, name)
+
+    def test_build_names_the_clips_and_refuses_two_of_a_view(self):
+        session = _session(self.tmp.name)
+        self.assertEqual(reference.build(session)["report"]["clips"], {"front": "goblet-front", "side": "goblet-side"})
+        fit = json.loads((session / "fit.json").read_text())
+        fit["videos"].append("goblet-front-2")
+        fit["cameras"]["goblet-front-2"] = dict(fit["cameras"]["goblet-front"])
+        (session / "fit.json").write_text(json.dumps(fit))
+        with self.assertRaises(reference.ReferenceError) as cm:
+            reference.build(session)
+        self.assertIn("goblet-front-2", str(cm.exception))
 
     def test_build_uses_the_reps_asked_for(self):
         out = reference.build(_session(self.tmp.name), reps=[2, 3])
@@ -181,9 +210,6 @@ class FixtureTests(unittest.TestCase):
         self.assertTrue(0.2 < r["legs"]["shank"] < 0.3)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class EngineTests(unittest.TestCase):
     """The engine reads the coach's reference when one ships. None ships yet, so these patch the card's _ref to
@@ -206,7 +232,31 @@ class EngineTests(unittest.TestCase):
         leg = 0.491 * 1.80
         s = self.settings("Ideal", {"hip_drop": {"mean": 0.5 * REF["coach_bottom"] * leg}}, {"height_m": 1.80})
         self.assertAlmostEqual(s["uDepthMax"], 0.5, places=3)
-        self.assertEqual(self.settings("Ideal", {}, {"height_m": 1.80})["uDepthMax"], 0.85)   # no depth read
+        # No depth read (a front clip): the Ideal's own bottom, the coach's 1.0 with a reference (idealDepth()),
+        # the built-in figure's 0.85 without one.
+        self.assertEqual(self.settings("Ideal", {}, {"height_m": 1.80})["uDepthMax"], 1.0)
+        with mock.patch.object(goblet_squat, "_ref", return_value=None):
+            self.assertEqual(goblet_squat.studio_settings("Ideal", {}, {"height_m": 1.80}, None)["uDepthMax"], 0.85)
+
+    def test_fault_knee_is_against_the_coach_knee_line(self):
+        # A client whose knees track the coach's own knee line at their depth draws the Ideal's knee (0); without
+        # a reference the same read scales as before (cm / 5).
+        fit = {"height_m": 1.80, **self.LEG}
+        drop = 0.6 * REF["coach_bottom"] * 0.9
+        line_cm = reference.at(REF["curves"]["knee_line"], 0.6) * 180
+        side = {"mean": line_cm, "worst": line_cm}
+        summary = {"hip_drop": {"mean": drop}, "knee_vs_toe_line": {"left": side, "right": dict(side)}}
+        on = self.settings("Knees shoved out", summary, fit)
+        self.assertAlmostEqual(on["uDepthMax"], 0.6, places=3)
+        self.assertEqual(on["knee"], 0)
+        with mock.patch.object(goblet_squat, "_ref", return_value=None):
+            off = goblet_squat.studio_settings("Knees shoved out", summary, fit, None)
+        self.assertEqual(off["knee"], round(line_cm / 5.0, 3))
+        # Front clip (no depth read): the coach's line at his bottom, 1.0.
+        front = {"knee_vs_toe_line": summary["knee_vs_toe_line"]}
+        edge = reference.at(REF["curves"]["knee_line"], 1.0) * 180
+        self.assertAlmostEqual(self.settings("Knees shoved out", front, fit)["knee"],
+                               round((line_cm - edge) / 5.0, 3), places=3)
 
     def test_fault_lean_is_against_the_coach_curve(self):
         summary = {"hip_drop": {"mean": REF["coach_bottom"] * 0.9}, "trunk_angle": {"mean": 40.0}}
@@ -216,7 +266,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(self.settings("Ideal", summary, self.LEG)["lean"], goblet_squat.STUDIO_PRESETS["Ideal"]["lean"])
 
     def test_review_doc_carries_the_reference_key(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(reference, "load", return_value=None):
             doc = json.loads((_session(tmp) / "goblet-front.review.json").read_text())
         self.assertEqual(doc["schema"], 3)
         self.assertEqual(doc["reference"], {"source": "built-in", "note": NOTE})
@@ -225,6 +275,23 @@ class EngineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(goblet_squat, "_ref", return_value=REF):
             doc = json.loads((_session(tmp) / "goblet-side.review.json").read_text())
         self.assertEqual(doc["reference"], {"exercise": "goblet-squat", "made": REF["made"]})
+
+
+class SynthTests(unittest.TestCase):
+    """The synthetic clip's default trunk is the Ideal's lean at the synth's own depth, put on the coach's scale."""
+
+    def test_default_trunk_without_a_reference(self):
+        self.assertAlmostEqual(synth.default_trunk_deg(0.65, None), 8 + 38 * 0.65, places=9)
+
+    def test_default_trunk_reads_the_reference_at_coach_depth(self):
+        # The synth drops its hips DROP x H x depth: over a leg of THIGH + SHANK, as a share of the coach's bottom.
+        coach_d = synth.DROP * 0.65 / ((synth.THIGH + synth.SHANK) * REF["coach_bottom"])
+        self.assertAlmostEqual(coach_d, 0.40 * 0.65 / (0.491 * REF["coach_bottom"]), places=9)
+        want = reference.trunk_lean_deg(coach_d, REF)
+        self.assertAlmostEqual(synth.default_trunk_deg(0.65, REF), want, places=9)
+        with mock.patch.object(reference, "load", return_value=REF):
+            got = synth.squat("side", depth=0.65)
+        self.assertEqual(got, synth.squat("side", depth=0.65, trunk_deg=want))
 
 
 class LoopTests(unittest.TestCase):
@@ -263,3 +330,5 @@ class LoopTests(unittest.TestCase):
                                    for rid in sorted(means))
                 with self.subTest(clip=path.name):
                     self.assertEqual(doc["suggestion"]["pattern"], "Ideal", f"{path.name} reads:\n{lines}")
+if __name__ == "__main__":
+    unittest.main()

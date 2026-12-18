@@ -156,17 +156,22 @@ export const idealSourceLine = () => `Ideal: ${idealSourceValue()}`;
 // shin's forward and upward rise). The knee is planned in the foot's own frame, as the knee solve places it: `target`
 // across the foot (along s.lat), a reach `f` along the toes (s.fwd) and a rise `dy`, with the shin L2 long. The toe-out
 // turns both foot directions off world z, so the reach is solved so that the world forward rise over `dy` is
-// tan(shin). The pelvis then sits a thigh's length back from that knee, at the height `hipY`, its hip HIP_HALF out. A hip
-// the thigh cannot reach (refClamped) leaves the pelvis straight over the knee.
+// tan(shin). The root is signed: a shin leaning back of vertical (a standing coach can read a degree or two behind
+// the ankle) puts the knee behind it, not mirrored in front. The pelvis then sits a thigh's length back from that
+// knee, at the height `hipY`, its hip HIP_HALF out. `clamped` says the plan could not be met exactly: a knee target
+// wider than the shin, no root, a reach longer than the shin, or a hip the thigh cannot reach (that last one leaves
+// the pelvis straight over the knee).
 function pelvisZFromShin(hipY, side, target, shin) {
-  const T = Math.tan(shin), c = side.fwd.z, sl = side.lat.z, R2 = Math.max(0, L2 * L2 - target * target);
-  // (f c + target sl)^2 = T^2 (R2 - f^2), the forward root
-  const a = c * c + T * T, b = c * target * sl, q = target * target * sl * sl - T * T * R2;
-  const f = (-b + Math.sqrt(Math.max(0, b * b - a * q))) / a;
-  const knee = side.ankle.clone().add(V(0, Math.sqrt(Math.max(0, R2 - f * f)), 0))
+  const T = Math.tan(shin), c = side.fwd.z, sl = side.lat.z, R2raw = L2 * L2 - target * target, R2 = Math.max(0, R2raw);
+  // (f c + target sl)^2 = T^2 (R2 - f^2); the world forward rise f c + target sl takes the shin's sign, so the larger
+  // root for a forward shin and the smaller for a backward one (one double root at 0)
+  const a = c * c + T * T, b = c * target * sl, q = target * target * sl * sl - T * T * R2, disc = b * b - a * q;
+  const f = (-b + (T < 0 ? -1 : 1) * Math.sqrt(Math.max(0, disc))) / a, rise2 = R2 - f * f;
+  const clamped = R2raw < 0 || disc < -1e-12 || rise2 < 0;   // -1e-12: a vertical shin's double root rounds
+  const knee = side.ankle.clone().add(V(0, Math.sqrt(Math.max(0, rise2)), 0))
     .add(side.fwd.clone().multiplyScalar(f)).add(side.lat.clone().multiplyScalar(target));
   const dx = side.ls * HIP_HALF - knee.x, dy = hipY - knee.y, reach = L1 * L1 - dx * dx - dy * dy;
-  if (reach > 0) return { z: knee.z - Math.sqrt(reach), clamped: false };
+  if (reach > 0) return { z: knee.z - Math.sqrt(reach), clamped };
   return { z: knee.z, clamped: true };
 }
 

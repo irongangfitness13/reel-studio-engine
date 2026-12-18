@@ -120,3 +120,22 @@ test('both readouts show the Ideal row only where the reference applies', () => 
   assert.match(lower, /P\.exercise === 'Squat' \? `[^`]*idealSourceValue\(\)/);
   assert.match(upper, /gob \? \[\['Ideal', idealSourceValue\(\)\]\]/);
 });
+
+test('the reference stands upright at depth 0, with the built-in figure\'s pelvis', () => withCoach(() => {
+  const S = squat({ depth: 0, reference: REF }), B = squat({ depth: 0, reference: null });
+  assert.equal(S.refClamped, false);
+  assert.ok(Math.abs(trunkLean(S)) < 10, `trunk ${trunkLean(S)}`);
+  // Where the coach's own standing read puts his hips: hip_back[0] leg lengths behind the ankles (negative, ahead).
+  const own = S.legs[0].ankle.z - REF.curves.hip_back[0] * (L1 + L2);
+  assert.ok(Math.abs(S.pelvis.z - own) <= 0.03, `pelvis z ${S.pelvis.z} vs his standing read ${own}`);
+  // The built-in figure stands on a 10 deg shin (its hip sits 0.012 m under a straight leg); the coach's standing
+  // shin is about 7 deg, which leaves his pelvis about 4.5 cm behind the built-in's. 0.05, not 0.03: the gap is
+  // his standing shin, not a solver error (the 12/10 fixture before the standing seed put it 14 cm off, clamped).
+  assert.ok(Math.abs(S.pelvis.z - B.pelvis.z) <= 0.05, `pelvis z ${S.pelvis.z} vs built-in ${B.pelvis.z}`);
+}));
+
+test('a plan the solver cannot meet says so', () => withCoach(() => {
+  const huge = structuredClone(REF);
+  huge.curves.hip_drop[10] = 1.5;
+  assert.equal(squat({ depth: 1, reference: huge }).refClamped, true);
+}));

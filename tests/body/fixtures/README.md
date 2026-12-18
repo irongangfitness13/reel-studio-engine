@@ -214,7 +214,9 @@ clips) and holds numbers only: the stems `goblet-front` and `goblet-side`, the h
 
 It is a test fixture, never the shipped Ideal. The Studio's Ideal comes from model sets the coach films fresh for that
 purpose; these curves exist so the tests have a real, sane reference to read. Its bottom bin reads trunk lean 29 deg,
-shin 34 deg, hip drop 0.59 leg lengths, knee line +0.03.
+shin 34 deg, hip drop 0.59 leg lengths, knee line +0.03. Its standing bin is the clip's standing window (16 frames
+each clip, regenerated on 2026-12-18 when the builder began seeding it): trunk lean 5 deg, shin 7 deg, hips 0.02 leg
+lengths ahead of the ankles, knee line -0.01.
 
 It is regenerated, never edited. After the clean pair is reviewed (the "Regenerating" recipe below, `$S` a scratch
 folder), build it from that session:

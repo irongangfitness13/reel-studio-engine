@@ -159,9 +159,12 @@ def cmd_reference(a):
     out = reference.build(a.session, a.exercise, a.reps, a.allow_warnings)
     doc, rep = out["reference"], out["report"]
     if a.write:
-        lower = Path(a.repo) / "tools" / "anatomy-studio" / "lower"
-        if not lower.parent.is_dir():
-            raise FileNotFoundError(f"no tools/anatomy-studio in {Path(a.repo).resolve()} (--repo is the engine checkout)")
+        # Both files from --repo, checked before either is written, so the pair never splits.
+        json_path, js_path = reference.repo_paths(a.repo, a.exercise)
+        for folder, rel in ((js_path.parent, "tools/anatomy-studio/lower"), (json_path.parent.parent, "reel_engine/body")):
+            if not folder.is_dir():
+                raise FileNotFoundError(f"no {rel} in {Path(a.repo).resolve()} (--repo is the engine checkout)")
+    print("clips: " + ", ".join(f"{v} {stem}" for v, stem in rep["clips"].items()))
     for name, values in doc["curves"].items():
         print(f"{name}: {', '.join(f'{x:g}' for x in values)}")
     print("samples per bin:")
@@ -174,9 +177,9 @@ def cmd_reference(a):
         reference.write_json(doc, a.out)
         print(f"wrote {a.out}", file=sys.stderr)
     if a.write:
-        reference.write_json(doc, reference.package_json_path(a.exercise))
-        reference.write_js(doc, lower / "reference.js")
-        print(f"wrote {reference.package_json_path(a.exercise)} and {lower / 'reference.js'}", file=sys.stderr)
+        reference.write_json(doc, json_path)
+        reference.write_js(doc, js_path)
+        print(f"wrote {json_path} and {js_path}", file=sys.stderr)
 
 
 def cmd_lesson(a):
@@ -412,7 +415,7 @@ def main(argv=None):
     rf.add_argument("--reps", type=reps_arg, default=None, help="reps to use, 1-based: a range 1-5 or a list 1,3,5 (default all)")
     rf.add_argument("--allow-warnings", action="store_true", help="build from clips that carry footage warnings")
     rf.add_argument("--out", help="write the reference JSON here")
-    rf.add_argument("--write", action="store_true", help="write the package JSON and the Studio's reference.js")
+    rf.add_argument("--write", action="store_true", help="write the package JSON and the Studio's reference.js, both under --repo")
     rf.add_argument("--repo", default=".", help="engine checkout for --write (default: the current folder)")
     rf.set_defaults(fn=cmd_reference)
     ls = sub.add_parser("lesson", help="Body Engineer: a teaching video from a review (--plan, then compose)")

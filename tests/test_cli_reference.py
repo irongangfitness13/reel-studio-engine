@@ -4,7 +4,6 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from reel_engine import cli
 from reel_engine.body import reference
@@ -54,14 +53,26 @@ class ReferenceCommandTests(unittest.TestCase):
         self.assertFalse((repo / "tools").exists())
 
     def test_reference_write_lands_both_files(self):
+        # Both files go under --repo, whatever package this module was imported from.
         repo = self.root / "repo"
         (repo / "tools/anatomy-studio/lower").mkdir(parents=True)
-        package_json = self.root / "pkg" / "goblet_squat.json"
-        with mock.patch.object(reference, "package_json_path", return_value=package_json):
-            self.run_cli("--write", "--repo", str(repo))
+        (repo / "reel_engine/body").mkdir(parents=True)
+        self.run_cli("--write", "--repo", str(repo))
+        package_json = repo / "reel_engine/body/reference/goblet_squat.json"
         js = (repo / "tools/anatomy-studio/lower/reference.js").read_text()
         self.assertEqual(reference.parse_js_module(js), json.loads(package_json.read_text()))
+        self.assertEqual(sorted(str(p.relative_to(repo)) for p in repo.rglob("*") if p.is_file()),
+                         ["reel_engine/body/reference/goblet_squat.json", "tools/anatomy-studio/lower/reference.js"])
 
+    def test_reference_write_checks_both_folders_first(self):
+        repo = self.root / "half-repo"
+        (repo / "tools/anatomy-studio/lower").mkdir(parents=True)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+            self.run_cli("--write", "--repo", str(repo))
+        self.assertNotEqual(cm.exception.code, 0)
+        self.assertIn("reel_engine/body", err.getvalue())
+        self.assertEqual([p for p in repo.rglob("*") if p.is_file()], [])
 
 if __name__ == "__main__":
     unittest.main()
