@@ -67,3 +67,26 @@ test('the camera is the Studio\'s Side camera turned to the Ideal\'s yaw', () =>
   const [front] = paneCamera(0);
   assert.ok(Math.abs(front.z - 3.1) < 1e-9 && Math.abs(front.x + 0.1) < 1e-9, 'yaw 0 is in front');
 });
+
+test('Anatomy is two panes, both the Studio\'s Lower figure: the pattern on the left, the Ideal on the right', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { anatomyPanes, studioFor } = await import('../../tools/engineer/breakdown-logic.js');
+  const rv = JSON.parse(readFileSync(new URL('../body/fixtures/goblet-side.review.json', import.meta.url), 'utf8'));
+  const [left, right] = anatomyPanes(rv, rv.suggestion.pattern);
+  assert.equal(left.tag, rv.suggestion.pattern); assert.equal(right.tag, 'Ideal');
+  assert.equal(right.settings.lean, studioFor(rv, 'Ideal').lean); assert.equal(left.settings.lean, studioFor(rv, rv.suggestion.pattern).lean);
+  assert.notEqual(left.settings.lean, right.settings.lean);
+  for (const pane of [left, right]) {
+    const P = paneParams(pane.settings), rig = new LowerRig(scene);
+    assert.equal(P.exercise, 'Squat'); assert.equal(P.bones, true); assert.equal(P.muscles, true); assert.equal(P.uLoad, 0);
+    rig.update({ ...P, depth: paneDepth(P, 1) });
+    assert.equal(rig.S.legs.length, 2, `${pane.tag}: the Lower rig solves`);
+  }
+  assert.deepEqual(anatomyPanes(rv, 'Ideal').map(p => p.tag), ['Ideal', 'Ideal']);
+  // the breakdown builds both on the Lower pane class, one host each, and fits both to one box (one scale)
+  const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
+  assert.match(bd, /new AnatomyPane\(i === 0 \? anatomyHost : anatomyIdealHost, p\.settings, yaw\)/);
+  assert.match(bd, /for \(const \[i, p\] of anatomyPanes\(review, pattern\)\.entries\(\)\)/);
+  assert.match(bd, /const box = panes\[0\]\.box\(\)\.union\(panes\[1\]\.box\(\)\);\s*for \(const p of panes\) p\.resize\(box\);/);
+  assert.ok(!/ideal\.setStudio\([^)]*studioFor\(review, 'Ideal'\)/.test(bd), 'the whole body Ideal is no longer the Anatomy right pane');
+});

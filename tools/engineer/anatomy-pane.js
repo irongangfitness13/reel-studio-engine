@@ -70,12 +70,16 @@ export class AnatomyPane {
     renderer.domElement.addEventListener('dblclick', this._dblclick);
     this.fit();
   }
-  // Fit the Side camera to the figure from standing to the bottom (feet to the top of the rib frame), then go there.
-  // The fitted view is the double tap's reset target.
-  fit() {
+  // The figure's box from standing to the bottom (feet to the top of the rib frame).
+  box() {
     const box = new THREE.Box3();
     for (const ph of [0, 1]) { this.rig.update({ ...this.P, depth: paneDepth(this.P, ph), highlight: [] }); box.expandByObject(this.rig.root); }
     this.phase = null; this.dirty = true;           // the next update solves the real phase again
+    return box;
+  }
+  // Fit the Side camera to `box` (this figure's own by default; the breakdown passes the box that holds both of its
+  // figures, so the two panes show one scale), then go there. The fitted view is the double tap's reset target.
+  fit(box = this.box()) {
     const { camera } = this.stage, [pos, tgt] = paneCamera(this.yawDeg);
     this.home = box.isEmpty() ? [pos, tgt] : fitView(box, pos, tgt, camera.fov, camera.aspect);
     this.resetCam();
@@ -97,7 +101,7 @@ export class AnatomyPane {
     this.P.depth = paneDepth(this.P, phase);
     this.rig.update({ ...this.P, highlight: this.parts });
   }
-  resize() { this.stage.resize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight)); this.fit(); }
+  resize(box) { this.stage.resize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight)); this.fit(box); }
   render() { this.stage.controls.update(); this.stage.renderer.render(this.stage.scene, this.stage.camera); }
   // Mirrors Ideal.dispose: a second open must not leave a WebGL context behind (phones have few).
   dispose() {

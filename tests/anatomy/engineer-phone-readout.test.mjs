@@ -44,7 +44,7 @@ test('readoutRows: client, Ideal, difference, red by the card threshold', () => 
 test('You and Ideal use the phone\'s own read wording; the difference stays a number', () => {
   const side = fx('goblet-side'), front = fx('goblet-front');
   const sideRows = readoutRows(side, null, { trunk_angle: { value: 20 } }), frontRows = readoutRows(front, null, { knee_vs_toe_line: { left: { value: 1 }, right: { value: 1 } } });
-  // bottom_tuck is a 0..1 score with no phone formatter: its percent is the page's own wording, as summaryLines shows it
+  // bottom_tuck is a 0..1 score with no phone formatter: its percent is the page's own wording, as readValue shows it
   for (const r of [...sideRows, ...frontRows].filter(r => r.id !== 'bottom_tuck')) {
     assert.ok(!r.client.endsWith('%') && !r.ideal.endsWith('%'), `${r.label}: ${r.client} / ${r.ideal}`);
   }
@@ -69,4 +69,32 @@ test('worstRep and seekTime point at the worst moment', () => {
 test('diffText', () => {
   assert.equal(diffText(3.2, 'deg'), '+3°'); assert.equal(diffText(-2.4, 'deg'), '−2°');
   assert.equal(diffText(2.54, 'cm'), '+1.0 in'); assert.equal(diffText(0, 'cm'), 'same');
+});
+
+test('the Ideal column solves the Ideal\'s own settings, never the fault the figure opens on', async () => {
+  const { idealColumn, idealParams, studioFor } = await import('../../tools/engineer/breakdown-logic.js');
+  const { idealReadsFrom } = await import('../../tools/body-engineer/diff.js');
+  const { solveUpper } = await import('../../tools/anatomy-studio/upper/model.js');
+  for (const [name, read] of [['goblet-side', 'trunk_angle'], ['goblet-front', 'knee_vs_toe_line']]) {
+    const rv = fx(name), fault = rv.suggestion.pattern;
+    assert.notEqual(fault, 'Ideal', name);
+    const col = idealColumn(rv);
+    assert.deepEqual(col, idealReadsFrom(solveUpper({ ...idealParams(rv, 'Ideal'), uPhase: 1 })), name);
+    assert.deepEqual(idealParams(rv), { ...idealParams(rv, 'Ideal') });
+    assert.equal(idealParams(rv).uLoad, 0, 'the Ideal is bodyweight');
+    // where the fault's settings differ from the Ideal's (the side's lean, the front's knee), the fault solve reads
+    // differently, and the column is not it
+    const faultCol = idealReadsFrom(solveUpper({ ...idealParams(rv, fault), uPhase: 1 }));
+    const v = r => (read === 'knee_vs_toe_line' ? r[read].left.value : r[read].value);
+    assert.notEqual(studioFor(rv, fault)[read === 'trunk_angle' ? 'lean' : 'knee'], studioFor(rv, 'Ideal')[read === 'trunk_angle' ? 'lean' : 'knee']);
+    assert.ok(Math.abs(v(faultCol) - v(col)) > 1, `${name}: ${read} ${v(faultCol)} against ${v(col)}`);
+    // so the fault's row goes red against the column where the mirrored one would not
+    const rows = readoutRows(rv, null, col), mirrored = readoutRows(rv, null, faultCol);
+    assert.ok(rows.every(r => typeof r.red === 'boolean') && mirrored.length === rows.length);
+  }
+  const side = fx('goblet-side');
+  const trunk = readoutRows(side, null, idealColumn(side)).find(r => r.id === 'trunk_angle');
+  assert.equal(trunk.red, true, `the client's lean against the Ideal's own: ${trunk.client} / ${trunk.ideal}`);
+  const { suggestion, ...rest } = side;
+  assert.equal(idealColumn({ ...rest, suggestion: { ...suggestion, studio_ideal: null, studio: null } }), null);
 });
