@@ -6,7 +6,7 @@ const MIDFOOT = [0, 0, 0.05];                      // foot frame: between the he
 const SIDES = ['left', 'right'];                   // US.lower.legs[0] is the subject's left (ls +1)
 const SIDE_READS = ['knee_vs_toe_line', 'heel_lift'];
 const SEGMENT = { knee_vs_toe_line: (s) => `shin-${s}`, heel_lift: (s) => `foot-${s}`,
-  trunk_angle: () => 'trunk', load_over_midfoot: () => 'trunk' };
+  trunk_angle: () => 'trunk', load_over_midfoot: () => 'trunk', com_over_midfoot: () => 'trunk' };
 
 // The Ideal's reads at the solve's current phase, in the card's units and shapes ({ value } or { left, right }).
 export function idealReadsFrom(US) {
@@ -21,6 +21,7 @@ export function idealReadsFrom(US) {
     trunk_angle: { value: US.angles.trunkLean },
     heel_lift: { left: { value: 0 }, right: { value: 0 } },       // the Ideal keeps its heels down
     load_over_midfoot: { value: (external.point.z - midFootZ) * 100 },
+    com_over_midfoot: { value: ((US.lower.comTotal ?? US.lower.com).z - midFootZ) * 100 },   // body plus any load; equals the body's at zero load
   };
 }
 

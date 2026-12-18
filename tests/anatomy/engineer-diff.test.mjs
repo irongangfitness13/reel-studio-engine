@@ -35,3 +35,12 @@ test('an Ideal suggestion for a leaning client keeps the preset lean, so the tru
   const mirrored = idealReadsFrom(solveUpper({ ...U_DEFAULTS, ...DEFAULTS, ...studio, lean: 15, uPhase: 1 }));
   assert.ok(Math.abs(client.trunk_angle.value - mirrored.trunk_angle.value) < Math.abs(client.trunk_angle.value - idealNow.trunk_angle.value));
 });
+
+test('idealReadsFrom gives the centre of mass over the midfoot in cm', () => {
+  const US = solveUpper({ ...U_DEFAULTS, ...DEFAULTS, ...PRESETS.Ideal, uPosition: 'Goblet', uLoad: 0, uPhase: 1, uDepthMax: 0.7 });
+  const r = idealReadsFrom(US);
+  assert.ok(Number.isFinite(r.com_over_midfoot.value));
+  assert.ok(Math.abs(r.com_over_midfoot.value - US.angles.comFwd * 100) < 0.5);
+  const d = differences({ com_over_midfoot: 5.08 }, { com_over_midfoot: { value: r.com_over_midfoot.value + 10 } }, r);
+  assert.deepEqual(d.map(x => [x.read, x.segment]), [['com_over_midfoot', 'trunk']]);
+});

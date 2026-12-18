@@ -324,6 +324,17 @@ test('Goblet: GUI folders, sanitize ranges, export name, cameras fit the load', 
   assert.ok(folders.some(f => f.title === 'Foot') && folders.some(f => f.title === 'Hip & knee'));
 });
 
+test('Goblet rig hides the bell at zero load and shows it with one', () => {
+  const rig = upper.makeRig(scene);
+  const base = { ...SHARED_DEFAULTS, ...lower.DEFAULTS, ...U_DEFAULTS, uPosition: 'Goblet', uPhase: 1 };
+  rig.update({ ...base, uLoad: 0 });
+  assert.ok(rig.dyn.held);
+  assert.equal(rig.dyn.held.visible, false);
+  rig.update({ ...base, uLoad: 0.25 });
+  assert.equal(rig.dyn.held.visible, true);
+  assert.ok(Math.abs(rig.dyn.held.scale.x - 0.09) < 1e-6);
+});
+
 test('Goblet rig draws the held load and the readout names the knee line', () => {
   const rig = upper.makeRig(scene);
   rig.update({ ...SHARED_DEFAULTS, ...lower.DEFAULTS, ...U_DEFAULTS, uPosition: 'Goblet', uPhase: 1, uLoad: 0.25 });
