@@ -946,5 +946,9 @@
   "warnings": [
    "The phone (or the feet) moved during the set by about 3 inches. The hip drop and heel lift reads are dropped. The other reads are less exact. Keep both still next time."
   ]
+ },
+ "reference": {
+  "source": "built-in",
+  "note": "Judged against the built-in figure, not the coach's reference."
  }
 }

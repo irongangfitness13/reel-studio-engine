@@ -1,12 +1,17 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from reel_engine.body import reference
+from reel_engine.body import reference, review
+from reel_engine.body.cards import goblet_squat
 from tests.body.synth_session import session as _session
 
 RAMP = [i * 10 for i in range(11)]
+REF = json.loads((Path(__file__).parent / "fixtures" / "goblet-reference.json").read_text())
+NOTE = "Judged against the built-in figure, not the coach's reference."
 
 
 class CurveTests(unittest.TestCase):
@@ -178,3 +183,83 @@ class FixtureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EngineTests(unittest.TestCase):
+    """The engine reads the coach's reference when one ships. None ships yet, so these patch the card's _ref to
+    return the test reference built from the 12/10 session."""
+    LEG = {"segments_m": {"thigh": 0.45, "shank": 0.45}}      # a 0.9 m leg
+
+    def settings(self, pattern, summary, fit):
+        with mock.patch.object(goblet_squat, "_ref", return_value=REF):
+            return goblet_squat.studio_settings(pattern, summary, fit, None)
+
+    def test_depth_is_a_fraction_of_the_coach_bottom(self):
+        cb = REF["coach_bottom"]
+        # Nine tenths of the coach's bottom, scaled to this client's 0.9 m leg.
+        s = self.settings("Ideal", {"hip_drop": {"mean": cb * 0.9 * 0.9}}, self.LEG)
+        self.assertAlmostEqual(s["uDepthMax"], 0.9, places=3)
+        deeper = self.settings("Ideal", {"hip_drop": {"mean": 1.3 * cb * 0.9}}, self.LEG)
+        self.assertEqual(deeper["uDepthMax"], 1.25)            # past the coach, stopped at D_MAX
+
+    def test_depth_without_segments_uses_height(self):
+        leg = 0.491 * 1.80
+        s = self.settings("Ideal", {"hip_drop": {"mean": 0.5 * REF["coach_bottom"] * leg}}, {"height_m": 1.80})
+        self.assertAlmostEqual(s["uDepthMax"], 0.5, places=3)
+        self.assertEqual(self.settings("Ideal", {}, {"height_m": 1.80})["uDepthMax"], 0.85)   # no depth read
+
+    def test_fault_lean_is_against_the_coach_curve(self):
+        summary = {"hip_drop": {"mean": REF["coach_bottom"] * 0.9}, "trunk_angle": {"mean": 40.0}}
+        fault = self.settings("Centre of mass drifts forward", summary, self.LEG)     # the Weight on the toes preset
+        self.assertEqual(fault["uDepthMax"], 1.0)
+        self.assertAlmostEqual(fault["lean"], 40 - REF["curves"]["trunk_lean_deg"][10], places=3)
+        self.assertEqual(self.settings("Ideal", summary, self.LEG)["lean"], goblet_squat.STUDIO_PRESETS["Ideal"]["lean"])
+
+    def test_review_doc_carries_the_reference_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = json.loads((_session(tmp) / "goblet-front.review.json").read_text())
+        self.assertEqual(doc["schema"], 3)
+        self.assertEqual(doc["reference"], {"source": "built-in", "note": NOTE})
+        for dash in ("\u2013", "\u2014", " - "):
+            self.assertNotIn(dash, doc["reference"]["note"])
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(goblet_squat, "_ref", return_value=REF):
+            doc = json.loads((_session(tmp) / "goblet-side.review.json").read_text())
+        self.assertEqual(doc["reference"], {"exercise": "goblet-squat", "made": REF["made"]})
+
+
+class LoopTests(unittest.TestCase):
+    """The loop closes: the coach's own model sets, reviewed against the reference built from them, read as Ideal.
+    Runs only when a reference ships and IGT_MODEL_SESSION names a reviewed session folder (fit.json and each
+    clip's pose.json); the footage never enters the repo."""
+
+    def test_model_sets_review_as_ideal(self):
+        if reference.load() is None:
+            self.skipTest("no reference ships in the package yet (reference.load() is None)")
+        folder = os.environ.get("IGT_MODEL_SESSION")
+        if not folder or not (Path(folder) / "fit.json").exists():
+            self.skipTest("IGT_MODEL_SESSION is not set to a session folder holding fit.json")
+        src = Path(folder)
+        fit = json.loads((src / "fit.json").read_text())
+        stems = fit.get("videos") or ["goblet-front", "goblet-side"]
+        old = {s: json.loads((src / f"{s}.review.json").read_text()) for s in stems
+               if (src / f"{s}.review.json").exists()}
+        load_kg = next((d["load"]["kg"] for d in old.values() if d.get("load")), None)
+
+        def pose_source(video):
+            data = json.loads((src / f"{Path(video).stem}.pose.json").read_text())
+            if not data.get("width") and Path(video).stem in old:
+                data["width"], data["height"] = old[Path(video).stem]["size"]
+            return data
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = review.run_review([src / f"{s}.mov" for s in stems], "goblet-squat", "auto", Path(tmp) / "s",
+                                    height_m=fit.get("height_m"), weight_kg=fit.get("weight_kg"), load_kg=load_kg,
+                                    pose_source=pose_source, log=lambda *a: None)
+            for path in out["reviews"]:
+                doc = json.loads(path.read_text())
+                means = {rid: r.get("mean", {k: r[k].get("mean") for k in ("left", "right") if k in r})
+                         for rid, r in doc["reads"]["summary"].items()}
+                lines = "\n".join(f"  {rid}: mean {means[rid]} vs threshold {goblet_squat.THRESHOLDS.get(rid)}"
+                                   for rid in sorted(means))
+                with self.subTest(clip=path.name):
+                    self.assertEqual(doc["suggestion"]["pattern"], "Ideal", f"{path.name} reads:\n{lines}")

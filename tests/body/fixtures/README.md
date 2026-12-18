@@ -17,6 +17,8 @@ the camera off square, not a staggered stance (none of these clips is either).
 All ten were regenerated again on 2026-12-17 from the same pose caches: the suggestion's Studio settings gained three
 keys (`pelvisTilt`, `femurBias`, `cave`, 0 on every file), the clean front file's `hipDrop` is now set from its pelvis
 drop read, and nothing outside `suggestion` moved (see "What moved on 2026-12-17 (Studio drivers)" below).
+All ten were regenerated again on 2026-12-18 from the same pose caches and gained one top-level key, `reference`, and
+nothing else (see "What moved on 2026-12-18 (reference key)" below).
 
 ## The files
 
@@ -186,6 +188,22 @@ No other suggestion is that pattern, so no other `hipDrop` moved. None of the te
 carries a nonzero `cave`, `pelvisTilt` or `femurBias`; Knees caving scores 0.0 in every ranking and the `ranked`
 lists (order and scores) are unchanged in all ten. The headlines, reps, reads, footage blocks and warnings are byte
 identical. `tests/body/test_review.py` and `tests/body/test_lesson.py` needed no change.
+
+## What moved on 2026-12-18 (reference key)
+
+The review doc now says which Ideal it was judged against. The engine reads the coach's reference when one ships
+with the package (`reel_engine/body/reference/goblet_squat.json`) and the built-in figure otherwise; none ships yet,
+so every file says the built-in figure. Regenerated with `review.run_review` from the same pose caches; first the
+same script on the commit before this work (04df343) reproduced all ten files byte for byte. Each file gained the
+same four lines at the end and nothing else moved:
+
+    "reference": {"source": "built-in", "note": "Judged against the built-in figure, not the coach's reference."}
+
+With a reference the key reads `{"exercise": "goblet-squat", "made": "<date>"}`, and depth and a fault's lean are
+judged against the coach's curves, so a shipped reference will move `uDepthMax` and `lean` in the suggestion's
+Studio settings; regenerate all ten then. Schema stays 3. Without a reference the numbers are unchanged: the depth
+and lean fallbacks now live in `reference.hip_drop_m` and `reference.trunk_lean_deg`, and the byte identical
+suggestion blocks here prove they give what the card computed before.
 
 ## The test reference
 

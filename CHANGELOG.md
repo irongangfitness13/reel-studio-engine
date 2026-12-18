@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.0 (unreleased)
+
+- **The Ideal from the coach's own squat.** `reel-engine reference --session DIR` builds the goblet squat Ideal as curves over depth (eleven bins from standing to the coach's own bottom: trunk lean, shin angle, hip drop, hips back, knee line) from a reviewed session of the coach's model sets. It prints the reference and a report, `--out` writes the JSON, and `--write` writes both the package JSON (`reel_engine/body/reference/goblet_squat.json`) and the Studio's `tools/anatomy-studio/lower/reference.js`. A clip with footage warnings is refused unless `--allow-warnings`; thin depth bins are filled from their neighbours.
+- **The Studio follows it.** The Lower solver reads the curves in place of its built-in squat formulas when a reference applies (the Squat, or a caller's `reference`), lets depth run past the coach's bottom up to 1.25 by straight line extension, and is unchanged to the digit without one. The readout says `Ideal: coach reference, <date>` or `Ideal: built-in figure`.
+- **The engine follows it.** With a reference, `studio_settings` reads depth as a share of the coach's bottom scaled to the client's leg (thigh plus shank, or 0.491 of the height without a side clip) and a fault's lean against the coach's trunk curve at that depth; without one the numbers are as before. Every review doc gains a `reference` key: the reference's exercise and date, or `{"source": "built-in", "note": "Judged against the built-in figure, not the coach's reference."}`. Schema stays 3.
+- **No reference ships yet.** `GOBLET_REFERENCE` is `null` and the package JSON is absent, so the Studio and the reviews draw and judge against the built-in figure. The ten review fixtures were regenerated and gained only the `reference` key. Tests use a reference built from the coach's 12/10 session, kept as a numbers only fixture.
+
 ## 1.18.0 (unreleased)
 
 - **Engineer on the phone: Beside by default.** The breakdown opens with the clip and the Ideal side by side at the same scale (a landscape clip sits over the Ideal instead), whatever the clip's orientation: laid over the clip, the figure and the client hid each other on the first phone test. A Beside / Over toggle sits by the clock, and the phone keeps the last pick. The desktop Body Engineer's orientation rule is unchanged.

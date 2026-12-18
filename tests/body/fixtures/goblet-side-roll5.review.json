@@ -947,5 +947,9 @@
   "warnings": [
    "The phone may be tilted about 6 degrees (or the body leans while standing). A side view's angles are not corrected; level the phone next time."
   ]
+ },
+ "reference": {
+  "source": "built-in",
+  "note": "Judged against the built-in figure, not the coach's reference."
  }
 }

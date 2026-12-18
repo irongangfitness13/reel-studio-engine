@@ -15,6 +15,8 @@ side="right" mirrors it. yaw_deg foreshortens widths by cos(yaw).
 """
 import math
 
+from reel_engine.body import reference as reference_mod
+
 # Foot length (heel -> foot-index tip) in H, and the big-toe line: the foot-index x shifted this share
 # of the foot length toward the body midline. reel_engine.body reads must use the same definition.
 FOOT_LEN = 0.152
@@ -191,7 +193,8 @@ def squat(view, reps=5, fps=15, height_m=1.78, px_per_m=600, size=(1080, 1920), 
     reps of rep_s seconds (hip drop 0.40 H x depth, bottom at mid-rep).
 
     knee_cm: front view, both knees this far outside (+) / inside (-) the big-toe line at the bottom.
-    trunk_deg: trunk lean from vertical toward the toes at the bottom (default 8 + 38 depth).
+    trunk_deg: trunk lean from vertical toward the toes at the bottom (default the Ideal's lean at this depth:
+    the shipped reference's curve, else 8 + 38 depth).
     heel_cm: the heels rise this much at the bottom. walk_in: the standing figure first slides in
     from the left frame edge (no gait). Times are phase-scaled raised cosines, so rep 1's bottom is
     at (walk-in +) lead_in_s + rep_s / 2.
@@ -207,7 +210,7 @@ def squat(view, reps=5, fps=15, height_m=1.78, px_per_m=600, size=(1080, 1920), 
     6 cm back, which reads as a 6 degree standing lean on the side view). Frames carry (x, y, visibility, z)."""
     phi = _phi(view, yaw_deg, side)
     if trunk_deg is None:
-        trunk_deg = 8 + 38 * depth
+        trunk_deg = reference_mod.trunk_lean_deg(depth, reference_mod.load())   # the shipped Ideal's lean, else 8 + 38 depth
     H = height_m
     knobs = (rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg, balanced)
     frames = []

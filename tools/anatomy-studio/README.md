@@ -77,6 +77,19 @@ the link. A link made before the Upper region existed has no region in it and op
 - **Cameras:** front, side, 45°, back, feet (front, low), knee close-up, foot pressure (above), plus mouse orbit / zoom.
 - **Cutaway (left leg only)** hides the right leg to see the inner thigh; **Body outline** adds a faint skin.
 
+### The Ideal's source
+
+The squat's Ideal can come from the coach's own filmed goblet squat instead of the built-in figure. `lower/reference.js`
+holds it as numbers only: curves over depth for the trunk lean, shin angle, hip drop, how far the hips sit back and
+the knee against the big-toe line, from standing to the coach's own bottom. Nobody edits it by hand:
+`reel-engine reference --session DIR --write` builds it from a reviewed session of the coach's model sets and
+writes it together with the engine's copy, so the Studio and the review judge against the same figure.
+
+When it holds a reference, the Squat draws the Ideal from those curves and a client deeper than the coach carries
+on a little past his bottom. When it is empty (`null`, as shipped today) the Squat draws the built-in figure, to
+the digit as before. The single-leg movements always use the built-in figure. The readout's Ideal row says which one
+is drawn: "Ideal: coach reference" with the date it was made, or "Ideal: built-in figure".
+
 ### Single-leg stance
 
 Pick **Movement: Single-leg stance**. You stand tall on the left leg with a soft knee; **Lift the other leg** (the

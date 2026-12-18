@@ -884,5 +884,9 @@
   "warnings": [
    "Filmed from too far away: the body fills 23% of the frame. Move the phone closer or zoom in; small shifts will be missed."
   ]
+ },
+ "reference": {
+  "source": "built-in",
+  "note": "Judged against the built-in figure, not the coach's reference."
  }
 }

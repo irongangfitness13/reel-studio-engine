@@ -94,6 +94,9 @@ and Play; the reads in inches, degrees and percent (a read the engine inferred r
 the engine's own words (no block at all when there are none); the suggested pattern with the runner up as "Also
 showing: ...".
 
+The phone's Ideal is the Studio's: it follows the same `lower/reference.js`, so it draws the coach's reference when
+one ships and the built-in figure until then.
+
 - **Confirm** hands the shown pattern and its Studio sliders to `onConfirm(pattern, studio)`; `sessionPattern` is the
   shape a session stores.
 - **Change** opens a chip row (the suggestion first, the runner up second, the rest in the engine's order, Ideal last);

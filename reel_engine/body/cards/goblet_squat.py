@@ -858,7 +858,12 @@ def freeze_line(read_id, pattern=None):
     return None
 
 STANDARD_LEG = reference_mod.STANDARD_LEG
-STUDIO_DEPTH_HIP_DROP = 0.47     # hip drop (m) of the standard figure at full depth
+
+
+def _ref():
+    """The coach's shipped reference for this card, or None (the built-in figure). One seam, so the review doc and
+    studio_settings agree on which Ideal they judge against, and tests can patch it."""
+    return reference_mod.load(ID)
 
 
 def _clamp(x, lo, hi):
@@ -883,6 +888,10 @@ def studio_settings(pattern, summary, fit, load_kg):
     "Pelvis tucks at the bottom" draws a pelvis tipped back (`pelvisTilt` -10). "Pelvis drops to one side" sets
     `hipDrop` from the pelvis lateral tilt read (mean |deg| / 10, clamped to 0..1), else 0.6.
     Every other pattern keeps its preset's `pelvisTilt`, `femurBias` and `cave`.
+    Depth and a fault's lean are judged against the Ideal the Studio draws: the coach's reference when one ships
+    (_ref), where `uDepthMax` is the client's hip drop as a fraction of the coach's bottom scaled to the client's leg
+    (thigh + shank, else 0.491 of the height) and may pass 1.0 up to reference.D_MAX; else the built-in figure, as
+    before. A fault's `lean` is the client's trunk angle less the Ideal's lean at that depth.
     suggest.suggest calls it twice: for "Ideal" (the figure the page draws) and for the suggested fault pattern."""
     out = {"uPosition": STUDIO["uPosition"], "preset": pattern}
     fault = pattern != "Ideal"
@@ -905,15 +914,28 @@ def studio_settings(pattern, summary, fit, load_kg):
     elif pattern == "Pelvis drops to one side":
         lat = _vals(summary, "pelvis_lateral_tilt", "mean")
         out["hipDrop"] = _clamp(abs(lat[0]) / 10.0, 0.0, 1.0) if lat else 0.6
+    ref = _ref()
     seg = fit.get("segments_m") or {}
-    leg = (seg.get("thigh") + seg.get("shank")) / STANDARD_LEG if seg.get("thigh") and seg.get("shank") else 1.0
+    if seg.get("thigh") and seg.get("shank"):
+        leg_m = seg["thigh"] + seg["shank"]
+    elif ref:
+        leg_m = 0.491 * (fit.get("height_m") or 1.78)     # no side clip: the standard leg share of the typed height
+    else:
+        leg_m = STANDARD_LEG                               # the built-in figure's own fallback, as before
     drop = _vals(summary, "hip_drop", "mean")
-    out["uDepthMax"] = _clamp(drop[0] / (STUDIO_DEPTH_HIP_DROP * leg), 0.0, 1.0) if drop else 0.85
+    if not drop:
+        out["uDepthMax"] = 0.85
+    elif ref:
+        # A fraction of the coach's own bottom, scaled to this client's leg; deeper than the coach reads past 1.0
+        # and the curves carry on by linear extension up to D_MAX.
+        out["uDepthMax"] = _clamp(drop[0] / (ref["coach_bottom"] * leg_m), 0.0, reference_mod.D_MAX)
+    else:
+        out["uDepthMax"] = _clamp(drop[0] / reference_mod.hip_drop_m(1.0, leg_m, None), 0.0, 1.0)
     weight = fit.get("weight_kg")
     out["uLoad"] = min(0.6, load_kg / weight) if load_kg and weight else 0
     trunk = _vals(summary, "trunk_angle", "mean")
     if trunk and fault:
-        out["lean"] = _clamp(trunk[0] - (8 + 38 * out["uDepthMax"]), -15, 25)
+        out["lean"] = _clamp(trunk[0] - reference_mod.trunk_lean_deg(out["uDepthMax"], ref), -15, 25)
     keys = ("uPosition", "preset", "stance", "toeOut", "pronation", "gluteMed", "knee", "heel", "big", "little",
             "lean", "hipShift", "hipDrop", "pelvisTilt", "femurBias", "cave", "uDepthMax", "uLoad")
     return {k: (round(float(out[k]), 3) if k != "uPosition" and k != "preset" else out[k]) for k in keys}
