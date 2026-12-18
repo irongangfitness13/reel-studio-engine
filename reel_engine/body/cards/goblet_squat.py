@@ -18,6 +18,7 @@ from .. import fit as fit_mod
 from .. import footage as footage_mod
 from .. import geometry as g
 from .. import reads as R
+from .. import reference as reference_mod
 from ..frame import FootFrame
 from .goblet_squat_cues import CUES as _CUES
 
@@ -856,7 +857,7 @@ def freeze_line(read_id, pattern=None):
             return line
     return None
 
-STANDARD_LEG = 0.491 * 1.78      # thigh + shank of the Studio's standard figure (height 1.78 m), metres
+STANDARD_LEG = reference_mod.STANDARD_LEG
 STUDIO_DEPTH_HIP_DROP = 0.47     # hip drop (m) of the standard figure at full depth
 
 
