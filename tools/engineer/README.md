@@ -89,7 +89,7 @@ export code. The training app's sync copies `tools/body-engineer` next to this f
 does `../anatomy-studio/`.
 
 What shows: the clip (when there is one) with the skeleton and the fitted Ideal on Body Engineer's schedule (the
-Ideal at alpha .55 over the clip for a portrait video, under it for a landscape one; no rim pass), a timeline strip
+Ideal beside the clip at the client's scale by default, side by side for a portrait video and under it for a landscape one, or over the clip at alpha .55 on the Over toggle, which the phone remembers; no rim pass), a timeline strip
 and Play; the reads in inches, degrees and percent (a read the engine inferred reads "about 15°"); the footage notes in
 the engine's own words (no block at all when there are none); the suggested pattern with the runner up as "Also
 showing: ...".

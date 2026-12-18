@@ -2,7 +2,7 @@
 // engine's footage notes, the suggested pattern, Confirm and Change, and the handover to the Studio. Body Engineer's
 // own modules do the drawing and the timing (no rim pass: that is desktop weight). All DOM is built inside mount, so
 // this file imports under Node.
-import { pxPerM, defaultMode } from '../body-engineer/review.js';
+import { pxPerM } from '../body-engineer/review.js';
 import { renderYaw } from '../body-engineer/camera.js';
 import { overlaySchedule } from '../body-engineer/schedule.js';
 import { poseAt } from '../body-engineer/pose.js';
@@ -11,7 +11,7 @@ import { phaseAt, depthPhase } from '../body-engineer/phase.js';
 import { Ideal } from '../body-engineer/ideal.js';
 import { applyTo, smoothT, holdTransform } from '../body-engineer/align.js';
 import { DEFAULTS as LOWER_DEFAULTS } from '../anatomy-studio/lower/model.js';
-import { summaryLines, warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, openingPattern } from './breakdown-logic.js';
+import { summaryLines, warningLines, patternChoices, patternSummary, studioFor, handover, studioHash, openingPattern, startLayout, LAYOUT_KEY, LAYOUT_LABELS } from './breakdown-logic.js';
 
 const FADE = 0.5, IDEAL_ALPHA = 0.55;
 
@@ -28,7 +28,9 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const button = (text, onClick, props = {}) => { const b = el('button', { type: 'button', text, ...props }); b.addEventListener('click', onClick); return b; };
 
   const [W, H] = review.size || [1080, 1920];
-  const mode = defaultMode(review), px = pxPerM(review, fit);
+  const storage = (() => { try { return doc.defaultView?.localStorage || null; } catch { return null; } })();
+  let mode = startLayout(storage ? storage.getItem(LAYOUT_KEY) : null);
+  const px = pxPerM(review, fit);
   const schedule = overlaySchedule(review.reps, review.clean_reps ?? 3, review.duration, 'auto');
   const choices = patternChoices(review), { lead, also } = patternSummary(review);
   let pattern = openingPattern(review, confirmed), studio = studioFor(review, pattern);
@@ -41,13 +43,15 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   if (videoEl) { videoEl.muted = true; videoEl.setAttribute('playsinline', ''); videoEl.src = url; stage.append(videoEl); }
   const overlay = el('canvas', { className: 'bd-overlay', width: W, height: H });
   stage.append(overlay);
-  const idealHost = el('div', { className: mode === 'beside' ? 'bd-ideal beside' : 'bd-ideal hidden' });
-  if (mode === 'beside') idealHost.style.aspectRatio = `${W} / ${H}`;
-  else { idealHost.style.width = '480px'; idealHost.style.height = `${Math.round(480 * H / W)}px`; }
+  const idealHost = el('div', { className: 'bd-ideal hidden' });
+  // The clip and the Ideal share a row: side by side for a portrait clip, one over the other for a landscape one.
+  const row = el('div', { className: `bd-row ${W > H ? 'landscape' : 'portrait'}` }, stage, idealHost);
   const timeline = el('canvas', { className: 'bd-timeline', 'aria-label': 'Timeline' });
   const playBtn = button('Play', () => toggle());
   const clock = el('span', { className: 'bd-clock', text: '0.0 s' });
-  const controls = el('div', { className: 'bd-controls' }, playBtn, clock);
+  const layoutBtns = Object.keys(LAYOUT_LABELS).map(m => button(LAYOUT_LABELS[m], () => applyLayout(m), { 'aria-pressed': String(m === mode) }));
+  const layoutGroup = el('div', { className: 'chips bd-layout', role: 'group', 'aria-label': 'Layout' }, ...layoutBtns);
+  const controls = el('div', { className: 'bd-controls' }, playBtn, clock, layoutGroup);
 
   // ---------- the reads, the engine's footage notes, the pattern ----------
   const reads = el('div', { className: 'bd-reads' }, el('h3', { text: 'Reads' }));
@@ -83,7 +87,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const doneBtn = button('Done', () => onClose?.());
   const actions = el('div', { className: 'bd-actions' }, confirmBtn, changeBtn, studioBtn, ...(saveBtn ? [saveBtn] : []), doneBtn);
 
-  root.replaceChildren(stage, idealHost, controls, timeline, ...(viewSwitch ? [viewSwitch] : []), reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status);
+  root.replaceChildren(row, controls, timeline, ...(viewSwitch ? [viewSwitch] : []), reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status);
 
   // ---------- the Ideal ----------
   let ideal = null;
@@ -91,9 +95,21 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     if (studio) {
       ideal = new Ideal(idealHost, fit, studio, { ...review.camera, yaw_deg: renderYaw(review.camera) });   // the angle the Studio gets in the handover
       ideal.setScale(px, H);
-      ideal.setMode(mode);
     }
   } catch (e) { ideal = null; idealHost.hidden = true; status.textContent = 'The Ideal could not be drawn here. The skeleton still shows.'; }
+
+  // Lay the Ideal out: beside the clip at the client's scale, or over it (then its stage renders off screen at a fixed
+  // size and the overlay draws it onto the clip). Re-framing happens after the host has its new size.
+  function applyLayout(m) {
+    mode = m;
+    idealHost.className = m === 'beside' ? 'bd-ideal beside' : 'bd-ideal hidden';
+    if (m === 'beside') { idealHost.style.aspectRatio = `${W} / ${H}`; idealHost.style.width = ''; idealHost.style.height = ''; }
+    else { idealHost.style.aspectRatio = ''; idealHost.style.width = '480px'; idealHost.style.height = `${Math.round(480 * H / W)}px`; }
+    for (const [i, k] of Object.keys(LAYOUT_LABELS).entries()) layoutBtns[i].setAttribute('aria-pressed', String(k === m));
+    if (ideal) { ideal.setMode(m); ideal.resize(); }
+    tf = null; hold = null; dirty = true;
+    try { storage?.setItem(LAYOUT_KEY, m); } catch { /* private mode: the pick lasts this screen */ }
+  }
 
   function choose(name) {
     pattern = name; studio = studioFor(review, name);
@@ -215,6 +231,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const view = doc.defaultView;
   view?.addEventListener('resize', onResize);
 
+  applyLayout(mode);   // after the time state exists: it clears the overlay's held transform
   sync();
   raf = requestAnimationFrame(tick);
 

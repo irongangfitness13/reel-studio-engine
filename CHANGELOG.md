@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.18.0 (unreleased)
+
+- **Engineer on the phone: Beside by default.** The breakdown opens with the clip and the Ideal side by side at the same scale (a landscape clip sits over the Ideal instead), whatever the clip's orientation: laid over the clip, the figure and the client hid each other on the first phone test. A Beside / Over toggle sits by the clock, and the phone keeps the last pick. The desktop Body Engineer's orientation rule is unchanged.
+
 ## 1.17.2 (unreleased)
 
 - **Engineer on the phone: seeking on an iPhone.** Tracking a set picked from Photos on an iPhone stopped with "The video would not seek": iPhone Safari can leave out the `seeked` event for a blob video (WebKit bugs 236604 and 194986). The tracker now also accepts a frame presented at the asked time (`requestVideoFrameCallback`) or the time settling there with data to draw, primes the decoder with a muted play and pause before the first seek, and names the frame and ready state when it does give up.
