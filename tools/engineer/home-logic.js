@@ -12,12 +12,17 @@ export const isStudioHash = hash => {
 
 export const startScreen = hash => (isStudioHash(hash) ? 'studio' : 'home');
 
-// One Sets row: who, when (the year only when it is not this year), the movement, the pattern, where it is kept.
-export function rowText(session, now = Date.now()) {
-  const at = new Date(session.createdAt ?? 0);
-  const day = at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  const when = at.getFullYear() === new Date(now).getFullYear() ? day : `${day}, ${at.getFullYear()}`;
-  const name = session.label || (session.clientUid ? 'Athlete' : 'No one yet');
+// One Sets row: who, when (the year only when it is not this year; empty with no date), the movement, the pattern,
+// where it is kept. `nameOf(uid)` looks up a client's name (the account's athlete list); without one, or with no
+// match, a client's set reads Athlete.
+export function rowText(session, now = Date.now(), nameOf = null) {
+  let when = '';
+  if (Number.isFinite(session.createdAt)) {
+    const at = new Date(session.createdAt);
+    const day = at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    when = at.getFullYear() === new Date(now).getFullYear() ? day : `${day}, ${at.getFullYear()}`;
+  }
+  const name = session.label || (session.clientUid ? (nameOf?.(session.clientUid) ?? 'Athlete') : 'No one yet');
   const pattern = session.pattern ? `${session.pattern.name}${session.patternConfirmed ? ' (confirmed)' : ''}` : 'Not reviewed yet';
   return {
     name, when,

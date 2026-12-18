@@ -19,6 +19,10 @@ test('rowText describes a session for the Sets list', () => {
   assert.equal(openTarget(u), 'capture'); assert.equal(openTarget({ pattern: { name: 'Ideal' } }), 'breakdown');
   const lastYear = rowText({ label: 'X', createdAt: new Date(2025, 11, 18, 9).getTime(), exercise: 'leg-press', pattern: null }, dec18);
   assert.equal(lastYear.when, 'Dec 18, 2025'); assert.equal(lastYear.movement, 'leg-press');
+  const named = rowText({ label: '', clientUid: 'u1', createdAt: dec18, exercise: 'squat', pattern: null }, dec18, uid => (uid === 'u1' ? 'Tall guy' : undefined));
+  assert.equal(named.name, 'Tall guy');
+  assert.equal(rowText({ label: '', clientUid: 'u2', createdAt: dec18, pattern: null }, dec18, () => undefined).name, 'Athlete');
+  assert.equal(rowText({ label: 'X', exercise: 'squat', pattern: null }, dec18).when, '');
 });
 test('index.html has the three doors and the three screens', () => {
   const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');

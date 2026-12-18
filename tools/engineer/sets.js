@@ -18,18 +18,22 @@ export function mount(root, { api = null, onOpen, toast = () => {} }) {
   const list = el('div', { className: 'set-list' });
   root.replaceChildren(list);
   let gone = false, drawn = 0;
+  let athletes = [];         // the account's clients, read again on each refresh; none without an account
+  const nameOf = uid => athletes.find(a => a.uid === uid)?.name;
 
   async function refresh() {
     const mine = ++drawn;
     let all = [];
+    const names = api ? api.athletes().then(list => { athletes = list || []; }, () => {}) : null;
     try { all = await store.allSessions(); } catch { /* no store: no list */ }
+    await names;
     if (gone || mine !== drawn) return;
     if (!all.length) { list.replaceChildren(el('p', { className: 'note', text: 'No sets yet. Film one from the home screen.' })); return; }
     list.replaceChildren(...all.map(row));
   }
 
   function row(s) {
-    const t = rowText(s);
+    const t = rowText(s, Date.now(), nameOf);
     let cur = s;
     const open = button('', () => onOpen(cur), { className: 'set-row' });
     open.append(el('b', { text: t.name }), el('span', { text: `${t.when}, ${t.movement}` }),
