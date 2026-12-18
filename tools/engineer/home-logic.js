@@ -23,7 +23,7 @@ export function rowText(session, now = Date.now(), nameOf = null) {
     when = at.getFullYear() === new Date(now).getFullYear() ? day : `${day}, ${at.getFullYear()}`;
   }
   const name = session.label || (session.clientUid ? (nameOf?.(session.clientUid) ?? 'Athlete') : 'No one yet');
-  const pattern = session.pattern ? `${session.pattern.name}${session.patternConfirmed ? ' (confirmed)' : ''}` : 'Not reviewed yet';
+  const pattern = session.pattern ? `${session.pattern.name}${session.patternConfirmed ? ' (kept)' : ''}` : 'Not reviewed yet';
   return {
     name, when,
     movement: cardFor(session.exercise)?.name ?? session.exercise ?? '',
@@ -31,6 +31,10 @@ export function rowText(session, now = Date.now(), nameOf = null) {
     saved: session.remoteId ? 'On the account' : 'On this phone',
   };
 }
+
+// Where the breakdown's Back and Done go: the Sets list when it was opened from there, else the Film screen's
+// Analyse step. The origin is passed where the breakdown is opened, never read from the link.
+export const closeTarget = origin => (origin === 'sets' ? 'sets' : 'capture');
 
 // A reviewed set opens its breakdown; one filmed or tracked and never reviewed goes back to the Film screen.
 // A session's pattern is an object with a name, or null; a row's text (a string) never counts as one.

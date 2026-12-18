@@ -73,8 +73,8 @@ test('Save video reaches the share sheet with no wait, a closed screen opens not
   const analyse = cap.slice(cap.indexOf('async function analyse('));
   // ...and opens the clip it just analysed
   assert.match(analyse, /if \(!gone\) onBreakdown\(session, clip\.clipId\)/); assert.match(analyse, /gone \? undefined : analyseStep\(\)/);
-  assert.match(main, /async function showBreakdown\(session, clipId\) \{\s*current = session;\s*const clip = breakdownClip\(session, clipId\);/);
-  assert.match(main, /onClose: \(\) => \{ if \(!capture\) openCapture\(\);/);
+  assert.match(main, /async function showBreakdown\(session, clipId, origin = 'capture'\) \{\s*current = session;\s*const clip = breakdownClip\(session, clipId\);/);
+  assert.match(main, /onClose: \(\) => \{\s*if \(closeTarget\(origin\) === 'sets'\)[^\n]*\n\s*if \(!capture\) openCapture\(\);/);
   // the retry: on open, on the Analyse step and rows, and before Confirm talks to the server
   assert.match(cap, /retrySave\(s\)\.then/); assert.match(cap, /'Save to account'/); assert.match(main, /needsAccountSave\(next, who\?\.api\)/);
   assert.match(main, /if \(needsAccountSave\(s, who\?\.api\)\) s = \(await saveToAccount\(who\.api, s\)\)\.session \?\? s;/);   // a set opened from Sets
@@ -104,7 +104,7 @@ test('Confirm says Saved only when the pattern was stored; a failed account save
 test('two analysed clips: the breakdown carries a Front and Side switch above the reads', () => {
   const main = read('engineer/main.js'), bd = read('engineer/breakdown.js');
   assert.match(main, /const views = clipViews\(session\);/);
-  assert.match(main, /onPick: \(\) => showBreakdown\(current, v\.clipId\)/);
+  assert.match(main, /onPick: \(\) => showBreakdown\(current, v\.clipId, origin\)/);
   assert.match(bd, /views && views\.length > 1 \? el\('div', \{ className: 'chips bd-views', role: 'group', 'aria-label': 'View' \}/);
   assert.match(bd, /timeline, \.\.\.\(viewSwitch \? \[viewSwitch\] : \[\]\), reads,/);
 });

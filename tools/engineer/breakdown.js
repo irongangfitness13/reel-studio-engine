@@ -93,8 +93,11 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   }) : null;
   const doneBtn = button('Done', () => onClose?.());
   const actions = el('div', { className: 'bd-actions' }, confirmBtn, changeBtn, studioBtn, ...(saveBtn ? [saveBtn] : []), doneBtn);
+  // The top bar, as the Film screen's: Back goes where Done goes, the screen the breakdown was opened from.
+  const backBtn = button('\u25C0\uFE0E', () => onClose?.(), { className: 'back', 'aria-label': 'Back' });
+  const head = el('div', { className: 'bd-head' }, backBtn, el('h2', { text: 'Breakdown' }));
 
-  root.replaceChildren(row, caption, controls, timeline, ...(viewSwitch ? [viewSwitch] : []), reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status);
+  root.replaceChildren(head, row, caption, controls, timeline, ...(viewSwitch ? [viewSwitch] : []), reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status);
 
   // ---------- the Ideal ----------
   let ideal = null;

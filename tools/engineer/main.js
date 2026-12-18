@@ -12,7 +12,7 @@ import { mount as mountBreakdown } from './breakdown.js';
 import { mount as mountCapture, saveSessionVideo, saveToAccount } from './capture.js';
 import { mount as mountHome } from './home.js';
 import { mount as mountSets } from './sets.js';
-import { startScreen, openTarget } from './home-logic.js';
+import { startScreen, openTarget, closeTarget } from './home-logic.js';
 import { putSession, getVideo } from './store.js';
 import { sessionPattern } from './breakdown-logic.js';
 import { videoKey, needsAccountSave, breakdownClip, clipViews, syncFailed } from './session.js';
@@ -111,12 +111,13 @@ function run(who) {
   function openCapture() {
     closeCapture();
     $('capture').hidden = false;
-    capture = mountCapture($('capture'), { who, toast, onClose: closeCapture, onBreakdown: showBreakdown });
+    capture = mountCapture($('capture'), { who, toast, onClose: closeCapture, onBreakdown: (s, clipId) => showBreakdown(s, clipId, 'capture') });
   }
 
   // Opens the clip just analysed (clipId), or the session's most recently analysed one. With two analysed clips the
-  // breakdown carries a Front and Side switch that opens the other.
-  async function showBreakdown(session, clipId) {
+  // breakdown carries a Front and Side switch that opens the other. `origin` is the screen it was opened from ('sets'
+  // from the Sets list, else the Film screen): Back and Done return there.
+  async function showBreakdown(session, clipId, origin = 'capture') {
     current = session;
     const clip = breakdownClip(session, clipId);
     if (!clip) return;
@@ -126,7 +127,7 @@ function run(who) {
     openBreakdown({
       video, review: clip.review, fit: session.fit, pose: clip.data,
       confirmed: session.patternConfirmed ? session.pattern?.name : null,
-      views: views.length > 1 ? views.map(v => ({ name: v.name, active: v.clipId === clip.clipId, onPick: () => showBreakdown(current, v.clipId) })) : null,
+      views: views.length > 1 ? views.map(v => ({ name: v.name, active: v.clipId === clip.clipId, onPick: () => showBreakdown(current, v.clipId, origin) })) : null,
       // Confirm keeps the pattern on the phone and, when the session is on the server, there too.
       onConfirm: async (pattern, studio) => {
         const next = { ...current, pattern: sessionPattern(pattern, studio), patternConfirmed: true };
@@ -150,7 +151,10 @@ function run(who) {
         if (next) { current = next; toast('Saved to this phone'); }
       }) : null,
       beforeStudio: () => putSession(current),
-      onClose: () => { if (!capture) openCapture(); $('capture').hidden = false; capture.open(current); },
+      onClose: () => {
+        if (closeTarget(origin) === 'sets') { closeCapture(); show('sets'); return; }   // the list picks up a confirmed pattern
+        if (!capture) openCapture(); $('capture').hidden = false; capture.open(current);
+      },
     });
   }
 
@@ -162,7 +166,7 @@ function run(who) {
   async function openSet(s) {
     if (openTarget(s) === 'breakdown') {
       if (needsAccountSave(s, who?.api)) s = (await saveToAccount(who.api, s)).session ?? s;
-      return showBreakdown(s);
+      return showBreakdown(s, undefined, 'sets');
     }
     openCapture(); capture.open(s);
   }
