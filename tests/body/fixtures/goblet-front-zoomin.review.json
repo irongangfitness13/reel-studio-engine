@@ -884,5 +884,9 @@
   "warnings": [
    "The phone (or the feet) moved during the set by about 4 inches. Distances are rescaled frame by frame. Angles are not levelled again."
   ]
+ },
+ "reference": {
+  "source": "built-in",
+  "note": "Judged against the built-in figure, not the coach's reference."
  }
 }

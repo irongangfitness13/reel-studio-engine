@@ -884,5 +884,9 @@
   "warnings": [
    "Phone tilted about 3 degrees; angles are corrected from the feet."
   ]
+ },
+ "reference": {
+  "source": "built-in",
+  "note": "Judged against the built-in figure, not the coach's reference."
  }
 }

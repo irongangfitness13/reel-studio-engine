@@ -77,6 +77,47 @@ the link. A link made before the Upper region existed has no region in it and op
 - **Cameras:** front, side, 45°, back, feet (front, low), knee close-up, foot pressure (above), plus mouse orbit / zoom.
 - **Cutaway (left leg only)** hides the right leg to see the inner thigh; **Body outline** adds a faint skin.
 
+### The Ideal's source
+
+The squat's Ideal can come from the coach's own filmed goblet squat instead of the built-in figure. `lower/reference.js`
+holds it as numbers only: curves over depth for the trunk lean, shin angle, hip drop, how far the hips sit back and
+the knee against the big-toe line, from standing to the coach's own bottom. Nobody edits it by hand:
+`reel-engine reference --session DIR --write` builds it from a reviewed session of the coach's model sets and
+writes it together with the engine's copy, so the Studio and the review judge against the same figure.
+
+When it holds a reference, the Squat draws the Ideal from those curves and a client deeper than the coach carries
+on a little past his bottom. When it is empty (`null`, as shipped today) the Squat draws the built-in figure, to
+the digit as before. The single-leg movements always use the built-in figure. The readout's Ideal row says which one
+is drawn: "Ideal: coach reference" with the date it was made, or "Ideal: built-in figure".
+
+### Shipping the coach's reference
+
+None ships yet. To ship one, from the engine repo root:
+
+1. Film the coach's goblet squat model sets fresh for this, one from the front and one from the side.
+2. Review them into a scratch session folder (never the Dropbox folder): `python3.14 -m reel_engine review
+   front.mov side.mov --exercise goblet-squat --view auto --session "$S" --height ... --weight ... --load ...`.
+3. Run `python3.14 -m reel_engine reference --session "$S"` and read the report: the clips it used, samples per
+   depth bin (bin 0 is the standing window; a thin bin is filled from its neighbours), the spread at the bottom and
+   any skipped samples. A clip with footage warnings is refused: film again rather than pass `--allow-warnings`.
+4. Write it: `python3.14 -m reel_engine reference --session "$S" --write --repo .`. Both files land under `--repo`
+   (`reel_engine/body/reference/goblet_squat.json` and `tools/anatomy-studio/lower/reference.js`); the engine then
+   reads the JSON from the package it is imported from, so run it from the repo root with the editable install and
+   the two agree. Never edit either file by hand.
+5. Run both suites with `IGT_MODEL_SESSION="$S"` set, so the loop test runs: the coach's own model sets must review
+   as Ideal against the reference built from them. Write the date it passed in the CHANGELOG.
+6. Regenerate the ten review fixtures (`tests/body/fixtures/README.md`): with a reference, depth, a fault's lean
+   and a fault's knee in each suggestion follow the coach's curves.
+7. Pin or regenerate the tests that assume the built-in figure. With the 12/10 test reference written as if shipped,
+   24 Node tests and 2 Python tests flip: the 1.10 lower fixture tests (the solve fixture, fit, load, feet, REST,
+   antTilt, pelvis tilt and femur bias), the goblet and Ideal pattern tests (pressure, knee stress, femur rotation,
+   caving, shoved out, weak glute medius, the load readings, the client read lines, the whole rep chain), the
+   reference file's byte identical, referenceFor and readout line tests, the Python caving knee to cave test (its
+   knee is now read against the coach's knee line) and the Python wrapper that runs the Node suite. The side read
+   sign test (SignTests), the build recovery test (BuildTests) and the review doc note test patch the loader to the
+   built-in figure, so they do not flip.
+8. Settle the two open rulings in the design spec (`docs/superpowers/specs/2026-12-18-coach-reference-ideal-design.md`).
+
 ### Single-leg stance
 
 Pick **Movement: Single-leg stance**. You stand tall on the left leg with a soft knee; **Lift the other leg** (the

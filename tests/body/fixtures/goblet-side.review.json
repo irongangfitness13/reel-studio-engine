@@ -942,5 +942,9 @@
   "lean_deg": 1,
   "scale_from": "feet",
   "warnings": []
+ },
+ "reference": {
+  "source": "built-in",
+  "note": "Judged against the built-in figure, not the coach's reference."
  }
 }

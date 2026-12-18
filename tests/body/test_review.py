@@ -127,7 +127,7 @@ class ReviewTests(unittest.TestCase):
 class FixtureReviewTests(unittest.TestCase):
     FIXTURES = Path(__file__).parent / "fixtures"
     KEYS = ("schema", "video", "exercise", "view", "fps", "duration", "size", "camera", "load", "clean_reps",
-            "reps", "reads", "suggestion", "schedule", "thresholds", "warnings", "footage")
+            "reps", "reads", "suggestion", "schedule", "thresholds", "warnings", "footage", "reference")
 
     DEGRADED = ("roll5", "zoomin", "feetcut", "far")
     EXPECT = {"roll5": "Phone tilted about", "zoomin": "moved during the set", "feetcut": "The feet are cut off",

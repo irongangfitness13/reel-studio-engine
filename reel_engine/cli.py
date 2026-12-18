@@ -8,6 +8,8 @@
   reel-engine review VIDEO... --exercise goblet-squat --session DIR [--view front|side|auto] [--height M] [--weight KG] [--load KG]
                      [--clean-reps 1-5] [--render | --compose OVERLAY.zip [--no-review]] [-o OUT.mp4] [--layout over|beside]
                                                   # Human Body Engineer: fit.json + <video>.review.json per video
+  reel-engine reference --session DIR [--exercise goblet-squat] [--reps 1-5] [--allow-warnings] [--out JSON] [--write] [--repo DIR]
+                                                  # the coach's reference curves from a reviewed session: print, --out, or --write
   reel-engine lesson VIDEO --session DIR (--plan | [--overlay ZIP]) [--name NAME] [--slow 1|2] [--freezes N]
                      [--show ideal|fault] [-o OUT.mp4]
                                                   # Body Engineer teaching video: --plan, the page's export, then --overlay
@@ -111,6 +113,15 @@ def clean_reps_arg(v):
     return max(1, min(5, int(v)))
 
 
+def reps_arg(v):
+    """--reps: a range `a-b` or a comma list, 1-based, as a list of rep numbers."""
+    v = v.strip()
+    if "-" in v:
+        lo, hi = (int(x) for x in v.split("-", 1))
+        return list(range(lo, hi + 1))
+    return [int(x) for x in v.split(",")]
+
+
 def cmd_review(a):
     from .body import review
     log = lambda *x: print(*x, file=sys.stderr, flush=True)
@@ -141,6 +152,34 @@ def cmd_review(a):
             written = render.render_review(session, video, out_path, overlay_zip=a.compose, layout=a.layout, log=log)
             print(f"wrote {written}", file=sys.stderr)
     print(json.dumps({"fit": str(fit_path), "reviews": [str(r) for r in reviews]}, indent=1))
+
+
+def cmd_reference(a):
+    from .body import reference
+    out = reference.build(a.session, a.exercise, a.reps, a.allow_warnings)
+    doc, rep = out["reference"], out["report"]
+    if a.write:
+        # Both files from --repo, checked before either is written, so the pair never splits.
+        json_path, js_path = reference.repo_paths(a.repo, a.exercise)
+        for folder, rel in ((js_path.parent, "tools/anatomy-studio/lower"), (json_path.parent.parent, "reel_engine/body")):
+            if not folder.is_dir():
+                raise FileNotFoundError(f"no {rel} in {Path(a.repo).resolve()} (--repo is the engine checkout)")
+    print("clips: " + ", ".join(f"{v} {stem}" for v, stem in rep["clips"].items()))
+    for name, values in doc["curves"].items():
+        print(f"{name}: {', '.join(f'{x:g}' for x in values)}")
+    print("samples per bin:")
+    for name, counts in rep["samples_per_bin"].items():
+        print(f"  {name}: {', '.join(str(n) for n in counts)}")
+    print("spread at the bottom: " + ", ".join(f"{k} {v:.3g}" for k, v in rep["spread_at_bottom"].items()))
+    print("reps used: " + "; ".join(f"{v} {', '.join(str(i) for i in r)}" for v, r in doc["source"]["reps_used"].items()))
+    print("skipped: " + ("; ".join(rep["skipped"]) if rep["skipped"] else "none"))
+    if a.out:
+        reference.write_json(doc, a.out)
+        print(f"wrote {a.out}", file=sys.stderr)
+    if a.write:
+        reference.write_json(doc, json_path)
+        reference.write_js(doc, js_path)
+        print(f"wrote {json_path} and {js_path}", file=sys.stderr)
 
 
 def cmd_lesson(a):
@@ -370,6 +409,15 @@ def main(argv=None):
     rv.add_argument("--assets", default=default_assets())
     rv.add_argument("--cache", help="cache folder (shared with render)")
     rv.set_defaults(fn=cmd_review)
+    rf = sub.add_parser("reference", help="the coach's reference curves from a reviewed session (print, --out, --write)")
+    rf.add_argument("--session", required=True, help="session folder with one front and one side review")
+    rf.add_argument("--exercise", default="goblet-squat")
+    rf.add_argument("--reps", type=reps_arg, default=None, help="reps to use, 1-based: a range 1-5 or a list 1,3,5 (default all)")
+    rf.add_argument("--allow-warnings", action="store_true", help="build from clips that carry footage warnings")
+    rf.add_argument("--out", help="write the reference JSON here")
+    rf.add_argument("--write", action="store_true", help="write the package JSON and the Studio's reference.js, both under --repo")
+    rf.add_argument("--repo", default=".", help="engine checkout for --write (default: the current folder)")
+    rf.set_defaults(fn=cmd_reference)
     ls = sub.add_parser("lesson", help="Body Engineer: a teaching video from a review (--plan, then compose)")
     ls.add_argument("video")
     ls.add_argument("--session", required=True, help="the review's session folder")

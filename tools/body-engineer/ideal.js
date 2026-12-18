@@ -7,7 +7,7 @@ import { applyFit, fitFromJson, STANDARD } from '../anatomy-studio/core/fit.js';
 import { TRUNK0 } from '../anatomy-studio/upper/model.js';
 import { trunkAnchor, overlayTransform, similarity } from './align.js';
 import { SHARED_DEFAULTS } from '../anatomy-studio/core/state.js';
-import { DEFAULTS as LOWER_DEFAULTS, PRESETS } from '../anatomy-studio/lower/model.js';
+import { DEFAULTS as LOWER_DEFAULTS, PRESETS, idealDepth } from '../anatomy-studio/lower/model.js';
 import { U_DEFAULTS, solveUpper } from '../anatomy-studio/upper/model.js';
 import { FOOT_PTS } from '../anatomy-studio/lower/model.js';
 import { UpperRig } from '../anatomy-studio/upper/rig.js';
@@ -16,7 +16,7 @@ import { cameraFromFit, renderYaw } from './camera.js';
 import { highlightKey } from './diff.js';
 import { presetSliders } from './review.js';
 
-const STUDIO_DEPTH = 0.85, GHOST_TOL = 0.05;
+const GHOST_TOL = 0.05;
 const PATTERN_SLIDERS = ['pronation', 'gluteMed', 'knee', 'heel', 'big', 'little', 'lean', 'hipShift', 'hipDrop', 'pelvisTilt', 'femurBias', 'cave'];
 
 export class Ideal {
@@ -112,17 +112,18 @@ export class Ideal {
     this._ghost();
   }
 
-  // The hip height the Studio's own Ideal (depth 0.85) reaches, as a thin line; shown when the client's depth is shallower.
+  // The hip height the Studio's own Ideal reaches (idealDepth(): the coach's bottom with a reference, else 0.85), as a
+  // thin line; shown when the client's depth is shallower.
   _ghost() {
     const { uPhase, uDepthMax, ...rest } = this.P;
     const key = JSON.stringify([rest, this.fit]);
     if (key !== this.ghostKey) {
-      const US = solveUpper({ ...this.P, uPhase: 1, uDepthMax: STUDIO_DEPTH });
+      const US = solveUpper({ ...this.P, uPhase: 1, uDepthMax: idealDepth() });
       this.ghostY = US.lower.pelvis.y; this.ghostZ = US.lower.pelvis.z; this.ghostKey = key;
     }
     this._orientGhost();
     this.ghost.position.set(0, this.ghostY, this.ghostZ);
-    this.ghost.visible = this.P.uDepthMax < STUDIO_DEPTH - GHOST_TOL;
+    this.ghost.visible = this.P.uDepthMax < idealDepth() - GHOST_TOL;
   }
 
   // Light the named segments ('shin-left', 'foot-right', 'trunk', ...) on the bones, emissive in the punch colour.

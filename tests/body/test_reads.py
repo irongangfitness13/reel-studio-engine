@@ -2,8 +2,9 @@
 import math
 import types
 import unittest
+from unittest import mock
 from reel_engine import reps
-from reel_engine.body import fit
+from reel_engine.body import fit, reference
 from reel_engine.body.cards import get_card
 from tests.body import synth
 
@@ -167,7 +168,9 @@ def _shift(names, dx=0.0, dy=0.0, vis=None):
 
 
 class SignTests(unittest.TestCase):
-    def test_side_signs_and_mirror(self):
+    # The built-in figure's lean (8 + 38 depth): a shipped reference would change the synth's default trunk.
+    @mock.patch.object(reference, "load", return_value=None)
+    def test_side_signs_and_mirror(self, _load):
         L, _ = side(side="left"); R_, _ = side(side="right")
         b = L[0]
         self.assertGreater(b["shin_angle"]["value"], 5)

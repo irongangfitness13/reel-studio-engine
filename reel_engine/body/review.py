@@ -156,7 +156,20 @@ def review_pose(data, size, exercise, view, height_m, weight_kg, load_kg, clean_
            "reads": {"per_rep": per_rep, "summary": summary}, "suggestion": suggestion,
            "schedule": schedule.overlay_schedule(found, clean_reps, duration),
            "thresholds": card.THRESHOLDS, "warnings": warnings, "footage": footage}
+    doc["reference"] = _reference_key(card)
     return doc, fit_doc
+
+
+REFERENCE_NOTE = "Judged against the built-in figure, not the coach's reference."
+
+
+def _reference_key(card):
+    """Which Ideal this review was judged against, read through the card's own _ref so the review and the Studio
+    settings never disagree: the coach's reference (its exercise and date) or the built-in figure with a note."""
+    ref = card._ref() if hasattr(card, "_ref") else None
+    if ref:
+        return {"exercise": ref["exercise"], "made": ref["made"]}
+    return {"source": "built-in", "note": REFERENCE_NOTE}
 
 
 def run_review(videos, exercise, view, session, height_m=None, weight_kg=None, load_kg=None, clean_reps=3,

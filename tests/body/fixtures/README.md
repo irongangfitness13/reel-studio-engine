@@ -17,6 +17,8 @@ the camera off square, not a staggered stance (none of these clips is either).
 All ten were regenerated again on 2026-12-17 from the same pose caches: the suggestion's Studio settings gained three
 keys (`pelvisTilt`, `femurBias`, `cave`, 0 on every file), the clean front file's `hipDrop` is now set from its pelvis
 drop read, and nothing outside `suggestion` moved (see "What moved on 2026-12-17 (Studio drivers)" below).
+All ten were regenerated again on 2026-12-18 from the same pose caches and gained one top-level key, `reference`, and
+nothing else (see "What moved on 2026-12-18 (reference key)" below).
 
 ## The files
 
@@ -186,6 +188,44 @@ No other suggestion is that pattern, so no other `hipDrop` moved. None of the te
 carries a nonzero `cave`, `pelvisTilt` or `femurBias`; Knees caving scores 0.0 in every ranking and the `ranked`
 lists (order and scores) are unchanged in all ten. The headlines, reps, reads, footage blocks and warnings are byte
 identical. `tests/body/test_review.py` and `tests/body/test_lesson.py` needed no change.
+
+## What moved on 2026-12-18 (reference key)
+
+The review doc now says which Ideal it was judged against. The engine reads the coach's reference when one ships
+with the package (`reel_engine/body/reference/goblet_squat.json`) and the built-in figure otherwise; none ships yet,
+so every file says the built-in figure. Regenerated with `review.run_review` from the same pose caches; first the
+same script on the commit before this work (04df343) reproduced all ten files byte for byte. Each file gained the
+same four lines at the end and nothing else moved:
+
+    "reference": {"source": "built-in", "note": "Judged against the built-in figure, not the coach's reference."}
+
+With a reference the key reads `{"exercise": "goblet-squat", "made": "<date>"}`, and depth and a fault's lean are
+judged against the coach's curves, so a shipped reference will move `uDepthMax` and `lean` in the suggestion's
+Studio settings; regenerate all ten then. Schema stays 3. Without a reference the numbers are unchanged: the depth
+and lean fallbacks now live in `reference.hip_drop_m` and `reference.trunk_lean_deg`, and the byte identical
+suggestion blocks here prove they give what the card computed before.
+
+## The test reference
+
+`goblet-reference.json` is the coach's goblet squat as curves over depth (eleven bins, 0 standing to 1 the coach's own
+bottom): trunk lean, shin angle, hip drop in leg lengths, hip back and knee line, plus his thigh and shank lengths.
+It was built on 2026-12-18 from the clean pair above (the 12/10 session, 1.88 m, 11.3 kg bell, reps 1 to 5 of both
+clips) and holds numbers only: the stems `goblet-front` and `goblet-side`, the height, the load and the date.
+
+It is a test fixture, never the shipped Ideal. The Studio's Ideal comes from model sets the coach films fresh for that
+purpose; these curves exist so the tests have a real, sane reference to read. Its bottom bin reads trunk lean 29 deg,
+shin 34 deg, hip drop 0.59 leg lengths, knee line +0.03. Its standing bin is the clip's standing window (16 frames
+each clip, regenerated on 2026-12-18 when the builder began seeding it): trunk lean 5 deg, shin 7 deg, hips 0.02 leg
+lengths ahead of the ankles, knee line -0.01.
+
+It is regenerated, never edited. After the clean pair is reviewed (the "Regenerating" recipe below, `$S` a scratch
+folder), build it from that session:
+
+    python3.14 -m reel_engine reference --session "$S/clean" --out tests/body/fixtures/goblet-reference.json
+
+The command refuses a session whose footage carries a warning and names it; fix the footage rather than passing
+`--allow-warnings`. Read the printed report (samples per bin, spread at the bottom, skipped samples) before copying
+the file: empty bins are filled from their neighbours and the report says how many.
 
 ## Regenerating
 

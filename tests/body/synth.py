@@ -15,6 +15,8 @@ side="right" mirrors it. yaw_deg foreshortens widths by cos(yaw).
 """
 import math
 
+from reel_engine.body import reference as reference_mod
+
 # Foot length (heel -> foot-index tip) in H, and the big-toe line: the foot-index x shifted this share
 # of the foot length toward the body midline. reel_engine.body reads must use the same definition.
 FOOT_LEN = 0.152
@@ -23,6 +25,7 @@ ANKLE_H = 0.039
 HEEL_BACK = 0.045             # heel behind the ankle, in H (foot index is FOOT_LEN - HEEL_BACK ahead)
 THIGH, SHANK, UPPER, FORE = 0.245, 0.246, 0.186, 0.146
 TORSO, SHOULDER_HALF, HIP_HALF = 0.30, 0.10, 0.085
+DROP = 0.40                   # the hips drop DROP x H x depth at the bottom
 HIP_LM_HALF = 0.0575          # the hip landmarks sit well inside the hip joints the feet stand under
 EAR_HALF, EAR_ABOVE_SHOULDER, EAR_ABOVE_HEAD_TOP = 0.025, 0.09, 0.08   # head top = ear + 1.6 * ear-to-ear
 PITCH = math.radians(3)
@@ -102,7 +105,7 @@ def _body(H, phase, depth, knee_cm, trunk_deg, heel_cm, rib_deg=0.0, tuck_cm=0.0
 
 def _pose(H, phase, depth, knee_cm, trunk_deg, heel_cm, rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg, shift):
     p = phase
-    drop = 0.40 * H * depth * p
+    drop = DROP * H * depth * p
     hip_y = (ANKLE_H + THIGH + SHANK) * H - drop
     hip_z = shift - 0.45 * drop + com_cm / 100.0 * p   # hips travel back as they drop; com_cm moves them (and all above) toward the toes
     th = math.radians(trunk_deg * p)
@@ -184,6 +187,17 @@ def standing_frame(view, height_m=1.78, px_per_m=600, size=(1080, 1920), yaw_deg
     return _frame(_body(height_m, 0.0, 0.85, 0.0, 0.0, 0.0, rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg, balanced), _phi(view, yaw_deg, side), height_m, px_per_m, size, cx)
 
 
+def default_trunk_deg(depth, ref):
+    """The Ideal's trunk lean at the bottom of a synth squat of this depth. With a reference the synth's depth is
+    put on the coach's scale first (its hip drop over its leg, as a share of the coach's bottom, the same rule
+    studio_settings applies to a client), so a synth clip reads as Ideal against that reference; without one, the
+    built-in figure's 8 + 38 depth."""
+    if not ref:
+        return reference_mod.trunk_lean_deg(depth, None)
+    coach_d = DROP * depth / ((THIGH + SHANK) * ref["coach_bottom"])
+    return reference_mod.trunk_lean_deg(coach_d, ref)
+
+
 def squat(view, reps=5, fps=15, height_m=1.78, px_per_m=600, size=(1080, 1920), knee_cm=0.0, trunk_deg=None,
           heel_cm=0.0, lead_in_s=2.0, walk_in=False, yaw_deg=0, side="left", depth=0.85, rep_s=3.0,
           rib_deg=0.0, tuck_cm=0.0, com_cm=0.0, twist_deg=0.0, hip_twist_deg=0.0, balanced=True):
@@ -191,7 +205,8 @@ def squat(view, reps=5, fps=15, height_m=1.78, px_per_m=600, size=(1080, 1920), 
     reps of rep_s seconds (hip drop 0.40 H x depth, bottom at mid-rep).
 
     knee_cm: front view, both knees this far outside (+) / inside (-) the big-toe line at the bottom.
-    trunk_deg: trunk lean from vertical toward the toes at the bottom (default 8 + 38 depth).
+    trunk_deg: trunk lean from vertical toward the toes at the bottom (default default_trunk_deg: the shipped
+    reference's curve at this depth on the coach's scale, else 8 + 38 depth).
     heel_cm: the heels rise this much at the bottom. walk_in: the standing figure first slides in
     from the left frame edge (no gait). Times are phase-scaled raised cosines, so rep 1's bottom is
     at (walk-in +) lead_in_s + rep_s / 2.
@@ -207,7 +222,7 @@ def squat(view, reps=5, fps=15, height_m=1.78, px_per_m=600, size=(1080, 1920), 
     6 cm back, which reads as a 6 degree standing lean on the side view). Frames carry (x, y, visibility, z)."""
     phi = _phi(view, yaw_deg, side)
     if trunk_deg is None:
-        trunk_deg = 8 + 38 * depth
+        trunk_deg = default_trunk_deg(depth, reference_mod.load())
     H = height_m
     knobs = (rib_deg, tuck_cm, com_cm, twist_deg, hip_twist_deg, balanced)
     frames = []

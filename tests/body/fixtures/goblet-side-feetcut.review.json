@@ -948,5 +948,9 @@
    "The feet are cut off or hidden while standing. Scale comes from the hips and head, which is less exact, and the foot and heel reads are off.",
    "Tracking lost the body for 30% of the set. Dark room, baggy clothes or something in front of the legs; the affected reads are dropped."
   ]
+ },
+ "reference": {
+  "source": "built-in",
+  "note": "Judged against the built-in figure, not the coach's reference."
  }
 }

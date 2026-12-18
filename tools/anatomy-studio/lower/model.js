@@ -18,6 +18,8 @@
 import * as THREE from 'three';
 import { V, clamp, DEG, rotY, orth, HEIGHT } from '../core/math.js';
 import { externalForce, combinedCom } from '../core/force.js';
+import { GOBLET_REFERENCE } from './reference.js';
+import { curveAt, D_MAX } from './curves.js';
 
 // Segment lengths: live `let` bindings so core/fit.js can fit the body to a client (setLowerLengths); defaults are the standard body.
 export let L1 = 0.245 * HEIGHT, L2 = 0.246 * HEIGHT, ANKLE_H = 0.039 * HEIGHT, HIP_HALF = 0.085;
@@ -132,6 +134,47 @@ export const DEFAULTS = { exercise: 'Squat', depth: 0.65, stance: 0.12, toeOut: 
   ...PRESETS['Ideal'], compareTo: 'Ideal',
   pressure: true, force: true, toeLine: true, cutaway: false };
 
+// ---------- the coach's reference ---------------------------------------------------------------------
+// When the coach has filmed his own goblet squat, the Squat follows his curves over depth (hip drop, trunk lean, shin
+// angle, knee across the foot) in place of the built-in formulas, and depth 1.0 means his bottom. `p.reference`
+// overrides (null turns it off); otherwise the shipped GOBLET_REFERENCE applies to the Squat only. The single-leg
+// exercises never read it.
+export function referenceFor(p) {
+  if (p.reference !== undefined) return p.reference;
+  return p.exercise === 'Squat' ? GOBLET_REFERENCE : null;
+}
+// The Ideal's bottom as a depth: the coach's own bottom (1) with a reference, the built-in figure's 0.85 without.
+// A function so it reads the module's reference live.
+export const idealDepth = () => (GOBLET_REFERENCE ? 1 : 0.85);
+// The one line the Studio readouts show to say which Ideal is drawn. The date is read at call time.
+export function idealSourceValue() {
+  return GOBLET_REFERENCE ? `coach reference, ${GOBLET_REFERENCE.made}` : 'built-in figure';
+}
+export const idealSourceLine = () => `Ideal: ${idealSourceValue()}`;
+
+// The pelvis's front-to-back place that puts the shin at the coach's angle as a side camera sees it (atan2 of the
+// shin's forward and upward rise). The knee is planned in the foot's own frame, as the knee solve places it: `target`
+// across the foot (along s.lat), a reach `f` along the toes (s.fwd) and a rise `dy`, with the shin L2 long. The toe-out
+// turns both foot directions off world z, so the reach is solved so that the world forward rise over `dy` is
+// tan(shin). The root is signed: a shin leaning back of vertical (a standing coach can read a degree or two behind
+// the ankle) puts the knee behind it, not mirrored in front. The pelvis then sits a thigh's length back from that
+// knee, at the height `hipY`, its hip HIP_HALF out. `clamped` says the plan could not be met exactly: a knee target
+// wider than the shin, no root, a reach longer than the shin, or a hip the thigh cannot reach (that last one leaves
+// the pelvis straight over the knee).
+function pelvisZFromShin(hipY, side, target, shin) {
+  const T = Math.tan(shin), c = side.fwd.z, sl = side.lat.z, R2raw = L2 * L2 - target * target, R2 = Math.max(0, R2raw);
+  // (f c + target sl)^2 = T^2 (R2 - f^2); the world forward rise f c + target sl takes the shin's sign, so the larger
+  // root for a forward shin and the smaller for a backward one (one double root at 0)
+  const a = c * c + T * T, b = c * target * sl, q = target * target * sl * sl - T * T * R2, disc = b * b - a * q;
+  const f = (-b + (T < 0 ? -1 : 1) * Math.sqrt(Math.max(0, disc))) / a, rise2 = R2 - f * f;
+  const clamped = R2raw < 0 || disc < -1e-12 || rise2 < 0;   // -1e-12: a vertical shin's double root rounds
+  const knee = side.ankle.clone().add(V(0, Math.sqrt(Math.max(0, rise2)), 0))
+    .add(side.fwd.clone().multiplyScalar(f)).add(side.lat.clone().multiplyScalar(target));
+  const dx = side.ls * HIP_HALF - knee.x, dy = hipY - knee.y, reach = L1 * L1 - dx * dx - dy * dy;
+  if (reach > 0) return { z: knee.z - Math.sqrt(reach), clamped };
+  return { z: knee.z, clamped: true };
+}
+
 // ---------- the pose model ---------------------------------------------------------------------------
 export function ik(hip, ankle, pole) {
   const span = ankle.clone().sub(hip);
@@ -163,7 +206,9 @@ export function solve(p) {
   // foot (0 just off the floor .. 1 knee up). Everything new is gated on it, so the squats solve exactly as in 1.10.
   const stanceEx = p.exercise === STANCE;
   const single = p.exercise === 'Single-leg squat' || stanceEx;
-  const d = stanceEx ? STANCE_BEND : p.depth, pr = p.pronation, g = p.gluteMed, k = p.knee;
+  // The coach's reference (two-foot Squat only). With it, depth may run past his bottom and stops at D_MAX.
+  const coachRef = single ? null : referenceFor(p);
+  const d = stanceEx ? STANCE_BEND : coachRef ? Math.min(p.depth, D_MAX) : p.depth, pr = p.pronation, g = p.gluteMed, k = p.knee;
   const lift = stanceEx ? clamp(p.depth, 0, 1) : 0;
   const shift = stanceEx ? clamp(p.hipShift || 0, 0, 1) : 0, hd = stanceEx ? clamp(p.hipDrop || 0, 0, 1) : 0;
   // Knees shoved out (knee well outside the big-toe line): the femur turns out, the glutes shorten and the ankle can't
@@ -186,15 +231,29 @@ export function solve(p) {
   const copT = stanceSides.reduce((a, s) => a.add(s.cop.clone()), V()).multiplyScalar(1 / stanceSides.length);
 
   // pelvis: height from depth, tilt with depth, drop on the swing side when the hip abductors can't hold it
-  const hipY = ANKLE_H + L1 + L2 - 0.012 - d * 0.47 - (single ? 0.02 : 0);
+  let hipY = ANKLE_H + L1 + L2 - 0.012 - d * 0.47 - (single ? 0.02 : 0);
   const tilt = 10 * d * DEG + ((p.antTilt || 0) + (p.pelvisTilt || 0)) * DEG, drop = single ? (stanceEx ? 9 * g + DROP_STANCE * hd : 9 * g) * DEG : 0;
   const pelvisQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, drop, 'ZXY'));
-  const lean = stanceEx ? (2 + p.lean) * DEG : (8 + 38 * d + p.lean + LEAN_BLOCKED * kOut * d) * DEG;
+  let lean = stanceEx ? (2 + p.lean) * DEG : (8 + 38 * d + p.lean + LEAN_BLOCKED * kOut * d) * DEG;
+  // With the reference the hip drop and the trunk lean come from the coach's curves (a fraction of the leg, degrees);
+  // the patterns still add their lean on top.
+  if (coachRef) {
+    hipY = ANKLE_H + L1 + L2 - 0.012 - curveAt(coachRef.curves.hip_drop, d) * (L1 + L2);
+    lean = (curveAt(coachRef.curves.trunk_lean_deg, d) + p.lean + LEAN_BLOCKED * kOut * d) * DEG;
+  }
   // phi: the trunk's lean toward the free side (stance only; it balances a hip shifted out)
   const dirOf = phi => stanceEx ? V(-Math.sin(phi), Math.cos(phi) * Math.cos(lean), Math.cos(phi) * Math.sin(lean))
     : V(0, Math.cos(lean), Math.sin(lean));
   let phi = 0, trunkDir = dirOf(0);
   const pelvis = V(single ? copT.x : 0, hipY, copT.z - 0.12 * d);
+
+  // where the knee sits across the foot (from the ankle): over the big-toe line, moved by the knee slider
+  // (- inside .. + outside), pulled inside by pronation past the controlled amount (bottom up) and by hip
+  // abductors that can't hold the thigh (top down); with the reference, out by the coach's own knee line
+  const toeLine = (FOOT_PTS.bigToeTip[0] + 0.012 * pr);                    // the big-toe line, from the ankle
+  let target = toeLine + (k >= 0 ? 0.07 : 0.05) * k - 0.06 * Math.max(0, pr - PR_CONTROLLED)
+    - (single ? GMED_PULL_SINGLE : GMED_PULL_TWO) * g;
+  if (coachRef) target += curveAt(coachRef.curves.knee_line, d) * (L1 + L2) / 0.491;
 
   let legs;
   const place = () => {
@@ -207,12 +266,7 @@ export function solve(p) {
       const hip = V(s.ls * HIP_HALF, 0, 0).applyQuaternion(pelvisQ).add(pelvis);
       let ankleT = s.ankle, pole, femurRot = 0;
       if (s.stance) {
-        // where the knee sits (across the foot, from the ankle): over the big-toe line, moved by the knee slider
-        // (- inside .. + outside), pulled inside by pronation past the controlled amount (bottom up) and by hip
-        // abductors that can't hold the thigh (top down)
-        const toeLine = (FOOT_PTS.bigToeTip[0] + 0.012 * pr);                  // the big-toe line, from the ankle
-        const target = toeLine + (k >= 0 ? 0.07 : 0.05) * k - 0.06 * Math.max(0, pr - PR_CONTROLLED)
-          - (single ? GMED_PULL_SINGLE : GMED_PULL_TWO) * g;
+        // the knee against `target` (across the foot, above)
         const poleAt = sig => s.fwd.clone().multiplyScalar(Math.cos(sig)).add(s.lat.clone().multiplyScalar(Math.sin(sig)));
         const swingTo = t => {                                                  // bisection on the swing angle
           let lo = -70 * DEG, hi = 70 * DEG;
@@ -255,10 +309,18 @@ export function solve(p) {
     S.comTotal = combinedCom(com, [externalForce({ point, frac: ex.frac })]);
     return S.comTotal;
   };
-  for (let it = 0; it < 6; it++) {
-    const com = place();
-    pelvis.z += (copT.z - com.z) * 0.9;
-    if (single) pelvis.x += (copT.x - com.x) * 0.9;
+  if (coachRef) {
+    // The coach's shin angle fixes the pelvis front to back (no balance loop: his curves already balance).
+    const at = pelvisZFromShin(hipY, S.sides[0], target, curveAt(coachRef.curves.shin_deg, d) * DEG);
+    pelvis.z = at.z;
+    S.reference = true; S.refClamped = at.clamped;
+    place();
+  } else {
+    for (let it = 0; it < 6; it++) {
+      const com = place();
+      pelvis.z += (copT.z - com.z) * 0.9;
+      if (single) pelvis.x += (copT.x - com.x) * 0.9;
+    }
   }
   // Hip shifts out (stance): the pelvis slides out over the standing foot (+x, the left leg) and the trunk leans toward
   // the free side until the centre of mass is back over the foot.
