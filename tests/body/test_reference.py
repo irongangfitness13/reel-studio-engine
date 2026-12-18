@@ -127,46 +127,53 @@ class FixtureTests(unittest.TestCase):
     def setUp(self):
         self.ref = json.loads(self.PATH.read_text())
 
-    def _walk(self, node, keys, strings):
-        if isinstance(node, dict):
-            for k, v in node.items():
-                keys.append(k)
-                self._walk(v, keys, strings)
-        elif isinstance(node, list):
-            for v in node:
-                self._walk(v, keys, strings)
-        elif isinstance(node, str):
-            strings.append(node)
+    CURVES = {"trunk_lean_deg", "shin_deg", "hip_drop", "hip_back", "knee_line"}
 
     def test_fixture_is_numbers_only(self):
-        import re
-        keys, strings = [], []
-        self._walk(self.ref, keys, strings)
-        longest = max(len(re.sub(r"[^A-Za-z]", "", k)) for k in keys)
-        allowed = {"goblet-front", "goblet-side", self.ref["exercise"]}
-        for s in strings:
-            if s in allowed or re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
-                continue
-            self.assertFalse(re.search(r"[A-Za-z]{%d,}" % (longest + 1), s), s)
-        self.assertEqual(self.ref["exercise"], "goblet-squat")
-        self.assertRegex(self.ref["made"], r"^\d{4}-\d{2}-\d{2}$")
+        # Exact key sets: a new field, identifying or not, fails here until it is looked at.
+        r = self.ref
+        self.assertEqual(set(r), {"schema", "exercise", "made", "source", "bins", "coach_bottom", "legs", "curves"})
+        self.assertEqual(set(r["source"]), {"front", "side", "height_m", "load_kg", "reps_used"})
+        self.assertEqual(set(r["source"]["reps_used"]), {"front", "side"})
+        self.assertEqual(set(r["legs"]), {"thigh", "shank"})
+        self.assertEqual(set(r["curves"]), self.CURVES)
+        self.assertEqual(r["exercise"], "goblet-squat")
+        self.assertRegex(r["made"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertEqual(r["source"]["front"], "goblet-front")
+        self.assertEqual(r["source"]["side"], "goblet-side")
+        for k, v in r["source"].items():
+            if k not in ("front", "side", "reps_used"):
+                self.assertIsInstance(v, (int, float), k)
+                self.assertNotIsInstance(v, bool, k)
+        for k in ("front", "side"):
+            self.assertTrue(all(isinstance(n, int) for n in r["source"]["reps_used"][k]))
+        for v in list(r["legs"].values()) + [r["coach_bottom"], r["bins"], r["schema"]]:
+            self.assertIsInstance(v, (int, float))
+        for name, curve in r["curves"].items():
+            self.assertTrue(all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in curve), name)
 
     def test_fixture_curves_are_sane(self):
-        c = self.ref["curves"]
+        r = self.ref
+        c = r["curves"]
+        self.assertEqual(r["bins"], 11)
+        for name in self.CURVES:
+            self.assertEqual(len(c[name]), 11, name)
         hd, shin = c["hip_drop"], c["shin_deg"]
         self.assertEqual(hd[0], 0)
         self.assertTrue(all(b >= a for a, b in zip(hd, hd[1:])))
         self.assertTrue(0.4 < hd[10] < 0.8)
-        # The shin rises as the knees travel, then eases back a little near the bottom (the coach's own set:
-        # peak 39 deg at depth 0.8, 34 at the bottom). So: no step falls more than 3 deg, and it climbs overall.
+        # The shin rises as the knees travel and may ease back a little near the bottom, so: no step falls
+        # more than 3 deg, and it climbs overall.
         self.assertTrue(all(b >= a - 3 for a, b in zip(shin[1:], shin[2:])))
         self.assertGreater(max(shin), shin[1] + 8)
         self.assertTrue(25 < shin[10] < 45)
         self.assertTrue(20 < c["trunk_lean_deg"][10] < 40)
         self.assertTrue(all(abs(v) < 0.08 for v in c["knee_line"]))
-        self.assertEqual(self.ref["coach_bottom"], hd[10])
-        self.assertTrue(0.2 < self.ref["legs"]["thigh"] < 0.3)
-        self.assertTrue(0.2 < self.ref["legs"]["shank"] < 0.3)
+        self.assertGreater(c["knee_line"][10], 0)            # outside the line, the documented +0.03
+        self.assertTrue(0 < c["hip_back"][10] < 0.5)
+        self.assertEqual(r["coach_bottom"], hd[10])
+        self.assertTrue(0.2 < r["legs"]["thigh"] < 0.3)
+        self.assertTrue(0.2 < r["legs"]["shank"] < 0.3)
 
 
 if __name__ == "__main__":
