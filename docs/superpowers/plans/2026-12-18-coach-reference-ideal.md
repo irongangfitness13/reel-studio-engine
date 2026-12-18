@@ -259,9 +259,11 @@ test('curveAt: linear between bins, flat below 0, extended and capped above 1', 
     and `solve(params)` both deep-equal the fixture (GOBLET_REFERENCE is null in this change).
   - `the coach's fit at depth 1 reproduces his bottom`: `S = solve({ ...DEFAULTS, ...PRESETS.Ideal, exercise: 'Squat', depth: 1, reference: REF })`;
     trunk lean from `S.trunkDir` (`atan2(z, y)` in degrees) within 1 of `REF.curves.trunk_lean_deg[10]`; the left shin
-    angle from `S.legs[0]` (`atan2(knee.z - ankle.z, knee.y - ankle.y)`) within 1 of `REF.curves.shin_deg[10]`;
-    `(standing hipY) - S.pelvis.y` within 0.01 m of `REF.coach_bottom * (L1 + L2)` where standing hipY is
-    `solve({ ...same, depth: 0 }).pelvis.y + curveAt(REF.curves.hip_drop, 0) * (L1 + L2)`; `S.refClamped === false`;
+    angle from `S.legs[0]` (`atan2(knee.z - ankle.z, knee.y - ankle.y)`, what a side camera sees) within 1.5 of
+    `REF.curves.shin_deg[10]` (the toe-out yaws the IK's pole plane off world z; if that costs more than 1.5 deg, plan
+    the knee's reach along the foot's `s.fwd` instead of world z so the side camera sees the measured shin);
+    `S.pelvis.y` within 1e-6 of `ANKLE_H + L1 + L2 - 0.012 - REF.coach_bottom * (L1 + L2)` (live bindings exported by
+    model.js); `S.refClamped === false`;
     `S.reference === true`.
   - `past the coach's bottom the curves extend and stop at 1.25`: pelvis.y at depth 1.1 is lower than at 1.0 by
     `(curveAt(hip_drop, 1.1) - hip_drop[10]) * (L1 + L2)` within 1e-9, and `solve` at depth 1.5 equals `solve` at 1.25
@@ -310,8 +312,8 @@ test('curveAt: linear between bins, flat below 0, extended and capped above 1', 
 
 **Interfaces:**
 - `goblet_squat.py`: `def _ref(): return reference_mod.load("goblet-squat")` (tests patch it). In `studio_settings`:
-  `ref = _ref()`; `leg_m = thigh + shank` when both are in `segments_m`, else `0.491 * (fit.get("height_m") or 1.78)`;
-  with a reference `uDepthMax = _clamp(drop / (ref["coach_bottom"] * leg_m), 0.0, reference_mod.D_MAX)`, without one
+  `ref = _ref()`; `leg_m = thigh + shank` when both are in `segments_m`, else `0.491 * (fit.get("height_m") or 1.78)`
+  with a reference and `STANDARD_LEG` without one (today's fallback, so no-reference output is unchanged); with a reference `uDepthMax = _clamp(drop / (ref["coach_bottom"] * leg_m), 0.0, reference_mod.D_MAX)`, without one
   the current formula (through `reference_mod.hip_drop_m(1.0, leg_m, None)` so the constant lives in one place); the
   fault `lean = _clamp(trunk - reference_mod.trunk_lean_deg(uDepthMax, ref), -15, 25)`.
 - `synth.py`: default `trunk_deg = reference_mod.trunk_lean_deg(depth, reference_mod.load())`.
