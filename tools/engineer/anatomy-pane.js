@@ -6,15 +6,20 @@ import * as THREE from 'three';
 import { createStage } from '../anatomy-studio/core/stage.js';
 import { LowerRig } from '../anatomy-studio/lower/rig.js';
 import { lower } from '../anatomy-studio/lower/region.js';
-import { DEFAULTS as LOWER_DEFAULTS, idealDepth } from '../anatomy-studio/lower/model.js';
+import { DEFAULTS as LOWER_DEFAULTS, referenceFor } from '../anatomy-studio/lower/model.js';
+import { D_MAX } from '../anatomy-studio/lower/curves.js';
+import { U_DEFAULTS } from '../anatomy-studio/upper/model.js';
+import { clamp } from '../anatomy-studio/core/math.js';
 import { SHARED_DEFAULTS } from '../anatomy-studio/core/state.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 
 // The figure's settings: the Studio's own defaults, the Squat with bones and muscles, no load arrows, then the pattern.
 export const paneParams = settings => ({ ...SHARED_DEFAULTS, ...LOWER_DEFAULTS, exercise: 'Squat', bones: true, muscles: true, colorBy: 'Activity', loads: false, ...settings });
-// 0 standing .. 1 at the client's own depth (uDepthMax), or the Ideal's bottom when the settings carry none.
-export const paneDepth = (P, phase) => (P.uDepthMax ?? idealDepth()) * phase;
+// 0 standing .. 1 at the client's own depth (uDepthMax), as the Ideal's solve takes it (upper/model.js solveGoblet):
+// clamped to D_MAX with the coach's reference, else to 1, and the Ideal's own default without one, so the two figures
+// bottom out together.
+export const paneDepth = (P, phase) => clamp(P.uDepthMax ?? U_DEFAULTS.uDepthMax, 0, referenceFor({ ...P, exercise: 'Squat' }) ? D_MAX : 1) * clamp(phase, 0, 1);
 // The Side camera (camera at +x, yaw 90 in camera.js terms) turned about the vertical to `yawDeg`: [position, target].
 export function paneCamera(yawDeg) {
   const [pos, tgt] = lower.cams({}).Side;

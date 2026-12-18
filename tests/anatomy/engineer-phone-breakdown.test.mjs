@@ -68,11 +68,18 @@ test('pattern choices lead with the suggestion, then also, Ideal last', () => {
   assert.deepEqual(patternSummary(front), { lead: 'Pelvis drops to one side', also: 'Knees shoved out' });
 });
 test('studioFor: the client\'s measured fault, the Ideal, or a preset over the client\'s stance', () => {
-  assert.deepEqual(studioFor(front, front.suggestion.pattern), front.suggestion.studio_fault);
-  assert.deepEqual(studioFor(front, 'Ideal'), front.suggestion.studio_ideal);
+  assert.deepEqual(studioFor(front, front.suggestion.pattern), { ...front.suggestion.studio_fault, uLoad: 0 });
+  assert.deepEqual(studioFor(front, 'Ideal'), { ...front.suggestion.studio_ideal, uLoad: 0 });
   const other = studioFor(front, 'Knees caving');
   assert.equal(other.preset, 'Knees caving'); assert.equal(other.stance, front.suggestion.studio_ideal.stance);
   assert.equal(other.cave, PRESETS['Knees caving'].cave);
+});
+test('the phone\'s Ideal is bodyweight: every Studio setting it builds is at zero load, even from a loaded review', () => {
+  const sideFx = fx('goblet-side');
+  assert.ok(sideFx.suggestion.studio_ideal.uLoad > 0, 'the fixture carries a load');
+  assert.equal(studioFor(sideFx, 'Ideal').uLoad, 0);
+  assert.equal(studioFor(sideFx, 'Knees caving').uLoad, 0);
+  assert.equal(studioFor(sideFx, sideFx.suggestion.pattern).uLoad, 0);
 });
 test('handover carries the fit, the yaw and the pattern into a Studio hash', () => {
   const h = handover(front, fit, 'Knees caving');
@@ -119,7 +126,7 @@ test('the phone opens Beside whatever the clip\'s orientation; Over only when th
   assert.match(LAYOUT_KEY, /^igt-engineer-/);
   const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
   assert.ok(!bd.includes('defaultMode'), 'the phone does not use the orientation rule');
-  assert.match(bd, /let mode = startLayout\(/);
+  assert.match(bd, /mode = startLayout\(/);
   assert.match(bd, /function applyLayout\(/);
   assert.match(bd, /ideal\.setMode\(m\b/);                         // the Ideal follows the toggle
   assert.match(bd, /LAYOUT_LABELS\[/);                            // the chips carry the labels
@@ -146,6 +153,8 @@ test('the Anatomy layout: the Studio\'s Lower figure of the pattern beside the I
   assert.ok(bd.includes('anatomyCaption('), 'the caption under the stage');
   assert.match(bd, /cardFor\(review\.exercise\)\?\.studio/);              // offered only when the card has a Studio figure
   assert.match(bd, /startLayout\(.*, hasStudio\)/);                     // a saved Anatomy without one opens Beside
+  assert.match(bd, /const hasStudio = !!\(cardFor\(review\.exercise\)\?\.studio && ideal\)/);   // and without a drawn Ideal
+  assert.match(bd, /if \(m === 'anatomy' && !ensurePane\(\)\) \{[^}]*return applyLayout\('beside', false\);/);   // no empty panes
   assert.match(bd, /applyLayout\(mode, false\)/);                          // ... and the saved pick is not overwritten
   assert.match(bd, /pane\.update\(phaseNow\(t\)\)/);                       // both figures on the clip's clock
   assert.match(bd, /pane\.dispose\(\)/);                                   // no WebGL context left behind on Close

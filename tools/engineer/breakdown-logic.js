@@ -66,11 +66,15 @@ export const patternSummary =review => ({ lead: review.suggestion.pattern, also:
 // The Studio preset the review maps a pattern to (the Studio knows its own names, not the card's).
 const studioPreset = (review, pattern) => review.suggestion.presets?.[pattern] ?? pattern;
 
+// Every Studio setting the phone builds is at zero load: a loaded set is judged against a bodyweight Ideal (a review
+// made before round two still carries the goblet's uLoad). One place, so the Beside and Over Ideal, the Anatomy panes,
+// the readout's Ideal column and the Studio handover all agree.
+const bodyweight = st => (st ? { ...st, uLoad: 0 } : st);
 export function studioFor(review, pattern) {
   const s = review.suggestion;
-  if (pattern === s.pattern) return pickStudio(s, 'fault');
-  if (pattern === 'Ideal') return pickStudio(s, 'ideal');
-  return { ...pickStudio(s, 'ideal'), ...presetSliders(pattern, s.presets, PRESETS), preset: studioPreset(review, pattern) };
+  if (pattern === s.pattern) return bodyweight(pickStudio(s, 'fault'));
+  if (pattern === 'Ideal') return bodyweight(pickStudio(s, 'ideal'));
+  return bodyweight({ ...pickStudio(s, 'ideal'), ...presetSliders(pattern, s.presets, PRESETS), preset: studioPreset(review, pattern) });
 }
 
 export function handover(review, fit, pattern) {

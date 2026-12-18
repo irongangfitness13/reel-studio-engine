@@ -4,7 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { PRESETS, idealDepth } from '../../tools/anatomy-studio/lower/model.js';
+import { PRESETS, referenceFor } from '../../tools/anatomy-studio/lower/model.js';
+import { U_DEFAULTS } from '../../tools/anatomy-studio/upper/model.js';
+import { D_MAX } from '../../tools/anatomy-studio/lower/curves.js';
 register('./scene-stub-resolver.mjs', import.meta.url);
 const ctx2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...a) => ({ addColorStop() {} })), set: (t, k, v) => (t[k] = v, true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }), getElementById: () => null };
@@ -51,7 +53,8 @@ test('the fitted camera keeps the Side direction and holds the whole figure, sta
 
 test('depth follows the clip\'s phase up to the client\'s own depth, or the Ideal\'s bottom without one', () => {
   assert.equal(paneDepth({ uDepthMax: 0.7 }, 0.5), 0.35);
-  assert.equal(paneDepth({}, 1), idealDepth());
+  assert.equal(paneDepth({}, 1), U_DEFAULTS.uDepthMax);                 // the Ideal's own fallback, so both bottom out together
+  assert.equal(paneDepth({ uDepthMax: 3 }, 1.5), referenceFor({ exercise: 'Squat' }) ? D_MAX : 1);   // clamped as solveGoblet does
   assert.equal(paneDepth({ uDepthMax: 1 }, 0), 0);
 });
 

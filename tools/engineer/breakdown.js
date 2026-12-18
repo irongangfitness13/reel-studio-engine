@@ -33,8 +33,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
 
   const [W, H] = review.size || [1080, 1920];
   const storage = (() => { try { return doc.defaultView?.localStorage || null; } catch { return null; } })();
-  const hasStudio = !!cardFor(review.exercise)?.studio;   // Anatomy needs the card's Studio figure
-  let mode = startLayout(storage ? storage.getItem(LAYOUT_KEY) : null, hasStudio);
+  let mode = 'beside';   // the starting layout is picked once the Ideal is drawn (below)
   const px = pxPerM(review, fit);
   const choices = patternChoices(review), { lead, also } = patternSummary(review);
   let pattern = openingPattern(review, confirmed), studio = studioFor(review, pattern);
@@ -56,9 +55,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const timeline = el('canvas', { className: 'bd-timeline', 'aria-label': 'Timeline' });
   const playBtn = button('Play', () => toggle());
   const clock = el('span', { className: 'bd-clock', text: '0.0 s' });
-  const layouts = Object.keys(LAYOUT_LABELS).filter(m => m !== 'anatomy' || hasStudio);
-  const layoutBtns = layouts.map(m => button(LAYOUT_LABELS[m], () => applyLayout(m), { 'aria-pressed': String(m === mode) }));
-  const layoutGroup = el('div', { className: 'chips bd-layout', role: 'group', 'aria-label': 'Layout' }, ...layoutBtns);
+  const layoutGroup = el('div', { className: 'chips bd-layout', role: 'group', 'aria-label': 'Layout' });   // filled below
   const controls = el('div', { className: 'bd-controls' }, playBtn, clock, layoutGroup);
 
   // ---------- the readout, the engine's footage notes, the pattern ----------
@@ -109,6 +106,13 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     }
   } catch (e) { ideal = null; idealHost.hidden = true; status.textContent = 'The Ideal could not be drawn here. The skeleton still shows.'; }
 
+  // ---------- the layout chips: Anatomy needs the card's Studio figure and a drawn Ideal beside it ----------
+  const hasStudio = !!(cardFor(review.exercise)?.studio && ideal);
+  mode = startLayout(storage ? storage.getItem(LAYOUT_KEY) : null, hasStudio);
+  const layouts = Object.keys(LAYOUT_LABELS).filter(m => m !== 'anatomy' || hasStudio);
+  const layoutBtns = layouts.map(m => button(LAYOUT_LABELS[m], () => applyLayout(m), { 'aria-pressed': String(m === mode) }));
+  layoutGroup.append(...layoutBtns);
+
   // ---------- the readout table: the Ideal read at its own bottom, as the Mac page does ----------
   let idealReads = null, lit = [], litKey = null, tableKey = null;
   const solveIdealReads = () => {
@@ -134,6 +138,10 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   // size and the overlay draws it onto the clip), or beside the anatomy figure with the clip out of sight (it keeps
   // playing: both figures follow its clock). Re-framing happens after the hosts have their new size.
   function applyLayout(m, keep = true) {
+    if (m === 'anatomy' && !ensurePane()) {   // no figure to draw (no WebGL, or the phone is out of contexts): Beside, no chip
+      const chip = layoutBtns[layouts.indexOf('anatomy')]; if (chip) chip.hidden = true;
+      return applyLayout('beside', false);
+    }
     mode = m;
     const anatomy = m === 'anatomy', aspect = W > H ? '3 / 4' : `${W} / ${H}`;
     row.classList.toggle('anatomy', anatomy);
