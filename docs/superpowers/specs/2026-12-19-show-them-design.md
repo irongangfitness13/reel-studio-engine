@@ -2,7 +2,9 @@
 
 Design, 2026-12-19. Brainstormed with Josh after the Muscle & Motion research
 (`docs/research/2026-12-19-muscle-and-motion.md`). Builds on Engineer round two (1.20.0, the Anatomy layout,
-the card framework) and the breakdown opening on the Ideal (1.20.1, PR 24).
+the card framework) and the breakdown opening on the Ideal (1.20.1, PR 24). The build branches from PR 24's
+tip (`feat/engineer-open-ideal`, 73826b1) and rebases onto main once PR 24 merges; the 1.20.1 version and the
+"opens on the Ideal" rule are assumed throughout.
 
 ## Intent and the why
 
@@ -89,9 +91,16 @@ Shown: the two figures (or the clip and the Ideal), the timeline strip and Play,
 
 ### The figures
 
-- Left: the client's pattern as the Studio's Lower figure, the settings `studioFor(review, pattern)` gives today
-  (their measured amounts, bodyweight), muscles coloured by activity as now. Right: the Ideal. Both follow the
-  clip's hip phase as in Anatomy today.
+- Left: the client's pattern as the Studio's Lower figure at their measured amounts, bodyweight, muscles coloured
+  by activity as now. Right: the Ideal. Both follow the clip's hip phase as in Anatomy today.
+- **Measured amounts for every pattern, not only the lead.** Today the review carries measured Studio settings for
+  the suggested pattern only (`suggestion.studio_fault`); any other chip draws the Studio's generic preset. Under
+  Josh's symptom rule Knees caving is often the runner up, so the one story that exists would usually play on a
+  generic body, which is an anti goal. The engine's `suggest` therefore adds `suggestion.studios`: the measured
+  settings (`card.studio_settings`) for every pattern that has a cue block. `studioFor(review, pattern)` reads it
+  when present. A review from before this round has no `studios`: the client face then shows the suggested pattern
+  whatever chip is active, and the coach sees a one line note under Show them saying so. This reaches into the
+  engine, so the round ships a function redeploy and a tag (`v2026.12.3`) as well as hosting.
 - The pane tags read **You** and **The goal** instead of the pattern name and "Ideal". The tag words are the
   client block module's, not the breakdown's, so the coach's tags are unchanged.
 - A one line legend under the figures, in plain words: bright muscles are working, grey ones have let go. My
@@ -121,16 +130,24 @@ Tapping Why replaces the client block with one of two things, with a **Back to t
 **The story**, where the pattern's Studio preset has one in `tools/anatomy-studio/stories/<card>.js`
 (today: Knees caving). A step walker: the step's `title` and `line`, a dot per step, Next and Back taps, the
 figures posed for the step. The step plays on the client's own figure, not the Studio's preset: the left pane
-takes `studioFor(review, pattern)` with every fault slider scaled by the step's `amount` (0 to 1; the existing
-`cave` key is read as `amount` for the Knees caving story) and the pane phase set to the step's `depth`. The right
-pane (the goal) is posed at the same depth. The step's `highlight` lights the parts on both panes through
+takes `studioFor(review, pattern)` (the client's measured pelvis tilt, thigh turn and the rest stay as measured on
+every step) with the step's `cave` applied through the Studio's own `applyCave` table, exactly as the Studio poses
+the step, and the pane phase set to the step's `depth`. No new scaling helper: `cave` drives only the six knee and
+foot sliders it drives in the Studio, so step one ("Pelvis tipped forward", cave 0) still shows the client's tipped
+pelvis and turned thigh. A future story key other than `cave` is out of scope. The right pane (the goal) is posed at
+the same depth. The step's `highlight` lights the parts on both panes through
 `AnatomyPane.highlight`. The step's `read` ids are not shown (numbers go). The clock pauses while a story plays and
 resumes on Back to the cue.
 
 **The card**, where there is no story. Three lines: the block's `cost`, its second cue `fix[1]`, and one measured
-line: the `freeze` line for the pattern's first evidence read (`EVIDENCE[pattern][0]`) filled with the rep's value
-in US units, as the readout already computes it for that read and rep. "Your knee sits about 2.6 in outside the big
-toe line." If the block has no freeze line for that read, the measured line is left out.
+line. The measured line is the pattern's own `freeze` template for its first evidence read (`EVIDENCE[pattern][0]`),
+filled with a magnitude in US units; the template carries the direction, so the readout's directional text is not
+reused. The value follows the lesson video's rule, not the readout's: the worst rep for that read in the pattern's
+fault direction (`PATTERN_SIGN`, `FAULT_SIGN`, `WORST_KEY_OF` such as `worst_back` for Rib cage flares back), the
+larger of left and right where a read has sides, and only if it passes the read's threshold (`PATTERN_THRESHOLDS`
+over `THRESHOLDS`). If no rep passes, or the block has no freeze line for that read, the measured line is left out:
+a card never prints a value that points the wrong way. The tables the rule needs travel in the generated mirror
+(below).
 
 ### Copy: where the words live and flow
 
@@ -139,27 +156,32 @@ toe line." If the block has no freeze line for that read, the measured line is l
   outside of your hip. Feel it in your knee? The hip let go."). The nine squat feel lines are written as drafts in
   this round with `"draft": True` kept on the block, for Josh to edit. `suggest.py` already copies every key but
   `draft` into the review's `suggestion.cue`, so `feel` flows there without a change; the lesson ignores it.
-- The phone reads the words from a **generated mirror**, `tools/engineer/cues.js` (`export const CUES = {<card id>:
-  {<pattern>: block without draft}}`), written by `python -m reel_engine.body.cards.export_cues` (new). A Python
-  test loads the mirror and asserts it equals the cards' CUES minus `draft`, so a Python edit without a regenerate
-  fails CI. The phone never reads `suggestion.cue` for the client face: the mirror is the latest edit and reaches
+- The phone reads the words from a **generated mirror**, `tools/engineer/card-copy.js`, written by
+  `python -m reel_engine.body.cards.export_copy` (new): per card id, `CUES` (each block without `draft`),
+  `EVIDENCE`, `PATTERN_SIGN`, `FAULT_SIGN`, `PATTERN_THRESHOLDS` and `WORST_KEY_OF`. A Python test loads the mirror
+  and asserts it equals the cards' tables, so a Python edit without a regenerate fails CI. The phone never reads `suggestion.cue` for the client face: the mirror is the latest edit and reaches
   the phone with a hosting deploy, no function redeploy, and it covers every old review.
 - The story stays in `tools/anatomy-studio/stories/`, keyed by Studio preset name; the phone finds it through the
   review's `suggestion.presets[pattern]`. Patterns the Studio draws as Ideal (the rib cage patterns, the tuck) have
   no story and get the card.
 - A new `docs/` note is not needed; `tools/engineer/README.md` gains a "Show them" section and the CHANGELOG an
-  entry. Version 1.21.0.
+  entry. Version 1.21.0, tag `v2026.12.3` after the merge, the app's review function re-pinned and redeployed with
+  hosting.
 
 ### What the client never sees, as a test
 
-A DOM text test lists the coach only strings and asserts the client face CSS hides their elements, and a logic test
-runs the client block builder over every squat pattern in the fixtures and asserts: no "−" or "-" as punctuation,
-no "measured", "inferred" or "confirmed", no "fixed", "cured", "healed", "pain free", no metric unit, no pattern
-name from the coach's list, and every line under 140 characters.
+A DOM text test lists the coach only elements (the table, the chips, the pane tags, the pattern card, the buttons
+and the Back bar) and asserts the client face CSS hides each, and a logic test runs the client block builder over
+every squat pattern in the fixtures and asserts: no "−" or "-" as punctuation, no "measured", "inferred" or
+"confirmed", no "fixed", "cured", "healed", "pain free", no metric unit, and every line under 140 characters. The
+words of a pattern may appear in the copy ("Your rib cage tips forward." is the headline); the ban is on the
+coach's chip elements, not on the words.
 
 ### Old reviews, odd sets
 
 - A review from before round two (goblet `uLoad`): `studioFor` already zeroes the load. The mirror has its cues.
+- A review from before this round (no `suggestion.studios`): the client face shows the suggested pattern only, with
+  a one line note for the coach under Show them. Reviewing the set again lifts it.
 - A set with one clip, no Ideal drawn (WebGL failed): no Show them button.
 - A review with the Ideal as its suggested pattern: the "good spot" block, no Why.
 - A session with two clips (Front and Side): the client face shows the clip the coach had open. The switch is
@@ -174,6 +196,18 @@ name from the coach's list, and every line under 140 characters.
 - The feel line drafts' exact wording, within the cue style and the voice guide; they ship flagged draft.
 - The scaling rule's details for sliders that are not 0 to 1 (pelvis tilt in degrees): scale toward the Ideal's
   value by `amount`.
+
+## Calls made after the builder check (Claude, 12/19; each one line to flip)
+
+- A story step's `cave` goes through the Studio's `applyCave` table; the client's other measured amounts stay fixed
+  on every step. No generic scaling of all sliders.
+- The engine saves measured settings for every pattern (`suggestion.studios`); old reviews show the suggested
+  pattern only. Chosen over porting `studio_settings` to the phone (a large mirror) or giving up coach control.
+- The card's measured line follows the lesson video's fault direction rule and is left out rather than printed the
+  wrong way.
+- The generated mirror carries the evidence and sign tables as well as the cues, under one Python test.
+- The pattern name ban in the test is on the coach's elements, not the words.
+- The build branches from PR 24's tip.
 
 ## Open for Josh (none block the plan)
 
