@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.21.0 (unreleased)
+
+- **Cards: a feel line.** Every block of the squat card's cues has a `feel` line, the check the client can run on their own body. They are drafts, under 140 characters.
+- **Suggest: settings for every pattern.** The suggestion carries `studios`, Studio settings measured from the set for every pattern, so the story can play on the client's figure whichever pattern is shown. A review from before this has none.
+- **Copy mirror.** `python -m reel_engine.body.cards.export_copy` writes `tools/engineer/card-copy.js`, the cards' client words and thresholds for the phone. `tests/body/test_cards.py` holds it equal to the Python.
+- **Phone: units.** `formatValue` and `fill` in `units.js`, ports of the engine's `units.py`, so the phone words a number the way the engine does.
+- **Phone: Show them.** A button on the breakdown turns it into the client's face: their figure beside the goal, tagged You and The goal, the headline, one cue and a feel check. Why plays the story on their own figure, or shows the card with one line about their set. Coach brings the coach view back. A review with no `suggestion.studios` shows the suggested pattern and tells the coach so.
+- **Phone: the wake lock.** `awake.js` holds the screen on for the Film screen and the face, lifted out of `capture.js`.
+- **App.** Re-pin the review function to `v2026.12.3` and redeploy hosting once this is tagged.
+
 ## 1.20.1 (unreleased)
 
 - **Phone: the breakdown opens on the Ideal.** Beside and Over open on the Ideal, as the Mac page does; a pattern the coach confirmed for the session still opens first, and a review with no Ideal preset opens on the engine's lead (Josh, 12/19).
