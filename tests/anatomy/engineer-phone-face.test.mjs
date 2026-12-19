@@ -86,3 +86,26 @@ test('a story step poses the client\'s own figure: their pelvis and thigh stay, 
   assert.equal(studioFor(rv, 'Knees caving').cave, 0.4, 'the review is untouched');
   assert.deepEqual(story.map(storyPhase), [0, 0.4, 0.8, 0.8, 0.8]);
 });
+
+test('client-face.js imports under Node and writes the block, the Why and the story walker, no numbers', async () => {
+  const mod = await import('../../tools/engineer/client-face.js');
+  assert.equal(typeof mod.renderFace, 'function'); assert.equal(typeof mod.renderWhy, 'function');
+  const src = readFileSync(new URL('../../tools/engineer/client-face.js', import.meta.url), 'utf8');
+  assert.match(src, /import \{ attachSwipe \} from '\.\/story-view\.js'/);
+  for (const s of ['bd-legend', 'bd-why', 'bd-dots', 'bd-nav', 'bd-cue-back', "'Why'", "'Back to the cue'", "'Back'", "'Next'", "'aria-current', 'step'"]) assert.ok(src.includes(s), s);
+  assert.ok(!/\$\{index \+ 1\}|of \$\{count\}/.test(src), 'no step count in words');
+  for (const d of ['–', '—']) assert.ok(!src.includes(d));
+});
+test('the client face CSS hides every coach element, shows the face and the Coach tap only on the face, and hides the clock during a story', () => {
+  const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');
+  const rule = html.match(/^\s*((?:#breakdown\[data-face="client"\] [^,{]+,\s*)+#breakdown\[data-face="client"\] [^,{]+)\s*\{ display:none; \}/m);
+  assert.ok(rule, 'one display:none rule for the coach elements under the face');
+  const suffixes = rule[1].split(',').map(s => s.trim().replace('#breakdown[data-face="client"] ', '')).sort();
+  assert.deepEqual(suffixes, ['.bd-actions', '.bd-caption', '.bd-face-note', '.bd-head', '.bd-pattern', '.bd-readout', '.bd-status', '.bd-warnings', '.chips']);
+  assert.match(html, /#breakdown:not\(\[data-face="client"\]\) \.bd-face, #breakdown:not\(\[data-face="client"\]\) \.bd-coach \{ display:none; \}/);
+  assert.match(html, /#breakdown\[data-story="on"\] \.bd-controls, #breakdown\[data-story="on"\] \.bd-timeline \{ display:none; \}/);
+  for (const cls of ['.bd-coach', '.bd-why', '.bd-cue-back', '.bd-nav button']) {
+    const i = html.indexOf(`#breakdown ${cls} {`); assert.ok(i > 0, cls);
+    assert.ok(html.slice(i, html.indexOf('}', i)).includes('min-height:var(--tap)'), `${cls} is a 44 px tap`);
+  }
+});
