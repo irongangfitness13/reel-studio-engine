@@ -36,3 +36,21 @@ export function diffText(delta, unit) {
     : [Math.round(a * 100), `${Math.round(a * 100)}%`];
   return n === 0 ? 'same' : `${delta < 0 ? '−' : '+'}${text}`;
 }
+
+// Ports of format_value and fill in reel_engine/body/units.py, for the units a freeze line carries.
+// Halves round away from zero, as the engine does; distances are half inches.
+const roundHalfAway = x => Math.sign(x) * Math.floor(Math.abs(x) + 0.5);
+const halfInches = inch => String(roundHalfAway(inch * 2) / 2 + 0);
+export function formatValue(value, unit) {
+  if (value == null) return '';
+  if (unit === 'cm') return `${halfInches(value / 2.54)} in`;
+  if (unit === 'deg') return `${roundHalfAway(value) + 0}°`;
+  if (unit === '') return '';
+  throw new Error(`unknown unit: ${JSON.stringify(unit)}`);
+}
+export function fill(template, value, unit) {
+  const text = formatValue(value, unit);
+  if (text) return template.replaceAll('{value}', text);
+  if (template.includes(' {value}')) return template.replace(' {value}', '');
+  return template.replace('{value} ', '').replaceAll('{value}', '');
+}
