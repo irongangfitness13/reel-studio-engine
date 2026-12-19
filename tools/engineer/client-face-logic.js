@@ -2,7 +2,7 @@
 // card with its one measured line, the Studio story behind the pattern and how a story step poses the client's own
 // figure. Works on a review document and the card copy mirror. No DOM, no three.
 import { CARD_COPY } from './card-copy.js';
-import { fill } from './units.js';
+import { fill, formatValue } from './units.js';
 import { cardFor } from './cards.js';
 import { anatomyPanes } from './breakdown-logic.js';
 import { STORIES } from '../anatomy-studio/stories/goblet-squat.js';
@@ -32,9 +32,10 @@ export const faceNote = (review, active) =>
 export const faceLayout = hasStudio => (hasStudio ? 'anatomy' : 'beside');
 
 // A fault: its headline, the first fix and the feel check (dropped when empty), with a Why. The Ideal: the good spot
-// line and no Why.
+// line and no Why. A pattern the card has no words for: null (the breakdown then offers no Show them).
 export function clientBlock(copy, pattern) {
   const c = copy.cues[pattern];
+  if (!c) return null;
   if (pattern === 'Ideal') return { headline: c.headline, lines: [c.also], why: false };
   return { headline: c.headline, lines: [c.fix[0], c.feel].filter(Boolean), why: true };
 }
@@ -49,6 +50,7 @@ const summaryUnit = (review, rid) => {
 // _fault_way): the pattern's primary evidence read, judged by the pattern's own extreme (WORST_KEY_OF) against the
 // pattern's band (PATTERN_THRESHOLDS over the review's THRESHOLDS); a rep counts only when it points the fault way
 // (PATTERN_SIGN, else FAULT_SIGN, else either way) and passes the band. The largest wins. Otherwise no line.
+// A value the engine inferred reads "about" before it, as every client string does.
 export function measuredLine(review, copy, pattern) {
   const rid = copy.evidence[pattern]?.[0];
   const template = rid && copy.cues[pattern]?.freeze?.[rid];
@@ -63,15 +65,17 @@ export function measuredLine(review, copy, pattern) {
     for (const row of rows(rep[rid])) {
       const w = row?.[key];
       if (!Number.isFinite(w) || (sign != null && w * sign <= 0) || Math.abs(w) <= band) continue;
-      if (!best || Math.abs(w) > Math.abs(best.w)) best = { w, unit: row.unit ?? summaryUnit(review, rid) };
+      if (!best || Math.abs(w) > Math.abs(best.w)) best = { w, unit: row.unit ?? summaryUnit(review, rid), tag: row.tag };
     }
   }
   if (!best || best.unit == null) return null;
-  return fill(template, Math.abs(best.w), best.unit);
+  const about = best.tag !== 'measured' && formatValue(Math.abs(best.w), best.unit) !== '';
+  return fill(about ? template.replaceAll('{value}', 'about {value}') : template, Math.abs(best.w), best.unit);
 }
 
 export const whyCard = (review, copy, pattern) => {
   const c = copy.cues[pattern];
+  if (!c) return null;
   return { lines: [c.cost, c.fix[1], measuredLine(review, copy, pattern)].filter(Boolean) };
 };
 
