@@ -16,10 +16,12 @@ export const copyFor = review => CARD_COPY[cardFor(review.exercise)?.id] ?? null
 
 const hasStudios = review => !!review.suggestion.studios;
 // The active chip when the client's body can show it (the suggested pattern, or one with measured settings); else
-// the suggested pattern. The Ideal chip is never "You", so it gives the suggested pattern too.
+// the suggested pattern. The Ideal chip is never "You": it gives the suggested pattern before the studios check, since
+// a 1.21 review's studios keys every pattern, the Ideal too. Only a review whose suggested pattern is the Ideal shows it.
 export function clientPattern(review, active) {
   const s = review.suggestion;
   if (active === s.pattern) return active;
+  if (active === 'Ideal') return s.pattern;
   if (s.studios && Object.hasOwn(s.studios, active)) return active;
   return s.pattern;
 }

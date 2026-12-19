@@ -24,8 +24,9 @@ test('clientPattern: the active chip when the client\'s body can show it, else t
   assert.equal(faceNote(front, 'Knees caving'), OLD_REVIEW_NOTE);
   assert.equal(faceNote(front, 'Ideal'), ''); assert.equal(faceNote(front, front.suggestion.pattern), '');
   const rv = JSON.parse(JSON.stringify(front));
-  rv.suggestion.studios = { 'Knees caving': { preset: 'Knees caving', pelvisTilt: 17 } };
+  rv.suggestion.studios = { 'Knees caving': { preset: 'Knees caving', pelvisTilt: 17 }, 'Ideal': { preset: 'Ideal' } };   // a 1.21 review keys every pattern, the Ideal too
   assert.equal(clientPattern(rv, 'Knees caving'), 'Knees caving'); assert.equal(faceNote(rv, 'Knees caving'), '');
+  assert.equal(clientPattern(rv, 'Ideal'), rv.suggestion.pattern); assert.equal(faceNote(rv, 'Ideal'), '');
   const ideal = JSON.parse(JSON.stringify(front)); ideal.suggestion.pattern = 'Ideal';
   assert.equal(clientPattern(ideal, 'Ideal'), 'Ideal');
   for (const w of BAN) assert.ok(!OLD_REVIEW_NOTE.includes(w), w);
