@@ -2,6 +2,8 @@
 import { attachSwipe } from './story-view.js';
 
 const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+// The element outlives its renders: one swipe listener per element, always calling the newest handler.
+const SWIPE = new WeakMap();
 const button = (cls, text, onClick) => { const b = node('button', cls, text); b.type = 'button'; b.addEventListener('click', onClick); return b; };
 
 // Replaces el's children with the block: legend (when there is one), headline, one p per line, and a Why button when the block has a why.
@@ -32,7 +34,8 @@ export function renderWhy(el, { card, story, index, onStep, onBack }) {
     back.disabled = index === 0; next.disabled = index === last;
     const nav = node('div', 'bd-nav'); nav.append(back, next);
     el.append(dots, node('h3', null, step.title), node('p', null, step.line), nav);
-    attachSwipe(el, d => go(index + d));
+    if (!SWIPE.has(el)) { SWIPE.set(el, null); attachSwipe(el, d => SWIPE.get(el)?.(d)); }
+    SWIPE.set(el, d => go(index + d));
   }
   el.append(button('bd-cue-back', 'Back to the cue', () => onBack()));
 }

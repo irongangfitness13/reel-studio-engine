@@ -109,3 +109,18 @@ test('the client face CSS hides every coach element, shows the face and the Coac
     assert.ok(html.slice(i, html.indexOf('}', i)).includes('min-height:var(--tap)'), `${cls} is a 44 px tap`);
   }
 });
+test('renderWhy attaches one swipe listener per element however many steps are drawn', async () => {
+  const { renderWhy } = await import('../../tools/engineer/client-face.js');
+  const mk = tag => ({ tag, className: '', textContent: '', children: [], attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {}, append(...c) { this.children.push(...c); } });
+  const had = globalThis.document;
+  globalThis.document = { createElement: mk };
+  try {
+    const adds = [];
+    const el = { children: [], replaceChildren(...k) { this.children = k; }, addEventListener(t) { adds.push(t); }, append(...c) { this.children.push(...c); } };
+    const story = STORIES['Knees caving'];
+    for (const index of [0, 1, 2]) renderWhy(el, { story, index, onStep() {}, onBack() {} });
+    assert.equal(adds.filter(t => t === 'touchstart').length, 1);
+    assert.equal(adds.filter(t => t === 'touchend').length, 1);
+    assert.equal(el.children.find(c => c.tag === 'h3').textContent, story[2].title);
+  } finally { if (had === undefined) delete globalThis.document; else globalThis.document = had; }
+});
