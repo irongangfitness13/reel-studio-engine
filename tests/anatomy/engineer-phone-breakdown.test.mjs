@@ -69,6 +69,13 @@ test('studioFor: the client\'s measured fault, the Ideal, or a preset over the c
   assert.equal(other.preset, 'Knees caving'); assert.equal(other.stance, front.suggestion.studio_ideal.stance);
   assert.equal(other.cave, PRESETS['Knees caving'].cave);
 });
+test('studioFor: a review with measured settings for every pattern draws any chip on the client\'s body, bodyweight', () => {
+  const rv = JSON.parse(JSON.stringify(front));
+  rv.suggestion.studios = { 'Knees caving': { preset: 'Knees caving', pelvisTilt: 17, femurBias: 15, cave: 0.4, knee: -0.2, stance: 0.2, uLoad: 5 } };
+  assert.deepEqual(studioFor(rv, 'Knees caving'), { preset: 'Knees caving', pelvisTilt: 17, femurBias: 15, cave: 0.4, knee: -0.2, stance: 0.2, uLoad: 0 });
+  assert.equal(studioFor(rv, 'Knees shoved out').knee, PRESETS['Knees shoved out'].knee);      // not in studios: the preset path as before
+  assert.equal(studioFor(front, 'Knees caving').pelvisTilt, PRESETS['Knees caving'].pelvisTilt);   // no studios at all: as before
+});
 test('the phone\'s Ideal is bodyweight: every Studio setting it builds is at zero load, even from a loaded review', () => {
   const sideFx = fx('goblet-side');
   assert.ok(sideFx.suggestion.studio_ideal.uLoad > 0, 'the fixture carries a load');
