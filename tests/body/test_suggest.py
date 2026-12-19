@@ -1,6 +1,8 @@
 # tests/body/test_suggest.py
+import json
 import types
 import unittest
+from pathlib import Path
 from reel_engine import reps
 from reel_engine.body import fit, suggest
 from reel_engine.body.cards import get_card
@@ -194,6 +196,25 @@ class SuggestTests(unittest.TestCase):
         self.assertLessEqual(out["studio_fault"]["knee"], -0.4); self.assertGreaterEqual(out["studio_fault"]["cave"], 0.7)
         self.assertEqual(out["studio_ideal"]["uDepthMax"], out["studio_fault"]["uDepthMax"])   # the client's depth either way
         self.assertEqual(out["studio"], out["studio_fault"])
+
+    def test_suggestion_carries_measured_settings_for_every_pattern(self):
+        s, f = summary("front", knee_cm=-4)
+        out = suggest.suggest(card, s, f, load_kg=16)
+        self.assertEqual(list(out["studios"]), card.PATTERNS)
+        self.assertEqual(out["studios"]["Ideal"], out["studio_ideal"])
+        self.assertEqual(out["studios"][out["pattern"]], out["studio_fault"])
+        for p, st in out["studios"].items():
+            self.assertEqual(st["preset"], p)
+            self.assertEqual(st["stance"], out["studio_ideal"]["stance"])   # the client's stance under every pattern
+
+    def test_every_fixture_summary_yields_settings_for_every_pattern(self):
+        fit_ = {"height_m": 1.88, "segments_m": {"thigh": 0.46, "shank": 0.46}, "stance_half_m": 0.2, "toe_out_deg": 12}
+        for f in sorted((Path(__file__).parent / "fixtures").glob("*.review.json")):
+            rv = json.loads(f.read_text())
+            out = suggest.suggest(get_card(rv["exercise"]), rv["reads"]["summary"], fit_, rv["load"]["kg"])
+            self.assertEqual(set(out["studios"]), set(get_card(rv["exercise"]).PATTERNS), f.name)
+            for st in out["studios"].values():
+                self.assertIn("uDepthMax", st, f.name)
 
     def test_com_drift_outranks_the_knees(self):
         s, f = summary("side", com_cm=12, heel_cm=2.5)

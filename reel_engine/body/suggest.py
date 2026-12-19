@@ -4,7 +4,7 @@
                                               every fault (a tie goes to the fault)
   runner_up(ranked, within=0.05) -> str | None   the second pattern when it is a fault within `within` of the top
   suggest(card, summary, fit, load_kg=None) -> {"pattern", "also", "ranked", "studio_ideal", "studio_fault", "studio",
-                                                "presets", "cue"}
+                                                "studios", "presets", "cue"}
 
 Drivers first: when any pattern with a driver (card.DRIVER) scores above 0, every driverless fault pattern is capped
 just under the best driver score, so a knee read never outranks the driver behind it. Of the knee patterns only Knees
@@ -20,6 +20,8 @@ second pattern (None when there is none).
 
 `studio_ideal` is the Ideal preset for this client (what the figure should model); `studio_fault` is the suggested
 pattern's settings (the client's fault). `studio` is the same dict as `studio_fault`: the phase-1 name, kept for old zips.
+`studios` is the measured settings for every pattern, so the phone can draw any pattern on the client's own body
+(Show them, 1.21).
 
 The scoring rules (card.RULES) and the settings (card.studio_settings) belong to the card.
 """
@@ -56,6 +58,7 @@ def suggest(card, summary, fit, load_kg=None):
     pattern = ranked[0][0]
     fault = card.studio_settings(pattern, summary, fit, load_kg)
     return {"pattern": pattern, "also": runner_up(ranked), "ranked": ranked, "studio_ideal": card.studio_settings("Ideal", summary, fit, load_kg),
-            "studio_fault": fault, "studio": fault, "presets": dict(card.STUDIO_PRESET_OF),
+            "studio_fault": fault, "studio": fault,
+            "studios": {p: card.studio_settings(p, summary, fit, load_kg) for p in card.PATTERNS}, "presets": dict(card.STUDIO_PRESET_OF),
             "cue": {k: v for k, v in card.CUES[pattern].items() if k != "draft"},
             "evidence": list(card.EVIDENCE.get(pattern, []))}
