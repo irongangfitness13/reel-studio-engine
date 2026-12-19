@@ -16,9 +16,20 @@ python3 -m http.server 8765 --bind 127.0.0.1
 then `http://127.0.0.1:8765/tools/engineer/`. Three.js and lil-gui load from the import map in `index.html` (the
 Studio's own three entries); on the phone the training app serves them itself.
 
-## The screen
+## The screens
 
-- **Header:** the title, Sign out under it when the gate gives one, and the region (Lower, Upper, Full).
+The page opens on a home with three doors: **Film a set**, **Sets** and **Studio**, and under them the signed in
+coach with Sign out when the gate gives one. The figure below is built only when the Studio opens.
+
+- **Film a set** opens the Film screen (see Film and break down).
+- **Sets** lists every set the phone holds, each with the client's name from the account (a set with no client shows
+  none) and its date. A set that was filmed but never reviewed reads "Not reviewed yet" and opens the Film screen to
+  carry on; a reviewed set opens its breakdown.
+- **Studio** is the screen below.
+
+## The Studio screen
+
+- **Header:** the title and the region (Lower, Upper, Full). Sign out is on the home.
 - **The figure:** one finger orbits, two fingers zoom (pan is off), a double tap goes back to the region's default
   view. With Compare on, each figure carries its pattern name.
 - **Depth:** the region's own phase slider, with the Studio's name for it (Lift the other leg for the single leg stance).
@@ -95,7 +106,17 @@ the engine's own words (no block at all when there are none); the suggested patt
 showing: ...".
 
 The phone's Ideal is the Studio's: it follows the same `lower/reference.js`, so it draws the coach's reference when
-one ships and the built-in figure until then.
+one ships and the built-in figure until then. It is always bodyweight (`studioFor` returns `uLoad: 0`), whatever the
+set was filmed with.
+
+**The readout.** A table under the clip with the columns Read, You, Ideal and Difference, in the card's order (a
+review with no `suggestion.evidence` lists its rows in card order). A row is red by its difference where the Ideal has
+a value, otherwise by the client's value against the card's threshold. Tap a row to seek to the worst rep and light
+the segment. The skeleton draws from the first frame.
+
+**Layouts.** Beside, Over and **Anatomy**. Anatomy draws the client's pattern as the Studio's Lower figure beside the
+Ideal, both on the clip's clock. It is offered only when the card has a Studio figure and the Ideal drew; a phone that
+saved Anatomy and opens a card without one falls back to Beside.
 
 - **Confirm** hands the shown pattern and its Studio sliders to `onConfirm(pattern, studio)`; `sessionPattern` is the
   shape a session stores.
@@ -114,17 +135,25 @@ skeleton alone on the review's own frame size, on a clock.
 
 ## Film and break down
 
-The header's **Film** button opens `capture.js` over the figure. `session.js` is its pure side (no DOM, no storage),
+The **Film a set** door on the home opens `capture.js`. `session.js` is its pure side (no DOM, no storage),
 `save.js` saves a clip to the device, `store.js` keeps everything on the phone.
 
 **The doors.** *Film a set* opens the camera (a file input with `capture`), *Pick a video* the camera roll (the same
 input without it); both take a video of up to 90 seconds, and a longer or empty one stops here with "Film one set, up
-to 90 seconds". The filming line for the chosen view (Front, Side, Auto) sits under them, copied from the goblet squat
-card. Under the filming line, "Earlier sessions" lists what the phone holds: a label or the client, the date, "Video
-saved" when the clip went to the device, and where it stands.
+to 90 seconds". A **Movement** picker sits on the door screen and on the form; it lists the cards in `cards.js`, which mirrors the
+engine's card list (a test holds the two equal). The filming line for the chosen movement and view (Front, Side,
+Auto) sits under the doors, copied from the card. The sets the phone holds are on the Sets screen.
 
-**Before you analyse.** Height in feet and inches, weight and load in pounds (converted to metres and kilograms before
-any call), the view, and the client: a picker over the workspace's athletes, or *No one yet* with a label for your own
+**The load note.** None, Loaded (with pounds) or Assisted. It is recorded on the session and never sent to the
+review: every set is judged against a bodyweight Ideal, so the review gets no load. Loaded with the pounds blank or
+0 is refused with a plain line.
+
+**Old sessions.** A session saved as `goblet-squat` (with a load) resolves to the Squat card through the engine's
+alias (`ALIASES = {"goblet-squat": "squat"}`), keeps its load row, and opens on the phone as before.
+
+**Before you analyse.** Height in feet and inches and weight in pounds (converted to metres and kilograms before any
+call), the load as None, Loaded with pounds, or Assisted (a note kept on the set, never sent: the review is always
+against a bodyweight Ideal), the view, and the client: a picker over the workspace's athletes, or *No one yet* with a label for your own
 reference. No field asks for a name. The typed values are remembered per client in `localStorage`
 (`igt-engineer-typed:<uid or none>`).
 

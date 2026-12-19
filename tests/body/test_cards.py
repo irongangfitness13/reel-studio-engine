@@ -1,7 +1,9 @@
 import json
 import unittest
 from reel_engine.body import SCHEMA_VERSION
-from reel_engine.body.cards import CARDS, get_card
+from reel_engine import reps
+from reel_engine.body import cards
+from reel_engine.body.cards import CARDS, get_card, kinds
 
 class CardTests(unittest.TestCase):
     def test_schema_version(self):
@@ -9,7 +11,7 @@ class CardTests(unittest.TestCase):
 
     def test_goblet_card_views(self):
         card = get_card("goblet-squat")
-        self.assertEqual(card.NAME, "Goblet squat")
+        self.assertEqual(card.NAME, "Squat")
         self.assertEqual(set(card.VIEWS), {"front", "side"})
         for v in card.VIEWS.values():
             self.assertIn("phone at hip height", v["film"])
@@ -18,6 +20,15 @@ class CardTests(unittest.TestCase):
             for r in v["reads"]:
                 self.assertIn(r["tag"], ("measured", "inferred", "eye"))
                 self.assertTrue(r["id"] and r["label"] and "unit" in r)
+
+    def test_film_rules_name_the_three_rules(self):
+        squat = get_card("squat")
+        for v in ("front", "side"):
+            self.assertIs(squat.VIEWS[v]["film"], squat.FILM[v])
+            for rule in ("Film from the", "Stand still for a second", "does not move"):
+                self.assertIn(rule, squat.FILM[v])
+        self.assertEqual(squat.LOAD, {"kind": "hands", "entry": "lb", "optional": True})
+        self.assertEqual(squat.STUDIO, {"region": "Lower", "exercise": "Squat", "uPosition": "Goblet"})
 
     def test_goblet_read_ids(self):
         card = get_card("goblet-squat")
@@ -122,7 +133,23 @@ class CardTests(unittest.TestCase):
         card = get_card("goblet-squat")
         self.assertIn("forward", card.freeze_line("rib_tilt", "Centre of mass drifts forward"))
 
-    def test_unknown_card(self):
+    def test_registry_lists_the_squat_and_aliases_the_old_id(self):
+        self.assertEqual(list(cards.CARDS), ["squat"])
+        self.assertIs(cards.get_card("goblet-squat"), cards.get_card("squat"))
+        self.assertEqual(cards.get_card("squat").ID, "squat")
+        self.assertEqual(cards.get_card("squat").NAME, "Squat")
         with self.assertRaises(KeyError):
-            get_card("leg-press")
-        self.assertEqual(list(CARDS), ["goblet-squat"])
+            cards.get_card("leg-press")
+
+    def test_every_card_has_a_known_kind(self):
+        for card in cards.CARDS.values():
+            self.assertIn(card.KIND, kinds.KINDS)
+
+    def test_rep_finder_by_kind(self):
+        self.assertIs(kinds.rep_finder("reps-on-feet"), reps.find_reps)
+        for k in ("hold", "hang", "floor"):
+            with self.assertRaises(kinds.KindNotReady) as cm:
+                kinds.rep_finder(k)
+            self.assertEqual(str(cm.exception), f"The engine does not review {k} sets yet.")
+        with self.assertRaises(KeyError):
+            kinds.rep_finder("swim")

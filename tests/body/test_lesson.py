@@ -44,7 +44,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(p["spec"]["clips"][-1]["freeze"][-1]["duration"], 8)
         self.assertTrue(all(c["muted"] for c in p["spec"]["clips"])); self.assertIs(p["spec"]["captions"], False)
         title = [o for o in p["spec"]["overlays"] if o["type"] == "title"][0]
-        self.assertEqual(title["text"], "Josh · Goblet squat · Side view"); self.assertEqual((title["start"], title["end"]), (0, 2))
+        self.assertEqual(title["text"], "Josh · Squat · Side view"); self.assertEqual((title["start"], title["end"]), (0, 2))
         verdict = [o for o in p["spec"]["overlays"] if abs(o["end"] - o["start"] - 8) < 1e-6]
         self.assertEqual(len(verdict), 4); self.assertEqual(p["verdict"]["headline"], verdict[0]["text"])   # 3 when the pattern's cost is ""
         self.assertEqual((verdict[0]["y"], verdict[0]["max_h"]), (0.19, 0.20))   # ends above the cost box, starts below the logo
@@ -52,14 +52,14 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(len(p["id"]), 12)
     def test_front_fixture_builds_a_45_to_60_s_lesson(self):
         p = lesson.build(front(), FIT, "goblet-front.mov", OPTS)
-        self.assertEqual(p["title"], "Goblet squat · Front view"); self.assertEqual(p["pattern"], "Pelvis drops to one side")
+        self.assertEqual(p["title"], "Squat · Front view"); self.assertEqual(p["pattern"], "Pelvis drops to one side")
         self.assertEqual(p["stretches"][-1]["rep"], 4)            # rep 4 has the largest pelvis drop
         self.assertEqual(len(p["freezes"]), 2)
         self.assertEqual(p["freezes"][0]["read"], "pelvis_lateral_tilt")   # the headline's primary read is freeze 1
         self.assertTrue(43.5 <= lesson.total(p) <= 58.5)
     def test_freezes_option_and_no_name(self):
         p = lesson.build(front(), FIT, "goblet-front.mov", {"name": None, "slow": None, "freezes": 1, "show": "ideal", "size": "1080x1920"})
-        self.assertEqual(len(p["freezes"]), 1); self.assertEqual(p["title"], "Goblet squat · Front view")
+        self.assertEqual(len(p["freezes"]), 1); self.assertEqual(p["title"], "Squat · Front view")
     def test_clean_set_has_no_freezes_and_an_ideal_verdict(self):
         rv = side(); rv["suggestion"]["pattern"] = "Ideal"
         for row in rv["reads"]["per_rep"]:

@@ -19,7 +19,7 @@ from pathlib import Path
 from .. import media, reps as reps_mod
 from . import fit as fit_mod, footage as footage_mod, schedule, suggest
 from .frame import FootFrame
-from .cards import get_card
+from .cards import get_card, kinds
 
 DEFAULT_SIZE = (1080, 1920)
 DEFAULT_HEIGHT_M = 1.78
@@ -113,7 +113,7 @@ def review_pose(data, size, exercise, view, height_m, weight_kg, load_kg, clean_
     card = get_card(exercise)
     clean_reps = max(1, min(5, int(clean_reps)))
     height, weight = height_m or DEFAULT_HEIGHT_M, weight_kg
-    found = reps_mod.find_reps(data)
+    found = kinds.rep_finder(card.KIND)(data)
     window = fit_mod.standing_window(data, found)
     if not footage_mod.body_found(data):
         raise ValueError(footage_mod.NO_BODY)
@@ -147,7 +147,7 @@ def review_pose(data, size, exercise, view, height_m, weight_kg, load_kg, clean_
     summary = card.summarise(per_rep)
     suggestion = suggest.suggest(card, summary, merged, load_kg)
     duration = len(data["frames"]) / data["fps"]
-    doc = {"schema": 3, "video": stem, "exercise": exercise, "view": resolved, "fps": data["fps"],
+    doc = {"schema": 3, "video": stem, "exercise": card.ID, "view": resolved, "fps": data["fps"],
            "duration": duration, "size": list(size),
            "camera": {"view": f["camera"]["view"], "yaw_deg": f["camera"]["yaw_deg"],
                       "warnings": list(f["camera"]["warnings"]) + extra},

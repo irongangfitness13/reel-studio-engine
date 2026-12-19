@@ -5,10 +5,10 @@
   reel-engine voice list | add NAME --voice-id ID | say NAME "line" -o out.wav   # voiceover voices
   reel-engine transcribe INPUT.mp4                # word timings as JSON (for writing overlays)
   reel-engine reps INPUT.mov [--in S --out S]     # bottom of each squat rep as JSON (for freezes)
-  reel-engine review VIDEO... --exercise goblet-squat --session DIR [--view front|side|auto] [--height M] [--weight KG] [--load KG]
+  reel-engine review VIDEO... --exercise squat --session DIR [--view front|side|auto] [--height M] [--weight KG] [--load KG]
                      [--clean-reps 1-5] [--render | --compose OVERLAY.zip [--no-review]] [-o OUT.mp4] [--layout over|beside]
                                                   # Human Body Engineer: fit.json + <video>.review.json per video
-  reel-engine reference --session DIR [--exercise goblet-squat] [--reps 1-5] [--allow-warnings] [--out JSON] [--write] [--repo DIR]
+  reel-engine reference --session DIR [--exercise squat] [--reps 1-5] [--allow-warnings] [--allow-load] [--out JSON] [--write] [--repo DIR]
                                                   # the coach's reference curves from a reviewed session: print, --out, or --write
   reel-engine lesson VIDEO --session DIR (--plan | [--overlay ZIP]) [--name NAME] [--slow 1|2] [--freezes N]
                      [--show ideal|fault] [-o OUT.mp4]
@@ -156,7 +156,7 @@ def cmd_review(a):
 
 def cmd_reference(a):
     from .body import reference
-    out = reference.build(a.session, a.exercise, a.reps, a.allow_warnings)
+    out = reference.build(a.session, a.exercise, a.reps, a.allow_warnings, a.allow_load)
     doc, rep = out["reference"], out["report"]
     if a.write:
         # Both files from --repo, checked before either is written, so the pair never splits.
@@ -391,7 +391,7 @@ def main(argv=None):
     rp.set_defaults(fn=cmd_reps)
     rv = sub.add_parser("review", help="Human Body Engineer: review videos of a set into a session folder (JSON)")
     rv.add_argument("videos", nargs="+")
-    rv.add_argument("--exercise", required=True, help="exercise card, e.g. goblet-squat")
+    rv.add_argument("--exercise", required=True, help="exercise card, e.g. squat")
     rv.add_argument("--view", choices=("front", "side", "auto"), default="auto")
     rv.add_argument("--session", required=True, help="session folder (fit.json and reviews are written here)")
     rv.add_argument("--height", type=float, default=None, help="client height in metres (default: the session's, else 1.78)")
@@ -411,9 +411,10 @@ def main(argv=None):
     rv.set_defaults(fn=cmd_review)
     rf = sub.add_parser("reference", help="the coach's reference curves from a reviewed session (print, --out, --write)")
     rf.add_argument("--session", required=True, help="session folder with one front and one side review")
-    rf.add_argument("--exercise", default="goblet-squat")
+    rf.add_argument("--exercise", default="squat")
     rf.add_argument("--reps", type=reps_arg, default=None, help="reps to use, 1-based: a range 1-5 or a list 1,3,5 (default all)")
     rf.add_argument("--allow-warnings", action="store_true", help="build from clips that carry footage warnings")
+    rf.add_argument("--allow-load", action="store_true", help="build from clips filmed with a load (the reference is bodyweight)")
     rf.add_argument("--out", help="write the reference JSON here")
     rf.add_argument("--write", action="store_true", help="write the package JSON and the Studio's reference.js, both under --repo")
     rf.add_argument("--repo", default=".", help="engine checkout for --write (default: the current folder)")

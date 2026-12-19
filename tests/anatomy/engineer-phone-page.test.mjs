@@ -35,7 +35,7 @@ test('every import from the page is ./, ../anatomy-studio/ or ../body-engineer/ 
 });
 
 test('the capture and breakdown screens reach for no CDN and no Google storage at run time', () => {
-  for (const f of ['capture.js', 'breakdown.js', 'save.js', 'session.js']) {
+  for (const f of ['capture.js', 'breakdown.js', 'save.js', 'session.js', 'home.js', 'home-logic.js', 'sets.js']) {
     const src = read('engineer/' + f);
     assert.ok(!src.includes('cdn.jsdelivr.net'), f); assert.ok(!src.includes('storage.googleapis.com'), f);
   }
@@ -47,8 +47,10 @@ test('capture.js and save.js import under Node (no browser API at load) and main
   const save = await import('../../tools/engineer/save.js');
   assert.equal(typeof save.saveVideo, 'function');
   const main = read('engineer/main.js'), html = read('engineer/index.html');
-  assert.match(main, /mountCapture\(\$\('capture'\)/); assert.match(main, /\$\('film'\)/);
-  assert.match(html, /<button id="film"/); assert.match(html, /<section id="capture"/);
+  assert.match(main, /mountCapture\(\$\('capture'\)/); assert.match(main, /onFilm: openCapture/);
+  assert.match(html, /<section id="capture"/); assert.match(html, /<button id="back" class="back" aria-label="Back">/);
+  assert.ok(!/href="\.\.\/"/.test(html), 'the header back is a button; main.js sends the home to ../');
+  assert.match(main, /location\.href = '\.\.\/'/);
 });
 
 test('every button and field on the capture screen is at least 44 px tall, and the doors 64', () => {
@@ -71,15 +73,20 @@ test('Save video reaches the share sheet with no wait, a closed screen opens not
   const analyse = cap.slice(cap.indexOf('async function analyse('));
   // ...and opens the clip it just analysed
   assert.match(analyse, /if \(!gone\) onBreakdown\(session, clip\.clipId\)/); assert.match(analyse, /gone \? undefined : analyseStep\(\)/);
-  assert.match(main, /async function showBreakdown\(session, clipId\) \{\s*current = session;\s*const clip = breakdownClip\(session, clipId\);/);
-  assert.match(main, /onClose: \(\) => \{ if \(!capture\) openCapture\(\);/);
+  assert.match(main, /async function showBreakdown\(session, clipId, origin = 'capture'\) \{\s*current = session;\s*const clip = breakdownClip\(session, clipId\);/);
+  assert.match(main, /onClose: \(\) => \{\s*if \(closeTarget\(origin\) === 'sets'\)[^\n]*\n\s*if \(!capture\) openCapture\(\);/);
   // the retry: on open, on the Analyse step and rows, and before Confirm talks to the server
-  assert.match(cap, /await retrySave\(s\)/); assert.match(cap, /'Save to account'/); assert.match(main, /needsAccountSave\(next, who\?\.api\)/);
+  assert.match(cap, /retrySave\(s\)\.then/); assert.match(cap, /'Save to account'/); assert.match(main, /needsAccountSave\(next, who\?\.api\)/);
+  assert.match(main, /if \(needsAccountSave\(s, who\?\.api\)\) s = \(await saveToAccount\(who\.api, s\)\)\.session \?\? s;/);   // a set opened from Sets
+  const sets = read('engineer/sets.js');
+  const setTap = sets.match(/const b = button\(only \?[\s\S]*?\{ className: 'set-save' \}\)/)[0];
+  assert.ok(!/await|getVideo|getSession/.test(setTap), 'no awaited work in the Sets tap handler');
+  assert.match(sets, /'Save to account'/); assert.match(sets, /toast\(saveFailureCopy\(kind\)\)/);
   assert.ok(!cap.includes("inputMode: 'numeric'") && cap.includes("inputMode: 'decimal'"));
 });
 
 test('no append call writes a null child as the text "null"', () => {
-  for (const f of ['capture.js', 'breakdown.js']) {
+  for (const f of ['capture.js', 'breakdown.js', 'home.js', 'sets.js']) {
     const src = read('engineer/' + f);
     for (const m of src.matchAll(/\.append\(([^;]*)\);/g)) assert.ok(!/:\s*null\b/.test(m[1]), `${f}: ${m[0]}`);
     // the element helper drops null children before it appends them
@@ -97,7 +104,7 @@ test('Confirm says Saved only when the pattern was stored; a failed account save
 test('two analysed clips: the breakdown carries a Front and Side switch above the reads', () => {
   const main = read('engineer/main.js'), bd = read('engineer/breakdown.js');
   assert.match(main, /const views = clipViews\(session\);/);
-  assert.match(main, /onPick: \(\) => showBreakdown\(current, v\.clipId\)/);
+  assert.match(main, /onPick: \(\) => showBreakdown\(current, v\.clipId, origin\)/);
   assert.match(bd, /views && views\.length > 1 \? el\('div', \{ className: 'chips bd-views', role: 'group', 'aria-label': 'View' \}/);
   assert.match(bd, /timeline, \.\.\.\(viewSwitch \? \[viewSwitch\] : \[\]\), reads,/);
 });
@@ -130,15 +137,17 @@ test('a filmed set is kept on the phone before tracking, and a failed track keep
   assert.match(cap, /if \(s\.state === 'filmed'\) return resumeFilmed\(s\);/);
 });
 
-test('an Earlier sessions row can be deleted from the phone, asked once in the page\'s own markup', () => {
-  const cap = read('engineer/capture.js'), store = read('engineer/store.js'), html = read('engineer/index.html');
-  assert.match(cap, /button\('Delete', \(\) => askDelete\(/);
-  assert.match(cap, /await store\.deleteSession\(get\(\)\.id\)/);
-  assert.match(cap, /button\('Keep',/);
-  assert.ok(!/window\.confirm|\bconfirm\(/.test(cap), 'no window.confirm');
+test('a Sets row can be deleted from the phone, asked once in the page\'s own markup', () => {
+  const sets = read('engineer/sets.js'), cap = read('engineer/capture.js'), store = read('engineer/store.js'), html = read('engineer/index.html');
+  assert.match(sets, /button\('Delete', \(\) => askDelete\(/);
+  assert.match(sets, /await store\.deleteSession\(get\(\)\.id\)/);
+  assert.match(sets, /button\('Keep',/);
+  assert.match(sets, /deleteCopy\(get\(\)\)/);
+  assert.ok(!/window\.confirm|\bconfirm\(/.test(sets), 'no window.confirm');
+  assert.ok(!/Earlier sessions|askDelete/.test(cap), 'the list moved out of the Film screen');
   assert.match(store, /tx\.objectStore\('videos'\)\.delete\(IDBKeyRange\.bound\(id \+ ':'/);   // the second clip's video goes too
   assert.match(store, /navigator\?\.storage\?\.persist\?\.\(\)/);
-  assert.match(html, /#capture \.cap-ask/);
+  assert.match(html, /#sets \.set-ask/);
 });
 
 test('the second view is the one not yet used, and a third is never offered', () => {
@@ -152,4 +161,21 @@ test('fixed copy for a failed video save; the gate and README give updateSession
   assert.match(cap, /toast\('Could not save the video\. Try again\.'\)/); assert.ok(!cap.includes('${e.message}'));
   assert.match(read('engineer/gate.js'), /updateSession\(id, patch, clipDocs = \[\]\)/);
   assert.match(read('engineer/README.md'), /updateSession\(id, patch, clipDocs = \[\]\)/);
+});
+
+test('the Film screen has a movement picker and a load note', () => {
+  const cap = readFileSync(new URL('../../tools/engineer/capture.js', import.meta.url), 'utf8');
+  assert.match(cap, /import \{[^}]*cardList[^}]*\} from '\.\/cards\.js'/);
+  assert.match(cap, /id: 'exercise'/); assert.match(cap, /id: 'exercise-door'/); assert.match(cap, /LOAD_KINDS/); assert.match(cap, /loadNote\(/);
+  assert.doesNotMatch(cap, /\bFILM\b/);
+  const session = readFileSync(new URL('../../tools/engineer/session.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(session, /export const FILM/);
+  const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');
+  assert.match(html, /\.cap-load/); assert.match(html, /\.cap-pick/);
+});
+
+test('a resumed clip keeps its own movement and a finished set clears the pick', () => {
+  const cap = readFileSync(new URL('../../tools/engineer/capture.js', import.meta.url), 'utf8');
+  assert.match(cap, /resume = s;[^\n]*\n\s*exerciseId = s\.typed\?\.exercise \?\? s\.exercise/);
+  assert.match(cap, /session = null; exerciseId = null/);
 });

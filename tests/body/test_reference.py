@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from reel_engine.body import reference, review
-from reel_engine.body.cards import goblet_squat
+from reel_engine.body.cards import squat as goblet_squat
 from tests.body import synth
 from tests.body.synth_session import session as _session
 
@@ -29,6 +29,11 @@ class CurveTests(unittest.TestCase):
 
     def test_load_is_none_without_a_file(self):
         self.assertIsNone(reference.load("no-such-card"))
+
+    def test_an_old_card_id_writes_and_reads_the_card_s_own_file(self):
+        self.assertEqual(reference.package_json_path("goblet-squat"), reference.package_json_path("squat"))
+        self.assertEqual(reference.package_json_path("squat").name, "squat.json")
+        self.assertEqual(reference.repo_paths("/r", "goblet-squat"), reference.repo_paths("/r", "squat"))
 
     def test_fallbacks_without_a_reference(self):
         self.assertEqual(reference.trunk_lean_deg(0.5, None), 27)
@@ -63,7 +68,7 @@ class BuildTests(unittest.TestCase):
         self.assertIsInstance(out["report"]["skipped"], list)
         self.assertEqual(doc["coach_bottom"], c["hip_drop"][10])
         self.assertEqual(doc["source"]["reps_used"], {"front": [1, 2, 3, 4, 5], "side": [1, 2, 3, 4, 5]})
-        self.assertEqual((doc["schema"], doc["exercise"], doc["bins"]), (1, "goblet-squat", 11))
+        self.assertEqual((doc["schema"], doc["exercise"], doc["bins"]), (1, "squat", 11))
         self.assertEqual((doc["source"]["front"], doc["source"]["side"]), ("goblet-front", "goblet-side"))
         self.assertAlmostEqual(doc["legs"]["thigh"], 0.245, delta=0.03)
         self.assertEqual(sorted(out["report"]["samples_per_bin"]), sorted(c))
@@ -103,6 +108,19 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(reference.ReferenceError) as cm:
             reference.build(_session(self.tmp.name), reps=[2, 9])
         self.assertIn("9", str(cm.exception))
+
+    def test_refuses_a_loaded_session_unless_allowed(self):
+        session = _session(self.tmp.name)
+        with tempfile.TemporaryDirectory() as tmp2:
+            loaded = _session(tmp2, load_kg=11.3)
+            with self.assertRaises(reference.ReferenceError) as cm:
+                reference.build(loaded, "squat")
+            self.assertIn("the reference is bodyweight", str(cm.exception))
+            self.assertIn("11.3 kg", str(cm.exception))
+            self.assertEqual(reference.build(loaded, "squat", allow_load=True)["reference"]["load"], 11.3)
+        doc = reference.build(session, "squat")["reference"]
+        self.assertEqual(doc["load"], 0)
+        self.assertIsNone(doc["source"]["load_kg"])
 
     def test_build_refuses_a_warned_clip(self):
         session = _session(self.tmp.name)

@@ -152,8 +152,10 @@ export class UpperRig {
     if (US.held && !this.dyn.held) { this.dyn.held = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), MATS.bar); this.dyn.add(this.dyn.held); }
     const hm = this.dyn.held;
     if (hm) {
-      hm.visible = !!US.held;
-      if (US.held) { hm.position.copy(US.held.centre); hm.scale.setScalar(US.held.radius); } else hm.scale.setScalar(1e-4);
+      // a bodyweight set holds no bell: the solve still places the hands on it, the figure does not draw it
+      const show = !!US.held && (p.uLoad ?? 0) > 0;
+      hm.visible = show;
+      if (show) { hm.position.copy(US.held.centre); hm.scale.setScalar(US.held.radius); } else hm.scale.setScalar(1e-4);
     }
     if (push) {
       for (const h of US.plank.hands) this.contact(h, 0.055);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { differences, idealReadsFrom, highlightKey } from '../../tools/body-engineer/diff.js';
 import { solveUpper, U_DEFAULTS } from '../../tools/anatomy-studio/upper/model.js';
-import { DEFAULTS, PRESETS } from '../../tools/anatomy-studio/lower/model.js';
+import { DEFAULTS, PRESETS, FOOT_PTS } from '../../tools/anatomy-studio/lower/model.js';
 const TH = { knee_vs_toe_line: 1.5, trunk_angle: 5, load_over_midfoot: 4, heel_lift: 1 };
 const ideal = idealReadsFrom(solveUpper({ ...U_DEFAULTS, ...DEFAULTS, ...PRESETS.Ideal, uPosition: 'Goblet', uPhase: 1, uDepthMax: 0.7 }));
 test('a caving knee and a collapsing trunk light their segments; a near miss does not', () => {
@@ -25,7 +25,7 @@ test('highlightKey: same lit set and solve match in any order; either changing c
   assert.notEqual(highlightKey(['trunk'], 3), highlightKey([], 3));
 });
 test('an Ideal suggestion for a leaning client keeps the preset lean, so the trunk lights', () => {
-  // review.suggestion.studio for "Ideal" (reel_engine/body/cards/goblet_squat.py studio_settings): the preset's lean, not the client's
+  // review.suggestion.studio for "Ideal" (reel_engine/body/cards/squat.py studio_settings): the preset's lean, not the client's
   const studio = { uPosition: 'Goblet', preset: 'Ideal', ...PRESETS.Ideal, uDepthMax: 0.7 };
   assert.equal(studio.lean, PRESETS.Ideal.lean);
   const idealNow = idealReadsFrom(solveUpper({ ...U_DEFAULTS, ...DEFAULTS, ...studio, uPhase: 1 }));
@@ -34,4 +34,18 @@ test('an Ideal suggestion for a leaning client keeps the preset lean, so the tru
   // the old behaviour (lean copied from the client) cancelled it out
   const mirrored = idealReadsFrom(solveUpper({ ...U_DEFAULTS, ...DEFAULTS, ...studio, lean: 15, uPhase: 1 }));
   assert.ok(Math.abs(client.trunk_angle.value - mirrored.trunk_angle.value) < Math.abs(client.trunk_angle.value - idealNow.trunk_angle.value));
+});
+
+test('idealReadsFrom gives the centre of mass over the midfoot in cm', () => {
+  const US = solveUpper({ ...U_DEFAULTS, ...DEFAULTS, ...PRESETS.Ideal, uPosition: 'Goblet', uLoad: 0, uPhase: 1, uDepthMax: 0.7 });
+  const r = idealReadsFrom(US);
+  assert.ok(Number.isFinite(r.com_over_midfoot.value));
+  // The engine's midfoot: per foot the mean of the ankle and the toe tip (squat.py _com_over_midfoot). The Studio's
+  // comFwd measures from its own midfoot (foot frame [0, 0, 0.05]), so the read is comFwd less the gap between the two.
+  const mean = f => US.lower.sides.reduce((s, side) => s + f(side), 0) / US.lower.sides.length;
+  const engineMid = mean(f => (f.ankle.z + f.toWorld(FOOT_PTS.bigToeTip).z) / 2), studioMid = mean(f => f.toWorld([0, 0, 0.05]).z);
+  assert.ok((engineMid - studioMid) * 100 > 1, `the two midfoot points are ${((engineMid - studioMid) * 100).toFixed(1)} cm apart`);
+  assert.ok(Math.abs(r.com_over_midfoot.value - (US.angles.comFwd - (engineMid - studioMid)) * 100) < 0.5);
+  const d = differences({ com_over_midfoot: 5.08 }, { com_over_midfoot: { value: r.com_over_midfoot.value + 10 } }, r);
+  assert.deepEqual(d.map(x => [x.read, x.segment]), [['com_over_midfoot', 'trunk']]);
 });

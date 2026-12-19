@@ -15,11 +15,19 @@ def front(**kw):
     d = synth.squat("front", **kw); f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
     return card.reads_front(d, f, r, SIZE), r
 
-def side(**kw):
-    d = synth.squat("side", **kw); f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+def side(load_kg=None, **kw):
+    d = synth.squat("side", **kw); f = dict(fit.estimate_fit(d, SIZE), load_kg=load_kg); r = reps.find_reps(d)
     return card.reads_side(d, f, r, SIZE), r
 
 class ReadTests(unittest.TestCase):
+    def test_load_row_only_when_there_is_a_load(self):
+        d = synth.squat("side"); f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
+        rows_bw = card.reads_side(d, dict(f, load_kg=None), r, SIZE)
+        rows_ld = card.reads_side(d, dict(f, load_kg=11.3), r, SIZE)
+        self.assertNotIn("load_over_midfoot", rows_bw[0])
+        self.assertIn("load_over_midfoot", rows_ld[0])
+        self.assertNotIn("load_over_midfoot", card.summarise(rows_bw))
+
     def test_front_ideal_reads_near_zero(self):
         per_rep, r = front()
         self.assertEqual(len(per_rep), len(r))
@@ -44,7 +52,7 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(t[1]["rib_lateral_tilt"]["tag"], "measured")
 
     def test_rib_lateral_tilt_sign_and_size(self):
-        from reel_engine.body.cards import goblet_squat as gs
+        from reel_engine.body.cards import squat as gs
         c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
         c.xy = lambda lm, n: (lambda q: (q[0] * c.W, q[1] * c.H))(gs.R.pt(lm, n))   # a level phone: no feet frame
         flat = {"lShoulder": (0.6, 0.30, 1.0, 0.0), "rShoulder": (0.4, 0.30, 1.0, 0.0)}
@@ -56,7 +64,7 @@ class ReadTests(unittest.TestCase):
     def test_hip_twist_needs_both_knees_no_ankle_fallback(self):
         per_rep, _ = front(hip_twist_deg=20)
         self.assertIsNotNone(per_rep[1]["hip_twist"]["value"])
-        from reel_engine.body.cards import goblet_squat as gs
+        from reel_engine.body.cards import squat as gs
         from reel_engine.body import reads as R
         c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
         c.xy = lambda lm, n: (lambda q: (q[0] * c.W, q[1] * c.H))(gs.R.pt(lm, n))   # a level phone: no feet frame
@@ -71,7 +79,7 @@ class ReadTests(unittest.TestCase):
             gs._hip_twist(c, full)
 
     def test_twist_reads_need_depth(self):
-        from reel_engine.body.cards import goblet_squat as gs
+        from reel_engine.body.cards import squat as gs
         from reel_engine.body import reads as R
         c = types.SimpleNamespace(W=1000, H=1000, overlap=False)
         c.xy = lambda lm, n: (lambda q: (q[0] * c.W, q[1] * c.H))(gs.R.pt(lm, n))   # a level phone: no feet frame
@@ -171,7 +179,7 @@ class SignTests(unittest.TestCase):
     # The built-in figure's lean (8 + 38 depth): a shipped reference would change the synth's default trunk.
     @mock.patch.object(reference, "load", return_value=None)
     def test_side_signs_and_mirror(self, _load):
-        L, _ = side(side="left"); R_, _ = side(side="right")
+        L, _ = side(load_kg=11.3, side="left"); R_, _ = side(load_kg=11.3, side="right")
         b = L[0]
         self.assertGreater(b["shin_angle"]["value"], 5)
         self.assertAlmostEqual(b["trunk_minus_shin"]["value"], b["trunk_angle"]["value"] - b["shin_angle"]["value"], delta=0.1)
@@ -192,8 +200,8 @@ class SignTests(unittest.TestCase):
                 continue
             for k in ("rKnee", "rAnkle", "rHeel", "rFoot"):
                 x, y, _, *z = fr[k]; fr[k] = (x, y, 0.3, *z)
-        f = fit.estimate_fit(d, SIZE); r = reps.find_reps(d)
-        hidden = card.reads_side(d, f, r, SIZE); full, _ = side(side="left")
+        f = dict(fit.estimate_fit(d, SIZE), load_kg=11.3); r = reps.find_reps(d)
+        hidden = card.reads_side(d, f, r, SIZE); full, _ = side(load_kg=11.3, side="left")
         for k in ("shin_angle", "hip_below_knee", "knee_travel", "load_over_midfoot", "trunk_minus_shin"):
             self.assertIsNotNone(hidden[0][k]["value"], k)
             self.assertAlmostEqual(hidden[0][k]["value"], full[0][k]["value"], delta=1.0, msg=k)

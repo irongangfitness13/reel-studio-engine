@@ -9,7 +9,7 @@ from PIL import ImageDraw, ImageFont
 from ..text import _font, hex_rgba
 from . import geometry as g
 from . import units
-from .cards.goblet_squat import FOOT_LEN, TOE_LINE_SHIFT
+from .cards.squat import FOOT_LEN, TOE_LINE_SHIFT
 
 ACCENT = "#D4B896"
 REFERENCE = "#FFFFFF"

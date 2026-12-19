@@ -10,6 +10,9 @@ import { labelPlace } from '../anatomy-studio/core/labels.js';
 import { applyFit, fitFromJson, resetFit } from '../anatomy-studio/core/fit.js';
 import { mount as mountBreakdown } from './breakdown.js';
 import { mount as mountCapture, saveSessionVideo, saveToAccount } from './capture.js';
+import { mount as mountHome } from './home.js';
+import { mount as mountSets } from './sets.js';
+import { startScreen, openTarget, closeTarget } from './home-logic.js';
 import { putSession, getVideo } from './store.js';
 import { sessionPattern } from './breakdown-logic.js';
 import { videoKey, needsAccountSave, breakdownClip, clipViews, syncFailed } from './session.js';
@@ -21,14 +24,17 @@ import { closeSheet, toggleSheet } from './sheet.js';
 import { renderStep, attachSwipe } from './story-view.js';
 
 const REGIONS = [lower, upper, full];
+const SCREENS = ['home', 'sets', 'studio'];
+const TITLES = { home: 'Engineer', sets: 'Sets', studio: 'Studio' };
 const $ = id => document.getElementById(id);
 
 export function start(who) {
   try { run(who); } catch (e) {
     const p = document.createElement('p');
     p.className = 'error';
-    p.textContent = `The figure could not open. ${e.message}`;
-    $('view').replaceChildren(p);
+    p.textContent = `The Engineer could not open. ${e.message}`;
+    $('home').hidden = false;
+    $('home').replaceChildren(p);
   }
 }
 
@@ -37,6 +43,150 @@ function run(who) {
   // A handover from the breakdown carries the client's fit and the camera's yaw. Both stay in P, so Share carries
   // them; the Adjust sheet shows neither.
   if (P.fit && typeof P.fit === 'object') applyFit(fitFromJson(P.fit)); else resetFit();
+  let toastTimer;
+  function toast(text) {
+    const el = $('toast'); el.textContent = text; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+  }
+
+  // ---------- screens: one of home, Sets and Studio shows; Film and the breakdown are overlays over it ----------
+  let screenId = 'home';
+  let studio = null, studioTried = false;          // the figure, built the first time the Studio opens
+  function show(id) {
+    screenId = id;
+    for (const s of SCREENS) $(s).hidden = s !== id;
+    $('title').textContent = TITLES[id];
+    $('region').hidden = id !== 'studio';
+    if (id === 'sets') sets.refresh();
+    // Off the Studio the link no longer carries its state, so a reload opens the home; the Studio writes it again.
+    else if (id !== 'studio' && studio) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+  }
+  function openStudio() {
+    show('studio');                                  // shown first: the stage needs a real size
+    if (studio) { studio.touch(); return; }
+    if (studioTried) return;
+    studioTried = true;
+    try { studio = initStudio(P, { toast }); } catch (e) {
+      const p = document.createElement('p');
+      p.className = 'error';
+      p.textContent = `The figure could not open. ${e.message}`;
+      $('view').replaceChildren(p);
+    }
+  }
+
+  // ---------- the breakdown (called with { video, review, fit, pose, onConfirm, onSaveVideo, beforeStudio, onClose }) ----
+  let breakdown = null;
+  function closeBreakdown() {
+    breakdown?.dispose(); breakdown = null;
+    $('breakdown').hidden = true;
+    // The Ideal applied the client's fit module wide; put the shell's own back so the figure matches P and Share.
+    if (P.fit && typeof P.fit === 'object') applyFit(fitFromJson(P.fit)); else resetFit();
+    studio?.touch();
+  }
+  function openBreakdown(session) {
+    closeBreakdown();
+    $('breakdown').hidden = false;                  // shown first: the Ideal's stage needs a real size
+    breakdown = mountBreakdown($('breakdown'), {
+      video: session.video ?? null, review: session.review, fit: session.fit, pose: session.pose,
+      confirmed: session.confirmed ?? null, views: session.views ?? null,
+      onConfirm: session.onConfirm ?? (async () => {}),
+      // The Studio shell reads its state from the link when the page opens, so the handover is a reload with the link.
+      // The session is kept on the phone first, so nothing it holds is lost to the reload.
+      onOpenStudio: async hash => {
+        try { await session.beforeStudio?.(); } catch (e) { /* the handover still goes ahead */ }
+        history.replaceState(null, '', hash); location.reload();
+      },
+      onSaveVideo: session.onSaveVideo ?? null,
+      onClose: () => { closeBreakdown(); session.onClose?.(); },
+    });
+  }
+
+  // ---------- Film: the capture screen, and the breakdown it opens for an analysed session ----------
+  let capture = null, current = null;
+  // Closing the Film screen shows the screen under it again; a Sets list under it picks up what was filmed.
+  function closeCapture() {
+    capture?.dispose(); capture = null; $('capture').hidden = true;
+    if (screenId === 'sets') sets.refresh();
+  }
+  function openCapture() {
+    closeCapture();
+    $('capture').hidden = false;
+    capture = mountCapture($('capture'), { who, toast, onClose: closeCapture, onBreakdown: (s, clipId) => showBreakdown(s, clipId, 'capture') });
+  }
+
+  // Opens the clip just analysed (clipId), or the session's most recently analysed one. With two analysed clips the
+  // breakdown carries a Front and Side switch that opens the other. `origin` is the screen it was opened from ('sets'
+  // from the Sets list, else the Film screen): Back and Done return there.
+  async function showBreakdown(session, clipId, origin = 'capture') {
+    current = session;
+    const clip = breakdownClip(session, clipId);
+    if (!clip) return;
+    const video = await getVideo(videoKey(session, clip.clipId)).catch(() => null);
+    $('capture').hidden = true;
+    const views = clipViews(session);
+    openBreakdown({
+      video, review: clip.review, fit: session.fit, pose: clip.data,
+      confirmed: session.patternConfirmed ? session.pattern?.name : null,
+      views: views.length > 1 ? views.map(v => ({ name: v.name, active: v.clipId === clip.clipId, onPick: () => showBreakdown(current, v.clipId, origin) })) : null,
+      // Confirm keeps the pattern on the phone and, when the session is on the server, there too.
+      onConfirm: async (pattern, studio) => {
+        const next = { ...current, pattern: sessionPattern(pattern, studio), patternConfirmed: true };
+        current = next;
+        await putSession(next);
+        if (needsAccountSave(next, who?.api)) {          // the pattern travels in the document
+          const { session: saved } = await saveToAccount(who.api, next);
+          if (!saved) return 'Kept on this phone. Not saved to your account yet.';
+          current = saved;
+        } else if (next.remoteId && who?.api) {
+          try { await who.api.updateSession(next.remoteId, { pattern: next.pattern }); } catch {
+            current = syncFailed(next);                  // the next open, or Save to account, sends it again in full
+            await putSession(current).catch(() => {});
+            return 'Kept on this phone. Not saved to your account yet.';
+          }
+        }
+      },
+      // Save video goes to the device only; a cancelled share shows nothing.
+      // The Blob is already loaded, so the tap reaches the share sheet with no wait in between.
+      onSaveVideo: video ? () => saveSessionVideo(current, clip.clipId, video).then(next => {
+        if (next) { current = next; toast('Saved to this phone'); }
+      }) : null,
+      beforeStudio: () => putSession(current),
+      onClose: () => {
+        if (closeTarget(origin) === 'sets') { closeCapture(); show('sets'); return; }   // the list picks up a confirmed pattern
+        if (!capture) openCapture(); $('capture').hidden = false; capture.open(current);
+      },
+    });
+  }
+
+  // ---------- the screens: home, Sets, Studio; Back ----------
+  mountHome($('home'), { who, onFilm: openCapture, onSets: () => show('sets'), onStudio: openStudio });
+  const sets = mountSets($('sets'), { api: who?.api ?? null, toast, onOpen: openSet });
+  // A set from Sets: a reviewed one opens its breakdown (sent to the account first when the account lacks it or is
+  // behind); one filmed or tracked and never reviewed goes back to the Film screen.
+  async function openSet(s) {
+    if (openTarget(s) === 'breakdown') {
+      if (needsAccountSave(s, who?.api)) s = (await saveToAccount(who.api, s)).session ?? s;
+      return showBreakdown(s, undefined, 'sets');
+    }
+    openCapture(); capture.open(s);
+  }
+  $('back').addEventListener('click', () => {
+    const overlay = !$('breakdown').hidden || !!capture;
+    if (!$('breakdown').hidden) closeBreakdown();
+    if (capture) closeCapture();
+    if (screenId === 'home' && !overlay) location.href = '../';
+    else show('home');
+  });
+  if (startScreen(location.hash) === 'studio') openStudio(); else show('home');
+
+  window.__engineer = { P, show, openStudio, update: () => studio?.touch(), setRegion: id => { openStudio(); studio?.setRegion(id); },
+    step: i => { openStudio(); studio?.step(i); }, openBreakdown, closeBreakdown, get rig() { return studio?.rig; } };
+}
+
+
+// The Studio's figure: the stage, rigs, frame loop, bar, chips, story and the Adjust sheet. Built once, the first time
+// the Studio opens; the frame loop idles while the Studio is hidden.
+function initStudio(P, { toast }) {
   let yawPending = Number.isFinite(P.yaw) ? P.yaw : null;
   let region = regionById(REGIONS, P.region);
   const view = $('view'), sheet = $('sheet'), card = $('story');
@@ -109,8 +259,10 @@ function run(who) {
   }
   let t0 = performance.now();
   const repPhase = t => P[region.phaseKey] * (0.5 - 0.5 * Math.cos(2 * Math.PI * t / P.repSeconds));
+  const screen = $('studio');
   function frame() {
     requestAnimationFrame(frame);
+    if (screen.hidden) return;                       // nothing draws, and the link is left alone, off the Studio
     if (P.playing) { update(repPhase((performance.now() - t0) / 1000)); if (dirty) { commit(); dirty = false; } }
     else if (dirty) { update(); dirty = false; }
     controls.update(); labelPositions();
@@ -162,11 +314,6 @@ function run(who) {
   $('compare').addEventListener('click', () => {
     P.compare = !P.compare; layout(); setCam(camState().camera); dirty = true; syncBar(); drawChips();
   });
-  let toastTimer;
-  function toast(text) {
-    const el = $('toast'); el.textContent = text; el.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
-  }
   $('share').addEventListener('click', async () => {
     const url = location.origin + location.pathname + '#' + saveState(P);
     try {
@@ -224,7 +371,7 @@ function run(who) {
   }
   attachSwipe(card, move);
 
-  // ---------- region, sign out -----------------------------------------------------------------------------------
+  // ---------- region -----------------------------------------------------------------------------------------------
   // Switch the active region (as the Studio's setRegion): stop playing, swap the rigs, show its folders, its default
   // camera; then the chips and the story follow (there is a story only in Lower).
   function setRegion(id) {
@@ -250,12 +397,6 @@ function run(who) {
   for (const r of REGIONS) sel.add(new Option(r.id, r.id));
   sel.value = region.id;
   sel.addEventListener('change', () => setRegion(sel.value));
-  if (typeof who?.signOut === 'function') {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'signout'; b.textContent = 'Sign out';
-    b.addEventListener('click', () => who.signOut());       // signOut replaces the page with "/"
-    $('signout').append(b);
-  }
 
   showRegionFolders();
   layout();
@@ -264,83 +405,5 @@ function run(who) {
   drawChips();
   frame();
 
-  // ---------- the breakdown (called with { video, review, fit, pose, onConfirm, onSaveVideo, beforeStudio, onClose }) ----
-  let breakdown = null;
-  function closeBreakdown() {
-    breakdown?.dispose(); breakdown = null;
-    $('breakdown').hidden = true;
-    // The Ideal applied the client's fit module wide; put the shell's own back so the figure matches P and Share.
-    if (P.fit && typeof P.fit === 'object') applyFit(fitFromJson(P.fit)); else resetFit();
-    dirty = true;
-  }
-  function openBreakdown(session) {
-    closeBreakdown();
-    $('breakdown').hidden = false;                  // shown first: the Ideal's stage needs a real size
-    breakdown = mountBreakdown($('breakdown'), {
-      video: session.video ?? null, review: session.review, fit: session.fit, pose: session.pose,
-      confirmed: session.confirmed ?? null, views: session.views ?? null,
-      onConfirm: session.onConfirm ?? (async () => {}),
-      // The Studio shell reads its state from the link when the page opens, so the handover is a reload with the link.
-      // The session is kept on the phone first, so nothing it holds is lost to the reload.
-      onOpenStudio: async hash => {
-        try { await session.beforeStudio?.(); } catch (e) { /* the handover still goes ahead */ }
-        history.replaceState(null, '', hash); location.reload();
-      },
-      onSaveVideo: session.onSaveVideo ?? null,
-      onClose: () => { closeBreakdown(); session.onClose?.(); },
-    });
-  }
-
-  // ---------- Film: the capture screen, and the breakdown it opens for an analysed session ----------
-  let capture = null, current = null;
-  function closeCapture() { capture?.dispose(); capture = null; $('capture').hidden = true; }
-  function openCapture() {
-    closeCapture();
-    $('capture').hidden = false;
-    capture = mountCapture($('capture'), { who, toast, onClose: closeCapture, onBreakdown: showBreakdown });
-  }
-  $('film').addEventListener('click', openCapture);
-
-  // Opens the clip just analysed (clipId), or the session's most recently analysed one. With two analysed clips the
-  // breakdown carries a Front and Side switch that opens the other.
-  async function showBreakdown(session, clipId) {
-    current = session;
-    const clip = breakdownClip(session, clipId);
-    if (!clip) return;
-    const video = await getVideo(videoKey(session, clip.clipId)).catch(() => null);
-    $('capture').hidden = true;
-    const views = clipViews(session);
-    openBreakdown({
-      video, review: clip.review, fit: session.fit, pose: clip.data,
-      confirmed: session.patternConfirmed ? session.pattern?.name : null,
-      views: views.length > 1 ? views.map(v => ({ name: v.name, active: v.clipId === clip.clipId, onPick: () => showBreakdown(current, v.clipId) })) : null,
-      // Confirm keeps the pattern on the phone and, when the session is on the server, there too.
-      onConfirm: async (pattern, studio) => {
-        const next = { ...current, pattern: sessionPattern(pattern, studio), patternConfirmed: true };
-        current = next;
-        await putSession(next);
-        if (needsAccountSave(next, who?.api)) {          // the pattern travels in the document
-          const { session: saved } = await saveToAccount(who.api, next);
-          if (!saved) return 'Kept on this phone. Not saved to your account yet.';
-          current = saved;
-        } else if (next.remoteId && who?.api) {
-          try { await who.api.updateSession(next.remoteId, { pattern: next.pattern }); } catch {
-            current = syncFailed(next);                  // the next open, or Save to account, sends it again in full
-            await putSession(current).catch(() => {});
-            return 'Kept on this phone. Not saved to your account yet.';
-          }
-        }
-      },
-      // Save video goes to the device only; a cancelled share shows nothing.
-      // The Blob is already loaded, so the tap reaches the share sheet with no wait in between.
-      onSaveVideo: video ? () => saveSessionVideo(current, clip.clipId, video).then(next => {
-        if (next) { current = next; toast('Saved to this phone'); }
-      }) : null,
-      beforeStudio: () => putSession(current),
-      onClose: () => { if (!capture) openCapture(); $('capture').hidden = false; capture.open(current); },
-    });
-  }
-
-  window.__engineer = { P, update: () => { dirty = true; }, setRegion, step: i => { if (story) showStep(i); }, openBreakdown, closeBreakdown,
-    get rig() { return rigB; } };
+  return { touch: () => { dirty = true; }, setRegion, step: i => { if (story) showStep(i); }, get rig() { return rigB; } };
 }

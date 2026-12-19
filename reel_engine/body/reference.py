@@ -1,13 +1,13 @@
 """The coach's own squat as curves over depth, and the helpers that read them.
 
   at(values, d) -> float
-  load(exercise="goblet-squat") -> dict | None
+  load(exercise="squat") -> dict | None
   trunk_lean_deg(d, ref) -> float
   hip_drop_m(d, leg_m, ref) -> float
   package_json_path(exercise) -> Path
   repo_paths(repo, exercise) -> (json Path, js Path)
   js_module_text(doc) / parse_js_module(text) / write_json(doc, path) / write_js(doc, path)
-  build(session, exercise="goblet-squat", reps=None, allow_warnings=False) -> {"reference": dict, "report": dict}
+  build(session, exercise="squat", reps=None, allow_warnings=False) -> {"reference": dict, "report": dict}
 
 A curve is eleven numbers at depths 0, 0.1, ... 1.0 (0 standing, 1 the coach's own bottom), linear between
 bins. Past 1.0 the line through the last two bins carries on and stops at 1.25, the same rule the Studio's
@@ -41,20 +41,28 @@ def at(values, d):
     return values[i] + (values[i + 1] - values[i]) * (f - i)
 
 
-def package_json_path(exercise="goblet-squat"):
+def card_id(exercise):
+    """The card id an exercise name stands for: an old id (cards.ALIASES, "goblet-squat") is the card that took its
+    place, so the reference is written and read under one name. Imported here, not at the top: the cards import
+    this module."""
+    from .cards import ALIASES
+    return ALIASES.get(exercise, exercise)
+
+
+def package_json_path(exercise="squat"):
     """Where the shipped reference for a card lives inside the package."""
-    return Path(__file__).parent / "reference" / f"{exercise.replace('-', '_')}.json"
+    return Path(__file__).parent / "reference" / f"{card_id(exercise).replace('-', '_')}.json"
 
 
-def repo_paths(repo, exercise="goblet-squat"):
+def repo_paths(repo, exercise="squat"):
     """Where --write puts the pair inside an engine checkout: the package JSON and the Studio's module. Both come
     from the checkout, so an installed (non-editable) engine never writes one of them into site-packages."""
     repo = Path(repo)
-    return (repo / "reel_engine" / "body" / "reference" / f"{exercise.replace('-', '_')}.json",
+    return (repo / "reel_engine" / "body" / "reference" / f"{card_id(exercise).replace('-', '_')}.json",
             repo / "tools" / "anatomy-studio" / "lower" / "reference.js")
 
 
-def load(exercise="goblet-squat"):
+def load(exercise="squat"):
     path = package_json_path(exercise)
     if not path.exists():
         return None
@@ -210,7 +218,7 @@ def _clip(session, stem, view, reps, allow_warnings, goblet):
             "skipped": skipped}
 
 
-def build(session, exercise="goblet-squat", reps=None, allow_warnings=False):
+def build(session, exercise="squat", reps=None, allow_warnings=False, allow_load=False):
     """The reference from a reviewed session (one front and one side clip): {"reference": the JSON to ship,
     "report": what a person checks before trusting it (not shipped)}.
 
@@ -218,8 +226,9 @@ def build(session, exercise="goblet-squat", reps=None, allow_warnings=False):
     clip's own deepest hip) and binned in elevenths; bin 0 also takes every frame of the clip's standing window.
     Each bin takes the median of its samples, descent and ascent together. Thin bins are filled from their
     neighbours, and a clip with footage warnings is refused
-    unless allow_warnings, so a reference is not written from bad footage."""
-    from .cards import goblet_squat as goblet
+    unless allow_warnings, so a reference is not written from bad footage. A clip filmed with a load is refused
+    unless allow_load: the reference is bodyweight."""
+    from .cards import squat as goblet
 
     session = Path(session)
     fit = json.loads((session / "fit.json").read_text())
@@ -234,6 +243,12 @@ def build(session, exercise="goblet-squat", reps=None, allow_warnings=False):
     leg_m = fit["segments_m"]["thigh"] + fit["segments_m"]["shank"]
     height = fit["height_m"]
     clips = {v: _clip(session, views[v], v, reps, allow_warnings, goblet) for v in ("front", "side")}
+    if not allow_load:
+        for v, clip in clips.items():
+            kg = clip["review"]["load"]["kg"]
+            if kg:
+                raise ReferenceError(f"{views[v]}: filmed with a load of {kg:g} kg; the reference is bodyweight. "
+                                     "Pass --allow-load to build from it anyway.")
     rep = {"clips": {"front": views["front"], "side": views["side"]}, "samples_per_bin": {}, "spread_at_bottom": {},
            "skipped": []}
     rep["skipped"] = [m for clip in clips.values() for m in clip["skipped"]]
@@ -254,7 +269,7 @@ def build(session, exercise="goblet-squat", reps=None, allow_warnings=False):
     rep["knee_line_asym"] = _fill([statistics.median(x) if x else None for x in clips["front"]["asym"]], asym_counts)
     rep["stance_half_m"], rep["toe_out_deg"] = fit["stance_half_m"], fit["toe_out_deg"]
     load = next((c["review"]["load"]["kg"] for c in (clips["side"], clips["front"]) if c["review"]["load"]["kg"]), None)
-    doc = {"schema": SCHEMA, "exercise": exercise, "made": datetime.date.today().isoformat(),
+    doc = {"schema": SCHEMA, "exercise": exercise, "made": datetime.date.today().isoformat(), "load": load or 0,
            "source": {"front": views["front"], "side": views["side"], "height_m": height, "load_kg": load,
                       "reps_used": {"front": clips["front"]["used"], "side": clips["side"]["used"]}},
            "bins": BINS, "coach_bottom": curves["hip_drop"][BINS - 1],

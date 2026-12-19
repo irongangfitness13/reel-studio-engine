@@ -94,16 +94,19 @@ is drawn: "Ideal: coach reference" with the date it was made, or "Ideal: built-i
 
 None ships yet. To ship one, from the engine repo root:
 
-1. Film the coach's goblet squat model sets fresh for this, one from the front and one from the side.
+1. Film the coach's squat model sets fresh for this, bodyweight, one from the front and one from the side
+   (`docs/model-sets.md` lists the whole filming session). The builder refuses a clip filmed with a load: the
+   reference is bodyweight, and every set is judged against a bodyweight Ideal. `--allow-load` builds from a loaded
+   clip anyway; use it only as a deliberate exception.
 2. Review them into a scratch session folder (never the Dropbox folder): `python3.14 -m reel_engine review
-   front.mov side.mov --exercise goblet-squat --view auto --session "$S" --height ... --weight ... --load ...`.
+   front.mov side.mov --exercise squat --view auto --session "$S" --height ... --weight ...`.
 3. Run `python3.14 -m reel_engine reference --session "$S"` and read the report: the clips it used, samples per
    depth bin (bin 0 is the standing window; a thin bin is filled from its neighbours), the spread at the bottom and
    any skipped samples. A clip with footage warnings is refused: film again rather than pass `--allow-warnings`.
 4. Write it: `python3.14 -m reel_engine reference --session "$S" --write --repo .`. Both files land under `--repo`
-   (`reel_engine/body/reference/goblet_squat.json` and `tools/anatomy-studio/lower/reference.js`); the engine then
-   reads the JSON from the package it is imported from, so run it from the repo root with the editable install and
-   the two agree. Never edit either file by hand.
+   (`reel_engine/body/reference/squat.json` and `tools/anatomy-studio/lower/reference.js`; the old id
+   `goblet-squat` writes and reads the same file); the engine then reads the JSON from the package it is imported
+   from, so run it from the repo root with the editable install and the two agree. Never edit either file by hand.
 5. Run both suites with `IGT_MODEL_SESSION="$S"` set, so the loop test runs: the coach's own model sets must review
    as Ideal against the reference built from them. Write the date it passed in the CHANGELOG.
 6. Regenerate the ten review fixtures (`tests/body/fixtures/README.md`): with a reference, depth, a fault's lean

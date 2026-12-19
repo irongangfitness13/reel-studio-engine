@@ -1,13 +1,14 @@
-// The capture flow: two doors (film a set, pick a video), the typed values, tracking, Analyse, the earlier sessions and
-// Save video to the device. Screens are built inside mount, and the browser (navigator, localStorage, document) is
-// touched only inside functions, so this file imports under Node. The video never leaves the phone: the clip Blob goes
+// The capture flow: two doors (film a set, pick a video), the typed values, tracking, Analyse and Save video to the
+// device; the list of sets the phone holds is sets.js. Screens are built inside mount, and the browser (navigator,
+// localStorage, document) is touched only inside functions, so this file imports under Node. The video never leaves the phone: the clip Blob goes
 // to the phone's own store, the landmark file to the server through who.api, nothing else.
 import { clipCheck, trackVideo, loadLandmarker, MEDIAPIPE_DIR } from './track.js';
 import * as store from './store.js';
 import { saveVideo, download } from './save.js';
-import { FILM, newSession, addClip, reviewPayload, afterReview, reviewFailure, analyseLabel, sessionDoc, clipDocs,
+import { cardFor, cardList, filmLines } from './cards.js';
+import { LOAD_KINDS, loadNote, newSession, addClip, reviewPayload, afterReview, reviewFailure, analyseLabel, sessionDoc, clipDocs,
   rememberTyped, videoFileName, markVideoSaved, videoKey, needsAccountSave, saveFailureCopy, accountWrite, synced,
-  syncFailed, markFilmed, filmedKey, nextViews, typedFields, deleteCopy } from './session.js';
+  syncFailed, markFilmed, filmedKey, nextViews, typedFields } from './session.js';
 
 // Where the page serves the six MediaPipe files from (the Mac: tools/engineer/vendor/mediapipe/<version>/, git ignored).
 const MEDIAPIPE = () => new URL(`./${MEDIAPIPE_DIR}/`, import.meta.url).href;
@@ -58,8 +59,9 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
   let session = null;        // the session being worked on (has at least one clip)
   let draft = null;          // a session with the typed values and no clip yet
   let chosen = null;         // the picked video: { blob, video, url, duration }
-  let resume = null;         // a filmed session being tracked again from Earlier sessions (its id is kept)
+  let resume = null;         // a filmed session being tracked again from Sets (its id is kept)
   let athletes = [];
+  let exerciseId = null;     // the movement picked on the door screen or the form; the two selects agree
   let abort = null, gone = false;
   const readTyped = uid => { try { return JSON.parse(doc.defaultView.localStorage.getItem(rememberTyped({ clientUid: uid }).key)); } catch { return null; } };
   const keepTyped = s => { try { const { key, value } = rememberTyped(s); doc.defaultView.localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: nothing to remember */ } };
@@ -92,57 +94,26 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       return i;
     };
     const filming = el('div', { className: 'cap-film' });
-    const drawFilming = () => filming.replaceChildren(...(view === 'auto' ? [FILM.front, FILM.side] : [FILM[view]]).map(t => el('p', { text: t })));
+    const startId = session?.exercise ?? exerciseId ?? typedFields(readTyped(draft?.clientUid ?? null)).exercise;
+    let card = cardFor(startId) ?? cardFor('squat');
+    const drawFilming = () => filming.replaceChildren(...filmLines(card, view).map(t => el('p', { text: t })));
+    const pick = el('select', { id: 'exercise-door', 'aria-label': 'Movement' });
+    for (const c of cardList()) pick.add(new Option(c.name, c.id));
+    pick.value = card.id;
+    pick.addEventListener('change', () => { exerciseId = pick.value; card = cardFor(pick.value); drawFilming(); });
+    const pickRow = adding ? null : el('label', { className: 'cap-field cap-pick' }, el('span', { text: 'Movement' }), pick);
     drawFilming();
     const chips = viewChips(() => view, v => { view = v; drawFilming(); }, allowed);
-    const list = el('div', { className: 'cap-list' });
     screen(
       header(adding ? 'Add the other view' : 'Film a set'),
+      pickRow,
       chips,
       el('div', { className: 'cap-doors' },
         el('label', { className: 'door' }, 'Film a set', input(true)),
         el('label', { className: 'door' }, 'Pick a video', input(false))),
       filming,
       message ? el('p', { className: 'cap-error', role: 'alert', text: message }) : null,
-      adding ? button('Back', () => analyseStep()) : el('h3', { text: 'Earlier sessions' }),
-      adding ? null : list);
-    if (!adding) earlier(list);
-  }
-
-  async function earlier(list) {
-    let all = [];
-    try { all = await store.allSessions(); } catch { /* no store: no list */ }
-    if (gone) return;
-    if (!all.length) { list.replaceChildren(note('Nothing yet.')); return; }
-    list.replaceChildren(...all.map(s => {
-      const open = button('', () => openSession(s), { className: 'cap-row' });
-      open.append(el('b', { text: nameOf(s) }), el('span', { text: dateOf(s) }),
-        ...(s.videoOnDevice ? [el('span', { className: 'note', text: 'Video saved' })] : []), el('span', { className: 'note', text: analyseLabel(s) }));
-      const row = el('div', { className: 'cap-item' }, open);
-      let cur = s;
-      if (needsAccountSave(s, api)) row.append(accountButton(() => cur, next => { cur = next; }, () => earlier(list)));
-      const del = button('Delete', () => askDelete(row, del, () => cur, list), { className: 'cap-save cap-delete' });
-      row.append(del);
-      s.clips.forEach(c => saveButton(() => cur, next => { cur = next; }, c, s.clips.length === 1).then(b => { if (b && !gone) row.insertBefore(b, del); }));
-      return row;
-    }));
-  }
-
-  // Delete asks once, in the row (the page's own markup, not the browser's dialog), then takes the session and its videos off
-  // this phone. The account's copy, if any, is not touched.
-  function askDelete(row, del, get, list) {
-    del.hidden = true;
-    const ask = el('div', { className: 'cap-ask', role: 'alertdialog', 'aria-label': 'Delete this set' });
-    const keep = button('Keep', () => { ask.remove(); del.hidden = false; del.focus?.(); });
-    const yes = button('Delete', async () => {
-      yes.disabled = true; keep.disabled = true;
-      try { await store.deleteSession(get().id); } catch { toast('Could not delete it. Try again.'); ask.remove(); del.hidden = false; return; }
-      toast('Deleted from this phone');
-      earlier(list);
-    }, { className: 'cap-danger' });
-    ask.append(el('p', { text: deleteCopy(get()) }), el('div', { className: 'cap-pair' }, yes, keep));
-    row.append(ask);
-    keep.focus?.();
+      adding ? button('Back', () => analyseStep()) : null);
   }
 
   // The Save video button for one clip, or null when its video is no longer in the store. The Blob is loaded now, so the
@@ -177,14 +148,6 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     return (await saveToAccount(api, s)).session ?? s;
   }
 
-  async function openSession(s) {
-    if (s.state === 'filmed') return resumeFilmed(s);
-    s = await retrySave(s);
-    if (gone) return;
-    session = s;
-    if (s.state === 'reviewed' || s.state === 'saved') onBreakdown(s); else analyseStep();
-  }
-
   // Load a kept clip (a filmed session's, or a second view waiting in session.filmed) from the store into `chosen`.
   async function loadFilmed(s) {
     const key = filmedKey(s);
@@ -197,11 +160,12 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     chosen.key = key;
   }
 
-  // A filmed session from Earlier sessions: the typed form, with the clip loaded, then tracking as for a new clip.
+  // A filmed session from Sets: the typed form, with the clip loaded, then tracking as for a new clip.
   async function resumeFilmed(s) {
     try { await loadFilmed(s); } catch (e) { return gone ? undefined : doors(e.message); }
     if (gone) return disposeChosen();
     resume = s; draft = s; view = s.filmed?.view ?? s.typed.view;
+    exerciseId = s.typed?.exercise ?? s.exercise ?? 'squat';   // the kept clip's own movement wins over any earlier pick
     typedForm();
   }
 
@@ -241,7 +205,19 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const v0 = typedFields(resume ? resume.typed : readTyped(draft?.clientUid ?? null));
     let uid = draft?.clientUid ?? '';
     const num = (label, value, props = {}) => el('input', { type: 'number', inputMode: 'decimal', value: String(value), 'aria-label': label, placeholder: label, min: '0', ...props });
+    let loadKind = v0.loadKind;
     const ft = num('Feet', v0.ft), inch = num('Inches', v0.in), lb = num('Weight in pounds', v0.lb), load = num('Load in pounds', v0.loadLb);
+    const exercise = el('select', { id: 'exercise', 'aria-label': 'Movement' });
+    for (const c of cardList()) exercise.add(new Option(c.name, c.id));
+    exercise.value = (cardFor(exerciseId) ?? cardFor(v0.exercise) ?? cardFor('squat')).id;
+    exercise.addEventListener('change', () => { exerciseId = exercise.value; });
+    const loadChips = el('div', { className: 'chips cap-load', role: 'group', 'aria-label': 'Load' });
+    const loadRow = el('label', { className: 'cap-field' }, el('span', { text: 'Load in pounds' }), load);
+    const drawLoad = () => {
+      loadChips.replaceChildren(...LOAD_KINDS.map(([k, name]) => button(name, () => { loadKind = k; drawLoad(); }, { 'aria-pressed': String(k === loadKind) })));
+      loadRow.hidden = loadKind !== 'loaded';
+    };
+    drawLoad();
     const label = el('input', { type: 'text', 'aria-label': 'Label, for you only', placeholder: 'Label, for you only', maxLength: 60, value: draft?.label ?? '' });
     const labelRow = el('label', { className: 'cap-field' }, el('span', { text: 'Label, for you only' }), label);
     const picker = el('select', { 'aria-label': 'Client' });
@@ -253,6 +229,8 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       uid = picker.value; showLabel();
       const mine = readTyped(uid || null), f = typedFields(mine);
       ft.value = f.ft; inch.value = f.in; lb.value = f.lb; load.value = f.loadLb;   // nothing remembered: cleared
+      if (mine?.exercise) { exercise.value = cardFor(f.exercise)?.id ?? 'squat'; exerciseId = exercise.value; }
+      loadKind = f.loadKind; drawLoad();
       if (mine?.view) { view = mine.view; chips.replaceWith(chips = makeChips()); }
     });
     const makeChips = () => viewChips(() => view, v => { view = v; });
@@ -260,10 +238,12 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const field = (title, ...inputs) => el('div', { className: 'cap-field' }, el('span', { text: title }), el('div', { className: 'cap-pair' }, ...inputs));
     const err = el('p', { className: 'cap-error', role: 'alert', text: message || '' });
     const go = () => {
-      const typed = { ft: Number(ft.value), in: Number(inch.value || 0), lb: Number(lb.value), loadLb: load.value.trim() === '' ? '' : Number(load.value), view };
-      if (!(typed.ft > 0) || !(typed.in >= 0 && typed.in < 12) || !(typed.lb > 0) || (typed.loadLb !== '' && !(typed.loadLb >= 0))) {
+      const typed = { ft: Number(ft.value), in: Number(inch.value || 0), lb: Number(lb.value), loadKind, loadLb: load.value.trim() === '' ? '' : Number(load.value), view, exercise: exercise.value };
+      if (!(typed.ft > 0) || !(typed.in >= 0 && typed.in < 12) || !(typed.lb > 0)) {
         err.textContent = 'Enter the height in feet and inches and the weight in pounds.'; return;
       }
+      try { loadNote(typed); } catch (e) { err.textContent = e.message; return; }
+      err.textContent = '';
       const fresh = newSession({ clientUid: uid || null, label: uid ? '' : label.value.trim(), typed });
       draft = resume ? { ...fresh, id: resume.id, createdAt: resume.createdAt } : fresh;   // a kept clip keeps its session
       keepTyped(draft);
@@ -271,7 +251,9 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     };
     screen(
       header('Before you analyse'),
-      field('Height', ft, inch), field('Weight', lb), field('Load, if any', load),
+      el('label', { className: 'cap-field cap-pick' }, el('span', { text: 'Movement' }), exercise),
+      field('Height', ft, inch), field('Weight', lb),
+      el('div', { className: 'cap-field' }, el('span', { text: 'Load' }), loadChips), loadRow,
       el('div', { className: 'cap-field' }, el('span', { text: 'View' }), chips),
       el('div', { className: 'cap-field' }, el('span', { text: 'Client' }), picker), labelRow,
       err,
@@ -327,7 +309,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     if (s.clips.length) { session = s; return analyseStep(message); }
     screen(header('Tracking'),
       el('p', { className: 'cap-error', role: 'alert', text: message }),
-      note('The clip is kept on this phone, under Earlier sessions.'),
+      note('The clip is kept on this phone, under Sets.'),
       button('Track again', () => trackAgain(s), { className: 'primary' }),
       button('Back', () => doors()));
   }
@@ -369,7 +351,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       done && nextViews(s).length ? button('Add the other view', () => doors()) : null,
       needsAccountSave(s, api) ? accountButton(() => session, next => { session = next; }, () => analyseStep()) : null,
       saves,
-      button('Done', () => { session = null; doors(); }));
+      button('Done', () => { session = null; exerciseId = null; doors(); }));
   }
 
   async function analyse(run, out) {
@@ -401,8 +383,13 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
 
   doors();
   return {
-    // Show a session's Analyse step (the breakdown's Done comes back here, where the other view can be added).
-    open(s) { session = s; analyseStep(); retrySave(s).then(next => { if (next !== s && !gone && session?.id === next.id) { session = next; analyseStep(); } }); },
+    // Show a session's Analyse step (the breakdown's Done comes back here, where the other view can be added). A set
+    // filmed and never tracked (from Sets) goes to the typed form with its clip loaded.
+    open(s) {
+      if (s.state === 'filmed') return resumeFilmed(s);
+      session = s; analyseStep();
+      retrySave(s).then(next => { if (next !== s && !gone && session?.id === next.id) { session = next; analyseStep(); } });
+    },
     dispose() { gone = true; abort?.abort(); disposeChosen(); root.replaceChildren(); },
   };
 }

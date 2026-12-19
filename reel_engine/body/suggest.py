@@ -57,4 +57,5 @@ def suggest(card, summary, fit, load_kg=None):
     fault = card.studio_settings(pattern, summary, fit, load_kg)
     return {"pattern": pattern, "also": runner_up(ranked), "ranked": ranked, "studio_ideal": card.studio_settings("Ideal", summary, fit, load_kg),
             "studio_fault": fault, "studio": fault, "presets": dict(card.STUDIO_PRESET_OF),
-            "cue": {k: v for k, v in card.CUES[pattern].items() if k != "draft"}}
+            "cue": {k: v for k, v in card.CUES[pattern].items() if k != "draft"},
+            "evidence": list(card.EVIDENCE.get(pattern, []))}

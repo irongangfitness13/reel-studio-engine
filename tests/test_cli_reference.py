@@ -23,6 +23,15 @@ class ReferenceCommandTests(unittest.TestCase):
             cli.main(["reference", "--session", str(self.session), *args])
         return out.getvalue()
 
+    def test_allow_load_is_passed_through(self):
+        from unittest import mock
+        with mock.patch.object(reference, "build", wraps=reference.build) as build:
+            self.run_cli("--allow-load")
+        self.assertEqual(build.call_args.args[4], True)
+        with mock.patch.object(reference, "build", wraps=reference.build) as build:
+            self.run_cli()
+        self.assertEqual(build.call_args.args[4], False)
+
     def test_reference_prints_and_writes(self):
         target = self.root / "ref.json"
         text = self.run_cli("--out", str(target))
@@ -58,11 +67,11 @@ class ReferenceCommandTests(unittest.TestCase):
         (repo / "tools/anatomy-studio/lower").mkdir(parents=True)
         (repo / "reel_engine/body").mkdir(parents=True)
         self.run_cli("--write", "--repo", str(repo))
-        package_json = repo / "reel_engine/body/reference/goblet_squat.json"
+        package_json = repo / "reel_engine/body/reference/squat.json"
         js = (repo / "tools/anatomy-studio/lower/reference.js").read_text()
         self.assertEqual(reference.parse_js_module(js), json.loads(package_json.read_text()))
         self.assertEqual(sorted(str(p.relative_to(repo)) for p in repo.rglob("*") if p.is_file()),
-                         ["reel_engine/body/reference/goblet_squat.json", "tools/anatomy-studio/lower/reference.js"])
+                         ["reel_engine/body/reference/squat.json", "tools/anatomy-studio/lower/reference.js"])
 
     def test_reference_write_checks_both_folders_first(self):
         repo = self.root / "half-repo"

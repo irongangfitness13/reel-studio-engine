@@ -2,9 +2,11 @@
 // sliders for a pattern and the handover into the Studio shell. Works on a review document (schema 3). No DOM.
 import { pickStudio, presetSliders } from '../body-engineer/review.js';
 import { renderYaw } from '../body-engineer/camera.js';
-import { PRESETS } from '../anatomy-studio/lower/model.js';
-import { saveState } from '../anatomy-studio/core/state.js';
-import { readValue, kneeLineText, cmToIn, deg, pronationText } from './units.js';
+import { idealReadsFrom } from '../body-engineer/diff.js';
+import { PRESETS, DEFAULTS as LOWER_DEFAULTS } from '../anatomy-studio/lower/model.js';
+import { solveUpper, U_DEFAULTS } from '../anatomy-studio/upper/model.js';
+import { saveState, SHARED_DEFAULTS } from '../anatomy-studio/core/state.js';
+import { kneeLineText, cmToIn, deg, pronationText } from './units.js';
 
 export const READ_LABELS = {
   pelvis_lateral_tilt: 'Pelvis drops to one side', rib_lateral_tilt: 'Rib cage leans', rib_twist: 'Rib cage turns',
@@ -20,11 +22,11 @@ export const READ_LABELS = {
 const about = (text, tag) => (tag === 'measured' ? text : `about ${text}`);
 
 // Reads whose sign is the story, told in direction words (never a minus sign). The engine's conventions
-// (reel_engine/body/cards/goblet_squat.py): knee_vs_toe_line is + outside and minus inside the big toe line, in cm;
+// (reel_engine/body/cards/squat.py): knee_vs_toe_line is + outside and minus inside the big toe line, in cm;
 // hip_below_knee is hip y less knee y in image cm, y pointing down, so + is the hip below the knee; trunk_minus_shin
 // is trunk angle less shin angle in degrees, each + when it leans toward the toes, so + is the trunk more forward
 // than the shin and minus the trunk more upright.
-const SIGNED = {
+export const SIGNED = {
   knee_vs_toe_line: (v, tag) => { const t = kneeLineText(v / 100); return t === 'over it' ? t : about(t, tag); },
   hip_below_knee: (v, tag) => (Math.abs(v) / 2.54 < 0.05 ? 'Hip level with the knee'
     : about(`Hip ${cmToIn(v)} ${v < 0 ? 'above' : 'below'} the knee`, tag)),
@@ -33,19 +35,6 @@ const SIGNED = {
   // Not signed, but not a bare number either: the engine's 0..1 ratio shown as inches of ankle drift (display only).
   pronation: (v, tag) => pronationText(v, tag),
 };
-
-// One read's worst value in client units. For the reads not in SIGNED the sign is a direction the engine keeps for
-// itself (a turn left or right); the client sees the size, so the value is the magnitude.
-const one = (id, r) => (r.worst == null ? 'no read'
-  : SIGNED[id] ? SIGNED[id](r.worst, r.tag) : readValue(Math.abs(r.worst), r.unit, r.tag));
-
-export function summaryLines(review) {
-  const summary = (review.reads && review.reads.summary) || {};
-  return Object.entries(summary).map(([id, r]) => ({
-    label: READ_LABELS[id] || id,
-    value: r.left || r.right ? `Left: ${r.left ? one(id, r.left) : 'no read'}, right: ${r.right ? one(id, r.right) : 'no read'}` : one(id, r),
-  }));
-}
 
 export const warningLines = review => [...(review.warnings || [])];
 
@@ -66,11 +55,15 @@ export const patternSummary =review => ({ lead: review.suggestion.pattern, also:
 // The Studio preset the review maps a pattern to (the Studio knows its own names, not the card's).
 const studioPreset = (review, pattern) => review.suggestion.presets?.[pattern] ?? pattern;
 
+// Every Studio setting the phone builds is at zero load: a loaded set is judged against a bodyweight Ideal (a review
+// made before round two still carries the goblet's uLoad). One place, so the Beside and Over Ideal, the Anatomy panes,
+// the readout's Ideal column and the Studio handover all agree.
+const bodyweight = st => (st ? { ...st, uLoad: 0 } : st);
 export function studioFor(review, pattern) {
   const s = review.suggestion;
-  if (pattern === s.pattern) return pickStudio(s, 'fault');
-  if (pattern === 'Ideal') return pickStudio(s, 'ideal');
-  return { ...pickStudio(s, 'ideal'), ...presetSliders(pattern, s.presets, PRESETS), preset: studioPreset(review, pattern) };
+  if (pattern === s.pattern) return bodyweight(pickStudio(s, 'fault'));
+  if (pattern === 'Ideal') return bodyweight(pickStudio(s, 'ideal'));
+  return bodyweight({ ...pickStudio(s, 'ideal'), ...presetSliders(pattern, s.presets, PRESETS), preset: studioPreset(review, pattern) });
 }
 
 export function handover(review, fit, pattern) {
@@ -82,6 +75,14 @@ export function handover(review, fit, pattern) {
 }
 export const studioHash = h => '#' + saveState(h);
 
+// ---------- the readout's Ideal column: always the Ideal's own settings ----------
+// The whole body Ideal's settings for a pattern, on the base the Body Engineer's Ideal builds on (ideal.js).
+export const idealParams = (review, pattern = 'Ideal') => ({ ...SHARED_DEFAULTS, ...LOWER_DEFAULTS, ...U_DEFAULTS, region: 'Upper', uPosition: 'Goblet', ...studioFor(review, pattern) });
+// The Ideal's reads at its own bottom (phase 1, as the Mac panel), whatever pattern the figure shows: the column the
+// client is measured against never follows the chosen chip or the layout. null when the review has no Ideal settings.
+// The solve reads the module wide fit, so the breakdown calls it once the Ideal has applied the client's.
+export const idealColumn = review => (studioFor(review, 'Ideal') ? idealReadsFrom(solveUpper({ ...idealParams(review), uPhase: 1 })) : null);
+
 export const sessionPattern = (pattern, studio) => ({ name: pattern, studio });
 
 // ---------- the layout: the clip and the Ideal side by side, or the Ideal laid over the clip ----------
@@ -89,5 +90,17 @@ export const sessionPattern = (pattern, studio) => ({ name: pattern, studio });
 // on the first phone test (12/17). Over stays one tap away, and the last pick is kept on this phone. The desktop Body
 // Engineer keeps its own rule (review.js defaultMode: beside for a landscape clip, over for a portrait one).
 export const LAYOUT_KEY = 'igt-engineer-layout';
-export const LAYOUT_LABELS = { beside: 'Beside', overlay: 'Over' };
-export const startLayout = saved => (saved === 'overlay' ? 'overlay' : 'beside');
+// Anatomy (round two): the Studio's Lower figure of the client's pattern beside the Ideal, offered only when the card
+// has a Studio figure; a phone that saved Anatomy opens Beside on a card without one.
+export const LAYOUT_LABELS = { beside: 'Beside', overlay: 'Over', anatomy: 'Anatomy' };
+export const startLayout = (saved, hasStudio = true) => (saved === 'overlay' ? 'overlay' : saved === 'anatomy' && hasStudio ? 'anatomy' : 'beside');
+// A readout row's segment ('shin-left', 'foot-right', 'trunk', ...) as the Lower figure's story parts. The trunk is the
+// pelvis there: the rig hides its spine on any highlight, so lighting 'spine' would light nothing.
+export const partsFor = segments => [...new Set(segments.map(s => s.startsWith('shin') ? 'tibia' : s.startsWith('foot') ? 'foot' : 'pelvis'))];
+// The two Anatomy panes, both the Studio's Lower figure: the chosen pattern on the left, the Ideal on the right. `tag`
+// is the pane's label (the chip's own name).
+export const anatomyPanes = (review, pattern) => [
+  { tag: pattern, settings: { ...LOWER_DEFAULTS, ...studioFor(review, pattern) } },
+  { tag: 'Ideal', settings: { ...LOWER_DEFAULTS, ...studioFor(review, 'Ideal') } },
+];
+export const anatomyCaption = pattern => pattern === 'Ideal' ? 'Both figures show the Ideal.' : `Left: ${pattern}. Right: the Ideal.`;

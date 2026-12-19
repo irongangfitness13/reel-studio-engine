@@ -6,7 +6,7 @@ export const pct = v => `${Math.round(Math.min(1.2, Math.max(0, v)) * 100)}%`;
 export const kneeLineText = m => Math.abs(m) < 0.005 ? 'over it' : `${inches(m)} ${m < 0 ? 'inside' : 'outside'}`;
 
 // The engine's pronation read is a 0..1 ratio of medial ankle drift over this many cm, clamped at 1
-// (PRONATION_FULL_CM in reel_engine/body/cards/goblet_squat.py; a test holds the two equal).
+// (PRONATION_FULL_CM in reel_engine/body/cards/squat.py; a test holds the two equal).
 export const PRONATION_FULL_CM = 2.0;
 // The pronation ratio as inches of ankle drift toward the midline. At the clamp the drift was at least that much.
 export const pronationText = (ratio, tag) => {
@@ -25,4 +25,14 @@ export function readValue(worst, unit, tag) {
   if (worst == null) return 'no read';
   const text = unit === 'deg' ? deg(worst) : unit === 'cm' ? cmToIn(worst) : unit === 'm' ? inches(worst) : pct(worst);
   return tag === 'measured' ? text : `about ${text}`;
+}
+// The client's value less the Ideal's, signed in client units: '+3°', '−2°' (U+2212), '+1.2 in'. Nothing at the
+// shown precision reads 'same'.
+export function diffText(delta, unit) {
+  const a = Math.abs(delta);
+  const [n, text] = unit === 'deg' ? [Math.round(a), `${Math.round(a)}°`]
+    : unit === 'cm' ? [Number((a / 2.54).toFixed(1)), cmToIn(a)]
+    : unit === 'm' ? [Number((a / IN).toFixed(1)), inches(a)]
+    : [Math.round(a * 100), `${Math.round(a * 100)}%`];
+  return n === 0 ? 'same' : `${delta < 0 ? '−' : '+'}${text}`;
 }

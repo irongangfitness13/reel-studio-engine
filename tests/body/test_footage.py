@@ -204,7 +204,7 @@ class FootageCheckTests(unittest.TestCase):
         self.assertTrue(any(x.startswith("Tracking lost the body for") and x.endswith("the affected reads are dropped.") for x in c["warnings"]))
 
     def test_no_still_standing_moment_warns_and_reviews(self):
-        from reel_engine.body.cards import goblet_squat as card
+        from reel_engine.body.cards import squat as card
         d = synth.squat("front", lead_in_s=0.3, walk_in=True)
         c = run(d)
         self.assertFalse(c["standing_still"])
@@ -227,6 +227,16 @@ class FootageCheckTests(unittest.TestCase):
         self.assertTrue(footage.body_found(d))
         gone = dict(d, frames=[None] * (len(d["frames"]) * 2 // 3) + d["frames"][: len(d["frames"]) // 3])
         self.assertFalse(footage.body_found(gone))
+
+    def test_side_off_square_warns_and_front_does_not(self):
+        off = run(synth.squat("side", yaw_deg=22), view="side")
+        self.assertTrue(any(w.startswith("The phone was about") and "off square" in w for w in off["warnings"]))
+        self.assertIsNotNone(off["side_off_square_deg"])
+        square = run(synth.squat("side"), view="side")
+        self.assertFalse(any("off square" in w and "side reads" in w for w in square["warnings"]))
+        self.assertIsNone(square["side_off_square_deg"])
+        front = run(synth.squat("front", yaw_deg=22), view="front")
+        self.assertFalse(any("side reads" in w for w in front["warnings"]))
 
     def test_warnings_use_no_dashes(self):
         for d in (degrade.roll(synth.squat("front"), 12.0, SIZE), degrade.shrink(synth.squat("front"), 0.5, SIZE)):
