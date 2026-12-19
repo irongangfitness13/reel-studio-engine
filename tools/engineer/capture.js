@@ -4,6 +4,7 @@
 // to the phone's own store, the landmark file to the server through who.api, nothing else.
 import { clipCheck, trackVideo, loadLandmarker, MEDIAPIPE_DIR } from './track.js';
 import * as store from './store.js';
+import { holdAwake } from './awake.js';
 import { saveVideo, download } from './save.js';
 import { cardFor, cardList, filmLines } from './cards.js';
 import { LOAD_KINDS, loadNote, newSession, addClip, reviewPayload, afterReview, reviewFailure, analyseLabel, sessionDoc, clipDocs,
@@ -278,7 +279,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     await store.putSession(kept).catch(() => {});
     // The screen stays on while tracking, and a page that comes back from the background asks again for the frame it
     // was waiting on rather than letting the seek time out.
-    const wake = holdAwake(), seekHooks = {};
+    const wake = holdAwake(doc), seekHooks = {};
     const onVisible = () => { if (doc.visibilityState === 'visible') { seekHooks.reseek?.(); wake.again(); } };
     doc.addEventListener('visibilitychange', onVisible);
     let lm;
@@ -312,20 +313,6 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       note('The clip is kept on this phone, under Sets.'),
       button('Track again', () => trackAgain(s), { className: 'primary' }),
       button('Back', () => doors()));
-  }
-
-  // Keep the screen on while tracking (an iPhone that locks pauses the page). Any refusal is ignored.
-  function holdAwake() {
-    const nav = doc.defaultView?.navigator;
-    let lock = null, done = false;
-    const ask = () => {
-      try { nav?.wakeLock?.request('screen').then(l => { if (done) l.release().catch(() => {}); else lock = l; }, () => {}); } catch { /* no wake lock */ }
-    };
-    ask();
-    return {
-      again() { if (!done && (!lock || lock.released)) ask(); },
-      release() { done = true; try { lock?.release().catch(() => {}); } catch { /* gone */ } lock = null; },
-    };
   }
 
   // ---------- Analyse ----------
