@@ -208,8 +208,8 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   }
 
   // The client face: the pattern their body can show, their figure tagged You beside The goal, the screen kept on.
-  // The whole body figure is tagged The goal, so it draws the Ideal (in Beside or Over, and if a layout chip is
-  // tapped on the face); the Anatomy panes keep the client's pattern on the left.
+  // The whole body figure is tagged The goal, so it draws the Ideal in every layout (hidden under Anatomy, shown in
+  // Beside or Over); the Anatomy panes keep the client's pattern on the left. The layout chips are hidden on the face.
   function enterFace() {
     if (face || !canShow()) return;
     face = { mode, pattern };
