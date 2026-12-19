@@ -64,11 +64,14 @@ const studioPreset = (review, pattern) => review.suggestion.presets?.[pattern] ?
 // Every Studio setting the phone builds is at zero load: a loaded set is judged against a bodyweight Ideal (a review
 // made before round two still carries the goblet's uLoad). One place, so the Beside and Over Ideal, the Anatomy panes,
 // the readout's Ideal column and the Studio handover all agree.
+// A review from 1.21 on carries measured Studio settings for every pattern (suggestion.studios), so any chip draws on
+// the client's own body; an older review has none and falls to the preset over the client's stance.
 const bodyweight = st => (st ? { ...st, uLoad: 0 } : st);
 export function studioFor(review, pattern) {
   const s = review.suggestion;
   if (pattern === s.pattern) return bodyweight(pickStudio(s, 'fault'));
   if (pattern === 'Ideal') return bodyweight(pickStudio(s, 'ideal'));
+  if (s.studios && Object.hasOwn(s.studios, pattern)) return bodyweight(s.studios[pattern]);
   return bodyweight({ ...pickStudio(s, 'ideal'), ...presetSliders(pattern, s.presets, PRESETS), preset: studioPreset(review, pattern) });
 }
 

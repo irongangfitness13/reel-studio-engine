@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CARDS, ALIASES, cardFor, cardList, filmLines } from '../../tools/engineer/cards.js';
+import { CARD_COPY } from '../../tools/engineer/card-copy.js';
 
 // The engine's registry read as text (no Python run): the card modules named in cards/__init__.py, each one's ID,
 // NAME, KIND, FILM strings and STUDIO, and the ALIASES dict.
@@ -62,4 +63,16 @@ test('cardFor resolves the old id; the list and the filming lines', () => {
   assert.deepEqual(cardList(), Object.values(CARDS));
   assert.deepEqual(filmLines(CARDS.squat, 'auto'), [CARDS.squat.film.front, CARDS.squat.film.side]);
   assert.deepEqual(filmLines(CARDS.squat, 'side'), [CARDS.squat.film.side]);
+});
+
+test('the copy mirror covers every card and carries the client face keys', () => {
+  assert.deepEqual(Object.keys(CARD_COPY).sort(), Object.keys(CARDS).sort());
+  const c = CARD_COPY.squat;
+  assert.deepEqual(Object.keys(c).sort(), ['cues', 'evidence', 'faultSign', 'patternSign', 'patternThresholds', 'thresholds', 'worstKeyOf']);
+  for (const [p, b] of Object.entries(c.cues)) {
+    assert.deepEqual(Object.keys(b).sort(), ['also', 'cost', 'feel', 'fix', 'freeze', 'headline'], p);
+    assert.equal(b.fix.length, 2);
+  }
+  assert.equal(c.cues['Knees caving'].feel.length > 0, true);
+  assert.deepEqual(c.evidence['Knees caving'], ['knee_vs_toe_line']);
 });

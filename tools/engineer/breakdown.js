@@ -1,7 +1,9 @@
 // The breakdown screen: the clip with the skeleton (from the first frame) and the fitted Ideal, the Mac page's readout
 // (the client, the Ideal, the difference; tap a row to see it), the engine's footage notes, the suggested pattern,
 // Confirm and Change, and the handover to the Studio. Body Engineer's own modules do the drawing (no rim pass: that is
-// desktop weight). All DOM is built inside mount, so this file imports under Node.
+// desktop weight). A Show them button turns the screen into the client's face (their figure beside the goal, the
+// headline, one cue, the feel check and a Why); the coach's elements hide under data-face, and Coach brings them back.
+// All DOM is built inside mount, so this file imports under Node.
 import { pxPerM } from '../body-engineer/review.js';
 import { renderYaw } from '../body-engineer/camera.js';
 import { poseAt } from '../body-engineer/pose.js';
@@ -14,6 +16,9 @@ import { warningLines, patternChoices, patternSummary, studioFor, handover, stud
 import { readoutRows, worstRep, seekTime } from './readout.js';
 import { cardFor } from './cards.js';
 import { AnatomyPane } from './anatomy-pane.js';
+import { TAGS, LEGEND, copyFor, clientPattern, faceNote, faceLayout, clientBlock, whyCard, faceStory, storyPaneSettings, storyPhase } from './client-face-logic.js';
+import { renderFace, renderWhy } from './client-face.js';
+import { holdAwake } from './awake.js';
 
 const IDEAL_ALPHA = 0.55;
 
@@ -36,6 +41,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const px = pxPerM(review, fit);
   const choices = patternChoices(review), { lead, also } = patternSummary(review);
   let pattern = openingPattern(review, confirmed), studio = studioFor(review, pattern);
+  const copy = copyFor(review);   // the card's client words; no copy, no Show them
 
   // ---------- the clip, its overlay canvas, the Ideal's host and the timeline ----------
   const stage = el('div', { className: 'bd-stage' });
@@ -67,7 +73,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const warnings = warningLines(review);
   const warnBlock = warnings.length ? el('div', { className: 'bd-warnings', role: 'note' }, ...warnings.map(w => el('p', { text: w }))) : null;
 
-  const status = el('p', { className: 'note', role: 'status' });
+  const status = el('p', { className: 'note bd-status', role: 'status' });
   const chips = el('div', { className: 'chips', role: 'group', 'aria-label': 'Pattern', hidden: true });
   const drawChips = () => {
     chips.replaceChildren(...choices.map(name => {
@@ -98,7 +104,14 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const backBtn = button('\u25C0\uFE0E', () => onClose?.(), { className: 'back', 'aria-label': 'Back' });
   const head = el('div', { className: 'bd-head' }, backBtn, el('h2', { text: 'Breakdown' }));
 
-  root.replaceChildren(head, row, caption, controls, timeline, ...(viewSwitch ? [viewSwitch] : []), reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status);
+  // ---------- the client face: Show them (added once the Ideal is drawn), the note under it, the block and Coach ----------
+  // Coach and the block sit last: on the face every coach element between the timeline and them is hidden.
+  let face = null, awake = null, story = null, storyPh = null, storyParts = null, wasPlaying = false;
+  const noteEl = el('p', { className: 'note bd-face-note', text: faceNote(review, pattern) });
+  const coachBtn = button('Coach', exitFace, { className: 'bd-coach', 'aria-label': 'Back to the coach view' });
+  const faceEl = el('div', { className: 'bd-face' });
+
+  root.replaceChildren(head, row, caption, controls, noteEl, timeline, ...(viewSwitch ? [viewSwitch] : []), reads, ...(warnBlock ? [warnBlock] : []), card, chips, actions, status, coachBtn, faceEl);
 
   // ---------- the Ideal ----------
   let ideal = null;
@@ -116,6 +129,10 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const layouts = Object.keys(LAYOUT_LABELS).filter(m => m !== 'anatomy' || hasStudio);
   const layoutBtns = layouts.map(m => button(LAYOUT_LABELS[m], () => applyLayout(m), { 'aria-pressed': String(m === mode) }));
   layoutGroup.append(...layoutBtns);
+  // The face needs a drawn Ideal (the goal beside the client) and the card's words for the pattern it would show.
+  const canShow = () => !!clientBlock(copy, clientPattern(review, pattern));
+  const showBtn = ideal && copy ? button('Show them', enterFace) : null;
+  if (showBtn) { controls.append(showBtn); showBtn.hidden = !canShow(); }
 
   // ---------- the readout table: the Ideal read at its own bottom, as the Mac page does ----------
   // Solved once per open from the Ideal's own settings (after the Ideal applied the client's fit), never from the
@@ -175,15 +192,76 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     if (keep) try { storage?.setItem(LAYOUT_KEY, m); } catch { /* private mode: the pick lasts this screen */ }
   }
 
+  // A fresh pattern on the whole body figure, nothing left over from the last.
+  const setIdealStudio = s => { if (ideal && s) { ideal.studio = s; ideal.setStudio({ ...LOWER_DEFAULTS, ...s }); } };
   function choose(name) {
     pattern = name; studio = studioFor(review, name);
-    if (ideal && studio) { ideal.studio = studio; ideal.setStudio({ ...LOWER_DEFAULTS, ...studio }); }   // a fresh pattern, nothing left over from the last
+    setIdealStudio(studio);
     showing.textContent = name === lead ? '' : `Showing: ${name}`;
     idealHost.setAttribute('data-tag', name); anatomyHost.setAttribute('data-tag', name);
     // The readout's Ideal column stays as solved at open; in Anatomy only the left figure takes the pattern.
     if (panes) { panes[0].setSettings(anatomyPanes(review, name)[0].settings); if (mode === 'anatomy') fitPanes(); }
     if (mode === 'anatomy') caption.textContent = anatomyCaption(name);
+    noteEl.textContent = faceNote(review, name);
+    if (face) drawFace(); else if (showBtn) showBtn.hidden = !canShow();
     drawChips(); dirty = true;
+  }
+
+  // The client face: the pattern their body can show, their figure tagged You beside The goal, the screen kept on.
+  // The whole body figure is tagged The goal, so it draws the Ideal in every layout (hidden under Anatomy, shown in
+  // Beside or Over); the Anatomy panes keep the client's pattern on the left. The layout chips are hidden on the face.
+  function enterFace() {
+    if (face || !canShow()) return;
+    face = { mode, pattern };
+    const shown = clientPattern(review, pattern); if (shown !== pattern) choose(shown);
+    setIdealStudio(studioFor(review, 'Ideal'));
+    root.dataset.face = 'client';
+    anatomyHost.setAttribute('data-tag', TAGS.you); anatomyIdealHost.setAttribute('data-tag', TAGS.goal); idealHost.setAttribute('data-tag', TAGS.goal);
+    applyLayout(faceLayout(hasStudio), false);
+    awake = holdAwake(doc);
+    showBtn.hidden = true;   // only reachable from Show them, so the button exists
+    drawFace();
+  }
+  function drawFace() {
+    const block = clientBlock(copy, pattern);
+    if (!block) { faceEl.replaceChildren(); return; }
+    renderFace(faceEl, { block, legend: mode === 'anatomy' ? LEGEND : '', onWhy: openWhy });
+  }
+  // Why: the Studio story on the client's own figure with the clock paused (only when the Anatomy panes are drawn),
+  // else the card.
+  function openWhy() {
+    story = faceStory(review, pattern, hasStudio && mode === 'anatomy');
+    if (story) { wasPlaying = playing; if (playing) toggle(); root.dataset.story = 'on'; showStep(0); }
+    else { const card = whyCard(review, copy, pattern); if (card) renderWhy(faceEl, { card, onBack: closeWhy }); }
+  }
+  function showStep(i) {
+    const step = story[i];
+    storyPh = storyPhase(step); storyParts = [...step.highlight]; if (panes) panes[0].setSettings(storyPaneSettings(review, pattern, step));
+    dirty = true;
+    renderWhy(faceEl, { story, index: i, onStep: showStep, onBack: closeWhy });
+  }
+  // Back to the cue: the story's pose and highlight go, the left pane gets its pattern back, the clock runs if it ran.
+  function closeWhy() {
+    storyPh = null; storyParts = null; story = null;
+    if (panes) panes[0].setSettings(anatomyPanes(review, pattern)[0].settings);
+    delete root.dataset.story;
+    if (wasPlaying) { wasPlaying = false; toggle(); }
+    dirty = true;
+    if (face) drawFace();
+  }
+  // Coach: the saved layout, pattern and pane tags come back, and the coach's pattern goes back on the whole body figure
+  // (the face drew the Ideal there). The face marks go first and face is cleared before anything redraws, so a throw
+  // further on can never leave the coach on the client's screen.
+  function exitFace() {
+    if (!face) return;
+    delete root.dataset.face; delete root.dataset.story;
+    const saved = face; face = null;
+    closeWhy();
+    awake?.release(); awake = null;
+    choose(saved.pattern);
+    idealHost.setAttribute('data-tag', pattern); anatomyHost.setAttribute('data-tag', pattern); anatomyIdealHost.setAttribute('data-tag', 'Ideal');
+    applyLayout(saved.mode, false);
+    showBtn.hidden = !canShow(); faceEl.replaceChildren();
   }
   drawChips();
 
@@ -264,7 +342,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     const anatomy = mode === 'anatomy' && panes;
     if (ideal && !anatomy) { ideal.update(phaseNow(t)); ideal.highlight(lit); ideal.render(); }   // update re-solves and drops the tint: light it again
     if (anatomy) {   // both Lower figures on the clip's clock, the lit part on both; the clip is out of sight
-      const parts = partsFor(lit), ph = phaseNow(t);
+      const parts = storyParts ?? partsFor(lit), ph = storyPh ?? phaseNow(t);   // a Why story step poses and lights the figures
       for (const p of panes) { p.highlight(parts); p.update(ph); p.render(); }
     } else drawOverlay(t);
     drawTimeline(t); renderReadout(t);
@@ -319,6 +397,8 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const onResize = () => { if (ideal) { ideal.resize(); } if (mode === 'anatomy') fitPanes(); dirty = true; };
   const view = doc.defaultView;
   view?.addEventListener('resize', onResize);
+  const onVisible = () => { if (doc.visibilityState === 'visible') awake?.again(); };   // the phone drops the lock when hidden
+  doc.addEventListener('visibilitychange', onVisible);
 
   applyLayout(mode, false);   // after the time state exists: it clears the overlay's held transform. Not kept: a card
   // without a Studio figure opens Beside and must not overwrite a saved Anatomy
@@ -329,6 +409,9 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     dispose() {
       gone = true; cancelAnimationFrame(raf);
       view?.removeEventListener('resize', onResize);
+      doc.removeEventListener('visibilitychange', onVisible);
+      awake?.release(); awake = null;
+      delete root.dataset.face; delete root.dataset.story;   // #breakdown outlives this mount
       if (videoEl) { videoEl.pause(); videoEl.removeAttribute('src'); videoEl.load?.(); }
       if (url) URL.revokeObjectURL(url);
       if (ideal) ideal.dispose();

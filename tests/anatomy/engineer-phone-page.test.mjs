@@ -130,7 +130,7 @@ test('a filmed set is kept on the phone before tracking, and a failed track keep
   assert.ok(track.indexOf('store.putSession(kept)') < track.indexOf('trackVideo('), 'the filmed session is stored before tracking');
   assert.ok(!/disposeChosen\(\)/.test(track.slice(track.indexOf('} catch (e) {'))), 'no failure path throws the clip away');
   assert.match(track, /trackFailed\(kept,/);
-  assert.match(cap, /wakeLock\?\.request\('screen'\)/);
+  assert.match(read('engineer/awake.js'), /wakeLock\?\.request\('screen'\)/);
   assert.match(track, /addEventListener\('visibilitychange', onVisible\)/); assert.match(track, /removeEventListener\('visibilitychange', onVisible\)/);
   assert.match(track, /seekHooks\.reseek\?\.\(\)/);
   assert.match(cap, /button\('Track again', \(\) => trackAgain\(s\)/);
@@ -178,4 +178,14 @@ test('a resumed clip keeps its own movement and a finished set clears the pick',
   const cap = readFileSync(new URL('../../tools/engineer/capture.js', import.meta.url), 'utf8');
   assert.match(cap, /resume = s;[^\n]*\n\s*exerciseId = s\.typed\?\.exercise \?\? s\.exercise/);
   assert.match(cap, /session = null; exerciseId = null/);
+});
+
+test('the screen wake lock is one module, used by the Film screen and the breakdown', async () => {
+  const { holdAwake } = await import('../../tools/engineer/awake.js');
+  const h = holdAwake({ defaultView: null });          // no navigator: a harmless hold
+  h.again(); h.release();
+  assert.match(read('engineer/awake.js'), /export function holdAwake\(doc\)/);
+  assert.match(read('engineer/capture.js'), /import \{ holdAwake \} from '\.\/awake\.js'/);
+  assert.match(read('engineer/breakdown.js'), /import \{ holdAwake \} from '\.\/awake\.js'/);
+  assert.ok(!/function holdAwake\(\)/.test(read('engineer/capture.js')));
 });
