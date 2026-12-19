@@ -62,10 +62,7 @@ test('every line the client could read passes the copy rules, under 140 characte
     const b = clientBlock(copy, p); lines.push(b.headline, ...b.lines);
     for (const rv of [front, side]) lines.push(...whyCard(rv, copy, p).lines);
   }
-  // The feel check lines are held under 160 by tests/body/test_cards.py, the rule the drafts were written to; every
-  // other line stays under 140.
-  const feels = new Set(Object.values(copy.cues).map(c => c.feel).filter(Boolean));
-  for (const s of lines) { for (const w of BAN) assert.ok(!s.toLowerCase().includes(w), `${w} in ${s}`); assert.ok(s.length < (feels.has(s) ? 160 : 140), s); assert.ok(!/\d\s?(cm|kg|mm)\b/.test(s), s); }
+  for (const s of lines) { for (const w of BAN) assert.ok(!s.toLowerCase().includes(w), `${w} in ${s}`); assert.ok(s.length < 140, s); assert.ok(!/\d\s?(cm|kg|mm)\b/.test(s), s); }
 });
 test('faceStory: the Studio story behind the pattern\'s preset, only with a Studio figure and never for the Ideal', () => {
   assert.equal(faceStory(front, 'Knees caving', true), STORIES['Knees caving']);

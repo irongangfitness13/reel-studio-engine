@@ -65,7 +65,7 @@ export const CARD_COPY = {
           "bottom_tuck": "Pelvis tucks under at the bottom. Sad dog tail. Your low back takes the load."
         },
         "also": "Your pelvis also tucks at the bottom.",
-        "feel": "You should feel your hips doing the work all the way down. Feel your low back round at the bottom? You went past the spot where your tail tucks."
+        "feel": "You should feel your hips doing the work all the way down. Feel your low back round at the bottom? You went past where your tail tucks."
       },
       "Pelvis drops to one side": {
         "headline": "Your pelvis drops to one side.",
@@ -94,7 +94,7 @@ export const CARD_COPY = {
           "rib_twist": "Rib cage turns {value}. The bell is pulling you around instead of straight down."
         },
         "also": "Your rib cage also leans or turns on the way down.",
-        "feel": "You should feel the bell sitting in the middle of your chest. Feel one side of your back working more than the other? The ribs leaned or turned."
+        "feel": "You should feel the bell in the middle of your chest. Feel one side of your back working harder? The ribs leaned or turned."
       },
       "Knees caving": {
         "headline": "Your knees cave in.",
@@ -120,7 +120,7 @@ export const CARD_COPY = {
           "knee_vs_toe_line": "Knee is pushed {value} past the toe line. The big toe comes off the floor."
         },
         "also": "Your knees also push out past your feet.",
-        "feel": "You should feel the big toe pressed into the floor all the way down. Feel the outside edge of your foot take the weight? The knees pushed out too far."
+        "feel": "You should feel the big toe on the floor all the way down. Feel the outside of your foot take the weight? The knees pushed out too far."
       }
     },
     "evidence": {

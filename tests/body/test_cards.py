@@ -129,7 +129,7 @@ class CardTests(unittest.TestCase):
                 self.assertTrue(feel.strip(), p)
                 self.assertIn("feel", feel.lower(), p)
                 self.assertIn(feel[-1], ".!?", (p, feel))
-                self.assertLess(len(feel), 160, (p, feel))
+                self.assertLess(len(feel), 140, (p, feel))
             for rid, line in block["freeze"].items():
                 if units[rid]:
                     self.assertEqual(line.count("{value}"), 1, (p, rid))
