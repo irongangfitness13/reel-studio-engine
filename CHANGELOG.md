@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20.1 (unreleased)
+
+- **Phone: the breakdown opens on the Ideal.** Beside and Over open on the Ideal, as the Mac page does; a pattern the coach confirmed for the session still opens first, and a review with no Ideal preset opens on the engine's lead (Josh, 12/19).
+
 ## 1.20.0 (unreleased)
 
 - **Cards: the squat card, kinds and an alias.** The goblet squat card is now the Squat (`id` `squat`, kind `reps-on-feet`), with `kinds.py` (`KINDS`, `KindNotReady`) and `ALIASES = {"goblet-squat": "squat"}` so old reviews and sessions still resolve.

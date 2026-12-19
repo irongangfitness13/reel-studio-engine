@@ -40,10 +40,12 @@ test('signed reads keep their direction in words, never a minus sign', () => {
     say(flat, 'hip_below_knee'), say(flat, 'trunk_minus_shin'), say(cave, 'knee_vs_toe_line', 'left'), say(cave, 'knee_vs_toe_line', 'right')];
   for (const t of all) for (const w of [...BAN, '−']) assert.ok(!t.includes(w), t);
 });
-test('openingPattern: a confirmed pattern opens active and goes in the handover; otherwise the engine\'s lead', () => {
-  assert.equal(openingPattern(front, null), front.suggestion.pattern);
+test('openingPattern: a confirmed pattern opens active and goes in the handover; otherwise the Ideal, as the Mac page does', () => {
+  assert.equal(openingPattern(front, null), 'Ideal');
   assert.equal(openingPattern(front, 'Knees caving'), 'Knees caving');
-  assert.equal(openingPattern(front, 'Not a pattern'), front.suggestion.pattern);
+  assert.equal(openingPattern(front, 'Not a pattern'), 'Ideal');
+  const { Ideal: _, ...noIdeal } = front.suggestion.presets;
+  assert.equal(openingPattern({ ...front, suggestion: { ...front.suggestion, presets: noIdeal } }, null), front.suggestion.pattern);
   assert.equal(handover(front, fit, openingPattern(front, 'Knees caving')).preset, 'Knees caving');
   const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
   assert.match(bd, /let pattern = openingPattern\(review, confirmed\)/);

@@ -48,7 +48,13 @@ export function patternChoices(review) {
 
 // The pattern the breakdown opens on: the one the coach confirmed for the session, when this review offers it, or
 // the engine's lead.
-export const openingPattern = (review, confirmed) => (confirmed && patternChoices(review).includes(confirmed) ? confirmed : review.suggestion.pattern);
+// The pattern the breakdown opens on: the one the coach confirmed for the session, else the Ideal, as the Mac page
+// does (Josh, 12/19); a review with no Ideal preset opens on the engine's lead.
+export function openingPattern(review, confirmed) {
+  const choices = patternChoices(review);
+  if (confirmed && choices.includes(confirmed)) return confirmed;
+  return choices.includes('Ideal') ? 'Ideal' : review.suggestion.pattern;
+}
 
 export const patternSummary =review => ({ lead: review.suggestion.pattern, also: review.suggestion.also ?? null });
 
