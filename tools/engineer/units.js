@@ -38,13 +38,22 @@ export function diffText(delta, unit) {
 }
 
 // Ports of format_value and fill in reel_engine/body/units.py, for the units a freeze line carries.
-// Halves round away from zero, as the engine does; distances are half inches.
+// Halves round away from zero, as the engine does; distances are half inches, feet and inches from three feet.
 const roundHalfAway = x => Math.sign(x) * Math.floor(Math.abs(x) + 0.5);
 const halfInches = inch => String(roundHalfAway(inch * 2) / 2 + 0);
+const LB_PER_KG = 2.20462, FEET_FROM_IN = 36;
+function feetOrInches(inch) {
+  const mag = Math.abs(inch);
+  if (roundHalfAway(mag * 2) / 2 < FEET_FROM_IN) return `${halfInches(inch)} in`;
+  const whole = roundHalfAway(mag);
+  return `${inch < 0 ? '-' : ''}${Math.floor(whole / 12)} ft ${whole % 12} in`;
+}
 export function formatValue(value, unit) {
   if (value == null) return '';
   if (unit === 'cm') return `${halfInches(value / 2.54)} in`;
+  if (unit === 'm') return feetOrInches(value * 100 / 2.54);
   if (unit === 'deg') return `${roundHalfAway(value) + 0}°`;
+  if (unit === 'kg') return `${roundHalfAway(value * LB_PER_KG) + 0} lb`;
   if (unit === '') return '';
   throw new Error(`unknown unit: ${JSON.stringify(unit)}`);
 }
