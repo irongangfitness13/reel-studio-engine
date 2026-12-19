@@ -32,3 +32,18 @@ test('formatValue and fill match the engine\'s units.py for cm, deg and no unit'
   assert.equal(fill('Pelvis tucks under at the bottom. Sad dog tail.', 0.7, ''), 'Pelvis tucks under at the bottom. Sad dog tail.');
   assert.equal(fill('Heels come up {value}. You ran out of foot.', null, 'cm'), 'Heels come up. You ran out of foot.');
 });
+test('formatValue ports the engine\'s m and kg cases: feet and inches past three feet, whole pounds', () => {
+  assert.equal(formatValue(0.5, 'm'), '19.5 in');
+  assert.equal(formatValue(1.0, 'm'), '3 ft 3 in');
+  assert.equal(formatValue(1.88, 'm'), '6 ft 2 in');
+  assert.equal(formatValue(-1.0, 'm'), '-3 ft 3 in');
+  assert.equal(formatValue(0.9144, 'm'), '3 ft 0 in');
+  assert.equal(formatValue(0, 'm'), '0 in');
+  assert.equal(formatValue(null, 'm'), '');
+  assert.equal(formatValue(11.3, 'kg'), '25 lb');
+  assert.equal(formatValue(86.2, 'kg'), '190 lb');
+  assert.equal(formatValue(0.1, 'kg'), '0 lb');
+  assert.equal(formatValue(null, 'kg'), '');
+  assert.equal(fill('Bar travels {value}.', 1.0, 'm'), 'Bar travels 3 ft 3 in.');
+  assert.equal(fill('Load {value}.', 11.3, 'kg'), 'Load 25 lb.');
+});

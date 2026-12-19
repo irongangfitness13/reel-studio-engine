@@ -191,18 +191,38 @@ test('Show them: one tap puts the client face on the breakdown; Coach brings eve
   assert.match(bd, /ideal && copy/, 'no Show them without a drawn Ideal and the card\'s copy');
   assert.match(bd, /className: 'note bd-status'/); assert.match(bd, /className: 'note bd-face-note'/); assert.match(bd, /className: 'bd-coach'/); assert.match(bd, /className: 'bd-face'/);
   assert.match(bd, /function enterFace\(\) \{[^]*?face = \{ mode, pattern \};[^]*?const shown = clientPattern\(review, pattern\); if \(shown !== pattern\) choose\(shown\);[^]*?root\.dataset\.face = 'client';[^]*?anatomyHost\.setAttribute\('data-tag', TAGS\.you\); anatomyIdealHost\.setAttribute\('data-tag', TAGS\.goal\); idealHost\.setAttribute\('data-tag', TAGS\.goal\);[^]*?applyLayout\(faceLayout\(hasStudio\), false\);[^]*?awake = holdAwake\(doc\);/);
-  assert.match(bd, /function exitFace\(\) \{[^]*?closeWhy\(\);[^]*?delete root\.dataset\.face;[^]*?awake\?\.release\(\);[^]*?if \(face\.pattern !== pattern\) choose\(face\.pattern\);[^]*?anatomyIdealHost\.setAttribute\('data-tag', 'Ideal'\);[^]*?applyLayout\(face\.mode, false\);/);
+  assert.match(bd, /function exitFace\(\) \{[^]*?delete root\.dataset\.face; delete root\.dataset\.story;[^]*?const saved = face; face = null;[^]*?closeWhy\(\);[^]*?awake\?\.release\(\);[^]*?choose\(saved\.pattern\);[^]*?anatomyIdealHost\.setAttribute\('data-tag', 'Ideal'\);[^]*?applyLayout\(saved\.mode, false\);/);
   assert.match(bd, /legend: mode === 'anatomy' \? LEGEND : ''/);
-  assert.match(bd, /function exitFace\(\) \{[^]*?face = null; faceEl\.replaceChildren\(\);/);
+  assert.match(bd, /function exitFace\(\) \{[^]*?showBtn\.hidden = !canShow\(\); faceEl\.replaceChildren\(\);/);
+  assert.ok(!/if \(face\.pattern !== pattern\)/.test(bd), 'Coach always puts the coach\'s pattern back on the figure');
+  assert.match(bd, /function closeWhy\(\) \{[^]*?if \(face\) drawFace\(\);/, 'leaving the face never redraws the block');
   assert.match(bd, /dispose\(\) \{[^]*?awake\?\.release\(\);[^]*?root\.replaceChildren\(\)/, 'dispose releases the lock');
+  assert.match(bd, /dispose\(\) \{[^]*?delete root\.dataset\.face; delete root\.dataset\.story;[^]*?root\.replaceChildren\(\)/, 'the persistent root leaves no face behind');
 });
 test('Why: the story poses the client\'s own figure step by step with the clock paused; the card otherwise; Back to the cue restores', () => {
   const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
-  assert.match(bd, /story = faceStory\(review, pattern, hasStudio\)/);
+  assert.match(bd, /story = faceStory\(review, pattern, hasStudio && mode === 'anatomy'\)/, 'no story without the Anatomy panes drawn');
+  assert.ok(!/storyIdx/.test(bd), 'no dead story index');
   assert.match(bd, /wasPlaying = playing; if \(playing\) toggle\(\); root\.dataset\.story = 'on'; showStep\(0\)/);
-  assert.match(bd, /renderWhy\(faceEl, \{ card: whyCard\(review, copy, pattern\), onBack: closeWhy \}\)/);
+  assert.match(bd, /renderWhy\(faceEl, \{ card, onBack: closeWhy \}\)/);
   assert.match(bd, /storyPh = storyPhase\(step\); storyParts = \[\.\.\.step\.highlight\]; if \(panes\) panes\[0\]\.setSettings\(storyPaneSettings\(review, pattern, step\)\);/);
   assert.match(bd, /function closeWhy\(\) \{[^]*?storyPh = null; storyParts = null;[^]*?panes\[0\]\.setSettings\(anatomyPanes\(review, pattern\)\[0\]\.settings\)[^]*?delete root\.dataset\.story;[^]*?if \(wasPlaying\) \{ wasPlaying = false; toggle\(\); \}/);
   assert.match(bd, /const parts = storyParts \?\? partsFor\(lit\), ph = storyPh \?\? phaseNow\(t\);/);
   assert.match(bd, /noteEl\.textContent = faceNote\(review, name\)/);
+});
+test('Show them: the Beside figure tagged The goal draws the Ideal; Coach puts the coach\'s pattern back', () => {
+  const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
+  assert.match(bd, /const setIdealStudio = s => \{ if \(ideal && s\) \{ ideal\.studio = s; ideal\.setStudio\(\{ \.\.\.LOWER_DEFAULTS, \.\.\.s \}\); \} \};/);
+  assert.match(bd, /function choose\(name\) \{[^]*?pattern = name; studio = studioFor\(review, name\);[^]*?setIdealStudio\(studio\);/);
+  assert.match(bd, /function enterFace\(\) \{[^]*?if \(shown !== pattern\) choose\(shown\);[^]*?setIdealStudio\(studioFor\(review, 'Ideal'\)\);[^]*?idealHost\.setAttribute\('data-tag', TAGS\.goal\);/);
+  assert.match(bd, /function exitFace\(\) \{[^]*?choose\(saved\.pattern\);[^]*?idealHost\.setAttribute\('data-tag', pattern\);/);
+});
+test('Show them is offered only when the client\'s pattern has a copy block, and the face never draws without one', () => {
+  const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
+  assert.match(bd, /const canShow = \(\) => !!clientBlock\(copy, clientPattern\(review, pattern\)\);/);
+  assert.match(bd, /if \(showBtn\) \{ controls\.append\(showBtn\); showBtn\.hidden = !canShow\(\); \}/);
+  assert.match(bd, /function choose\(name\) \{[^]*?if \(face\) drawFace\(\); else if \(showBtn\) showBtn\.hidden = !canShow\(\);/);
+  assert.match(bd, /function enterFace\(\) \{\s*if \(face \|\| !canShow\(\)\) return;/);
+  assert.match(bd, /function drawFace\(\) \{\s*const block = clientBlock\(copy, pattern\);\s*if \(!block\) \{ faceEl\.replaceChildren\(\); return; \}/);
+  assert.match(bd, /const card = whyCard\(review, copy, pattern\); if \(card\) renderWhy\(faceEl, \{ card, onBack: closeWhy \}\);/);
 });

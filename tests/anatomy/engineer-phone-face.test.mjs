@@ -1,10 +1,10 @@
 // tests/anatomy/engineer-phone-face.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { caveSliders, PRESETS } from '../../tools/anatomy-studio/lower/model.js';
 import { STORIES } from '../../tools/anatomy-studio/stories/goblet-squat.js';
-import { studioFor } from '../../tools/engineer/breakdown-logic.js';
+import { studioFor, patternChoices } from '../../tools/engineer/breakdown-logic.js';
 import { CARD_COPY } from '../../tools/engineer/card-copy.js';
 import { fill } from '../../tools/engineer/units.js';
 import { TAGS, LEGEND, OLD_REVIEW_NOTE, copyFor, clientPattern, faceNote, faceLayout, clientBlock, measuredLine, whyCard, faceStory, storyPaneSettings, storyPhase } from '../../tools/engineer/client-face-logic.js';
@@ -63,6 +63,38 @@ test('measuredLine follows the lesson video: the worst rep in the fault directio
   assert.equal(measuredLine(front, copy, 'Ideal'), null);                                                          // no evidence read
   for (const p of Object.keys(copy.cues)) for (const rv2 of [front, side]) { const l = measuredLine(rv2, copy, p); assert.ok(l === null || typeof l === 'string'); }
 });
+test('an inferred read says about before its value; a measured one does not', () => {
+  const rv = JSON.parse(JSON.stringify(side));
+  rv.reads.per_rep = [{ com_over_midfoot: { worst: 7.6, unit: 'cm', tag: 'inferred' } }];
+  const about = measuredLine(rv, copy, 'Centre of mass drifts forward');
+  assert.ok(about.includes('about 3 in'), about);
+  rv.reads.per_rep[0].com_over_midfoot.tag = 'measured';
+  const flat = measuredLine(rv, copy, 'Centre of mass drifts forward');
+  assert.ok(flat.includes('3 in') && !flat.includes('about'), flat);
+  for (const s of [about, flat]) { for (const w of BAN) assert.ok(!s.toLowerCase().includes(w), `${w} in ${s}`); assert.ok(s.length < 140, s); }
+  const tuck = JSON.parse(JSON.stringify(side));                                                                   // no value slot: no about
+  tuck.reads.per_rep = [{ bottom_tuck: { worst: 1.0, unit: '', tag: 'inferred' } }];
+  assert.equal(measuredLine(tuck, copy, 'Pelvis tucks at the bottom'), fill(copy.cues['Pelvis tucks at the bottom'].freeze.bottom_tuck, 1.0, ''));
+});
+test('a pattern with no copy block gives no block and no Why card; every chip a fixture offers has a block', () => {
+  assert.equal(clientBlock(copy, 'No such pattern'), null);
+  assert.equal(whyCard(front, copy, 'No such pattern'), null);
+  const names = readdirSync(new URL('../body/fixtures/', import.meta.url)).filter(f => f.endsWith('.review.json')).map(f => f.replace('.review.json', ''));
+  assert.ok(names.length >= 2);
+  for (const n of names) {
+    const rv = fx(n), c = copyFor(rv);
+    for (const p of patternChoices(rv)) assert.ok(c.cues[p], `${n}: ${p} has no copy block`);
+  }
+});
+test('every Studio story step a client can read passes the copy rules, under 140 characters', () => {
+  let count = 0;
+  for (const story of Object.values(STORIES)) for (const step of story ?? []) for (const s of [step.title, step.line]) {
+    count++;
+    for (const w of BAN) assert.ok(!s.toLowerCase().includes(w), `${w} in ${s}`);
+    assert.ok(s.length < 140, s); assert.ok(!/\d\s?(cm|kg|mm)\b/.test(s), s);
+  }
+  assert.ok(count > 0);
+});
 test('every line the client could read passes the copy rules, under 140 characters', () => {
   const lines = [LEGEND, OLD_REVIEW_NOTE, TAGS.you, TAGS.goal];
   for (const p of Object.keys(copy.cues)) {
@@ -104,6 +136,7 @@ test('the client face CSS hides every coach element, shows the face and the Coac
   const suffixes = rule[1].split(',').map(s => s.trim().replace('#breakdown[data-face="client"] ', '')).sort();
   assert.deepEqual(suffixes, ['.bd-actions', '.bd-caption', '.bd-face-note', '.bd-head', '.bd-pattern', '.bd-readout', '.bd-status', '.bd-warnings', '.chips']);
   assert.match(html, /#breakdown:not\(\[data-face="client"\]\) \.bd-face, #breakdown:not\(\[data-face="client"\]\) \.bd-coach \{ display:none; \}/);
+  assert.match(html, /#breakdown \.bd-face-note:empty \{ display:none; \}/, 'an empty note takes no room on the coach view');
   assert.match(html, /#breakdown\[data-story="on"\] \.bd-controls, #breakdown\[data-story="on"\] \.bd-timeline \{ display:none; \}/);
   for (const cls of ['.bd-coach', '.bd-why', '.bd-cue-back', '.bd-nav button']) {
     const i = html.indexOf(`#breakdown ${cls} {`); assert.ok(i > 0, cls);
