@@ -2,7 +2,7 @@
 
 ## 1.21.0 (unreleased)
 
-- **Cards: a feel line.** Every block of the squat card's cues has a `feel` line, the check the client can run on their own body. They are drafts, under 140 characters.
+- **Cards: a feel line.** Every fault block of the squat card's cues has a `feel` line, the check the client can run on their own body. The Ideal block's is empty, and the face drops it. They are drafts, under 140 characters.
 - **Suggest: settings for every pattern.** The suggestion carries `studios`, Studio settings measured from the set for every pattern, so the story can play on the client's figure whichever pattern is shown. A review from before this has none.
 - **Copy mirror.** `python -m reel_engine.body.cards.export_copy` writes `tools/engineer/card-copy.js`, the cards' client words and thresholds for the phone. `tests/body/test_cards.py` holds it equal to the Python.
 - **Phone: units.** `formatValue` and `fill` in `units.js`, ports of the engine's `units.py`, so the phone words a number the way the engine does.

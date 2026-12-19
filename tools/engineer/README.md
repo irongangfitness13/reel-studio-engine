@@ -141,9 +141,9 @@ skeleton alone on the review's own frame size, on a clock.
 
 ### Show them
 
-A Show them button sits under the timeline once the Ideal has drawn and the card has its client copy. It turns the
+A Show them button sits in the controls row, above the timeline, once the Ideal has drawn and the card has its client copy. It turns the
 breakdown into the client's face. Every coach element hides (`data-face="client"` on the screen, with the CSS in
-`index.html`). The client sees:
+`index.html`) except Play, the clock and the timeline, which stay until a story runs. The client sees:
 
 - their own figure and the goal side by side, tagged You and The goal. Anatomy is the layout when the card has a Studio
   figure, Beside otherwise. In Anatomy a one line legend says what the lit and grey muscles mean.
