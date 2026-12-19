@@ -17,7 +17,8 @@ import { AnatomyPane } from './anatomy-pane.js';
 
 const IDEAL_ALPHA = 0.55;
 
-// `confirmed` is the pattern the coach confirmed for the session (or null): the breakdown opens on it. `views`, when the
+// `confirmed` is the pattern the coach confirmed for the session (or null): the breakdown opens on it, else on the Ideal
+// as the Mac page does. `views`, when the
 // session has two analysed clips, is [{ name, active, onPick }]: a Front and Side switch above the reads.
 export function mount(root, { video, review, fit, pose, confirmed = null, views = null, onConfirm, onOpenStudio, onSaveVideo, onClose }) {
   const doc = root.ownerDocument;
