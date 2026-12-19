@@ -3,6 +3,7 @@ import unittest
 from reel_engine.body import SCHEMA_VERSION
 from reel_engine import reps
 from reel_engine.body import cards
+from reel_engine.body import lesson
 from reel_engine.body.cards import CARDS, get_card, kinds
 
 class CardTests(unittest.TestCase):
@@ -22,6 +23,7 @@ class CardTests(unittest.TestCase):
         self.assertEqual(squat["patternSign"]["Rib cage flares back"]["rib_tilt"], -1)
         self.assertEqual(squat["worstKeyOf"]["Rib cage flares back"]["rib_tilt"], "worst_back")
         self.assertEqual(squat["patternThresholds"]["Rib cage flares back"]["rib_tilt"], 6.0)
+        self.assertEqual(squat["thresholds"]["bottom_tuck"], lesson.TUCK_THRESHOLD)
         self.assertEqual(squat["thresholds"]["knee_vs_toe_line"], 1.5)
 
     def test_schema_version(self):

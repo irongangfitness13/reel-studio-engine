@@ -6,6 +6,7 @@ import { caveSliders, PRESETS } from '../../tools/anatomy-studio/lower/model.js'
 import { STORIES } from '../../tools/anatomy-studio/stories/goblet-squat.js';
 import { studioFor } from '../../tools/engineer/breakdown-logic.js';
 import { CARD_COPY } from '../../tools/engineer/card-copy.js';
+import { fill } from '../../tools/engineer/units.js';
 import { TAGS, LEGEND, OLD_REVIEW_NOTE, copyFor, clientPattern, faceNote, faceLayout, clientBlock, measuredLine, whyCard, faceStory, storyPaneSettings, storyPhase } from '../../tools/engineer/client-face-logic.js';
 const fx = n => JSON.parse(readFileSync(new URL(`../body/fixtures/${n}.review.json`, import.meta.url), 'utf8'));
 const BAN = ['-', '–', '—', 'tripod', 'measured', 'inferred', 'confirmed', 'fixed', 'cured', 'healed', 'pain free', 'cm', 'kg'];
@@ -53,6 +54,11 @@ test('measuredLine follows the lesson video: the worst rep in the fault directio
   knees.reads.per_rep = [{ knee_vs_toe_line: { left: { worst: -2.1, unit: 'cm', tag: 'measured' }, right: { worst: 0.5, unit: 'cm', tag: 'measured' } } }];
   assert.equal(measuredLine(knees, copy, 'Knees caving'), 'Knee caves 1 in inside the toe line. Your arch and the inside of the knee take it.');
   assert.equal(measuredLine(knees, copy, 'Knees shoved out'), null);                                               // 0.5 is under 1.5
+  const tuck = JSON.parse(JSON.stringify(side));                                                                   // the lesson's 0.5 default band
+  tuck.reads.per_rep = [{ bottom_tuck: { worst: 1.0, unit: '', tag: 'measured' } }];
+  assert.equal(measuredLine(tuck, copy, 'Pelvis tucks at the bottom'), fill(copy.cues['Pelvis tucks at the bottom'].freeze.bottom_tuck, 1.0, ''));
+  tuck.reads.per_rep = [{ bottom_tuck: { worst: 0.4, unit: '', tag: 'measured' } }];
+  assert.equal(measuredLine(tuck, copy, 'Pelvis tucks at the bottom'), null);
   assert.equal(measuredLine(front, copy, 'Ideal'), null);                                                          // no evidence read
   for (const p of Object.keys(copy.cues)) for (const rv2 of [front, side]) { const l = measuredLine(rv2, copy, p); assert.ok(l === null || typeof l === 'string'); }
 });
