@@ -5,7 +5,8 @@ load goes; `fix` is two short cues; `freeze` is one line per evidence read the v
 "{value}" slot that reel_engine.body.units.fill formats in US units (inches, whole degrees). A freeze line takes
 the read's size: the caller passes the magnitude, the line carries the direction. `also` is one sentence the lesson's
 verdict adds when this pattern ties closely for second (suggest.runner_up); Ideal never does, but keeps the key so
-every block has the same shape. No line uses a dash.
+every block has the same shape. `feel` is one feel check for the client face, in the cue style.
+No line uses a dash.
 """
 
 CUES = {
@@ -16,6 +17,7 @@ CUES = {
                 "Sit the hips down between your heels and let the knees follow."],
         "freeze": {},
         "also": "Your squat is in a good spot. Keep it there.",
+        "feel": "",
         "draft": True,
     },
     "Centre of mass drifts forward": {
@@ -28,6 +30,7 @@ CUES = {
             "heel_lift": "Heels come up {value}. You ran out of foot.",
         },
         "also": "Your weight also drifts toward your toes.",
+        "feel": "You should feel your whole foot on the floor, heel included. Feel your toes gripping? Your weight slid forward again.",
         "draft": True,
     },
     "Rib cage tips forward": {
@@ -39,6 +42,7 @@ CUES = {
             "rib_tilt": "Rib cage tips {value} forward. Your low back is holding the bell now.",
         },
         "also": "Your rib cage also tips forward.",
+        "feel": "You should feel your abs holding the bell. Feel it in your low back? The ribs tipped forward.",
         "draft": True,
     },
     "Rib cage flares back": {
@@ -50,6 +54,7 @@ CUES = {
             "rib_tilt": "Rib cage flares {value} back. Your low back is arching to hold the bell up.",
         },
         "also": "Your rib cage also flares back at the bottom.",
+        "feel": "You should feel your ribs sitting down over your belt line. Feel your low back pinch? The ribs flared back.",
         "draft": True,
     },
     "Pelvis tucks at the bottom": {
@@ -61,6 +66,7 @@ CUES = {
             "bottom_tuck": "Pelvis tucks under at the bottom. Sad dog tail. Your low back takes the load.",
         },
         "also": "Your pelvis also tucks at the bottom.",
+        "feel": "You should feel your hips doing the work all the way down. Feel your low back round at the bottom? You went past the spot where your tail tucks.",
         "draft": True,
     },
     "Pelvis drops to one side": {
@@ -74,6 +80,7 @@ CUES = {
             "hip_twist": "Hips turn {value}. One knee runs ahead and the pelvis follows it.",
         },
         "also": "Your pelvis also drops to one side.",
+        "feel": "You should feel both feet pushing the same. Feel one knee working harder than the other? The pelvis dropped on that side.",
         "draft": True,
     },
     "Rib cage leans or turns": {
@@ -86,6 +93,7 @@ CUES = {
             "rib_twist": "Rib cage turns {value}. The bell is pulling you around instead of straight down.",
         },
         "also": "Your rib cage also leans or turns on the way down.",
+        "feel": "You should feel the bell sitting in the middle of your chest. Feel one side of your back working more than the other? The ribs leaned or turned.",
         "draft": True,
     },
     "Knees caving": {
@@ -97,6 +105,7 @@ CUES = {
             "knee_vs_toe_line": "Knee caves {value} inside the toe line. Your arch and the inside of the knee take it.",
         },
         "also": "Your knees also cave in at the bottom.",
+        "feel": "You should feel this in the outside of your hip. Feel it in the inside of your knee or your arch? The hip let go.",
         "draft": True,
     },
     "Knees shoved out": {
@@ -108,6 +117,7 @@ CUES = {
             "knee_vs_toe_line": "Knee is pushed {value} past the toe line. The big toe comes off the floor.",
         },
         "also": "Your knees also push out past your feet.",
+        "feel": "You should feel the big toe pressed into the floor all the way down. Feel the outside edge of your foot take the weight? The knees pushed out too far.",
         "draft": True,
     },
 }

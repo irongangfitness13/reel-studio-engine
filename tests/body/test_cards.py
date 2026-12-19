@@ -53,6 +53,7 @@ class CardTests(unittest.TestCase):
         self.assertEqual(c.PATTERNS[:2], ["Ideal", "Centre of mass drifts forward"]); self.assertEqual(len(c.PATTERNS), 9)
         for p in c.PATTERNS:
             self.assertIn(p, c.CUES); self.assertEqual(len(c.CUES[p]["fix"]), 2); self.assertTrue(c.CUES[p]["draft"])
+            self.assertIn("feel", c.CUES[p])
             self.assertIsInstance(c.CUES[p]["also"], str); self.assertTrue(c.CUES[p]["also"].strip(), p)   # the near-tie line
             self.assertIn(c.STUDIO_PRESET_OF[p], c.STUDIO_PRESETS)
             for word in ("measured", "inferred", "eye"):
@@ -95,13 +96,22 @@ class CardTests(unittest.TestCase):
         c = get_card("goblet-squat")
         units = {r["id"]: r["unit"] for v in c.VIEWS.values() for r in v["reads"]}   # a read with unit "" has no {value} slot
         for p, block in c.CUES.items():
-            strings = [block["headline"], block["cost"], block["also"], *block["fix"], *block["freeze"].values()]
+            strings = [block["headline"], block["cost"], block["also"], block["feel"], *block["fix"], *block["freeze"].values()]
             for s in strings:
                 for dash in ("-", "\u2013", "\u2014"):
                     self.assertNotIn(dash, s, (p, s))
                 for word in ("measured", "inferred", "confirmed"):
                     self.assertNotIn(word, s.lower(), (p, s))
             self.assertEqual(len(block["fix"]), 2, p)
+            feel = block["feel"]
+            self.assertIsInstance(feel, str, p)
+            if p == "Ideal":
+                self.assertEqual(feel, "")
+            else:
+                self.assertTrue(feel.strip(), p)
+                self.assertIn("feel", feel.lower(), p)
+                self.assertIn(feel[-1], ".!?", (p, feel))
+                self.assertLess(len(feel), 160, (p, feel))
             for rid, line in block["freeze"].items():
                 if units[rid]:
                     self.assertEqual(line.count("{value}"), 1, (p, rid))
