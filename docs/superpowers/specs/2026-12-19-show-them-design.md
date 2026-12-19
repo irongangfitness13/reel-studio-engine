@@ -3,7 +3,7 @@
 Design, 2026-12-19. Brainstormed with Josh after the Muscle & Motion research
 (`docs/research/2026-12-19-muscle-and-motion.md`). Builds on Engineer round two (1.20.0, the Anatomy layout,
 the card framework) and the breakdown opening on the Ideal (1.20.1, PR 24). The build branches from PR 24's
-tip (`feat/engineer-open-ideal`, 73826b1) and rebases onto main once PR 24 merges; the 1.20.1 version and the
+tip (`feat/engineer-open-ideal`, 779038a) and rebases onto main once PR 24 merges; the 1.20.1 version and the
 "opens on the Ideal" rule are assumed throughout.
 
 ## Intent and the why
