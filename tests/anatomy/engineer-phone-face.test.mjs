@@ -124,3 +124,23 @@ test('renderWhy attaches one swipe listener per element however many steps are d
     assert.equal(el.children.find(c => c.tag === 'h3').textContent, story[2].title);
   } finally { if (had === undefined) delete globalThis.document; else globalThis.document = had; }
 });
+test('a swipe on the card or the block does nothing, on the story it steps', async () => {
+  const { renderWhy, renderFace } = await import('../../tools/engineer/client-face.js');
+  const mk = tag => ({ tag, className: '', textContent: '', children: [], attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {}, append(...c) { this.children.push(...c); } });
+  const had = globalThis.document;
+  globalThis.document = { createElement: mk };
+  try {
+    const h = {};
+    const el = { children: [], replaceChildren(...k) { this.children = k; }, addEventListener(t, fn) { h[t] = fn; }, append(...c) { this.children.push(...c); } };
+    const calls = [], onStep = i => calls.push(i), onBack = () => {};
+    const story = STORIES['Knees caving'];
+    const swipe = () => { h.touchstart({ touches: [{ clientX: 300, clientY: 0 }] }); h.touchend({ changedTouches: [{ clientX: 100, clientY: 0 }] }); };
+    renderWhy(el, { story, index: 1, onStep, onBack });
+    renderWhy(el, { card: { lines: ['a'] }, onBack }); swipe();
+    assert.deepEqual(calls, []);
+    renderWhy(el, { story, index: 1, onStep, onBack }); swipe();
+    assert.deepEqual(calls, [2]);
+    renderFace(el, { block: { headline: 'h', lines: [], why: false }, legend: '' }); swipe();
+    assert.deepEqual(calls, [2]);
+  } finally { if (had === undefined) delete globalThis.document; else globalThis.document = had; }
+});

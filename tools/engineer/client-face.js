@@ -8,6 +8,7 @@ const button = (cls, text, onClick) => { const b = node('button', cls, text); b.
 
 // Replaces el's children with the block: legend (when there is one), headline, one p per line, and a Why button when the block has a why.
 export function renderFace(el, { block, legend, onWhy }) {
+  if (SWIPE.has(el)) SWIPE.set(el, null); // a swipe on the block does nothing
   el.replaceChildren();
   if (legend) el.append(node('p', 'bd-legend', legend));
   el.append(node('h3', null, block.headline));
@@ -19,6 +20,7 @@ export function renderFace(el, { block, legend, onWhy }) {
 export function renderWhy(el, { card, story, index, onStep, onBack }) {
   el.replaceChildren();
   if (card) {
+    if (SWIPE.has(el)) SWIPE.set(el, null); // a swipe on the card does nothing
     for (const line of card.lines) el.append(node('p', null, line));
   } else if (story) {
     const last = story.length - 1;
