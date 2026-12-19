@@ -186,5 +186,6 @@ test('the screen wake lock is one module, used by the Film screen and the breakd
   h.again(); h.release();
   assert.match(read('engineer/awake.js'), /export function holdAwake\(doc\)/);
   assert.match(read('engineer/capture.js'), /import \{ holdAwake \} from '\.\/awake\.js'/);
+  assert.match(read('engineer/breakdown.js'), /import \{ holdAwake \} from '\.\/awake\.js'/);
   assert.ok(!/function holdAwake\(\)/.test(read('engineer/capture.js')));
 });

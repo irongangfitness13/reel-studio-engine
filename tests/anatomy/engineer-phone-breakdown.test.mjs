@@ -163,7 +163,7 @@ test('the Anatomy layout: the Studio\'s Lower figure of the pattern beside the I
   assert.match(bd, /if \(m === 'anatomy' && !ensurePanes\(\)\) \{[^}]*return applyLayout\('beside', false\);/);   // no empty panes
   assert.match(bd, /applyLayout\(mode, false\)/);                          // ... and the saved pick is not overwritten
   assert.match(bd, /for \(const p of panes\) \{ p\.highlight\(parts\); p\.update\(ph\); p\.render\(\); \}/);   // both figures on the clip's clock, one feed
-  assert.match(bd, /const ph = phaseNow\(t\)|, ph = phaseNow\(t\)/);
+  assert.match(bd, /ph = storyPh \?\? phaseNow\(t\)/);
   assert.match(bd, /for \(const p of panes \?\? \[\]\) p\.dispose\(\)/);              // no WebGL context left behind on Close
   for (const w of ['-', '–', '—']) for (const p of ['Ideal', 'Knees caving']) assert.ok(!anatomyCaption(p).includes(w));
   const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');
@@ -179,4 +179,30 @@ test('each figure pane is labelled with what it shows: the pattern, or Ideal; th
   assert.match(html, /\.bd-anatomy::after, #breakdown \.bd-ideal\.beside::after \{ content:attr\(data-tag\)/);
   assert.ok(!html.includes('content:"IDEAL"'), 'no fixed IDEAL label on a pane that shows a fault');
   assert.match(html, /\.bd-row:has\(\.bd-ideal\.hidden\) \.bd-stage::after \{ content:none; \}/);   // Over: no labels
+});
+
+test('Show them: one tap puts the client face on the breakdown; Coach brings everything back', () => {
+  const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
+  assert.match(bd, /import \{[^}]*\bclientPattern\b[^}]*\} from '\.\/client-face-logic\.js'/);
+  assert.match(bd, /import \{ renderFace, renderWhy \} from '\.\/client-face\.js'/);
+  assert.match(bd, /import \{ holdAwake \} from '\.\/awake\.js'/);
+  assert.match(bd, /const copy = copyFor\(review\)/);
+  assert.match(bd, /button\('Show them', enterFace\)/);
+  assert.match(bd, /ideal && copy/, 'no Show them without a drawn Ideal and the card\'s copy');
+  assert.match(bd, /className: 'note bd-status'/); assert.match(bd, /className: 'note bd-face-note'/); assert.match(bd, /className: 'bd-coach'/); assert.match(bd, /className: 'bd-face'/);
+  assert.match(bd, /function enterFace\(\) \{[^]*?face = \{ mode, pattern \};[^]*?const shown = clientPattern\(review, pattern\); if \(shown !== pattern\) choose\(shown\);[^]*?root\.dataset\.face = 'client';[^]*?anatomyHost\.setAttribute\('data-tag', TAGS\.you\); anatomyIdealHost\.setAttribute\('data-tag', TAGS\.goal\); idealHost\.setAttribute\('data-tag', TAGS\.goal\);[^]*?applyLayout\(faceLayout\(hasStudio\), false\);[^]*?awake = holdAwake\(doc\);/);
+  assert.match(bd, /function exitFace\(\) \{[^]*?closeWhy\(\);[^]*?delete root\.dataset\.face;[^]*?awake\?\.release\(\);[^]*?if \(face\.pattern !== pattern\) choose\(face\.pattern\);[^]*?anatomyIdealHost\.setAttribute\('data-tag', 'Ideal'\);[^]*?applyLayout\(face\.mode, false\);/);
+  assert.match(bd, /legend: mode === 'anatomy' \? LEGEND : ''/);
+  assert.match(bd, /function exitFace\(\) \{[^]*?face = null; faceEl\.replaceChildren\(\);/);
+  assert.match(bd, /dispose\(\) \{[^]*?awake\?\.release\(\);[^]*?root\.replaceChildren\(\)/, 'dispose releases the lock');
+});
+test('Why: the story poses the client\'s own figure step by step with the clock paused; the card otherwise; Back to the cue restores', () => {
+  const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
+  assert.match(bd, /story = faceStory\(review, pattern, hasStudio\)/);
+  assert.match(bd, /wasPlaying = playing; if \(playing\) toggle\(\); root\.dataset\.story = 'on'; showStep\(0\)/);
+  assert.match(bd, /renderWhy\(faceEl, \{ card: whyCard\(review, copy, pattern\), onBack: closeWhy \}\)/);
+  assert.match(bd, /storyPh = storyPhase\(step\); storyParts = \[\.\.\.step\.highlight\]; if \(panes\) panes\[0\]\.setSettings\(storyPaneSettings\(review, pattern, step\)\);/);
+  assert.match(bd, /function closeWhy\(\) \{[^]*?storyPh = null; storyParts = null;[^]*?panes\[0\]\.setSettings\(anatomyPanes\(review, pattern\)\[0\]\.settings\)[^]*?delete root\.dataset\.story;[^]*?if \(wasPlaying\) \{ wasPlaying = false; toggle\(\); \}/);
+  assert.match(bd, /const parts = storyParts \?\? partsFor\(lit\), ph = storyPh \?\? phaseNow\(t\);/);
+  assert.match(bd, /noteEl\.textContent = faceNote\(review, name\)/);
 });
