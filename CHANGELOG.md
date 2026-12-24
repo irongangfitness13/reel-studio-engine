@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.22.0 (unreleased)
+
+- **Phone: the training app's look.** The Engineer page now matches the app it opens from: pure black, square edges, thin rules in place of boxed cards, Big Shoulders titles and Barlow text (the app serves both fonts, the Mac page falls back to its system faces). Film a set is the one red door. Views and patterns are words with a rule under the picked one. Back, Play and Pause are words, not symbols.
+- **Phone: pattern names are readable.** The Studio's pattern row squeezed its buttons until the names were cut off. The row scrolls now.
+- **Body Engineer: `Ideal` takes a backdrop.** `new Ideal(view, fit, studio, camera, { clear })`, default `0x111214` as before. The phone passes black; the Mac page and rendered lessons are unchanged.
+- **App.** Sync the page into the training app once this is merged.
+
 ## 1.21.0 (unreleased)
 
 - **Cards: a feel line.** Every fault block of the squat card's cues has a `feel` line, the check the client can run on their own body. The Ideal block's is empty, and the face drops it. They are drafts, under 140 characters.

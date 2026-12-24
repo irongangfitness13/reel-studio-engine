@@ -46,7 +46,7 @@ export function fitView(box, pos, tgt, fovDeg, aspect, margin = 0.08) {
 export class AnatomyPane {
   constructor(host, settings, yawDeg) {
     this.host = host; this.yawDeg = yawDeg;
-    this.stage = createStage(host, { width: Math.max(1, host.clientWidth), height: Math.max(1, host.clientHeight), clear: 0x111214, alpha: true });
+    this.stage = createStage(host, { width: Math.max(1, host.clientWidth), height: Math.max(1, host.clientHeight), clear: 0x000000, alpha: true });
     this.rig = new LowerRig(this.stage.scene);
     this.P = paneParams(settings);
     this.parts = []; this.phase = null; this.dirty = true;

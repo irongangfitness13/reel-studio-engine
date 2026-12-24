@@ -48,7 +48,7 @@ test('capture.js and save.js import under Node (no browser API at load) and main
   assert.equal(typeof save.saveVideo, 'function');
   const main = read('engineer/main.js'), html = read('engineer/index.html');
   assert.match(main, /mountCapture\(\$\('capture'\)/); assert.match(main, /onFilm: openCapture/);
-  assert.match(html, /<section id="capture"/); assert.match(html, /<button id="back" class="back" aria-label="Back">/);
+  assert.match(html, /<section id="capture"/); assert.match(html, /<button id="back" class="back">Back<\/button>/);
   assert.ok(!/href="\.\.\/"/.test(html), 'the header back is a button; main.js sends the home to ../');
   assert.match(main, /location\.href = '\.\.\/'/);
 });

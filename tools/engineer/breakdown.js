@@ -101,7 +101,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   const doneBtn = button('Done', () => onClose?.());
   const actions = el('div', { className: 'bd-actions' }, confirmBtn, changeBtn, studioBtn, ...(saveBtn ? [saveBtn] : []), doneBtn);
   // The top bar, as the Film screen's: Back goes where Done goes, the screen the breakdown was opened from.
-  const backBtn = button('\u25C0\uFE0E', () => onClose?.(), { className: 'back', 'aria-label': 'Back' });
+  const backBtn = button('Back', () => onClose?.(), { className: 'back' });
   const head = el('div', { className: 'bd-head' }, backBtn, el('h2', { text: 'Breakdown' }));
 
   // ---------- the client face: Show them (added once the Ideal is drawn), the note under it, the block and Coach ----------
@@ -117,7 +117,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
   let ideal = null;
   try {
     if (studio) {
-      ideal = new Ideal(idealHost, fit, studio, { ...review.camera, yaw_deg: renderYaw(review.camera) });   // the angle the Studio gets in the handover
+      ideal = new Ideal(idealHost, fit, studio, { ...review.camera, yaw_deg: renderYaw(review.camera) }, { clear: 0x000000 });   // the angle the Studio gets in the handover
       ideal.setScale(px, H);
       ideal.stage.controls.addEventListener('change', () => { dirty = true; });   // an orbit beside the clip draws while paused
     }
@@ -327,7 +327,7 @@ export function mount(root, { video, review, fit, pose, confirmed = null, views 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const w = r.width, h = r.height, dur = review.duration || 1, x = v => 8 + (v / dur) * (w - 16), top = 6, bot = h - 6;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#26272b'; ctx.fillRect(8, top, w - 16, bot - top);
+    ctx.fillStyle = '#24211e'; ctx.fillRect(8, top, w - 16, bot - top);
     for (const rep of review.reps) {
       ctx.fillStyle = 'rgba(212,184,150,.45)'; ctx.fillRect(x(rep.start), top + 3, Math.max(1, x(rep.end) - x(rep.start)), bot - top - 6);
       ctx.fillStyle = '#D4B896'; ctx.fillRect(x(rep.hold[0]), top + 3, Math.max(2, x(rep.hold[1]) - x(rep.hold[0])), bot - top - 6);
