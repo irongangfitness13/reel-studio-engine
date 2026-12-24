@@ -29,7 +29,7 @@ test('the breakdown has a Back at the top; Back and Done return to the screen it
   assert.equal(closeTarget('sets'), 'sets');
   for (const o of ['capture', undefined, null, 'nonsense']) assert.equal(closeTarget(o), 'capture', String(o));
   const bd = readFileSync(new URL('../../tools/engineer/breakdown.js', import.meta.url), 'utf8');
-  assert.match(bd, /const backBtn = button\('\\u25C0\\uFE0E', \(\) => onClose\?\.\(\), \{ className: 'back', 'aria-label': 'Back' \}\)/);
+  assert.match(bd, /const backBtn = button\('Back', \(\) => onClose\?\.\(\), \{ className: 'back' \}\)/);
   assert.match(bd, /const doneBtn = button\('Done', \(\) => onClose\?\.\(\)\)/);
   assert.match(bd, /root\.replaceChildren\(head, row,/);                       // the bar sits at the top
   const html = readFileSync(new URL('../../tools/engineer/index.html', import.meta.url), 'utf8');

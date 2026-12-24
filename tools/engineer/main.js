@@ -192,7 +192,7 @@ function initStudio(P, { toast }) {
   const view = $('view'), sheet = $('sheet'), card = $('story');
   let { width: W, height: H } = view.getBoundingClientRect();
   const { renderer, scene, camera, controls, ground, resize } =
-    createStage(view, { width: Math.max(1, W), height: Math.max(1, H), clear: 0x111214 });
+    createStage(view, { width: Math.max(1, W), height: Math.max(1, H), clear: 0x000000 });
   view.prepend(renderer.domElement);                 // under the labels
   new ResizeObserver(() => {
     ({ width: W, height: H } = view.getBoundingClientRect());
@@ -303,7 +303,7 @@ function initStudio(P, { toast }) {
     const play = $('play');
     play.disabled = stepNoPlay();
     play.setAttribute('aria-pressed', String(!!P.playing));
-    play.textContent = P.playing ? '❚❚\uFE0E Pause' : '▶\uFE0E Play';
+    play.textContent = P.playing ? 'Pause' : 'Play';
     $('compare').setAttribute('aria-pressed', String(!!P.compare));
   }
   $('play').addEventListener('click', () => {

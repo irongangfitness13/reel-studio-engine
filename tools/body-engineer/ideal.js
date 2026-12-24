@@ -21,13 +21,15 @@ const PATTERN_SLIDERS = ['pronation', 'gluteMed', 'knee', 'heel', 'big', 'little
 
 export class Ideal {
   // studio = review.suggestion.studio (Lower sliders + uLoad + uDepthMax); camera = review.camera ({ yaw_deg }).
-  constructor(viewEl, fitJson, studio, camera) {
+  // clear = the backdrop behind the figure in beside mode (the phone page is pure black).
+  constructor(viewEl, fitJson, studio, camera, { clear = 0x111214 } = {}) {
+    this.clear = clear;
     this.viewEl = viewEl;
     this.fitJson = fitJson;
     this.camera = camera || { yaw_deg: 0 };
     this.mode = 'overlay';
     this.pxPerM = null; this.videoH = null;          // beside mode: the client's scale
-    this.stage = createStage(viewEl, { width: Math.max(1, viewEl.clientWidth), height: Math.max(1, viewEl.clientHeight), clear: 0x111214, alpha: true });
+    this.stage = createStage(viewEl, { width: Math.max(1, viewEl.clientWidth), height: Math.max(1, viewEl.clientHeight), clear, alpha: true });
     this.fit = fitFromJson(fitJson);
     applyFit(this.fit);
     this.rig = new UpperRig(this.stage.scene);
@@ -70,7 +72,7 @@ export class Ideal {
   setMode(mode) { this.mode = mode; this._resolveMode(); this.frame(); }
   _resolveMode() {
     const { renderer, ground, controls } = this.stage;
-    renderer.setClearColor(0x111214, this.mode === 'beside' ? 1 : 0);   // overlay: transparent, composited over the video
+    renderer.setClearColor(this.clear, this.mode === 'beside' ? 1 : 0);   // overlay: transparent, composited over the video
     ground.visible = this.mode === 'beside';
     controls.enabled = this.mode === 'beside';
   }

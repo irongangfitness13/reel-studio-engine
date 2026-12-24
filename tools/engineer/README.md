@@ -5,6 +5,8 @@ story on a phone: the figure takes the top of the screen, everything you tap sit
 CSS px. It imports the Studio's own modules (`../anatomy-studio/...`: stage, state, labels, the Lower, Upper and Full
 regions, the rigs, the story data), so the figure and every number are the Studio's; nothing here forks its maths.
 
+The page shares the training app's look (black, square edges, Big Shoulders titles, Barlow text). Its colours and fonts are the tokens at the top of `index.html`; the fonts load from the app's `/fonts/`, and on the Mac the system faces stand in.
+
 ## Open it on the Mac
 
 Serve the engine repo root and open the page:
