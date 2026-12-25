@@ -15,7 +15,7 @@ import math
 
 from reel_engine import pose
 
-from .synth import FORE, HIP_LM_HALF, SHANK, THIGH, TORSO, UPPER
+from .synth import FORE, HIP_LM_HALF, SHANK, SHOULDER_HALF, THIGH, TORSO, UPPER
 
 HEIGHT_M = 1.78
 FLOOR = 0.8                   # the floor line, as a share of the frame height
@@ -97,21 +97,24 @@ def leg_raise(peak_deg, side="left", reps=3, fps=15, knee_bend_deg=0.0, size=SIZ
 def side_leg_lift(peak_deg, side="left", reps=3, fps=15, roll_deg=0.0):
     """Side lying, seen from the front: the top leg (`side`) lifts to peak_deg away from the trunk line and comes
     back, `reps` times. The bottom hip and knee are bent to right angles, so that thigh points at the camera and
-    the shank runs along the floor. roll_deg tips the trunk line (the shoulders rise about the hips) at the peak,
-    scaled with the lift; the leg's angle to the tipped line still reaches peak_deg."""
+    the shank runs level. The shoulders are wider apart than the hips, about a level trunk line (mid shoulders to
+    mid hips). roll_deg tips that line (the shoulders rise about the mid hips) at the peak, scaled with the lift;
+    the leg's angle to the tipped line still reaches peak_deg."""
     feet, top = _feet(side, 1), side[0]
     bottom = "r" if top == "l" else "l"
     frames = []
     for p in _rest(fps) + _rep(fps) * reps:
         roll = roll_deg * p
-        joints = {}
-        for c, up in ((top, 2 * HIP_LM_HALF), (bottom, 0.0)):
-            hip = joints[c + "Hip"] = (0.0, up)
-            shoulder = joints[c + "Shoulder"] = _step(hip, TORSO, 180 - roll)
+        mid_hips = (0.0, SHOULDER_HALF)                    # the bottom shoulder rests on the floor line
+        mid_shoulders = _step(mid_hips, TORSO, 180 - roll)
+        joints = {"Head": _step(mid_hips, TORSO + HEAD, 180 - roll)}
+        for c, s in ((top, 1), (bottom, -1)):
+            joints[c + "Hip"] = (0.0, SHOULDER_HALF + s * HIP_LM_HALF)
+            shoulder = joints[c + "Shoulder"] = _step(mid_shoulders, s * SHOULDER_HALF, 90 - roll)
             joints[c + "Elbow"] = _step(shoulder, UPPER, -roll)
             joints[c + "Wrist"] = _step(joints[c + "Elbow"], FORE, -roll)
-        joints["Head"] = _step((0.0, HIP_LM_HALF), TORSO + HEAD, 180 - roll)
-        joints[bottom + "Knee"], joints[bottom + "Ankle"] = joints[bottom + "Hip"], (SHANK, 0.0)
+        joints[bottom + "Knee"] = joints[bottom + "Hip"]
+        joints[bottom + "Ankle"] = _step(joints[bottom + "Hip"], SHANK, 0)
         joints[top + "Knee"] = _step(joints[top + "Hip"], THIGH, peak_deg * p - roll)
         joints[top + "Ankle"] = _step(joints[top + "Knee"], SHANK, peak_deg * p - roll)
         frames.append(_frame(joints, feet, SIZE))

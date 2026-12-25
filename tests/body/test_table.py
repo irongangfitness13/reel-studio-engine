@@ -35,6 +35,19 @@ class SeriesTests(unittest.TestCase):
         s = table.series(data, cards.get_card("slr"), "slr", "left")
         self.assertTrue(all(math.isnan(v) for v in s))
 
+    def test_hip_abduction_is_not_biased_by_shoulders_wider_than_hips(self):
+        for side, c in (("left", "l"), ("right", "r")):
+            data = synth_table.side_leg_lift(45, side=side)
+            first = data["frames"][0]
+            self.assertGreater(abs(first["lShoulder"][1] - first["rShoulder"][1]), 1.5 * abs(first["lHip"][1] - first["rHip"][1]))
+            s = table.series(data, cards.get_card("hip-abduction"), "hip_abduction", side)
+            self.assertAlmostEqual(s[0], 0, delta=0.5)              # the leg lies along the trunk line
+            self.assertAlmostEqual(max(s), 45, delta=0.5)
+
+    def test_hip_abduction_follows_a_tipped_trunk(self):
+        s = table.series(synth_table.side_leg_lift(40, roll_deg=25), cards.get_card("hip-abduction"), "hip_abduction", "left")
+        self.assertAlmostEqual(max(s), 40, delta=0.5)
+
     def test_a_hidden_resting_ankle_reads_against_the_floor(self):
         for side, resting in (("left", "rAnkle"), ("right", "lAnkle")):     # the feet point opposite ways in the two clips
             data = synth_table.dim(synth_table.leg_raise(62, side=side), [resting], 1.0)

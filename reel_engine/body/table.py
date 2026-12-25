@@ -60,8 +60,12 @@ def _leg_raise(lm, c, feet):
 
 
 def _hip_abduction(lm, c, feet):
-    """The leg against the trunk line of the same side: 0 when they are in line."""
-    return 180 - g.angle_deg(reads.pt(lm, c + "Shoulder"), reads.pt(lm, c + "Hip"), reads.pt(lm, c + "Ankle"))
+    """The leg (hip to ankle) against the trunk line (mid shoulders to mid hips): 0 when the leg lies along it.
+    The midpoints matter: shoulders are wider than hips, so a line down one side of the trunk leans in."""
+    shoulders, hips = reads.mid(lm, "lShoulder", "rShoulder"), reads.mid(lm, "lHip", "rHip")
+    hip, ankle = reads.pt(lm, c + "Hip"), reads.pt(lm, c + "Ankle")
+    along_trunk = (hip[0] + hips[0] - shoulders[0], hip[1] + hips[1] - shoulders[1])
+    return g.angle_deg(along_trunk, hip, ankle)
 
 
 def _forearm_toward_feet(lm, c, feet):
@@ -100,7 +104,10 @@ def _check_read(card, read_id):
 
 def series(data, card, read_id, side, size=None):
     """The read's angle in degrees per frame for the limb on `side` ("left" or "right"), nan where a landmark it
-    needs is not seen. size: the frame's (w, h), when the pose data does not carry its width and height."""
+    needs is not seen. slr: the lifted leg against the resting one (or the floor line); hip_abduction: the leg
+    against the mid-shoulder to mid-hip trunk line; shoulder_ir and shoulder_er: the forearm against straight up,
+    positive toward the feet and toward the head. size: the frame's (w, h), when the pose data does not carry its
+    width and height."""
     _check_read(card, read_id)
     return _angles(ANGLES[read_id], data, side, size)
 
