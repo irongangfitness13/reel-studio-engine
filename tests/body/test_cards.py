@@ -26,6 +26,17 @@ class CardTests(unittest.TestCase):
         self.assertEqual(squat["thresholds"]["bottom_tuck"], lesson.TUCK_THRESHOLD)
         self.assertEqual(squat["thresholds"]["knee_vs_toe_line"], 1.5)
 
+    def test_copy_mirror_carries_the_table_cards(self):
+        from reel_engine.body.cards import export_copy, table_copy
+        data = export_copy.card_copy()
+        for i in ("slr", "hip-abduction", "shoulder-rotation"):
+            c = data[i]
+            self.assertEqual(set(c), {"kind", "clientName", "film", "reads", "cues", "coachNotes", "videoNote"}); self.assertEqual(c["kind"], "table")
+            self.assertEqual(c["videoNote"], table_copy.VIDEO_NOTE)
+            for block in c["cues"].values(): self.assertNotIn("draft", block)
+        self.assertEqual(data["shoulder-rotation"]["reads"][1]["clientLabel"], "Forearm toward head")
+        self.assertEqual(data["slr"]["reads"][0]["bands"][2], [70, "gate", "secondary exit"])
+
     def test_schema_version(self):
         self.assertEqual(SCHEMA_VERSION, 2)
 

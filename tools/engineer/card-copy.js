@@ -199,5 +199,160 @@ export const CARD_COPY = {
       "pelvis_tilt": 10.0,
       "bottom_tuck": 0.5
     }
+  },
+  "slr": {
+    "kind": "table",
+    "clientName": "Straight leg raise",
+    "film": {
+      "side": "Phone on the floor, on the side of the leg you're lifting, 6 to 8 feet away, head to feet in frame. Lie flat, arms by your sides. Press the resting leg into the floor, tighten the lifting thigh, pull the toes toward the shin, lift the straight leg slowly. Stop when the knee bends, the leg drifts, the hips turn or the other leg lifts. Three slow reps. One leg per clip."
+    },
+    "reads": [
+      {
+        "id": "slr",
+        "label": "Straight leg raise",
+        "clientLabel": "Straight leg raise",
+        "goal": 90,
+        "bands": [
+          [
+            0,
+            "tertiary",
+            "tertiary"
+          ],
+          [
+            45,
+            "secondary",
+            "secondary"
+          ],
+          [
+            70,
+            "gate",
+            "secondary exit"
+          ],
+          [
+            90,
+            "goal",
+            null
+          ]
+        ]
+      }
+    ],
+    "cues": {
+      "slr": {
+        "tertiary": "About N degrees. Goal is 90. That hamstring isn't tight, it's stuck in a bad position. We fix the position first.",
+        "secondary": "About N degrees. Goal is 90. The hip has some room to give. We earn the rest with position work, not stretching.",
+        "gate": "About N degrees. Goal is 90. Close. Your hip owns most of this range. We keep it and clean up the last part.",
+        "goal": "About N degrees. That's the goal. Now we make sure you own it under load, not just lying down."
+      }
+    },
+    "coachNotes": {
+      "over_90_both": "Over 90 both sides. Not a pass in a flexible client: check for anterior orientation (AT-16)."
+    },
+    "videoNote": "These numbers come from video and read a little low. We compare you to you, side to side and over time."
+  },
+  "hip-abduction": {
+    "kind": "table",
+    "clientName": "Side leg lift",
+    "film": {
+      "front": "Put the phone on the floor in front of you, about 6 to 8 feet away, head to feet in the frame. Lie on your side with a pillow under your bottom ribs. Bend your bottom hip and knee to right angles and keep your top leg long. Rest your head on your bottom arm and put your top hand on the floor in front of your chest. Roll your top hip slightly forward, then keep the top leg long and lift it. Then switch sides and turn around so you face the phone again. Stop when your foot turns up, the leg drifts forward, your hips roll back or your side crunches. Three slow reps. One side per clip."
+    },
+    "reads": [
+      {
+        "id": "hip_abduction",
+        "label": "Hip abduction",
+        "clientLabel": "Side leg lift",
+        "goal": 45,
+        "bands": [
+          [
+            0,
+            "secondary",
+            "secondary"
+          ],
+          [
+            45,
+            "goal",
+            null
+          ]
+        ]
+      }
+    ],
+    "cues": {
+      "hip_abduction": {
+        "secondary": "About N degrees. Goal is 45. The outside of your hip isn't doing its job yet. That's where your prep starts.",
+        "goal": "About N degrees. That's the goal. Your hip can get out to the side. We keep it there when you stand on one leg."
+      }
+    },
+    "coachNotes": {},
+    "videoNote": "These numbers come from video and read a little low. We compare you to you, side to side and over time."
+  },
+  "shoulder-rotation": {
+    "kind": "table",
+    "clientName": "Shoulder rotation",
+    "film": {
+      "side": "Put the phone on the floor, straight out from the elbow you're testing, about 4 to 6 feet away. Lie on your back with your knees bent and feet flat. Put your arm straight out to the side, elbow on the floor level with your shoulder, and bend the elbow so your fist points at the ceiling. First, rest your other hand on your ribs and let the forearm drop toward your feet. Come back up. Next, put that hand lightly on the front of your shoulder and let the forearm drop back toward your head. Then film the other arm. Stop when your shoulder starts to lift off the floor. A little lift counts. Three slow drops each way. One arm per clip."
+    },
+    "reads": [
+      {
+        "id": "shoulder_ir",
+        "label": "Shoulder internal rotation",
+        "clientLabel": "Forearm toward feet",
+        "goal": 90,
+        "bands": [
+          [
+            0,
+            "tertiary",
+            "tertiary"
+          ],
+          [
+            50,
+            "secondary",
+            "secondary"
+          ],
+          [
+            70,
+            "gate",
+            "secondary exit"
+          ],
+          [
+            90,
+            "goal",
+            null
+          ]
+        ]
+      },
+      {
+        "id": "shoulder_er",
+        "label": "Shoulder external rotation",
+        "clientLabel": "Forearm toward head",
+        "goal": 90,
+        "bands": [
+          [
+            0,
+            "gate_not_met",
+            "secondary"
+          ],
+          [
+            90,
+            "goal",
+            null
+          ]
+        ]
+      }
+    ],
+    "cues": {
+      "shoulder_ir": {
+        "tertiary": "About N degrees. Goal is 90. Your shoulder has a short list of positions right now. Rib cage first, then the shoulder.",
+        "secondary": "About N degrees. Goal is 90. The shoulder has room. It borrows from the back to get there. We take the borrowing out.",
+        "gate": "About N degrees. Goal is 90. Most of the way. We keep this and tidy up the last part.",
+        "goal": "About N degrees. That's the goal. We check it against how your shoulder turns out, so it's not a cheat."
+      },
+      "shoulder_er": {
+        "gate_not_met": "About N degrees. Goal is 90. Your shoulder turns in better than it turns out. We balance that before we load overhead.",
+        "goal": "About N degrees. That's the goal. Your shoulder turns out all the way. Good base for pressing and pulling."
+      }
+    },
+    "coachNotes": {
+      "ir_cheat": "IR 70 or more with ER under 60: the IR may be a cheat (AT-18, AT-19)."
+    },
+    "videoNote": "These numbers come from video and read a little low. We compare you to you, side to side and over time."
   }
 };

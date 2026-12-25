@@ -75,4 +75,5 @@ test('the copy mirror covers every card and carries the client face keys', () =>
   }
   assert.equal(c.cues['Knees caving'].feel.length > 0, true);
   assert.deepEqual(c.evidence['Knees caving'], ['knee_vs_toe_line']);
+  assert.equal(CARD_COPY.slr.kind, 'table'); assert.ok(CARD_COPY['shoulder-rotation'].cues.shoulder_er.goal);
 });

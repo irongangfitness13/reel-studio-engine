@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.23.0 (unreleased)
+
+- **Cards: the table kind.** Three table test cards, `slr` (straight leg raise), `hip-abduction` and `shoulder-rotation`, read static angles instead of reps. Each carries its filming rules, reads with goals and bands, and draft client lines and coach notes.
+- **Review: `review_table`.** `review_pose` and `run_review` hand table cards to `reel_engine/body/table.py`, which reads the angles from the landmarks alone, with no fit, feet or reps. It returns the side that moved, each read with its band, flags, coach notes, coverage and warnings. A read with no movement or a limb seen too little has no value.
+- **Copy mirror.** `card-copy.js` carries the table cards: client name, filming rules, reads, cues, coach notes and the video note.
+- **Phone: the table flow.** The movement picker lists the table tests, and the training app can open the page on a chosen test, side and client. A table test takes one clip and asks for no height, weight or load.
+- **Phone: the result screen.** Each read shows as about so many degrees against its goal, with its band, the client line and any warnings.
+- **App.** Re-pin the review function to `v2026.12.4` and redeploy hosting once this is tagged.
+
 ## 1.22.0 (unreleased)
 
 - **Phone: the training app's look.** The Engineer page now matches the app it opens from: pure black, square edges, thin rules in place of boxed cards, Big Shoulders titles and Barlow text (the app serves both fonts, the Mac page falls back to its system faces). Film a set is the one red door. Views and patterns are words with a rule under the picked one. Back, Play and Pause are words, not symbols.

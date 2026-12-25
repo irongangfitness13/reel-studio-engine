@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 from . import CARDS, is_table
+from .table_copy import VIDEO_NOTE
 from .. import lesson
 
 TARGET = Path(__file__).resolve().parents[3] / "tools" / "engineer" / "card-copy.js"
@@ -22,10 +23,25 @@ def _nest(table: dict) -> dict:
     return out
 
 
+def _table(card) -> dict:
+    """A table card's entry: its reads, bands and client words. No patterns or thresholds."""
+    return {
+        "kind": card.KIND,
+        "clientName": card.CLIENT_NAME,
+        "film": card.FILM,
+        "reads": [{"id": r["id"], "label": r["label"], "clientLabel": r["client_label"], "goal": r["goal"],
+                   "bands": [list(b) for b in r["bands"]]} for r in card.READS],
+        "cues": {rid: {k: v for k, v in block.items() if k != "draft"} for rid, block in card.CUES.items()},
+        "coachNotes": card.COACH_NOTES,
+        "videoNote": VIDEO_NOTE,
+    }
+
+
 def card_copy() -> dict:
     out = {}
     for card_id, card in CARDS.items():
-        if is_table(card):   # no patterns or thresholds; not in the phone's copy yet
+        if is_table(card):
+            out[card_id] = _table(card)
             continue
         out[card_id] = {
             "cues": {p: {k: v for k, v in block.items() if k != "draft"} for p, block in card.CUES.items()},
