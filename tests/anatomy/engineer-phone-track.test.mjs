@@ -29,7 +29,7 @@ test('frameOf: the engine\'s tuple, rounded, null for no body', () => {
 test('landmarkFile and clipCheck', () => {
   assert.deepEqual(landmarkFile([null, { nose: [0, 0, 1, 0] }]), { fps: 15, start: 0, frames: [null, { nose: [0, 0, 1, 0] }] });
   assert.equal(clipCheck(45), null); assert.equal(clipCheck(90), null);
-  assert.equal(clipCheck(90.5), 'Film one set, up to 90 seconds.'); assert.equal(clipCheck(0), 'That video is empty.');
+  assert.equal(clipCheck(90.5), 'Film one clip, up to 90 seconds.'); assert.equal(clipCheck(0), 'That video is empty.');
   for (const s of [clipCheck(91), clipCheck(0)]) for (const d of ['-', '–', '—']) assert.ok(!s.includes(d));
 });
 

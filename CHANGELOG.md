@@ -7,7 +7,7 @@
 - **Copy mirror.** `card-copy.js` carries the table cards: client name, filming rules, reads, cues, coach notes and the video note.
 - **Phone: the table flow.** The movement picker lists the table tests, and the page can be opened by query on a chosen test, side and client (`?test=&side=&client=&back=assess`). A side is picked before filming. A table test takes one clip and asks for no height, weight or load, and its session carries the picked side.
 - **Phone: the result screen.** Each read shows as about so many degrees against its goal, with its band, above any warnings, flags and coach notes, and a note when the side differs from the one picked or could not be read. Show them gives the client their number beside the goal, one line and the video note. Back to the assessment returns to the client, and the Sets row reads the test, side and numbers.
-- **Phone: wording.** A refused analysis reads "Only a coach can analyse here.", and the Film screen's screen reader name is "Film".
+- **Phone: wording.** An analysis refused because you are not a coach reads "Only a coach can analyse here.". A clip over 90 seconds reads "Film one clip, up to 90 seconds.", and the Film screen's screen reader name is "Film".
 - **App.** Re-pin the review function to `v2026.12.4` and redeploy hosting once this is tagged.
 
 ## 1.22.0 (unreleased)

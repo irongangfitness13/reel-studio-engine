@@ -54,7 +54,7 @@ export const landmarkFile = (frames, fps = FPS) => ({ fps, start: 0, frames });
 
 export function clipCheck(duration) {
   if (!(duration > 0)) return 'That video is empty.';
-  if (duration > MAX_SECONDS) return `Film one set, up to ${MAX_SECONDS} seconds.`;
+  if (duration > MAX_SECONDS) return `Film one clip, up to ${MAX_SECONDS} seconds.`;
   return null;
 }
 

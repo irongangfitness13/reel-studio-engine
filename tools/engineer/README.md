@@ -182,8 +182,8 @@ The **Film a set** door on the home opens `capture.js`. `session.js` is its pure
 `save.js` saves a clip to the device, `store.js` keeps everything on the phone.
 
 **The doors.** *Film a set* opens the camera (a file input with `capture`), *Pick a video* the camera roll (the same
-input without it); both take a video of up to 90 seconds, and a longer or empty one stops here with "Film one set, up
-to 90 seconds". A **Movement** picker sits on the door screen and on the form. Both take their cards from `cards.js`, which mirrors the
+input without it); both take a video of up to 90 seconds. A longer one stops here with "Film one clip, up to 90 seconds." and an empty
+one with "That video is empty." A **Movement** picker sits on the door screen and on the form. Both take their cards from `cards.js`, which mirrors the
 engine's card list (a test holds the two equal); only the door screen's picker lists the table tests. The filming line for the chosen movement and view (Front, Side,
 Auto) sits under the doors, copied from the card. The sets the phone holds are on the Sets screen.
 
