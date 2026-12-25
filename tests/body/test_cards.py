@@ -164,7 +164,7 @@ class CardTests(unittest.TestCase):
         self.assertIn("forward", card.freeze_line("rib_tilt", "Centre of mass drifts forward"))
 
     def test_registry_lists_the_squat_and_aliases_the_old_id(self):
-        self.assertEqual(list(cards.CARDS), ["squat"])
+        self.assertEqual(list(cards.CARDS), ["squat", "slr", "hip-abduction", "shoulder-rotation"])
         self.assertIs(cards.get_card("goblet-squat"), cards.get_card("squat"))
         self.assertEqual(cards.get_card("squat").ID, "squat")
         self.assertEqual(cards.get_card("squat").NAME, "Squat")
@@ -181,5 +181,8 @@ class CardTests(unittest.TestCase):
             with self.assertRaises(kinds.KindNotReady) as cm:
                 kinds.rep_finder(k)
             self.assertEqual(str(cm.exception), f"The engine does not review {k} sets yet.")
+        with self.assertRaises(kinds.KindNotReady) as cm:
+            kinds.rep_finder("table")
+        self.assertEqual(str(cm.exception), "Table tests are read by reel_engine.body.table, not as reps.")
         with self.assertRaises(KeyError):
             kinds.rep_finder("swim")

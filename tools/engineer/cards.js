@@ -9,6 +9,27 @@ export const CARDS = {
     },
     studio: { region: 'Lower', exercise: 'Squat', uPosition: 'Goblet' },
   },
+  slr: {
+    id: 'slr', name: 'Straight leg raise', kind: 'table',
+    film: {
+      side: "Phone on the floor, on the side of the leg you're lifting, 6 to 8 feet away, head to feet in frame. Lie flat, arms by your sides. Press the resting leg into the floor, tighten the lifting thigh, pull the toes toward the shin, lift the straight leg slowly. Stop when the knee bends, the leg drifts, the hips turn or the other leg lifts. Three slow reps. One leg per clip.",
+    },
+    studio: null,
+  },
+  'hip-abduction': {
+    id: 'hip-abduction', name: 'Hip abduction', kind: 'table',
+    film: {
+      front: 'Phone on the floor in front of you, 6 to 8 feet away, head to feet in frame. Lie on your side with your body in one straight line and the top leg straight. Lift the top leg slowly with the toes pointing forward. Stop when the hips roll, the leg drifts forward, the toes turn up or your waist hikes. Three slow reps. One leg per clip, then turn around for the other.',
+    },
+    studio: null,
+  },
+  'shoulder-rotation': {
+    id: 'shoulder-rotation', name: 'Shoulder internal and external rotation', kind: 'table',
+    film: {
+      side: "Phone on the floor, straight out from the elbow you're testing, 4 to 6 feet away, head to hips in frame. Lie on your back, upper arm out level with the shoulder, elbow bent to a right angle, forearm straight up. Slowly turn the forearm toward your feet, come back up, then toward your head. Stop when the shoulder lifts, the elbow moves or your back arches. Three slow reps. One arm per clip.",
+    },
+    studio: null,
+  },
 };
 
 // Reviews saved before the card list named this one by its old id.

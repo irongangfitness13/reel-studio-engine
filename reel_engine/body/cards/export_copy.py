@@ -8,7 +8,7 @@ import argparse
 import json
 from pathlib import Path
 
-from . import CARDS
+from . import CARDS, is_table
 from .. import lesson
 
 TARGET = Path(__file__).resolve().parents[3] / "tools" / "engineer" / "card-copy.js"
@@ -25,6 +25,8 @@ def _nest(table: dict) -> dict:
 def card_copy() -> dict:
     out = {}
     for card_id, card in CARDS.items():
+        if is_table(card):   # no patterns or thresholds; not in the phone's copy yet
+            continue
         out[card_id] = {
             "cues": {p: {k: v for k, v in block.items() if k != "draft"} for p, block in card.CUES.items()},
             "evidence": {p: list(reads) for p, reads in card.EVIDENCE.items()},
