@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseLaunch, backHref, tableTyped } from '../../tools/engineer/launch.js';
+import { parseLaunch, backHref, backFor, tableTyped } from '../../tools/engineer/launch.js';
 import { mount } from '../../tools/engineer/capture.js';
 import { CARDS } from '../../tools/engineer/cards.js';
 import { newSession, addClip, afterReview } from '../../tools/engineer/session.js';
@@ -20,6 +20,13 @@ test('backHref and tableTyped', () => {
   assert.equal(backHref(null), null); assert.equal(backHref({ test: 'slr', side: null, client: 'a&b', back: 'assess' }), '/?client=a%26b&tab=gates');
   assert.deepEqual(tableTyped({ test: 'hip-abduction', side: 'right', client: null, back: null }), { view: 'front', exercise: 'hip-abduction', side: 'right' });
   assert.deepEqual(tableTyped({ test: 'slr', side: null, client: null, back: null }), { view: 'side', exercise: 'slr', side: null });
+});
+
+test('backFor gives the way back only for the client the launch came from', () => {
+  const launch = parseLaunch('?test=slr&side=left&client=u1&back=assess');
+  assert.equal(backFor(launch, { clientUid: 'u1' }), '/?client=u1&tab=gates');
+  assert.equal(backFor(launch, { clientUid: 'u2' }), null); assert.equal(backFor(launch, { clientUid: null }), null);
+  assert.equal(backFor(null, { clientUid: 'u1' }), null);
 });
 
 // ---------- the Film screen, on just enough of a document for capture.js to build its screens ----------
@@ -109,6 +116,20 @@ test('the launched client is picked before and after the client list arrives', a
   assert.deepEqual(picker.kids.map(o => o.label), ['No one yet', 'Client one', 'Client two']);
 });
 
+test('the Film screen says test for a table test and set for a squat', () => {
+  const { root } = film(), pick = named(root, 'Movement');
+  assert.ok(text(root).includes('Film a set')); assert.ok(!text(root).includes('Film the test'));
+  pick.value = 'slr'; pick.fire('change');
+  assert.equal(text(root).match(/Film the test/g).length, 2, 'the title and the door'); assert.ok(!text(root).includes('Film a set'));
+  pick.value = 'squat'; pick.fire('change');
+  assert.equal(text(root).match(/Film a set/g).length, 2); assert.ok(!text(root).includes('Film the test'));
+});
+
+test('tracking a table test speaks of a clip, a squat of a set', () => {
+  const src = readFileSync(new URL('../../tools/engineer/capture.js', import.meta.url), 'utf8');
+  assert.match(src, /`Tracking the body, about a minute for a 60 second \$\{isTableSession\(base\) \? 'clip' : 'set'\}`/);
+});
+
 const tracked = () => addClip(newSession({ clientUid: 'u1', label: '', typed: tableTyped({ test: 'slr', side: 'left' }) }), { data: { frames: [] }, size: [1920, 1080] });
 
 test('a tracked table test reads the test, then hands its session on; Done keeps the launch but not the side', () => {
@@ -130,7 +151,7 @@ test('a kept table clip is tracked again without the typed form, and nothing is 
   const s = { ...newSession({ clientUid: 'u1', label: '', typed: tableTyped({ test: 'slr', side: 'left' }) }), state: 'filmed', filmed: { clipId: 'c1', view: 'side' } };
   capture.open(s); await settle();                     // no store under Node: the clip is not found
   assert.equal(named(root, 'Feet'), undefined);
-  assert.ok(text(root).includes('The clip is no longer on this phone.'));
+  assert.ok(text(root).includes('The clip is no longer on this phone. Film the test again.'));
   assert.deepEqual(writes, []);
   const src = readFileSync(new URL('../../tools/engineer/capture.js', import.meta.url), 'utf8');
   assert.match(src, /async function resumeFilmed\(s\) \{\s*if \(isTableSession\(s\)\) return trackAgain\(s\);/);
@@ -140,5 +161,5 @@ test('a kept table clip is tracked again without the typed form, and nothing is 
 test('main.js opens the launch at once and never sends a table session to the squat breakdown', () => {
   const main = readFileSync(new URL('../../tools/engineer/main.js', import.meta.url), 'utf8');
   assert.match(main, /const launch = parseLaunch\(location\.search\);/);
-  assert.match(main, /if \(isTableSession\(session\)\) return openTableResult\(session, \{ back: backHref\(launch\) \}\);/);
+  assert.match(main, /if \(isTableSession\(session\)\) return openTableResult\(session, \{ back: backFor\(launch, session\), /);
 });

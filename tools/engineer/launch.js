@@ -15,5 +15,8 @@ export function parseLaunch(search) {
 export const backHref = launch => (launch?.back === 'assess' && launch.client
   ? `/?client=${encodeURIComponent(launch.client)}&tab=gates` : null);
 
+// The way back for a session's result: only when it is for the client the launch came from (the coach can pick another).
+export const backFor = (launch, session) => (session.clientUid === launch?.client ? backHref(launch) : null);
+
 // The typed values of a table session: the one view its card is filmed from, and the side the coach picked.
 export const tableTyped = ({ test, side }) => ({ view: Object.keys(cardFor(test).film)[0], exercise: test, side: side ?? null });

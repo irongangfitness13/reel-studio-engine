@@ -96,7 +96,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {}, launc
     return picker;
   };
   const presetTable = side => { exerciseId = launch?.test ?? null; table = { side, uid: launch?.client ?? '' }; };
-  const header = title => el('div', { className: 'cap-head' }, el('h2', { text: title }), button('Close', () => onClose?.(), { className: 'cap-close' }));
+  const header = (title, heading = el('h2', { text: title })) => el('div', { className: 'cap-head' }, heading, button('Close', () => onClose?.(), { className: 'cap-close' }));
   const screen = (...kids) => { if (!gone) root.replaceChildren(...kids.filter(Boolean)); };
   const disposeChosen = () => { if (chosen) { chosen.video.removeAttribute('src'); URL.revokeObjectURL(chosen.url); chosen = null; } };
 
@@ -136,18 +136,21 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {}, launc
     const picker = api ? clientPicker(table.uid) : null;
     picker?.addEventListener('change', () => { table.uid = picker.value; });
     const clientRow = picker ? el('label', { className: 'cap-field' }, el('span', { text: 'Client' }), picker) : null;
+    const heading = el('h2'), filmName = el('span');
     const drawCard = () => {
+      filmName.textContent = isTable(card) ? 'Film the test' : 'Film a set';
+      heading.textContent = adding ? 'Add the other view' : filmName.textContent;
       chips.hidden = isTable(card); sides.hidden = !isTable(card);
       if (clientRow) clientRow.hidden = !isTable(card);
       drawFilming(); drawSide();
     };
     drawCard();
     screen(
-      header(adding ? 'Add the other view' : 'Film a set'),
+      header(null, heading),
       pickRow,
       chips, sides, sideHint, clientRow,
       el('div', { className: 'cap-doors' },
-        el('label', { className: 'door' }, 'Film a set', film),
+        el('label', { className: 'door' }, filmName, film),
         el('label', { className: 'door' }, 'Pick a video', choose)),
       filming,
       message ? el('p', { className: 'cap-error', role: 'alert', text: message }) : null,
@@ -193,7 +196,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {}, launc
     disposeChosen();
     let blob = null;
     try { blob = await store.getVideo(key); } catch { /* none */ }
-    if (!blob) throw new Error('The clip is no longer on this phone. Film the set again.');
+    if (!blob) throw new Error(`The clip is no longer on this phone. Film the ${isTableSession(s) ? 'test' : 'set'} again.`);
     chosen = await probe(blob);
     chosen.key = key;
   }
@@ -306,7 +309,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {}, launc
     const fill = el('i'), pct = el('p', { className: 'note', role: 'status', text: '0%' });
     const bar = el('div', { className: 'bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' }, fill);
     abort = new AbortController();
-    screen(header('Tracking'), note('Tracking the body, about a minute for a 60 second set'), bar, pct,
+    screen(header('Tracking'), note(`Tracking the body, about a minute for a 60 second ${isTableSession(base) ? 'clip' : 'set'}`), bar, pct,
       button('Cancel', () => abort?.abort()));
     const onProgress = p => { const v = Math.round(p * 100); fill.style.width = v + '%'; bar.setAttribute('aria-valuenow', String(v)); pct.textContent = v + '%'; };
     // The clip is kept before tracking starts (a filmed session, or a second view waiting in session.filmed): a set

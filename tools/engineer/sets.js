@@ -36,7 +36,7 @@ export function mount(root, { api = null, onOpen, toast = () => {} }) {
     const t = rowText(s, Date.now(), nameOf);
     let cur = s;
     const open = button('', () => onOpen(cur), { className: 'set-row' });
-    open.append(el('b', { text: t.name }), el('span', { text: `${t.when}, ${t.movement}` }),
+    open.append(el('b', { text: t.name }), el('span', { text: [t.when, t.movement].filter(Boolean).join(', ') }),
       el('span', { text: t.pattern }),
       el('span', { className: 'note', text: s.videoOnDevice ? `${t.saved}, video saved` : t.saved }));
     const item = el('div', { className: 'set-item' }, open);

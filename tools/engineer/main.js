@@ -10,13 +10,14 @@ import { labelPlace } from '../anatomy-studio/core/labels.js';
 import { applyFit, fitFromJson, resetFit } from '../anatomy-studio/core/fit.js';
 import { mount as mountBreakdown } from './breakdown.js';
 import { mount as mountCapture, saveSessionVideo, saveToAccount } from './capture.js';
+import { mount as mountTableResult } from './table-result.js';
 import { mount as mountHome } from './home.js';
 import { mount as mountSets } from './sets.js';
 import { startScreen, openTarget, closeTarget } from './home-logic.js';
 import { putSession, getVideo } from './store.js';
 import { sessionPattern } from './breakdown-logic.js';
-import { videoKey, needsAccountSave, breakdownClip, clipViews, syncFailed, isTableSession } from './session.js';
-import { parseLaunch, backHref } from './launch.js';
+import { videoKey, needsAccountSave, breakdownClip, clipViews, syncFailed, isTableSession, tableResult } from './session.js';
+import { parseLaunch, backFor } from './launch.js';
 import { lower } from '../anatomy-studio/lower/region.js';
 import { upper } from '../anatomy-studio/upper/region.js';
 import { full } from '../anatomy-studio/full/region.js';
@@ -116,11 +117,16 @@ function run(who) {
     capture = mountCapture($('capture'), { who, toast, launch: preset, onClose: closeCapture, onBreakdown: (s, clipId) => showBreakdown(s, clipId, 'capture') });
   }
 
-  // Where a read table test goes: `back` is the way back to the client's assessment, or null. The result screen mounts
-  // here; until it does, the Film screen shows the session's Read the test step, never the squat breakdown.
-  function openTableResult(session, { back }) {
-    if (!capture) openCapture();
-    capture.open(session);
+  // ---------- a read table test's result: `back` is the way back to the client's assessment, or null ----------
+  let result = null;
+  function closeTableResult() { result?.dispose(); result = null; $('table-result').hidden = true; }
+  function openTableResult(session, { back, onSaveVideo, onClose }) {
+    closeTableResult();
+    $('table-result').hidden = false;
+    result = mountTableResult($('table-result'), {
+      review: tableResult(session).review, pickedSide: session.typed.side, backHref: back, onSaveVideo,
+      onClose: () => { closeTableResult(); onClose(); },
+    });
   }
 
   // Opens the clip just analysed (clipId), or the session's most recently analysed one. With two analysed clips the
@@ -130,11 +136,23 @@ function run(who) {
     current = session;
     const clip = breakdownClip(session, clipId);
     if (!clip) return;
-    if (isTableSession(session)) return openTableResult(session, { back: backHref(launch) });
     const video = await getVideo(videoKey(session, clip.clipId)).catch(() => null);
     $('capture').hidden = true;
+    const shared = {
+      // Save video goes to the device only; a cancelled share shows nothing.
+      // The Blob is already loaded, so the tap reaches the share sheet with no wait in between.
+      onSaveVideo: video ? () => saveSessionVideo(current, clip.clipId, video).then(next => {
+        if (next) { current = next; toast('Saved to this phone'); }
+      }) : null,
+      onClose: () => {
+        if (closeTarget(origin) === 'sets') { closeCapture(); show('sets'); return; }   // the list picks up a confirmed pattern
+        if (!capture) openCapture(); $('capture').hidden = false; capture.open(current);
+      },
+    };
+    if (isTableSession(session)) return openTableResult(session, { back: backFor(launch, session), ...shared });
     const views = clipViews(session);
     openBreakdown({
+      ...shared,
       video, review: clip.review, fit: session.fit, pose: clip.data,
       confirmed: session.patternConfirmed ? session.pattern?.name : null,
       views: views.length > 1 ? views.map(v => ({ name: v.name, active: v.clipId === clip.clipId, onPick: () => showBreakdown(current, v.clipId, origin) })) : null,
@@ -155,34 +173,27 @@ function run(who) {
           }
         }
       },
-      // Save video goes to the device only; a cancelled share shows nothing.
-      // The Blob is already loaded, so the tap reaches the share sheet with no wait in between.
-      onSaveVideo: video ? () => saveSessionVideo(current, clip.clipId, video).then(next => {
-        if (next) { current = next; toast('Saved to this phone'); }
-      }) : null,
       beforeStudio: () => putSession(current),
-      onClose: () => {
-        if (closeTarget(origin) === 'sets') { closeCapture(); show('sets'); return; }   // the list picks up a confirmed pattern
-        if (!capture) openCapture(); $('capture').hidden = false; capture.open(current);
-      },
     });
   }
 
   // ---------- the screens: home, Sets, Studio; Back ----------
   mountHome($('home'), { who, onFilm: openCapture, onSets: () => show('sets'), onStudio: openStudio });
   const sets = mountSets($('sets'), { api: who?.api ?? null, toast, onOpen: openSet });
-  // A set from Sets: a reviewed one opens its breakdown (sent to the account first when the account lacks it or is
-  // behind); one filmed or tracked and never reviewed goes back to the Film screen.
+  // A set from Sets: a reviewed one opens its breakdown, a read table test its result (sent to the
+  // account first when the account lacks it or is behind); one filmed or tracked and never reviewed goes back to the
+  // Film screen.
   async function openSet(s) {
-    if (openTarget(s) === 'breakdown') {
+    if (openTarget(s) !== 'capture') {
       if (needsAccountSave(s, who?.api)) s = (await saveToAccount(who.api, s)).session ?? s;
       return showBreakdown(s, undefined, 'sets');
     }
     openCapture(); capture.open(s);
   }
   $('back').addEventListener('click', () => {
-    const overlay = !$('breakdown').hidden || !!capture;
+    const overlay = !$('breakdown').hidden || !!result || !!capture;
     if (!$('breakdown').hidden) closeBreakdown();
+    closeTableResult();
     if (capture) closeCapture();
     if (screenId === 'home' && !overlay) location.href = '../';
     else show('home');
