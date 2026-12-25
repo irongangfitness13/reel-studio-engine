@@ -48,7 +48,7 @@ test('every band of every table card has words, and its client line is the card\
 });
 test('resultText is the whole result in one line', () => {
   assert.equal(resultText(slr, 'left'), 'Straight leg raise, left, about 62 degrees');
-  assert.equal(resultText(review, 'left'), 'Shoulder rotation, right, forearm toward feet about 75 degrees, forearm toward head no read');
+  assert.equal(resultText(review, 'left'), 'Shoulder internal and external rotation, right, forearm toward feet about 75 degrees, forearm toward head no read');
   assert.equal(resultText(hidden, 'left'), 'Straight leg raise, left, no read');
   assert.equal(resultText(hidden, null), 'Straight leg raise, no read');
 });
@@ -86,6 +86,15 @@ test('Show them swaps in the client\'s words only, and Coach swaps back', () => 
   for (const s of ['Meets the exit gate', 'Shoulder internal rotation', 'No read', ...warningLines(review), sideNote(review, 'left')]) assert.ok(!t.includes(s), s);
   button(root, 'Coach').fire('click');
   assert.ok(texts(root).includes('Meets the exit gate')); assert.ok(button(root, 'Show them'));
+});
+test('a side the engine could not read is said under the heading, to the coach only', () => {
+  const NOTE = 'Side not read from the clip.';
+  const { root } = screen({ review: hidden, pickedSide: 'left' }), t = texts(root);
+  assert.equal(t[t.indexOf('Straight leg raise, left') + 1], NOTE);
+  assert.ok(!texts(screen({ review: slr, pickedSide: 'left' }).root).includes(NOTE));
+  const shown = screen({ review: { ...slr, side: null } }).root;
+  button(shown, 'Show them').fire('click');
+  assert.ok(!texts(shown).includes(NOTE));
 });
 test('a hidden limb shows No read with its reason, and has nothing to show the client', () => {
   const { root } = screen({ review: hidden, pickedSide: 'left' }), t = texts(root);

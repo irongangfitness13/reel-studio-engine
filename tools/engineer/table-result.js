@@ -33,6 +33,7 @@ export function mount(root, { review, pickedSide, backHref, onClose, onSaveVideo
     screen(
       el('div', { className: 'tr-head' }, button('Back', () => onClose(), { className: 'back' }),
         el('h2', { text: [cardFor(review.exercise).name, resultSide(review, pickedSide)].filter(Boolean).join(', ') })),
+      review.side ? null : el('p', { className: 'note', text: 'Side not read from the clip.' }),   // the heading then has the picked side
       side ? el('p', { className: 'tr-side', text: side }) : null,
       ...resultRows(review).map(r => el('div', { className: 'tr-read' },
         el('h3', { text: r.label }),

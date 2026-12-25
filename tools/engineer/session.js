@@ -108,7 +108,7 @@ export function reviewPayload(session, clipId) {
   };
 }
 
-const WORDS = { network: 'No signal. Analyse when connected.', denied: 'Only a coach can analyse a set.' };
+const WORDS = { network: 'No signal. Analyse when connected.', denied: 'Only a coach can analyse here.' };
 
 export function afterReview(session, clipId, result) {
   if ('error' in result) {

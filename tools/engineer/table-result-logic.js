@@ -39,5 +39,5 @@ export const resultSide = (review, pickedSide) => review.side ?? pickedSide ?? n
 export function resultText(review, pickedSide) {
   const lower = s => s[0].toLowerCase() + s.slice(1);
   const reads = resultRows(review).map(r => lower(review.reads.length > 1 ? `${r.clientLabel} ${lower(r.about)}` : r.about));
-  return [copyOf(review).clientName, resultSide(review, pickedSide), ...reads].filter(Boolean).join(', ');
+  return [cardFor(review.exercise).name, resultSide(review, pickedSide), ...reads].filter(Boolean).join(', ');
 }

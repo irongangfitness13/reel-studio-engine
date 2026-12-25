@@ -69,6 +69,7 @@ test('Save video reaches the share sheet with no wait, a closed screen opens not
   const tap = cap.match(/const b = button\(only \?[\s\S]*?\{ className: 'cap-save' \}\)/)[0];
   assert.ok(!/await|getVideo|getSession/.test(tap), 'no awaited work in the tap handler');
   assert.match(main, /onSaveVideo: video \? \(\) => saveSessionVideo\(current, clip\.clipId, video\)/);
+  assert.match(main, /openBreakdown\(\{\s*\.\.\.shared,/);   // the squat keeps Save video and close
   // analyse stops short of the breakdown once the screen is gone
   const analyse = cap.slice(cap.indexOf('async function analyse('));
   // ...and opens the clip it just analysed

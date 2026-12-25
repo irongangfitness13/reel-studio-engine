@@ -35,6 +35,7 @@ test('afterReview on a failure keeps the session pending with the landmarks and 
   const eng = afterReview(s0, 'c1', { error: 'No body found in the clip.', kind: 'engine' });
   assert.equal(eng.error, 'No body found in the clip.'); assert.equal(analyseLabel(eng), 'Analyse again');
   assert.equal(analyseLabel(s0), 'Analyse');
+  assert.equal(afterReview(s0, 'c1', { error: 'x', kind: 'denied' }).error, 'Only a coach can analyse here.');
   for (const s of [net.error, afterReview(s0, 'c1', { error: 'x', kind: 'denied' }).error, analyseLabel(net)]) for (const w of BAN) assert.ok(!s.includes(w), s);
 });
 test('sessionDoc is the spec\'s document; clipDocs carry the landmarks apart', () => {
@@ -252,8 +253,9 @@ test('a table review that could not tell the side keeps its warnings and a null 
   const r = afterReview(tableSession(), 'c1', { review, fit: null, engineVersion: '1.23.0' });
   assert.deepEqual(tableResult(r), { review, side: null });
 });
-test('sessionDoc carries the picked side of a table test, null when none was picked or it is a squat', () => {
+test('sessionDoc carries the picked side of a table test, null when none was picked, and is absent on a squat', () => {
   assert.equal(sessionDoc(tableSession()).pickedSide, 'left');
   assert.equal(sessionDoc(newSession({ typed: { view: 'side', exercise: 'slr' } })).pickedSide, null);
-  assert.equal(sessionDoc(newSession({ typed: { ft: 6, in: 0, lb: 180, view: 'front', exercise: 'squat', side: 'left' } })).pickedSide ?? null, null);
+  const squat = sessionDoc(newSession({ typed: { ft: 6, in: 0, lb: 180, view: 'front', exercise: 'squat', side: 'left' } }));
+  assert.ok(!('pickedSide' in squat));
 });
