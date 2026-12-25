@@ -211,6 +211,13 @@ NEEDS = {"slr": ("Ankle", "lHip", "rHip"),
          "hip_abduction": ("Ankle", "lHip", "rHip", "lShoulder", "rShoulder"),
          "shoulder_ir": ("Elbow", "Wrist"), "shoulder_er": ("Elbow", "Wrist")}
 
+# The shoulder reads also need to know which way the feet point (_feet_direction): one hip and one shoulder,
+# whichever is seen, as the far ones are often hidden.
+FEET_READS = ("shoulder_ir", "shoulder_er")
+# Reads that need both limbs seen before either is trusted: the trunk is hip abduction's reference, so when it
+# tips the still leg's angle moves too, and with the lifting leg hidden the still one would pass for it.
+BOTH_LIMBS = ("hip_abduction",)
+
 
 def _needs(read_id, c):
     """The landmarks a read needs with the limb on side c ("l" or "r")."""
@@ -235,10 +242,19 @@ def _unseen(frames, card):
     return [n for n in needs if len(_seen(frames, n)) < COVERAGE * len(frames)]
 
 
-def _coverage_warning(name, card):
-    """name: a landmark ("lAnkle"), put in plain words as the coach reads this beside a client."""
-    words = f"{'left' if name[0] == 'l' else 'right'} {name[1:].lower()}"
-    return f"{words} was seen in under three quarters of the clip; film the whole body from the {next(iter(card.FILM))}"
+def _either_seen(frames, joint):
+    """The share of the frames that show the left or the right joint ("Hip")."""
+    seen = [any(lm.get(c + joint, (0, 0, 0))[2] > g.VISIBLE for c in "lr") for lm in frames]
+    return sum(seen) / len(seen) if seen else 0.0
+
+
+def _coverage_warning(what, card):
+    return f"{what} three quarters of the clip; film the whole body from the {next(iter(card.FILM))}"
+
+
+def _not_seen(name):
+    """A landmark ("lAnkle") put in plain words, as the coach reads the warning beside a client."""
+    return f"{'left' if name[0] == 'l' else 'right'} {name[1:].lower()} was seen in under"
 
 
 def _seen(frames, *names):
@@ -325,27 +341,32 @@ def review_table(data, size, card, stem):
     """The review of one table test clip from its landmarks alone. size: the frame's (w, h).
 
     The side is the limb that moved on the card's first read, and every read is taken on it. A read with no
-    movement, or a clip that saw too little of the body (COVERAGE), has no value and a warning says why. With no
-    side, the coverage is the worse seen limb's, and what the camera missed is named: a hidden limb looks still."""
+    movement, or a clip that saw too little of the body (COVERAGE), has no value and a warning says why. The
+    coverage is the worse seen limb's when both had to be seen: with no side, as a hidden limb looks still, and
+    for a read in BOTH_LIMBS, which has no side either when the other limb was hidden."""
     fps, first = data["fps"], card.READS[0]["id"]
     frames = _pixel_frames(data, size)
     side = moving_side(data, card, first, size=size)
-    warnings, ex = [], {r["id"]: [] for r in card.READS}
+    limbs = ("left", "right") if side is None or first in BOTH_LIMBS else (side,)
+    angles = {s: series(data, card, first, s, size=size) for s in limbs}
+    share = {s: _coverage(angles[s]) for s in limbs}
+    pairs = {j: _either_seen(frames, j) for j in ("Hip", "Shoulder")} if first in FEET_READS else {}
+    coverage = min([*share.values(), *pairs.values()])
+    hidden = [s for s in limbs if share[s] < COVERAGE]
+    lost = _unseen(frames, card) if side is None else [_least_seen(frames, angles[s], first, s) for s in hidden]
+    missed = [_not_seen(n) for n in dict.fromkeys(lost)]
+    missed += [f"neither {j.lower()} was seen in" for j, seen in pairs.items() if frames and seen < COVERAGE]
+    warnings, ex = [_coverage_warning(m, card) for m in missed], {r["id"]: [] for r in card.READS}
     if side is None:
-        coverage = min(_coverage(series(data, card, first, s, size=size)) for s in ("left", "right"))
-        warnings += [_coverage_warning(n, card) for n in _unseen(frames, card)]
         warnings.append(f"No {card.NAME} movement was found in the clip")
+    elif coverage < COVERAGE:
+        side = side if set(hidden) <= {side} else None
     else:
-        angles = {r["id"]: series(data, card, r["id"], side, size=size) for r in card.READS}
-        coverage = _coverage(angles[first])
-        if coverage < COVERAGE:
-            warnings.append(_coverage_warning(_least_seen(frames, angles[first], first, side), card))
-        else:
-            for r in card.READS:
-                ex[r["id"]] = excursions(smooth(angles[r["id"]], fps), fps=fps)
-                if not ex[r["id"]]:
-                    name = r["client_label"] if len(card.READS) > 1 else card.NAME
-                    warnings.append(f"No {name} movement was found in the clip")
+        for r in card.READS:
+            ex[r["id"]] = excursions(smooth(series(data, card, r["id"], side, size=size), fps), fps=fps)
+            if not ex[r["id"]]:
+                name = r["client_label"] if len(card.READS) > 1 else card.NAME
+                warnings.append(f"No {name} movement was found in the clip")
     found = [_read_doc(r, ex[r["id"]]) for r in card.READS]
     return {"schema": 1, "kind": "table", "video": stem, "exercise": card.ID, "test": card.ID, "side": side,
             "fps": fps, "duration": len(frames) / fps, "size": list(size), "reads": found,

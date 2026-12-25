@@ -313,6 +313,31 @@ class ReviewTableTests(unittest.TestCase):
         self.assertEqual([w.split(" was ")[0] for w in self.rv(data, "shoulder-rotation")["warnings"]],
                          ["left elbow", "left wrist", "No Shoulder internal and external rotation movement"])
 
+    def test_a_shoulder_clip_needs_one_hip_and_one_shoulder_in_view(self):
+        still = "No Shoulder internal and external rotation movement was found in the clip"
+        for joint in ("Hip", "Shoulder"):
+            unseen = f"neither {joint.lower()} was seen in three quarters of the clip; film the whole body from the side"
+            pair = ["l" + joint, "r" + joint]
+            doc = self.rv(synth_table.dim(synth_table.forearm_drop(70, 85), pair, 1.0), "shoulder-rotation")
+            self.assertEqual((doc["side"], doc["coverage"], doc["warnings"]), (None, 0.0, [unseen, still]))
+            # seen for part of the clip: which way the feet point rests on too little to trust either read
+            doc = self.rv(synth_table.dim(synth_table.forearm_drop(70, 85), pair, 0.5), "shoulder-rotation")
+            self.assertEqual(([r["value"] for r in doc["reads"]], doc["warnings"]), ([None, None], [unseen]))
+            self.assertAlmostEqual(doc["coverage"], 0.5, delta=0.01)
+            for one in pair:
+                doc = self.rv(synth_table.dim(synth_table.forearm_drop(70, 85), [one], 1.0), "shoulder-rotation")
+                self.assertEqual(([r["value"] for r in doc["reads"]], doc["coverage"], doc["warnings"]), ([70, 85], 1.0, []))
+
+    def test_hip_abduction_needs_both_legs_seen_to_know_which_one_lifted(self):
+        # the tipping trunk moves the still leg's angle, so with the lifting leg hidden the still one looks like the test
+        for side, hidden, words in (("left", "lAnkle", "left ankle"), ("right", "rAnkle", "right ankle")):
+            lift = synth_table.side_leg_lift(40, side=side, roll_deg=15)
+            doc = self.rv(synth_table.dim(lift, [hidden], 1.0), "hip-abduction", "front")
+            self.assertEqual((doc["side"], doc["reads"][0]["value"], doc["coverage"], doc["flags"]), (None, None, 0.0, []))
+            self.assertEqual(doc["warnings"], [f"{words} was seen in under three quarters of the clip; film the whole body from the front"])
+            doc = self.rv(lift, "hip-abduction", "front")
+            self.assertEqual((doc["side"], doc["reads"][0]["value"], doc["coverage"], doc["warnings"]), (side, 40, 1.0, []))
+
     def test_a_clip_with_no_frames_has_no_read(self):
         doc = self.rv({"fps": 15, "start": 0, "frames": []}, "slr")
         self.assertEqual((doc["side"], doc["coverage"], doc["reads"][0]["value"]), (None, 0.0, None))
