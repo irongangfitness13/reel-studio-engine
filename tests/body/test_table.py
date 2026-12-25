@@ -368,10 +368,28 @@ class ReviewTableTests(unittest.TestCase):
             return synth_table.cut({**data, "frames": data["frames"][:15] + data["frames"][15 + two_reps:]}, stop_at_top=True)
         for clip, values, warnings in (
                 (last_rep_only(synth_table.forearm_drop(60, None)), [None, None], [unfinished, no_head]),
-                (last_rep_only(synth_table.forearm_drop(None, 60)), [None, None], [no_feet, unfinished]),
-                (synth_table.cut(synth_table.forearm_drop(40, None), start_up=True), [None, None], [unfinished, no_head])):
+                (last_rep_only(synth_table.forearm_drop(None, 60)), [None, None], [no_feet, unfinished])):
             doc = self.rv(clip, "shoulder-rotation")
             self.assertEqual(([r["value"] for r in doc["reads"]], doc["warnings"]), (values, warnings))
+
+    def test_a_forearm_that_starts_dropped_gets_no_read(self):
+        ask = "Start with the forearm pointing straight up, then film the whole test."
+        for side in ("left", "right"):
+            for start, picked in ((30, side), (-30, side), (50, None), (70, None), (-70, None)):
+                data = synth_table.forearm_drop(70, 80, side=side, start_deg=start)
+                doc = self.rv(data, "shoulder-rotation")
+                self.assertEqual((doc["side"], [(r["value"], r["excursions"]) for r in doc["reads"]], doc["warnings"]),
+                                 (picked, [(None, [])] * 2, [ask]), (side, start))
+        # the arm away from the camera is often hidden, which does not make the dropped one still
+        doc = self.rv(synth_table.dim(synth_table.forearm_drop(70, 80, start_deg=50), ["rWrist"], 1.0), "shoulder-rotation")
+        self.assertEqual(doc["warnings"][1:], [ask])
+        self.assertIn("right wrist", doc["warnings"][0])
+
+    def test_a_forearm_that_starts_upright_or_close_to_it_reads_both_ways(self):
+        for start, ir, er in ((0, 70, 60), (14, 70, 60), (-14, 70, 60), (14, 70, 20), (-14, 20, 60)):
+            doc = self.rv(synth_table.forearm_drop(ir, er, start_deg=start), "shoulder-rotation")
+            self.assertEqual(([r["value"] for r in doc["reads"]], [r["excursions"] for r in doc["reads"]], doc["warnings"]),
+                             ([ir, er], [[ir] * 3, [er] * 3], []), (start, ir, er))
 
     def test_a_forearm_resting_off_upright_is_not_an_unfinished_rep(self):
         data = synth_table.forearm_drop(70, None)

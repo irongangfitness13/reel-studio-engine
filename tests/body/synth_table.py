@@ -125,16 +125,22 @@ def side_leg_lift(peak_deg, side="left", reps=3, fps=15, roll_deg=0.0, rest_deg=
     return _data(frames, fps, SIZE)
 
 
-def forearm_drop(ir_deg, er_deg, side="left", fps=15, shoulder_lift=0.0, other_hand_moves=False):
+def forearm_drop(ir_deg, er_deg, side="left", fps=15, shoulder_lift=0.0, other_hand_moves=False,
+                 start_deg=0.0):
     """On the back with the knees bent, seen from straight out from the `side` elbow, so the upper arm points at
     the camera and the elbow covers the shoulder. The forearm starts vertical, drops toward the feet to ir_deg and
     back three times, then toward the head to er_deg and back three times; None skips that half. shoulder_lift
     raises that shoulder by this share of the upper-arm length at the peaks, scaled with the drop.
     other_hand_moves: the other hand starts on the ribs, its wrist just below that elbow in the image, and over
     the clip's middle second moves to the front of the tested shoulder, sweeping that forearm OTHER_SWEEP degrees; without it that arm lies still
-    by the side."""
+    by the side.
+    start_deg: the clip starts with the forearm already dropped this far toward the feet (negative: toward the
+    head) for REST_S, and it comes up straight before the first rep."""
     feet, c = _feet(side, -1), side[0]
+    down = round(DOWN_S * fps)
     drops = [(0.0, p) for p in _rest(fps)]
+    if start_deg:
+        drops = [(start_deg, 1.0)] * len(drops) + [(start_deg, 1 - (i + 1) / down) for i in range(down)]
     drops += [(ir_deg, p) for p in _rep(fps) * 3] if ir_deg is not None else []
     drops += [(-er_deg, p) for p in _rep(fps) * 3] if er_deg is not None else []
     knee_up = math.sqrt(SHANK ** 2 - (THIGH / 2) ** 2)

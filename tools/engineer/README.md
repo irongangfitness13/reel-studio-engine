@@ -238,7 +238,8 @@ clip is tracked as soon as it is chosen, and **Read the test** sends it. No seco
 
 **The result.** The coach sees the test and the side, then each read as "about" so many degrees (or "No read") with its
 goal and band, and any warnings, flags and coach notes. "No read" comes with the reason: no movement, a clip that
-missed the start or finish of the rep, or too little of the body in view. A clip with no body in most of it is refused
+missed the start or finish of the rep, or too little of the body in view. A shoulder clip must start with the forearm
+pointing straight up (within 15 degrees), else neither direction is read and the warning says so. A clip with no body in most of it is refused
 with the footage message, as a squat clip is. The side is the one the engine read; a note says when it is not
 the side picked, and "Side not read from the clip." when the engine could not tell (the heading then shows the side
 picked). **Show them** is there when at least one read has a number: their number beside the goal, one line from the

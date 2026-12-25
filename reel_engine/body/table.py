@@ -22,6 +22,7 @@ from . import geometry as g, reads
 MIN_RISE_DEG = 10.0           # a limb that moves less than this has not done the test
 BASELINE_S = 0.5              # the resting angle is the median over this much of the start
 UPRIGHT_DEG = 45.0            # the tested forearm starts within this of straight up
+SHOULDER_START_DEG = 15.0     # and within this for the clip to be read
 WRAP_DEG = 150.0              # past this the forearm hangs straight down, where its signed angle jumps between +-180
 RETURN_SHARE = 1 / 3          # an excursion ends once this share, or less, of its rise is left
 COVERAGE = 0.75               # share of the clip's frames a read must be seen in to count
@@ -192,14 +193,31 @@ def _drop_from_upright(angles, fps):
 
 
 def _drop_toward(angles, fps):
-    """How far past straight up a forearm dropped, the way its angles count as positive. When it went the other way
-    too, only what is past where it started counts, as an arm that rests a little off straight up is not a drop.
-    When it did not, the clip may have started with it already dropped, so the start says nothing."""
+    """How far a forearm dropped the way its angles count as positive: from where it started, as an arm that rests
+    a little off straight up is not a drop, and only past straight up."""
     kept = _off_the_wrap(angles, fps)
-    if not kept:
-        return 0.0
-    low = min(kept) if min(kept) > -MIN_RISE_DEG else _resting(kept, fps)
-    return max(kept) - max(low, 0)
+    return max(kept) - max(_resting(kept, fps), 0) if kept else 0.0
+
+
+def _starts_upright(angles, fps):
+    """Whether a forearm started within SHOULDER_START_DEG of straight up."""
+    seen = [abs(v) for v in angles if not math.isnan(v)]
+    return bool(seen) and _resting(seen, fps) <= SHOULDER_START_DEG
+
+
+def _dropped_start(data, size, card, side, missed):
+    """Whether a shoulder clip started with the tested forearm already dropped, so no read of it can be trusted.
+    With no arm picked: neither started upright, and an arm moved or all the card needs was in view, as otherwise
+    the tested arm may only be hidden."""
+    fps, first = data["fps"], card.READS[0]["id"]
+    if first not in FEET_READS:
+        return False
+    arms = {s: series(data, card, first, s, size=size) for s in ("left", "right")}
+    if side:
+        return not _starts_upright(arms[side], fps)
+    if any(_starts_upright(a, fps) for a in arms.values()):
+        return False
+    return not missed or any(_range(a, fps) >= MIN_RISE_DEG for a in arms.values())
 
 
 # How far a limb moved, per read: the angle to follow and the measure of its travel. The leg raise is the angle
@@ -234,6 +252,7 @@ NEEDS = {"slr": ("Ankle", "lHip", "rHip"),
 FEET_READS = ("shoulder_ir", "shoulder_er")
 # What a card's test moves, as its warnings name it.
 LIMB = {"slr": "leg", "hip-abduction": "leg", "shoulder-rotation": "arm"}
+START_UPRIGHT = "Start with the forearm pointing straight up, then film the whole test."
 # Reads that need both limbs seen before either is trusted: the trunk is hip abduction's reference, so when it
 # tips the still leg's angle moves too, and with the lifting leg hidden the still one would pass for it.
 BOTH_LIMBS = ("hip_abduction",)
@@ -362,20 +381,21 @@ def _coverage(values):
     return sum(not math.isnan(v) for v in values) / len(values) if values else 0.0
 
 
-def _performed(read_id, angles, fps):
-    """Whether the limb that moved did this read. The shoulder card's two reads share an arm, so each needs a drop
-    its own way: an arm coming back up from the other one is not a rep."""
-    return read_id not in FEET_READS or _drop_toward(angles, fps) >= MIN_RISE_DEG
+def _read_excursions(read_id, angles, fps):
+    """A read's excursions. The shoulder card's two reads share an arm, so each counts only from straight up, its
+    own way: an arm coming back up from the other one is not a rep."""
+    smoothed = smooth(angles, fps)
+    return excursions([max(v, 0.0) for v in smoothed] if read_id in FEET_READS else smoothed, fps=fps)
 
 
 def review_table(data, size, card, stem):
     """The review of one table test clip from its landmarks alone. size: the frame's (w, h).
 
     The side is the limb that moved on the card's first read, and every read is taken on it. A read with no
-    movement or no whole rep, or a clip that saw too little of the body (COVERAGE), has no value and a warning says
-    why. The coverage is the worse seen limb's when both had to be seen: with no side, as a hidden limb looks still,
-    and for a read in BOTH_LIMBS, which has no side either when the other limb was hidden. review.review_pose has
-    already refused a clip with no body."""
+    movement or no whole rep, a shoulder clip that starts with the forearm dropped, or a clip that saw too little of
+    the body (COVERAGE), has no value and a warning says why. The coverage is the worse seen limb's when both had to
+    be seen: with no side, as a hidden limb looks still, and for a read in BOTH_LIMBS, which has no side either when
+    the other limb was hidden. review.review_pose has already refused a clip with no body."""
     fps, first = data["fps"], card.READS[0]["id"]
     frames = _pixel_frames(data, size)
     side = moving_side(data, card, first, size=size)
@@ -389,18 +409,22 @@ def review_table(data, size, card, stem):
     missed = [_not_seen(n) for n in dict.fromkeys(lost)]
     missed += [f"neither {j.lower()} was seen in" for j, seen in pairs.items() if frames and seen < COVERAGE]
     warnings, ex = [_coverage_warning(m, card) for m in missed], {r["id"]: [] for r in card.READS}
-    if side is None:
+    dropped = _dropped_start(data, size, card, side, missed)
+    if side is None and not dropped:
         warnings.append(f"No {card.NAME} movement was found in the clip")
-    elif coverage < COVERAGE:
+    elif side and coverage < COVERAGE:
         side = side if set(hidden) <= {side} else None
+    elif dropped:
+        warnings.append(START_UPRIGHT)
     else:
         for r in card.READS:
             values = series(data, card, r["id"], side, size=size)
-            if not _performed(r["id"], values, fps):
-                warnings.append(f"No {r['client_label']} movement was found in the clip")
+            ex[r["id"]] = _read_excursions(r["id"], values, fps)
+            if ex[r["id"]]:
                 continue
-            ex[r["id"]] = excursions(smooth(values, fps), fps=fps)
-            if not ex[r["id"]]:
+            if r["id"] in FEET_READS and _drop_toward(values, fps) < MIN_RISE_DEG:
+                warnings.append(f"No {r['client_label']} movement was found in the clip")
+            else:
                 warnings.append(f"The {LIMB[card.ID]} did not start and finish at rest; film the whole rep")
     found = [_read_doc(r, ex[r["id"]]) for r in card.READS]
     return {"schema": 1, "kind": "table", "video": stem, "exercise": card.ID, "test": card.ID, "side": side,
