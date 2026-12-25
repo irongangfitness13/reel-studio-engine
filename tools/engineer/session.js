@@ -147,12 +147,13 @@ export function analyseLabel(session) {
 }
 
 // The Firestore document of the spec (the server adds createdAt). videoSaved is the cloud's meaning and is always
-// false; the phone's own videoOnDevice never goes in.
+// false; the phone's own videoOnDevice never goes in. A table test also carries the side the coach picked: the
+// engine's own side can be null.
 export function sessionDoc(session) {
   return {
     clientUid: session.clientUid, label: session.label, exercise: session.exercise, heightM: session.heightM,
     weightKg: session.weightKg, load: session.load ?? { kind: 'none', lb: null }, loadKg: session.loadKg, fit: session.fit, pattern: session.pattern,
-    engineVersion: session.engineVersion,
+    engineVersion: session.engineVersion, ...(isTableSession(session) ? { pickedSide: session.typed.side ?? null } : {}),
     clips: session.clips.map(c => ({ view: c.view, review: c.review, videoSaved: false })),
   };
 }

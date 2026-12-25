@@ -9,11 +9,15 @@ import { saveVideo, download } from './save.js';
 import { cardFor, cardList, filmLines } from './cards.js';
 import { LOAD_KINDS, loadNote, newSession, addClip, reviewPayload, afterReview, reviewFailure, analyseLabel, sessionDoc, clipDocs,
   rememberTyped, videoFileName, markVideoSaved, videoKey, needsAccountSave, saveFailureCopy, accountWrite, synced,
-  syncFailed, markFilmed, filmedKey, nextViews, typedFields } from './session.js';
+  syncFailed, markFilmed, filmedKey, nextViews, typedFields, isTableSession } from './session.js';
+import { tableTyped } from './launch.js';
 
 // Where the page serves the six MediaPipe files from (the Mac: tools/engineer/vendor/mediapipe/<version>/, git ignored).
 const MEDIAPIPE = () => new URL(`./${MEDIAPIPE_DIR}/`, import.meta.url).href;
 const VIEWS = [['front', 'Front'], ['side', 'Side'], ['auto', 'Auto']];
+const SIDES = [['left', 'Left'], ['right', 'Right']];
+const isTable = card => card.kind === 'table';
+const MOVEMENTS = () => cardList().filter(c => !isTable(c));
 // A landmarker per clip, not one for the page: in video mode MediaPipe wants timestamps that only go up, and each clip
 // starts again at zero.
 const getLandmarker = () => loadLandmarker(MEDIAPIPE());
@@ -45,7 +49,8 @@ export async function saveToAccount(api, session) {
   } catch (e) { return { kind: reviewFailure(e).kind }; }
 }
 
-export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
+// `launch` (launch.js) opens the Film screen on a table test with its side and client already picked.
+export function mount(root, { who, onBreakdown, onClose, toast = () => {}, launch = null }) {
   const doc = root.ownerDocument;
   const api = who?.api ?? null;
   const el = (tag, props = {}, ...kids) => {
@@ -63,25 +68,42 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
   let resume = null;         // a filmed session being tracked again from Sets (its id is kept)
   let athletes = [];
   let exerciseId = null;     // the movement picked on the door screen or the form; the two selects agree
+  let table = null;          // what is picked for a table test: { side, uid }
+  let clientsArrived = null; // fills the client list on the screen when the account's clients arrive
   let abort = null, gone = false;
   const readTyped = uid => { try { return JSON.parse(doc.defaultView.localStorage.getItem(rememberTyped({ clientUid: uid }).key)); } catch { return null; } };
   const keepTyped = s => { try { const { key, value } = rememberTyped(s); doc.defaultView.localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: nothing to remember */ } };
   const nameOf = s => s.label || athletes.find(a => a.uid === s.clientUid)?.name || (s.clientUid ? 'Client' : 'No one yet');
   const dateOf = s => new Date(s.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const note = (text, props = {}) => el('p', { className: 'note', text, ...props });
-  const viewChips = (current, onPick, allowed = VIEWS.map(([v]) => v)) => {
-    const row = el('div', { className: 'chips', role: 'group', 'aria-label': 'View' });
-    const draw = () => row.replaceChildren(...VIEWS.filter(([v]) => allowed.includes(v)).map(([v, name]) => button(name, () => { onPick(v); draw(); }, { 'aria-pressed': String(v === current()) })));
+  const chipRow = (label, choices, current, onPick) => {
+    const row = el('div', { className: 'chips', role: 'group', 'aria-label': label });
+    const draw = () => row.replaceChildren(...choices.map(([v, name]) => button(name, () => { onPick(v); draw(); }, { 'aria-pressed': String(v === current()) })));
     draw();
     return row;
   };
+  const viewChips = (current, onPick, allowed = VIEWS.map(([v]) => v)) => chipRow('View', VIEWS.filter(([v]) => allowed.includes(v)), current, onPick);
+  // The client list. A picked client who is not in it (the list has not arrived yet) still has a line, so the pick holds.
+  const clientPicker = uid => {
+    const picker = el('select', { 'aria-label': 'Client' });
+    const fill = value => {
+      picker.replaceChildren(new Option('No one yet', ''), ...athletes.map(a => new Option(a.name, a.uid)),
+        ...(value && !athletes.some(a => a.uid === value) ? [new Option('Client', value)] : []));
+      picker.value = value;
+    };
+    fill(uid);
+    clientsArrived = () => fill(picker.value);
+    return picker;
+  };
+  const presetTable = side => { exerciseId = launch?.test ?? null; table = { side, uid: launch?.client ?? '' }; };
   const header = title => el('div', { className: 'cap-head' }, el('h2', { text: title }), button('Close', () => onClose?.(), { className: 'cap-close' }));
   const screen = (...kids) => { if (!gone) root.replaceChildren(...kids.filter(Boolean)); };
   const disposeChosen = () => { if (chosen) { chosen.video.removeAttribute('src'); URL.revokeObjectURL(chosen.url); chosen = null; } };
 
-  if (api) api.athletes().then(list => { athletes = list || []; }).catch(() => {});
+  if (api) api.athletes().then(list => { athletes = list || []; clientsArrived?.(); }).catch(() => {});
 
   // ---------- Doors ----------
+  const pickedCard = () => cardFor(session?.exercise ?? exerciseId ?? typedFields(readTyped(draft?.clientUid ?? null)).exercise) ?? cardFor('squat');
   function doors(message) {
     const adding = !!session;
     resume = null; disposeChosen();
@@ -95,20 +117,31 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
       return i;
     };
     const filming = el('div', { className: 'cap-film' });
-    const startId = session?.exercise ?? exerciseId ?? typedFields(readTyped(draft?.clientUid ?? null)).exercise;
-    let card = cardFor(startId) ?? cardFor('squat');
-    const drawFilming = () => filming.replaceChildren(...filmLines(card, view).map(t => el('p', { text: t })));
+    let card = pickedCard();
+    const drawFilming = () => filming.replaceChildren(...filmLines(card, isTable(card) ? 'auto' : view).map(t => el('p', { text: t })));
     const pick = el('select', { id: 'exercise-door', 'aria-label': 'Movement' });
-    for (const c of cardList()) pick.add(new Option(c.name, c.id));
+    for (const [label, cards] of [['Movements', MOVEMENTS()], ['Table tests', cardList().filter(isTable)]]) {
+      pick.append(el('optgroup', { label }, ...cards.map(c => new Option(c.name, c.id))));
+    }
     pick.value = card.id;
-    pick.addEventListener('change', () => { exerciseId = pick.value; card = cardFor(pick.value); drawFilming(); });
+    pick.addEventListener('change', () => { exerciseId = pick.value; card = cardFor(pick.value); drawCard(); });
     const pickRow = adding ? null : el('label', { className: 'cap-field cap-pick' }, el('span', { text: 'Movement' }), pick);
-    drawFilming();
     const chips = viewChips(() => view, v => { view = v; drawFilming(); }, allowed);
+    // A table test has one view, so it asks for the side instead, and for the client here: it has no form after the clip.
+    const sides = chipRow('Side', SIDES, () => table.side, v => { table.side = v; });
+    const picker = api ? clientPicker(table.uid) : null;
+    picker?.addEventListener('change', () => { table.uid = picker.value; });
+    const clientRow = picker ? el('label', { className: 'cap-field' }, el('span', { text: 'Client' }), picker) : null;
+    const drawCard = () => {
+      chips.hidden = isTable(card); sides.hidden = !isTable(card);
+      if (clientRow) clientRow.hidden = !isTable(card);
+      drawFilming();
+    };
+    drawCard();
     screen(
       header(adding ? 'Add the other view' : 'Film a set'),
       pickRow,
-      chips,
+      chips, sides, clientRow,
       el('div', { className: 'cap-doors' },
         el('label', { className: 'door' }, 'Film a set', input(true)),
         el('label', { className: 'door' }, 'Pick a video', input(false))),
@@ -163,6 +196,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
 
   // A filmed session from Sets: the typed form, with the clip loaded, then tracking as for a new clip.
   async function resumeFilmed(s) {
+    if (isTableSession(s)) return trackAgain(s);              // a table test has no typed form
     try { await loadFilmed(s); } catch (e) { return gone ? undefined : doors(e.message); }
     if (gone) return disposeChosen();
     resume = s; draft = s; view = s.filmed?.view ?? s.typed.view;
@@ -196,6 +230,8 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const bad = clipCheck(chosen.duration);
     if (bad) { disposeChosen(); return back(bad); }
     if (session) return track({ ...session, typed: { ...session.typed, view } });
+    const card = pickedCard();
+    if (isTable(card)) return track(newSession({ clientUid: table.uid || null, label: '', typed: tableTyped({ test: card.id, side: table.side }) }));
     return typedForm();
   }
   const back = message => (session ? analyseStep(message) : doors(message));
@@ -209,7 +245,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     let loadKind = v0.loadKind;
     const ft = num('Feet', v0.ft), inch = num('Inches', v0.in), lb = num('Weight in pounds', v0.lb), load = num('Load in pounds', v0.loadLb);
     const exercise = el('select', { id: 'exercise', 'aria-label': 'Movement' });
-    for (const c of cardList()) exercise.add(new Option(c.name, c.id));
+    for (const c of MOVEMENTS()) exercise.add(new Option(c.name, c.id));
     exercise.value = (cardFor(exerciseId) ?? cardFor(v0.exercise) ?? cardFor('squat')).id;
     exercise.addEventListener('change', () => { exerciseId = exercise.value; });
     const loadChips = el('div', { className: 'chips cap-load', role: 'group', 'aria-label': 'Load' });
@@ -221,10 +257,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     drawLoad();
     const label = el('input', { type: 'text', 'aria-label': 'Label, for you only', placeholder: 'Label, for you only', maxLength: 60, value: draft?.label ?? '' });
     const labelRow = el('label', { className: 'cap-field' }, el('span', { text: 'Label, for you only' }), label);
-    const picker = el('select', { 'aria-label': 'Client' });
-    picker.add(new Option('No one yet', ''));
-    for (const a of athletes) picker.add(new Option(a.name, a.uid));
-    picker.value = uid;
+    const picker = clientPicker(uid);
     const showLabel = () => { labelRow.hidden = picker.value !== ''; };
     picker.addEventListener('change', () => {
       uid = picker.value; showLabel();
@@ -325,20 +358,23 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     const saves = el('div', { className: 'cap-saves' });
     s.clips.forEach(c => saveButton(() => session, next => { session = next; }, c, s.clips.length === 1).then(b => { if (b && !gone) saves.append(b); }));
     const viewName = v => VIEWS.find(x => x[0] === v)[1];
+    // A table test's clip is named by its test and the side picked: its view would read as a side of the body.
+    const clipName = c => (isTableSession(s) ? [cardFor(s.exercise).name, s.typed.side].filter(Boolean).join(', ')
+      : c.view === 'auto' ? c.stem : viewName(c.view));
     screen(
       header('Analyse'),
       el('p', { text: `${nameOf(s)}, ${dateOf(s)}` }),
-      el('ul', { className: 'cap-clips' }, ...s.clips.map(c => el('li', { text: `${c.view === 'auto' ? c.stem : viewName(c.view)}: ${c.review ? 'analysed' : 'tracked'}` })),
+      el('ul', { className: 'cap-clips' }, ...s.clips.map(c => el('li', { text: `${clipName(c)}: ${c.review ? 'analysed' : 'tracked'}` })),
         s.filmed ? el('li', { text: `${viewName(s.filmed.view)}: kept on this phone, not tracked yet` }) : null),
       run,
       out,
       s.filmed ? button('Track again', () => trackAgain(session)) : null,
       api ? null : button('Download landmarks', () => download(new Blob([JSON.stringify(pending.data)], { type: 'application/json' }), `${pending.stem}.pose.json`)),
-      done ? button('Show breakdown', () => onBreakdown(session)) : null,
+      done ? button(isTableSession(s) ? 'Show the result' : 'Show breakdown', () => onBreakdown(session)) : null,
       done && nextViews(s).length ? button('Add the other view', () => doors()) : null,
       needsAccountSave(s, api) ? accountButton(() => session, next => { session = next; }, () => analyseStep()) : null,
       saves,
-      button('Done', () => { session = null; exerciseId = null; doors(); }));
+      button('Done', () => { session = null; exerciseId = null; presetTable(null); doors(); }));
   }
 
   async function analyse(run, out) {
@@ -368,6 +404,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {} }) {
     if (!gone) onBreakdown(session, clip.clipId);   // the screen was closed meanwhile: the session is stored, nothing pops up
   }
 
+  presetTable(launch?.side ?? null);
   doors();
   return {
     // Show a session's Analyse step (the breakdown's Done comes back here, where the other view can be added). A set

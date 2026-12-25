@@ -252,3 +252,8 @@ test('a table review that could not tell the side keeps its warnings and a null 
   const r = afterReview(tableSession(), 'c1', { review, fit: null, engineVersion: '1.23.0' });
   assert.deepEqual(tableResult(r), { review, side: null });
 });
+test('sessionDoc carries the picked side of a table test, null when none was picked or it is a squat', () => {
+  assert.equal(sessionDoc(tableSession()).pickedSide, 'left');
+  assert.equal(sessionDoc(newSession({ typed: { view: 'side', exercise: 'slr' } })).pickedSide, null);
+  assert.equal(sessionDoc(newSession({ typed: { ft: 6, in: 0, lb: 180, view: 'front', exercise: 'squat', side: 'left' } })).pickedSide ?? null, null);
+});

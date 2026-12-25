@@ -37,4 +37,5 @@ export const ALIASES = { 'goblet-squat': 'squat' };
 
 export const cardFor = id => CARDS[ALIASES[id] ?? id] ?? null;
 export const cardList = () => Object.values(CARDS);
-export const filmLines = (card, view) => (view === 'auto' ? [card.film.front, card.film.side] : [card.film[view]]);
+// The filming lines a view shows: only the ones the card has (a table card is filmed from one view).
+export const filmLines = (card, view) => (view === 'auto' ? [card.film.front, card.film.side] : [card.film[view]]).filter(Boolean);

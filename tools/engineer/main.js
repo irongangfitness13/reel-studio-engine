@@ -15,7 +15,8 @@ import { mount as mountSets } from './sets.js';
 import { startScreen, openTarget, closeTarget } from './home-logic.js';
 import { putSession, getVideo } from './store.js';
 import { sessionPattern } from './breakdown-logic.js';
-import { videoKey, needsAccountSave, breakdownClip, clipViews, syncFailed } from './session.js';
+import { videoKey, needsAccountSave, breakdownClip, clipViews, syncFailed, isTableSession } from './session.js';
+import { parseLaunch, backHref } from './launch.js';
 import { lower } from '../anatomy-studio/lower/region.js';
 import { upper } from '../anatomy-studio/upper/region.js';
 import { full } from '../anatomy-studio/full/region.js';
@@ -40,6 +41,7 @@ export function start(who) {
 
 function run(who) {
   const P = loadState(location.hash, REGIONS);
+  const launch = parseLaunch(location.search);      // a table test asked for by the link, or null
   // A handover from the breakdown carries the client's fit and the camera's yaw. Both stay in P, so Share carries
   // them; the Adjust sheet shows neither.
   if (P.fit && typeof P.fit === 'object') applyFit(fitFromJson(P.fit)); else resetFit();
@@ -108,10 +110,17 @@ function run(who) {
     capture?.dispose(); capture = null; $('capture').hidden = true;
     if (screenId === 'sets') sets.refresh();
   }
-  function openCapture() {
+  function openCapture(preset = null) {
     closeCapture();
     $('capture').hidden = false;
-    capture = mountCapture($('capture'), { who, toast, onClose: closeCapture, onBreakdown: (s, clipId) => showBreakdown(s, clipId, 'capture') });
+    capture = mountCapture($('capture'), { who, toast, launch: preset, onClose: closeCapture, onBreakdown: (s, clipId) => showBreakdown(s, clipId, 'capture') });
+  }
+
+  // Where a read table test goes: `back` is the way back to the client's assessment, or null. The result screen mounts
+  // here; until it does, the Film screen shows the session's Read the test step, never the squat breakdown.
+  function openTableResult(session, { back }) {
+    if (!capture) openCapture();
+    capture.open(session);
   }
 
   // Opens the clip just analysed (clipId), or the session's most recently analysed one. With two analysed clips the
@@ -121,6 +130,7 @@ function run(who) {
     current = session;
     const clip = breakdownClip(session, clipId);
     if (!clip) return;
+    if (isTableSession(session)) return openTableResult(session, { back: backHref(launch) });
     const video = await getVideo(videoKey(session, clip.clipId)).catch(() => null);
     $('capture').hidden = true;
     const views = clipViews(session);
@@ -177,7 +187,7 @@ function run(who) {
     if (screenId === 'home' && !overlay) location.href = '../';
     else show('home');
   });
-  if (startScreen(location.hash) === 'studio') openStudio(); else show('home');
+  if (startScreen(location.hash) === 'studio') openStudio(); else { show('home'); if (launch) openCapture(launch); }
 
   window.__engineer = { P, show, openStudio, update: () => studio?.touch(), setRegion: id => { openStudio(); studio?.setRegion(id); },
     step: i => { openStudio(); studio?.step(i); }, openBreakdown, closeBreakdown, get rig() { return studio?.rig; } };
