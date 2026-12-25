@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LOAD_KINDS, loadNote, newSession, addClip, reviewPayload, afterReview, analyseLabel, sessionDoc, clipDocs, rememberTyped, videoFileName, markVideoSaved, reviewFailure, videoKey, needsAccountSave, saveFailureCopy,
-  breakdownClip, clipViews, nextViews, syncFailed, synced, accountWrite, markFilmed, filmedKey, typedFields, deleteCopy } from '../../tools/engineer/session.js';
+  breakdownClip, clipViews, nextViews, syncFailed, synced, accountWrite, markFilmed, filmedKey, typedFields, deleteCopy,
+  isTableSession, tableResult } from '../../tools/engineer/session.js';
 const fx = n => JSON.parse(readFileSync(new URL(`../body/fixtures/${n}.review.json`, import.meta.url), 'utf8'));
 const data = { fps: 15, start: 0, frames: [null, { nose: [0.5, 0.1, 0.99, 0] }] };
 const typed = { ft: 6, in: 2, lb: 190, loadLb: 25, view: 'front' };
@@ -216,4 +217,38 @@ test('loadNote records the load and never sends it', () => {
   assert.equal(typedFields({ ft: 6, in: 0, lb: 190, loadLb: 25 }).loadLb, 25);
   for (const loadLb of ['', 0, undefined]) assert.equal(typedFields({ ft: 6, loadLb }).loadKind, 'none', String(loadLb));
   assert.equal(typedFields({ loadLb: 25, loadKind: 'assisted' }).loadKind, 'assisted');   // a kept kind wins
+});
+
+const tableTyped = { view: 'side', exercise: 'slr', side: 'left' };
+const tableSession = () => addClip(newSession({ clientUid: null, label: '', typed: tableTyped }), { data, size: [1920, 1080] });
+const tableReview = { schema: 1, kind: 'table', exercise: 'slr', side: 'left', reads: [{ id: 'slr', value: 62, goal: 90, band: 'secondary' }], flags: [], coach_notes: [], warnings: [] };
+
+test('a table session has no height, weight or load and one clip', () => {
+  const s = newSession({ clientUid: 'u1', label: '', typed: { ft: '', in: '', lb: '', view: 'side', exercise: 'slr', side: 'left' } });
+  assert.equal(isTableSession(s), true); assert.equal(s.heightM, null); assert.equal(s.weightKg, null); assert.deepEqual(s.load, { kind: 'none', lb: null });
+  assert.deepEqual(s.typed, { ft: '', in: '', lb: '', view: 'side', exercise: 'slr', side: 'left' });
+  const withClip = addClip(s, { data, size: [1920, 1080] });
+  assert.deepEqual(nextViews(withClip), []);
+  const p = reviewPayload(withClip, 'c1');
+  assert.equal(p.exercise, 'slr'); assert.equal(p.heightM, null); assert.equal(p.weightKg, null); assert.equal(p.sessionFit, null); assert.equal(p.view, 'side');
+  assert.equal(analyseLabel(withClip), 'Read the test');
+});
+test('a load left in the typed values never reaches a table session', () => {
+  const s = newSession({ clientUid: null, label: '', typed: { ...tableTyped, loadKind: 'loaded', loadLb: '' } });
+  assert.deepEqual(s.load, { kind: 'none', lb: null });
+});
+test('afterReview keeps a table review with no pattern or fit', () => {
+  const s = tableSession();
+  assert.equal(tableResult(s), null);
+  const r = afterReview(s, 'c1', { review: tableReview, fit: null, engineVersion: '1.23.0' });
+  assert.equal(r.state, 'reviewed'); assert.equal(r.pattern, null); assert.equal(r.fit, null); assert.equal(r.engineVersion, '1.23.0');
+  assert.deepEqual(tableResult(r), { review: tableReview, side: 'left' });
+  assert.equal(analyseLabel(r), 'Analysed'); assert.equal(analyseLabel(synced(r, 'r1')), 'Saved to your account');
+  const squat = newSession({ typed: { ft: 6, in: 0, lb: 180, view: 'front', exercise: 'squat' } });
+  assert.equal(isTableSession(squat), false); assert.equal(tableResult(squat), null);
+});
+test('a table review that could not tell the side keeps its warnings and a null side', () => {
+  const review = { ...tableReview, side: null, reads: [], warnings: ['The leg was hidden for most of the clip.'] };
+  const r = afterReview(tableSession(), 'c1', { review, fit: null, engineVersion: '1.23.0' });
+  assert.deepEqual(tableResult(r), { review, side: null });
 });

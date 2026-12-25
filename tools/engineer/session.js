@@ -4,6 +4,7 @@
 // `videoOnDevice` is the phone's own note that the clip was saved to this phone; it never goes to the server.
 import { ftInToM, lbToKg } from './units.js';
 import { sessionPattern } from './breakdown-logic.js';
+import { cardFor } from './cards.js';
 
 const blank = v => v == null || String(v).trim() === '';
 export const LOAD_KINDS = [['none', 'None'], ['loaded', 'Loaded'], ['assisted', 'Assisted']];
@@ -21,11 +22,22 @@ export function loadNote(typed) {
 const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
 
-export function newSession({ clientUid, label, typed }) {
+// A table test (cards.js kind 'table'): one clip of a lying test, read as angles. No height, weight, load or fit.
+export const isTableSession = session => cardFor(session.exercise)?.kind === 'table';
+
+function bodyNotes(typed) {
   return {
-    id: newId(), createdAt: Date.now(), clientUid: clientUid ?? null, label: label ?? '', exercise: typed.exercise ?? 'squat', typed,
     heightM: ftInToM(Number(typed.ft) || 0, Number(typed.in) || 0), weightKg: lbToKg(Number(typed.lb) || 0),
-    load: loadNote(typed), loadKg: null,
+    load: loadNote(typed),
+  };
+}
+const noBodyNotes = () => ({ heightM: null, weightKg: null, load: { kind: 'none', lb: null } });
+
+export function newSession({ clientUid, label, typed }) {
+  const exercise = typed.exercise ?? 'squat';
+  return {
+    id: newId(), createdAt: Date.now(), clientUid: clientUid ?? null, label: label ?? '', exercise, typed,
+    ...(isTableSession({ exercise }) ? noBodyNotes() : bodyNotes(typed)), loadKg: null,
     clips: [], fit: null, pattern: null, state: 'tracked', remoteId: null, engineVersion: null,
     error: null, errorKind: null, videoOnDevice: false, needsSync: false, patternConfirmed: false, filmed: null,
   };
@@ -53,10 +65,10 @@ export function addClip(session, { data, size }) {
 }
 
 // The views the next clip may be filmed from: any for the first, the one not yet used for the second (Front or Side
-// when the first let the engine say), none after two.
+// when the first let the engine say), none after two. A table test is one clip.
 export function nextViews(session) {
   if (!session.clips.length) return ['front', 'side', 'auto'];
-  if (session.clips.length >= 2) return [];
+  if (session.clips.length >= 2 || isTableSession(session)) return [];
   const v = session.clips[0].view;
   return v === 'front' ? ['side'] : v === 'side' ? ['front'] : ['front', 'side'];
 }
@@ -74,6 +86,13 @@ export function clipViews(session) {
   const done = session.clips.filter(c => c.review);
   const names = done.map(c => VIEW_NAMES[c.review.view] ?? VIEW_NAMES[c.view] ?? 'Clip');
   return done.map((c, i) => ({ clipId: c.clipId, name: names.indexOf(names[i]) === i && names.lastIndexOf(names[i]) === i ? names[i] : `Clip ${i + 1}` }));
+}
+
+// A table test's answer: the one clip's review and the side the engine read. The side is null when it could not
+// tell, which is not the same as no movement: the review's warnings say why.
+export function tableResult(session) {
+  const review = isTableSession(session) ? session.clips[0]?.review : null;
+  return review ? { review, side: review.side } : null;
 }
 
 const clipOf = (session, clipId) => session.clips.find(c => c.clipId === clipId);
@@ -96,12 +115,14 @@ export function afterReview(session, clipId, result) {
     return { ...session, state: 'pending', errorKind: result.kind, error: WORDS[result.kind] ?? result.error };
   }
   const { review, fit, engineVersion } = result;
-  return {
+  const reviewed = {
     ...session,
     clips: session.clips.map(c => (c.clipId === clipId ? { ...c, review } : c)),
-    fit, engineVersion, state: 'reviewed', error: null, errorKind: null,
-    pattern: session.pattern ?? sessionPattern(review.suggestion.pattern, review.suggestion.studio_fault),
+    engineVersion, state: 'reviewed', error: null, errorKind: null,
   };
+  // A table review reads angles only: it has no suggestion, so no pattern, and there is no body fit.
+  if (review.kind === 'table') return { ...reviewed, pattern: null, fit: null };
+  return { ...reviewed, fit, pattern: session.pattern ?? sessionPattern(review.suggestion.pattern, review.suggestion.studio_fault) };
 }
 
 // A failed api.review call as afterReview wants it. The server's codes: permission-denied (not the coach),
@@ -122,7 +143,7 @@ export function analyseLabel(session) {
   if (session.state === 'reviewed' || session.state === 'saved') return 'Analysed';
   if (session.state === 'filmed') return 'Track again';
   if (session.state === 'pending') return session.errorKind === 'network' ? 'Analyse when connected' : 'Analyse again';
-  return 'Analyse';
+  return isTableSession(session) ? 'Read the test' : 'Analyse';
 }
 
 // The Firestore document of the spec (the server adds createdAt). videoSaved is the cloud's meaning and is always
