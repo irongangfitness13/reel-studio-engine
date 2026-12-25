@@ -2,11 +2,12 @@
 
 ## 1.23.0 (unreleased)
 
-- **Cards: the table kind.** Three table test cards, `slr` (straight leg raise), `hip-abduction` and `shoulder-rotation`, read static angles instead of reps. Each carries its filming rules, reads with goals and bands, and draft client lines and coach notes.
-- **Review: `review_table`.** `review_pose` and `run_review` hand table cards to `reel_engine/body/table.py`, which reads the angles from the landmarks alone, with no fit, feet or reps. It returns the side that moved, each read with its band, flags, coach notes, coverage and warnings. A read with no movement or a limb seen too little has no value.
+- **Cards: the table kind.** Three table test cards, `slr` (straight leg raise), `hip-abduction` and `shoulder-rotation`, read static angles instead of reps. Each carries its filming rules, reads with goals and bands, and draft client lines. The shoulder card's coach note marks an internal rotation that may be a cheat; the straight leg raise card also holds a note for over 90 on both sides, which a one clip review does not raise.
+- **Review: `review_table`.** `review_pose` and `run_review` hand table cards to `reel_engine/body/table.py`, which reads the angles from the landmarks alone, with no fit, feet or reps, and `run_review` leaves `fit.json` alone. It returns the side that moved (none when it cannot tell), each read with its band, flags (bent knee, rolled hips, lifted shoulder), coach notes, coverage and warnings in plain words. A read with no movement, or a limb seen in under three quarters of the clip, has no value.
 - **Copy mirror.** `card-copy.js` carries the table cards: client name, filming rules, reads, cues, coach notes and the video note.
-- **Phone: the table flow.** The movement picker lists the table tests, and the training app can open the page on a chosen test, side and client. A table test takes one clip and asks for no height, weight or load.
-- **Phone: the result screen.** Each read shows as about so many degrees against its goal, with its band, the client line and any warnings.
+- **Phone: the table flow.** The movement picker lists the table tests, and the page can be opened by query on a chosen test, side and client (`?test=&side=&client=&back=assess`). A side is picked before filming. A table test takes one clip and asks for no height, weight or load, and its session carries the picked side.
+- **Phone: the result screen.** Each read shows as about so many degrees against its goal, with its band, above any warnings, flags and coach notes, and a note when the side differs from the one picked or could not be read. Show them gives the client their number beside the goal, one line and the video note. Back to the assessment returns to the client, and the Sets row reads the test, side and numbers.
+- **Phone: wording.** A refused analysis reads "Only a coach can analyse here.", and the Film screen's screen reader name is "Film".
 - **App.** Re-pin the review function to `v2026.12.4` and redeploy hosting once this is tagged.
 
 ## 1.22.0 (unreleased)
