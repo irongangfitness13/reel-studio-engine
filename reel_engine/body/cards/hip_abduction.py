@@ -8,7 +8,7 @@ KIND = "table"
 AT = ("AT-17",)
 
 FILM = {
-    "front": "Phone on the floor in front of you, 6 to 8 feet away, head to feet in frame. Lie on your side with your body in one straight line and the top leg straight. Lift the top leg slowly with the toes pointing forward. Stop when the hips roll, the leg drifts forward, the toes turn up or your waist hikes. Three slow reps. One leg per clip, then turn around for the other.",
+    "front": "Put the phone on the floor in front of you, about 6 to 8 feet away, head to feet in the frame. Lie on your side with a pillow under your bottom ribs. Bend your bottom hip and knee to right angles and keep your top leg long. Rest your head on your bottom arm and put your top hand on the floor in front of your chest. Roll your top hip slightly forward, then keep the top leg long and lift it. Then switch sides and turn around so you face the phone again. Stop when your foot turns up, the leg drifts forward, your hips roll back or your side crunches. Three slow reps. One side per clip.",
 }
 
 STUDIO = None

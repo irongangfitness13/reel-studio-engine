@@ -9,7 +9,7 @@ KIND = "table"
 AT = ("AT-18", "AT-19")
 
 FILM = {
-    "side": "Phone on the floor, straight out from the elbow you're testing, 4 to 6 feet away, head to hips in frame. Lie on your back, upper arm out level with the shoulder, elbow bent to a right angle, forearm straight up. Slowly turn the forearm toward your feet, come back up, then toward your head. Stop when the shoulder lifts, the elbow moves or your back arches. Three slow reps. One arm per clip.",
+    "side": "Put the phone on the floor, straight out from the elbow you're testing, about 4 to 6 feet away. Lie on your back with your knees bent and feet flat. Put your arm straight out to the side, elbow on the floor level with your shoulder, and bend the elbow so your fist points at the ceiling. First, rest your other hand on your ribs and let the forearm drop toward your feet. Come back up. Next, put that hand lightly on the front of your shoulder and let the forearm drop back toward your head. Then film the other arm. Stop when your shoulder starts to lift off the floor. A little lift counts. Three slow drops each way. One arm per clip.",
 }
 
 STUDIO = None
