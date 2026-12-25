@@ -104,6 +104,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {}, launc
 
   // ---------- Doors ----------
   const pickedCard = () => cardFor(session?.exercise ?? exerciseId ?? typedFields(readTyped(draft?.clientUid ?? null)).exercise) ?? cardFor('squat');
+  const needsSide = card => isTable(card) && !table.side;
   function doors(message) {
     const adding = !!session;
     resume = null; disposeChosen();
@@ -128,23 +129,26 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {}, launc
     const pickRow = adding ? null : el('label', { className: 'cap-field cap-pick' }, el('span', { text: 'Movement' }), pick);
     const chips = viewChips(() => view, v => { view = v; drawFilming(); }, allowed);
     // A table test has one view, so it asks for the side instead, and for the client here: it has no form after the clip.
-    const sides = chipRow('Side', SIDES, () => table.side, v => { table.side = v; });
+    // The side comes first: the app files the read under it, and the engine cannot always tell.
+    const sides = chipRow('Side', SIDES, () => table.side, v => { table.side = v; drawSide(); });
+    const sideHint = note('Pick the side first.'), film = input(true), choose = input(false);
+    const drawSide = () => { const wait = needsSide(card); sideHint.hidden = !wait; film.disabled = wait; choose.disabled = wait; };
     const picker = api ? clientPicker(table.uid) : null;
     picker?.addEventListener('change', () => { table.uid = picker.value; });
     const clientRow = picker ? el('label', { className: 'cap-field' }, el('span', { text: 'Client' }), picker) : null;
     const drawCard = () => {
       chips.hidden = isTable(card); sides.hidden = !isTable(card);
       if (clientRow) clientRow.hidden = !isTable(card);
-      drawFilming();
+      drawFilming(); drawSide();
     };
     drawCard();
     screen(
       header(adding ? 'Add the other view' : 'Film a set'),
       pickRow,
-      chips, sides, clientRow,
+      chips, sides, sideHint, clientRow,
       el('div', { className: 'cap-doors' },
-        el('label', { className: 'door' }, 'Film a set', input(true)),
-        el('label', { className: 'door' }, 'Pick a video', input(false))),
+        el('label', { className: 'door' }, 'Film a set', film),
+        el('label', { className: 'door' }, 'Pick a video', choose)),
       filming,
       message ? el('p', { className: 'cap-error', role: 'alert', text: message }) : null,
       adding ? button('Back', () => analyseStep()) : null);
@@ -225,6 +229,7 @@ export function mount(root, { who, onBreakdown, onClose, toast = () => {}, launc
   }
 
   async function onFile(file) {
+    if (!session && needsSide(pickedCard())) return;          // the doors are shut until a side is picked
     disposeChosen();
     try { chosen = await probe(file); } catch (e) { return back(e.message); }
     const bad = clipCheck(chosen.duration);

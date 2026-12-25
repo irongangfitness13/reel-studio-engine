@@ -73,6 +73,31 @@ test('without a launch the squat opens as before, and picking a table test swaps
   assert.ok(named(root, 'View')); assert.equal(named(root, 'Side'), undefined); assert.ok(text(root).includes(CARDS.squat.film.front));
 });
 
+const files = root => all(root).filter(x => x.tag === 'input' && x.attrs.type === 'file');
+
+test('a table test cannot be filmed until a side is picked', async () => {
+  const { root } = film({ launch: parseLaunch('?test=slr') });
+  assert.deepEqual(files(root).map(i => i.disabled), [true, true]);
+  assert.ok(text(root).includes('Pick the side first.'));
+  // a file that reaches the page anyway starts nothing: the screen stays, with no message from reading the video
+  const input = files(root)[1]; input.files = [{ name: 'clip' }];
+  input.fire('change'); await settle();
+  assert.equal(named(root, 'Movement').value, 'slr'); assert.ok(!text(root).includes('Tracking'));
+  assert.equal(all(root).find(x => x.attrs.role === 'alert'), undefined); assert.equal(files(root)[1], input);
+  button(root, 'Left').fire('click');
+  assert.deepEqual(files(root).map(i => i.disabled), [false, false]);
+  assert.ok(!text(root).includes('Pick the side first.'));
+});
+
+test('a launch with a side, and a squat, can be filmed at once', () => {
+  const launched = film({ launch: parseLaunch('?test=slr&side=right') }).root;
+  assert.deepEqual(files(launched).map(i => i.disabled), [false, false]); assert.ok(!text(launched).includes('Pick the side first.'));
+  const { root } = film(), pick = named(root, 'Movement');
+  assert.deepEqual(files(root).map(i => i.disabled), [false, false]); assert.ok(!text(root).includes('Pick the side first.'));
+  pick.value = 'slr'; pick.fire('change'); assert.deepEqual(files(root).map(i => i.disabled), [true, true]);
+  pick.value = 'squat'; pick.fire('change'); assert.deepEqual(files(root).map(i => i.disabled), [false, false]);
+});
+
 test('the launched client is picked before and after the client list arrives', async () => {
   let arrive;
   const api = { athletes: () => new Promise(r => { arrive = r; }) };
