@@ -38,7 +38,7 @@
   @media (prefers-reduced-motion:reduce) { *, *::before, *::after { transition:none !important; animation:none !important; } }
   button[aria-pressed="true"], button[aria-expanded="true"] { background:var(--text); border-color:var(--text); color:var(--bg); }
   header { display:flex; align-items:center; gap:12px; padding:4px 16px; flex:none; border-bottom:1px solid var(--line); }
-  header .back, #breakdown .bd-head .back { display:inline-flex; align-items:center; justify-content:center; min-width:var(--tap); min-height:var(--tap);
+  #table-result .back, header .back, #breakdown .bd-head .back { display:inline-flex; align-items:center; justify-content:center; min-width:var(--tap); min-height:var(--tap);
     padding:0; border:0; background:none; color:var(--text); font-weight:400; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px; }
   header h1 { flex:1; min-width:0; font:800 26px/1 var(--display); text-transform:uppercase; margin:0; padding:8px 0; }
   #home, #sets { flex:1 1 0; min-height:0; overflow:auto; padding:8px 16px calc(16px + env(safe-area-inset-bottom)); }
@@ -185,6 +185,30 @@
   #breakdown .bd-dots span[aria-current="step"] { background:var(--accent); }
   #breakdown .bd-nav { display:flex; gap:8px; margin-top:8px; }
   #breakdown .bd-nav button { flex:1; min-height:var(--tap); }
+  #table-result { position:fixed; inset:0; z-index:15; overflow:auto; background:var(--bg); padding:calc(8px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+  #table-result .tr-head { display:flex; align-items:center; gap:12px; margin:0 0 8px; }
+  #table-result .tr-head h2 { font:800 26px/1 var(--display); text-transform:uppercase; margin:0; padding:8px 0; min-width:0; }
+  #table-result h3 { font-size:19px; line-height:1.2; margin:0 0 8px; }
+  #table-result p { margin:0; }
+  #table-result .tr-side { margin:8px 0; color:var(--bad); font-weight:600; }
+  #table-result .tr-read { padding:16px 0; border-top:1px solid var(--line); }
+  #table-result .tr-number { display:block; font:800 44px/1 var(--display); color:var(--head); }
+  #table-result .tr-number::first-letter { text-transform:uppercase; }
+  #table-result .tr-read .note { margin-top:8px; font-size:16px; }
+  #table-result .tr-band { font-size:19px; font-weight:600; color:var(--accent); }
+  #table-result .tr-notes { padding:12px 0; border-top:2px solid var(--punch); }
+  #table-result .tr-notes p { margin:4px 0; }
+  #table-result .tr-actions { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  #table-result a.button { display:flex; align-items:center; justify-content:center; min-height:var(--tap); padding:0 12px; border:1px solid var(--edge);
+    color:var(--text); font-weight:600; text-decoration:none; touch-action:manipulation; }
+  #table-result a.button:active { background:var(--panel); }
+  #table-result .primary { min-height:56px; background:var(--red); border-color:var(--red); color:var(--head); font-size:18px; }
+  #table-result .tr-coach { display:block; margin:0 0 8px auto; padding:0 16px; }
+  #table-result .tr-line { padding:16px 0; border-top:1px solid var(--line); font-size:18px; }
+  #table-result .tr-line h3 { font-size:26px; line-height:1.15; text-wrap:balance; }
+  #table-result .tr-pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:0 0 12px; }
+  #table-result .tr-tag { display:block; margin-bottom:4px; color:var(--muted); font-size:14px; font-weight:600; }
+  #table-result .tr-pair .tr-number { font-size:36px; }
   #capture input[type="text"], #capture input[type="number"] { font:inherit; font-size:16px; color:var(--text); background:var(--panel); border:1px solid var(--edge);
     border-radius:0; min-height:var(--tap); padding:0 12px; width:100%; min-width:0; }
   #capture { position:fixed; inset:0; z-index:14; overflow:auto; background:var(--bg); padding:calc(8px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
@@ -198,6 +222,8 @@
   #capture .door { position:relative; display:flex; align-items:center; justify-content:center; min-height:64px; padding:0 12px; text-align:center;
     font-weight:600; border:1px solid var(--edge); touch-action:manipulation; }
   #capture .door:focus-within { border-color:var(--accent); }
+  #capture .door:has(input:disabled) { opacity:.45; }
+  #capture .vh:disabled { cursor:default; }
   #capture .vh { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:0; }
   #capture .cap-film p { margin:4px 0; color:var(--muted); }
   #capture .cap-film p + p { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }   /* Auto: the front rules, then the side rules */
@@ -256,8 +282,9 @@
   <div id="gui"></div>
 </div>
 </section>
-<section id="capture" aria-label="Film a set" hidden></section>
+<section id="capture" aria-label="Film" hidden></section>
 <section id="breakdown" aria-label="Breakdown" hidden></section>
+<section id="table-result" aria-label="Test result" hidden></section>
 <div id="toast" role="status"></div>
 <script type="module" src="./boot.js"></script>
 </body>

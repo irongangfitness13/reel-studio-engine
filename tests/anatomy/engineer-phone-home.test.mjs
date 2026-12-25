@@ -25,6 +25,18 @@ test('rowText describes a session for the Sets list', () => {
   assert.equal(rowText({ label: 'X', exercise: 'squat', pattern: null }, dec18).when, '');
   for (const t of Object.values(r)) for (const w of ['measured', 'inferred', 'confirmed']) assert.ok(!t.includes(w), t);
 });
+test('a read table test shows its result in the Sets list and opens the result screen', () => {
+  const at = new Date(2026, 11, 18, 9).getTime();
+  const read = { id: 'slr', client_label: 'Straight leg raise', value: 62, goal: 90, band: 'secondary' };
+  const s = { label: 'Tall guy', createdAt: at, exercise: 'slr', typed: { side: 'left' }, pattern: null, clips: [{ clipId: 'c1', review: { kind: 'table', exercise: 'slr', side: 'left', reads: [read] } }] };
+  assert.deepEqual(rowText(s, at), { name: 'Tall guy', when: 'Dec 18', movement: '', pattern: 'Straight leg raise, left, about 62 degrees', saved: 'On this phone' });
+  assert.equal(openTarget(s), 'table-result');
+  const unread = { ...s, clips: [{ clipId: 'c1', review: null }] };
+  assert.equal(rowText(unread, at).pattern, 'Not reviewed yet'); assert.equal(rowText(unread, at).movement, 'Straight leg raise');
+  assert.equal(openTarget(unread), 'capture'); assert.equal(openTarget({ ...s, clips: [] }), 'capture');
+  const sets = readFileSync(new URL('../../tools/engineer/sets.js', import.meta.url), 'utf8');
+  assert.match(sets, /\[t\.when, t\.movement\]\.filter\(Boolean\)\.join\(', '\)/);   // no comma left behind by an empty part
+});
 test('the breakdown has a Back at the top; Back and Done return to the screen it was opened from', () => {
   assert.equal(closeTarget('sets'), 'sets');
   for (const o of ['capture', undefined, null, 'nonsense']) assert.equal(closeTarget(o), 'capture', String(o));

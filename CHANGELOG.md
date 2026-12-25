@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.23.0 (unreleased)
+
+- **Cards: the table kind.** Three table test cards, `slr` (straight leg raise), `hip-abduction` and `shoulder-rotation`, read static angles instead of reps. Each carries its filming rules, reads with goals and bands, and draft client lines. The shoulder card's coach note marks an internal rotation that may be a cheat; the straight leg raise card also holds a note for over 90 on both sides, which a one clip review does not raise.
+- **Review: `review_table`.** `review_pose` and `run_review` hand table cards to `reel_engine/body/table.py`, which reads the angles from the landmarks alone, with no fit, feet or reps, and `run_review` leaves `fit.json` alone. It returns the side that moved (none when it cannot tell), each read with its band, flags (bent knee, rolled hips, lifted shoulder), coach notes, coverage and warnings in plain words. A read with no movement, a movement with no whole rep (the leg or arm did not start and finish at rest), a shoulder clip that starts with the forearm more than 15 degrees off straight up, or a limb seen in under three quarters of the clip, has no value. A side leg lift counts from the trunk line even when the leg rests below it. A clip with no body in most of it is refused, as a squat clip is.
+- **Copy mirror.** `card-copy.js` carries the table cards: client name, filming rules, reads, cues, coach notes and the video note.
+- **Phone: the table flow.** The movement picker lists the table tests, and the page can be opened by query on a chosen test, side and client (`?test=&side=&client=&back=assess`). A side is picked before filming. A table test takes one clip and asks for no height, weight or load, and its session carries the picked side.
+- **Phone: the result screen.** Each read shows as about so many degrees against its goal, with its band, above any warnings, flags and coach notes, and a note when the side differs from the one picked or could not be read. Show them gives the client their number beside the goal, one line and the video note. Back to the assessment returns to the client, and the Sets row reads the test, side and numbers.
+- **Phone: wording.** An analysis refused because you are not a coach reads "Only a coach can analyse here.". A clip over 90 seconds reads "Film one clip, up to 90 seconds.", and the Film screen's screen reader name is "Film".
+- **App.** Re-pin the review function to `v2026.12.4` and redeploy hosting once this is tagged.
+
 ## 1.22.0 (unreleased)
 
 - **Phone: the training app's look.** The Engineer page now matches the app it opens from: pure black, square edges, thin rules in place of boxed cards, Big Shoulders titles and Barlow text (the app serves both fonts, the Mac page falls back to its system faces). Film a set is the one red door. Views and patterns are words with a rule under the picked one. Back, Play and Pause are words, not symbols.

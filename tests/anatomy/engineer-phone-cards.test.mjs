@@ -63,6 +63,10 @@ test('cardFor resolves the old id; the list and the filming lines', () => {
   assert.deepEqual(cardList(), Object.values(CARDS));
   assert.deepEqual(filmLines(CARDS.squat, 'auto'), [CARDS.squat.film.front, CARDS.squat.film.side]);
   assert.deepEqual(filmLines(CARDS.squat, 'side'), [CARDS.squat.film.side]);
+  // a table card is filmed from one view: only the line it has, never a blank one
+  assert.deepEqual(filmLines(CARDS.slr, 'auto'), [CARDS.slr.film.side]);
+  assert.deepEqual(filmLines(CARDS['hip-abduction'], 'auto'), [CARDS['hip-abduction'].film.front]);
+  assert.deepEqual(filmLines(CARDS.slr, 'front'), []);
 });
 
 test('the copy mirror covers every card and carries the client face keys', () => {
@@ -75,4 +79,5 @@ test('the copy mirror covers every card and carries the client face keys', () =>
   }
   assert.equal(c.cues['Knees caving'].feel.length > 0, true);
   assert.deepEqual(c.evidence['Knees caving'], ['knee_vs_toe_line']);
+  assert.equal(CARD_COPY.slr.kind, 'table'); assert.ok(CARD_COPY['shoulder-rotation'].cues.shoulder_er.goal);
 });

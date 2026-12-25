@@ -38,3 +38,7 @@ Film the front, then the side, for each one.
 ## What is used now
 
 Only the squat section feeds the builder this round. Film all ten now. The other nine are used when their cards land.
+
+## Table tests
+
+The four numbered table tests (straight leg raise, hip abduction, shoulder internal rotation and shoulder external rotation) are read as table cards. They need no model set.

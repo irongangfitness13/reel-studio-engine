@@ -26,6 +26,17 @@ class CardTests(unittest.TestCase):
         self.assertEqual(squat["thresholds"]["bottom_tuck"], lesson.TUCK_THRESHOLD)
         self.assertEqual(squat["thresholds"]["knee_vs_toe_line"], 1.5)
 
+    def test_copy_mirror_carries_the_table_cards(self):
+        from reel_engine.body.cards import export_copy, table_copy
+        data = export_copy.card_copy()
+        for i in ("slr", "hip-abduction", "shoulder-rotation"):
+            c = data[i]
+            self.assertEqual(set(c), {"kind", "clientName", "film", "reads", "cues", "coachNotes", "videoNote"}); self.assertEqual(c["kind"], "table")
+            self.assertEqual(c["videoNote"], table_copy.VIDEO_NOTE)
+            for block in c["cues"].values(): self.assertNotIn("draft", block)
+        self.assertEqual(data["shoulder-rotation"]["reads"][1]["clientLabel"], "Forearm toward head")
+        self.assertEqual(data["slr"]["reads"][0]["bands"][2], [70, "gate", "secondary exit"])
+
     def test_schema_version(self):
         self.assertEqual(SCHEMA_VERSION, 2)
 
@@ -164,7 +175,7 @@ class CardTests(unittest.TestCase):
         self.assertIn("forward", card.freeze_line("rib_tilt", "Centre of mass drifts forward"))
 
     def test_registry_lists_the_squat_and_aliases_the_old_id(self):
-        self.assertEqual(list(cards.CARDS), ["squat"])
+        self.assertEqual(list(cards.CARDS), ["squat", "slr", "hip-abduction", "shoulder-rotation"])
         self.assertIs(cards.get_card("goblet-squat"), cards.get_card("squat"))
         self.assertEqual(cards.get_card("squat").ID, "squat")
         self.assertEqual(cards.get_card("squat").NAME, "Squat")
@@ -181,5 +192,8 @@ class CardTests(unittest.TestCase):
             with self.assertRaises(kinds.KindNotReady) as cm:
                 kinds.rep_finder(k)
             self.assertEqual(str(cm.exception), f"The engine does not review {k} sets yet.")
+        with self.assertRaises(kinds.KindNotReady) as cm:
+            kinds.rep_finder("table")
+        self.assertEqual(str(cm.exception), "Table tests are read by reel_engine.body.table, not as reps.")
         with self.assertRaises(KeyError):
             kinds.rep_finder("swim")
