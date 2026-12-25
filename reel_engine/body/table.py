@@ -9,8 +9,11 @@ height separately and an angle taken between normalised points is only true in a
   smooth(values, fps)                 a centred running mean
   excursions(values)                  each rise and return in a series
   moving_side(data, card, read_id)    which limb did the test
+  band_of(read, value)                the workbook band and layer for an angle
+  review_table(data, size, card, stem)  the review document: reads, flags, coach notes, coverage and warnings
 """
 import math
+from collections import Counter
 from statistics import mean, median
 
 from .. import pose
@@ -21,6 +24,14 @@ BASELINE_S = 0.5              # the resting angle is the median over this much o
 UPRIGHT_DEG = 45.0            # the tested forearm starts within this of straight up
 WRAP_DEG = 150.0              # past this the forearm hangs straight down, where its signed angle jumps between +-180
 RETURN_SHARE = 1 / 3          # an excursion ends once this share, or less, of its rise is left
+COVERAGE = 0.75               # share of the clip's frames a read must be seen in to count
+KNEE_BEND_DEG = 165.0         # a lifted knee under this at the top is bent
+ROLL_DEG = 15.0               # a trunk line that tips more than this by the top has rolled
+# The tested shoulder has lifted when it rises more than this share of the FOREARM's length (elbow to wrist, at
+# rest). Not the upper arm's: the phone sits straight out from the elbow, so that bone points at the camera and
+# has almost no length in the image.
+SHOULDER_LIFT_SHARE = 0.10
+IR_CHEAT = (70, 60)           # internal rotation at or over the first with external under the second
 
 
 def _pixel_frames(data, size):
@@ -188,3 +199,139 @@ def moving_side(data, card, read_id, size=None):
     moved = {side: travel(_angles(angle, data, side, size), data["fps"]) for side in ("left", "right")}
     side = max(moved, key=moved.get)
     return side if moved[side] >= MIN_RISE_DEG else None
+
+
+def band_of(read, value):
+    """(band, layer) for an angle: the last of the read's bands that starts at or below it."""
+    return next((band, layer) for low, band, layer in reversed(read["bands"]) if value >= low)
+
+
+# The landmarks a read cannot do without, as joints on the tested side ("Ankle") or by full name ("lHip").
+NEEDS = {"slr": ("Ankle", "lHip", "rHip"),
+         "hip_abduction": ("Ankle", "lHip", "rHip", "lShoulder", "rShoulder"),
+         "shoulder_ir": ("Elbow", "Wrist"), "shoulder_er": ("Elbow", "Wrist")}
+
+
+def _least_seen(frames, values, read_id, side):
+    """The landmark missing from most of the frames that have no value. Where a leg raise has all it needs and
+    still no value, the resting ankle is what it lacked: the floor line could not stand in for it."""
+    c, other = ("l", "r") if side == "left" else ("r", "l")
+    needs = [n if n[0] in "lr" else c + n for n in NEEDS[read_id]]
+    missed = Counter()
+    for lm, v in zip(frames, values):
+        if math.isnan(v):
+            missed.update([n for n in needs if lm.get(n, (0, 0, 0))[2] <= g.VISIBLE] or [other + "Ankle"])
+    return missed.most_common(1)[0][0]
+
+
+def _seen(frames, *names):
+    """The named landmarks in each frame that has them all."""
+    return [[lm[n] for n in names] for lm in frames if all(lm.get(n, (0, 0, 0))[2] > g.VISIBLE for n in names)]
+
+
+def _knee_bend(frames, peak, c, fps):
+    angle = g.angle_deg(*(reads.pt(frames[peak], c + joint) for joint in ("Hip", "Knee", "Ankle")))
+    if angle < KNEE_BEND_DEG:
+        bend = round(180 - angle)
+        return {"id": "knee_bend", "value": bend, "note": f"The knee bent about {bend} degrees at the top"}
+
+
+TRUNK = ("lShoulder", "rShoulder", "lHip", "rHip")
+
+
+def _trunk(points):
+    """The trunk line hip abduction is read against, as a vector: mid shoulders to mid hips."""
+    shoulders, hips = g.midpoint(*points[:2]), g.midpoint(*points[2:])
+    return hips[0] - shoulders[0], hips[1] - shoulders[1]
+
+
+def _hip_roll(frames, peak, c, fps):
+    start = _trunk(_seen(frames, *TRUNK)[0])
+    roll = g.angle_deg(start, (0, 0), _trunk([reads.pt(frames[peak], n) for n in TRUNK]))
+    if roll > ROLL_DEG:
+        return {"id": "hip_roll", "value": round(roll),
+                "note": f"The hips rolled back about {roll:.0f} degrees at the top"}
+
+
+def _shoulder_lift(frames, peak, c, fps):
+    top = reads.pt(frames[peak], c + "Shoulder")[1]
+    rest = _resting([p[1] for p, in _seen(frames, c + "Shoulder")], fps)
+    forearm = _resting([math.dist(e[:2], w[:2]) for e, w in _seen(frames, c + "Elbow", c + "Wrist")], fps)
+    if rest - top > SHOULDER_LIFT_SHARE * forearm:                          # y grows downward
+        return {"id": "shoulder_lift", "value": round((rest - top) / forearm, 2),
+                "note": "The shoulder lifted off the floor at the top"}
+
+
+# What can spoil a read, looked for at its peak: (frames in pixels, peak, "l" or "r", fps) -> a flag or None.
+FLAGS = {"slr": _knee_bend, "hip_abduction": _hip_roll, "shoulder_ir": _shoulder_lift, "shoulder_er": _shoulder_lift}
+
+
+def _flags(frames, found, side, fps):
+    """Each flag once, from the first read that shows it. One whose landmarks are hidden at the peak is not raised."""
+    out = {}
+    for r in found:
+        if r["value"] is None:
+            continue
+        try:
+            flag = FLAGS[r["id"]](frames, r["peak_frame"], side[0], fps)
+        except reads.Missing:
+            continue
+        if flag:
+            out.setdefault(flag["id"], flag)
+    return list(out.values())
+
+
+def _coach_notes(card, found):
+    value = {r["id"]: r["value"] for r in found}
+    ir, er = value.get("shoulder_ir"), value.get("shoulder_er")
+    if ir is not None and er is not None and ir >= IR_CHEAT[0] and er < IR_CHEAT[1]:
+        return [card.COACH_NOTES["ir_cheat"]]
+    return []
+
+
+def _read_doc(read, ex):
+    """One read of the review from its excursions; no value without one. The band is the shown whole degree's, so
+    the number and the band never disagree."""
+    top = max(ex, key=lambda e: e["value"], default=None)
+    value = round(top["value"]) if top else None
+    band, layer = band_of(read, value) if top else (None, None)
+    return {"id": read["id"], "label": read["label"], "client_label": read["client_label"], "unit": "deg",
+            "value": value, "about": True, "goal": read["goal"], "band": band, "layer": layer,
+            "peak_frame": top["peak"] if top else None, "excursions": [round(e["value"]) for e in ex]}
+
+
+def _coverage(values):
+    return sum(not math.isnan(v) for v in values) / len(values) if values else 0.0
+
+
+def review_table(data, size, card, stem):
+    """The review of one table test clip from its landmarks alone. size: the frame's (w, h).
+
+    The side is the limb that moved on the card's first read, and every read is taken on it. A read with no
+    movement, or a clip that saw too little of the body (COVERAGE), has no value and a warning says why. With no
+    side, the coverage is the better seen limb's."""
+    fps, first = data["fps"], card.READS[0]["id"]
+    frames = _pixel_frames(data, size)
+    side = moving_side(data, card, first, size=size)
+    warnings, ex = [], {r["id"]: [] for r in card.READS}
+    if side is None:
+        coverage = max(_coverage(series(data, card, first, s, size=size)) for s in ("left", "right"))
+        warnings.append(f"No {card.NAME} movement was found in the clip")
+    else:
+        angles = {r["id"]: series(data, card, r["id"], side, size=size) for r in card.READS}
+        coverage = _coverage(angles[first])
+        if coverage < COVERAGE:
+            warnings.append(f"{_least_seen(frames, angles[first], first, side)} was seen in under three quarters of "
+                            f"the clip; film the whole body from the {next(iter(card.FILM))}")
+        else:
+            for r in card.READS:
+                ex[r["id"]] = excursions(smooth(angles[r["id"]], fps), fps=fps)
+                if not ex[r["id"]]:
+                    name = r["client_label"] if len(card.READS) > 1 else card.NAME
+                    warnings.append(f"No {name} movement was found in the clip")
+    found = [_read_doc(r, ex[r["id"]]) for r in card.READS]
+    return {"schema": 1, "kind": "table", "video": stem, "exercise": card.ID, "test": card.ID, "side": side,
+            "fps": fps, "duration": len(frames) / fps, "size": list(size), "reads": found,
+            "flags": _flags(frames, found, side, fps), "coach_notes": _coach_notes(card, found),
+            "coverage": coverage, "warnings": warnings,
+            "thresholds": {r["id"]: [list(b) for b in r["bands"]] for r in card.READS}}

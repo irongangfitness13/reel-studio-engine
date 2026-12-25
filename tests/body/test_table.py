@@ -1,5 +1,5 @@
 """The table tests' angle series, on synthetic lying figures at known angles."""
-import math, unittest
+import json, math, unittest
 from reel_engine.body import table, cards
 from reel_engine.body.geometry import angle_deg
 from tests.body import synth_table
@@ -168,6 +168,141 @@ class ExcursionTests(unittest.TestCase):
         self.assertEqual(table.excursions([math.nan] * 5), [])
         ex = table.excursions([math.nan] * 5 + [0.0] * 8 + [30.0, math.nan, 60.0, math.nan, 0.0])
         self.assertEqual(ex, [{"start": 12, "peak": 15, "end": 17, "value": 60.0}])
+
+
+class ReviewTableTests(unittest.TestCase):
+    def rv(self, data, card_id, stem="side"):
+        return table.review_table(data, (1920, 1080), cards.get_card(card_id), stem)
+
+    def test_band_edges_follow_the_workbook(self):
+        slr = cards.get_card("slr").READS[0]
+        self.assertEqual(table.band_of(slr, 44.9), ("tertiary", "tertiary")); self.assertEqual(table.band_of(slr, 45.0), ("secondary", "secondary"))
+        self.assertEqual(table.band_of(slr, 69.9)[0], "secondary"); self.assertEqual(table.band_of(slr, 70.0), ("gate", "secondary exit"))
+        self.assertEqual(table.band_of(slr, 89.9)[0], "gate"); self.assertEqual(table.band_of(slr, 90.0), ("goal", None))
+        hip = cards.get_card("hip-abduction").READS[0]
+        self.assertEqual(table.band_of(hip, 44.9)[0], "secondary"); self.assertEqual(table.band_of(hip, 45.0)[0], "goal")
+        ir, er = cards.get_card("shoulder-rotation").READS
+        self.assertEqual(table.band_of(ir, 49.9)[0], "tertiary"); self.assertEqual(table.band_of(ir, 50.0)[0], "secondary"); self.assertEqual(table.band_of(ir, 70.0)[0], "gate"); self.assertEqual(table.band_of(ir, 90)[0], "goal")
+        self.assertEqual(table.band_of(er, 89.9)[0], "gate_not_met"); self.assertEqual(table.band_of(er, 90.0)[0], "goal")
+
+    def test_slr_review_doc(self):
+        doc = self.rv(synth_table.leg_raise(62, side="left"), "slr")
+        self.assertEqual((doc["schema"], doc["kind"], doc["exercise"], doc["side"], doc["video"]), (1, "table", "slr", "left", "side"))
+        r = doc["reads"][0]
+        self.assertEqual((r["id"], r["unit"], r["about"], r["goal"], r["band"], r["layer"]), ("slr", "deg", True, 90, "secondary", "secondary"))
+        self.assertAlmostEqual(r["value"], 62, delta=2); self.assertEqual(len(r["excursions"]), 3); self.assertIsInstance(r["peak_frame"], int)
+        self.assertEqual(doc["flags"], []); self.assertEqual(doc["coach_notes"], []); self.assertEqual(doc["warnings"], []); self.assertGreaterEqual(doc["coverage"], 0.99)
+        self.assertEqual(doc["thresholds"]["slr"], [list(b) for b in cards.get_card("slr").READS[0]["bands"]])
+
+    def test_knee_bend_flag(self):
+        doc = self.rv(synth_table.leg_raise(60, knee_bend_deg=20), "slr")
+        self.assertEqual([f["id"] for f in doc["flags"]], ["knee_bend"]); self.assertIn("knee bent", doc["flags"][0]["note"])
+
+    def test_hip_roll_flag_and_shoulder_lift_flag(self):
+        self.assertEqual([f["id"] for f in self.rv(synth_table.side_leg_lift(40, roll_deg=25), "hip-abduction", "front")["flags"]], ["hip_roll"])
+        self.assertEqual([f["id"] for f in self.rv(synth_table.forearm_drop(60, 80, shoulder_lift=0.2), "shoulder-rotation")["flags"]], ["shoulder_lift"])
+
+    def test_shoulder_reads_and_the_cheat_note(self):
+        doc = self.rv(synth_table.forearm_drop(75, 50), "shoulder-rotation")
+        ir, er = doc["reads"]
+        self.assertAlmostEqual(ir["value"], 75, delta=2); self.assertEqual(ir["band"], "gate")
+        self.assertAlmostEqual(er["value"], 50, delta=2); self.assertEqual(er["band"], "gate_not_met")
+        self.assertEqual(doc["coach_notes"], [cards.get_card("shoulder-rotation").COACH_NOTES["ir_cheat"]])
+
+    def test_only_one_direction_performed(self):
+        doc = self.rv(synth_table.forearm_drop(65, None), "shoulder-rotation")
+        ir, er = doc["reads"]
+        self.assertAlmostEqual(ir["value"], 65, delta=2); self.assertIsNone(er["value"]); self.assertIsNone(er["band"]); self.assertEqual(er["excursions"], [])
+        self.assertIn("No Forearm toward head movement was found in the clip", doc["warnings"])
+
+    def test_a_still_clip_has_no_read(self):
+        doc = self.rv(synth_table.leg_raise(0), "slr")
+        self.assertIsNone(doc["reads"][0]["value"]); self.assertIsNone(doc["side"])
+        self.assertEqual(doc["warnings"], ["No Straight leg raise movement was found in the clip"])
+
+    def test_low_coverage_drops_the_read(self):
+        doc = self.rv(synth_table.dim(synth_table.leg_raise(60, side="left"), ["lAnkle"], 0.5), "slr")
+        self.assertIsNone(doc["reads"][0]["value"]); self.assertLess(doc["coverage"], 0.75)
+        self.assertTrue(any("lAnkle was seen in under three quarters" in w for w in doc["warnings"]))
+
+    def test_values_are_one_decimal_and_the_over_90_note_is_absent_on_one_clip(self):
+        doc = self.rv(synth_table.leg_raise(95), "slr")
+        self.assertEqual(doc["reads"][0]["value"], round(doc["reads"][0]["value"], 1)); self.assertEqual(doc["reads"][0]["band"], "goal")
+        self.assertEqual(doc["coach_notes"], [])   # over 90 both sides is judged across two clips, by the app
+
+    def test_every_angle_is_a_whole_degree(self):
+        doc = self.rv(synth_table.forearm_drop(61.6, 47.3), "shoulder-rotation")
+        self.assertEqual([r["value"] for r in doc["reads"]], [62, 47])
+        for r in doc["reads"]:
+            for v in [r["value"]] + r["excursions"]:
+                self.assertIsInstance(v, int)
+        flag, = self.rv(synth_table.leg_raise(60, knee_bend_deg=20), "slr")["flags"]
+        self.assertEqual((flag["value"], flag["note"]), (20, "The knee bent about 20 degrees at the top"))
+
+    def test_the_band_is_the_one_of_the_degrees_shown(self):
+        r = self.rv(synth_table.leg_raise(69.8), "slr")["reads"][0]
+        self.assertEqual((r["value"], r["band"], r["layer"]), (70, "gate", "secondary exit"))
+
+    def test_the_doc_is_plain_json_with_the_clip_facts(self):
+        data = synth_table.leg_raise(62)
+        del data["width"], data["height"]                                   # the phone sends the size beside the landmarks
+        doc = self.rv(data, "slr")
+        self.assertEqual(json.loads(json.dumps(doc, allow_nan=False)), doc)
+        self.assertEqual((doc["test"], doc["fps"], doc["size"]), ("slr", 15, [1920, 1080]))
+        self.assertAlmostEqual(doc["duration"], len(data["frames"]) / 15)
+
+    def test_excursions_are_timed_by_the_clip_frame_rate(self):
+        doc = self.rv(synth_table.leg_raise(62, fps=30), "slr")
+        self.assertEqual(doc["reads"][0]["excursions"], [62, 62, 62])
+
+    def test_a_still_shoulder_clip_gets_one_warning(self):
+        doc = self.rv(synth_table.forearm_drop(0, None), "shoulder-rotation")
+        self.assertEqual([r["value"] for r in doc["reads"]], [None, None])
+        self.assertEqual(doc["warnings"], ["No Shoulder internal and external rotation movement was found in the clip"])
+
+    def test_shoulder_lift_is_judged_against_the_forearm(self):
+        # the synth's lift is a share of the upper arm, which the kit's camera hardly sees; the flag's is of the forearm
+        share = synth_table.FORE / synth_table.UPPER
+        for lift, expected in ((0.09, []), (0.11, ["shoulder_lift"])):
+            for ir, er in ((60, None), (None, 60)):
+                doc = self.rv(synth_table.forearm_drop(ir, er, shoulder_lift=lift * share), "shoulder-rotation")
+                self.assertEqual([f["id"] for f in doc["flags"]], expected, (lift, ir, er))
+
+    def test_hip_roll_is_the_tip_of_the_midline_trunk(self):
+        flag, = self.rv(synth_table.side_leg_lift(40, roll_deg=25), "hip-abduction", "front")["flags"]
+        self.assertEqual((flag["value"], flag["note"]), (25, "The hips rolled back about 25 degrees at the top"))
+        self.assertEqual(self.rv(synth_table.side_leg_lift(40, roll_deg=13), "hip-abduction", "front")["flags"], [])
+        # the shoulders turning about their own midpoint tips a one-side line, but not the trunk
+        data = synth_table.side_leg_lift(40)
+        for fr in data["frames"][15:]:
+            (lx, ly, *_), (rx, ry, *_) = fr["lShoulder"], fr["rShoulder"]
+            fr["lShoulder"], fr["rShoulder"] = (rx, ry, 1.0, 0.0), (lx, ly, 1.0, 0.0)
+        self.assertEqual(self.rv(data, "hip-abduction", "front")["flags"], [])
+
+    def test_coverage_counts_the_trunk_for_hip_abduction(self):
+        for name in ("lShoulder", "rShoulder", "lHip", "rHip"):             # the left leg is the one that lifts
+            doc = self.rv(synth_table.dim(synth_table.side_leg_lift(40), [name], 0.5), "hip-abduction", "front")
+            self.assertAlmostEqual(doc["coverage"], 0.5, delta=0.01)
+            self.assertIsNone(doc["reads"][0]["value"])
+            self.assertEqual(doc["reads"][0]["excursions"], [])
+            self.assertEqual(doc["warnings"], [f"{name} was seen in under three quarters of the clip; film the whole body from the front"])
+
+    def test_low_coverage_drops_both_shoulder_reads_with_one_warning(self):
+        doc = self.rv(synth_table.dim(synth_table.forearm_drop(70, 85), ["lWrist"], 0.3), "shoulder-rotation")
+        self.assertEqual([(r["value"], r["band"], r["peak_frame"]) for r in doc["reads"]], [(None, None, None)] * 2)
+        self.assertEqual(doc["warnings"], ["lWrist was seen in under three quarters of the clip; film the whole body from the side"])
+
+    def test_a_hidden_resting_ankle_costs_no_coverage_unless_the_floor_line_is_lost_too(self):
+        data = synth_table.dim(synth_table.leg_raise(60), ["rAnkle"], 1.0)
+        doc = self.rv(data, "slr")
+        self.assertEqual((doc["coverage"], doc["reads"][0]["value"], doc["warnings"]), (1.0, 60, []))
+        doc = self.rv(synth_table.dim(data, ["lShoulder", "rShoulder"], 1.0), "slr")
+        self.assertIsNone(doc["reads"][0]["value"])
+        self.assertEqual(doc["warnings"], ["rAnkle was seen in under three quarters of the clip; film the whole body from the side"])
+
+    def test_a_clip_with_no_frames_has_no_read(self):
+        doc = self.rv({"fps": 15, "start": 0, "frames": []}, "slr")
+        self.assertEqual((doc["side"], doc["coverage"], doc["reads"][0]["value"]), (None, 0.0, None))
 
 
 if __name__ == "__main__":
