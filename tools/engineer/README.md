@@ -237,7 +237,9 @@ account. Both doors stay shut until a side is picked. It takes one clip and asks
 clip is tracked as soon as it is chosen, and **Read the test** sends it. No second view is offered.
 
 **The result.** The coach sees the test and the side, then each read as "about" so many degrees (or "No read") with its
-goal and band, and any warnings, flags and coach notes. The side is the one the engine read; a note says when it is not
+goal and band, and any warnings, flags and coach notes. "No read" comes with the reason: no movement, a clip that
+missed the start or finish of the rep, or too little of the body in view. A clip with no body in most of it is refused
+with the footage message, as a squat clip is. The side is the one the engine read; a note says when it is not
 the side picked, and "Side not read from the clip." when the engine could not tell (the heading then shows the side
 picked). **Show them** is there when at least one read has a number: their number beside the goal, one line from the
 card and the video note, with **Coach** to come back. **Back to the assessment** (`/?client=<uid>&tab=gates`) shows

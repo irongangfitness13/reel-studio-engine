@@ -338,6 +338,52 @@ class ReviewTableTests(unittest.TestCase):
             doc = self.rv(lift, "hip-abduction", "front")
             self.assertEqual((doc["side"], doc["reads"][0]["value"], doc["coverage"], doc["warnings"]), (side, 40, 1.0, []))
 
+    def test_a_leg_that_rests_below_the_trunk_line_still_gets_its_read(self):
+        for side in ("left", "right"):
+            for rest, peak in ((15, 20), (10, 15), (15, 24), (0, 20)):
+                data = synth_table.side_leg_lift(peak, side=side, rest_deg=rest)
+                s = table.series(data, cards.get_card("hip-abduction"), "hip_abduction", side)
+                self.assertAlmostEqual(s[0], -rest, delta=0.5)              # below the line is negative
+                doc = self.rv(data, "hip-abduction", "front")
+                r = doc["reads"][0]
+                self.assertEqual((doc["side"], r["value"], r["band"], r["excursions"], doc["warnings"]),
+                                 (side, peak, "secondary", [peak] * 3, []), (side, rest, peak))
+
+    def test_a_leg_that_never_passes_the_trunk_line_reads_zero(self):
+        r = self.rv(synth_table.side_leg_lift(-3, rest_deg=20), "hip-abduction", "front")["reads"][0]
+        self.assertEqual((r["value"], r["band"], r["excursions"]), (0, "secondary", [0, 0, 0]))
+
+    def test_a_leg_that_moved_without_a_whole_rep_says_so(self):
+        for lift, card in ((synth_table.leg_raise, "slr"), (synth_table.side_leg_lift, "hip-abduction")):
+            for clip in (synth_table.cut(lift(62, reps=1), stop_at_top=True), synth_table.cut(lift(62), start_up=True)):
+                doc = self.rv(clip, card)
+                self.assertEqual((doc["side"], doc["reads"][0]["value"], doc["reads"][0]["excursions"]), ("left", None, []))
+                self.assertEqual(doc["warnings"], ["The leg did not start and finish at rest; film the whole rep"])
+
+    def test_an_unfinished_shoulder_direction_is_told_from_one_never_performed(self):
+        unfinished = "The arm did not start and finish at rest; film the whole rep"
+        no_feet, no_head = (f"No Forearm toward {way} movement was found in the clip" for way in ("feet", "head"))
+        two_reps = round(2 * 6 * 15)                                        # a rep is 6 s: leaves one of the three
+        def last_rep_only(data):
+            return synth_table.cut({**data, "frames": data["frames"][:15] + data["frames"][15 + two_reps:]}, stop_at_top=True)
+        for clip, values, warnings in (
+                (last_rep_only(synth_table.forearm_drop(60, None)), [None, None], [unfinished, no_head]),
+                (last_rep_only(synth_table.forearm_drop(None, 60)), [None, None], [no_feet, unfinished]),
+                (synth_table.cut(synth_table.forearm_drop(40, None), start_up=True), [None, None], [unfinished, no_head])):
+            doc = self.rv(clip, "shoulder-rotation")
+            self.assertEqual(([r["value"] for r in doc["reads"]], doc["warnings"]), (values, warnings))
+
+    def test_a_forearm_resting_off_upright_is_not_an_unfinished_rep(self):
+        data = synth_table.forearm_drop(70, None)
+        for fr in data["frames"]:                                           # turn the whole forearm 12 degrees toward the head
+            (ex, ey), (wx, wy) = ((fr[n][0] * 1920, fr[n][1] * 1080) for n in ("lElbow", "lWrist"))
+            a = math.radians(12)
+            x, y = wx - ex, wy - ey
+            fr["lWrist"] = ((ex + x * math.cos(a) - y * math.sin(a)) / 1920, (ey + x * math.sin(a) + y * math.cos(a)) / 1080, 1.0, 0.0)
+        doc = self.rv(data, "shoulder-rotation")
+        self.assertEqual([r["value"] for r in doc["reads"]], [58, None])
+        self.assertEqual(doc["warnings"], ["No Forearm toward head movement was found in the clip"])
+
     def test_a_clip_with_no_frames_has_no_read(self):
         doc = self.rv({"fps": 15, "start": 0, "frames": []}, "slr")
         self.assertEqual((doc["side"], doc["coverage"], doc["reads"][0]["value"]), (None, 0.0, None))

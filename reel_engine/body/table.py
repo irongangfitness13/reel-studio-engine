@@ -73,12 +73,14 @@ def _leg_raise(lm, c, feet):
 
 
 def _hip_abduction(lm, c, feet):
-    """The leg (hip to ankle) against the trunk line (mid shoulders to mid hips): 0 when the leg lies along it.
-    The midpoints matter: shoulders are wider than hips, so a line down one side of the trunk leans in."""
+    """The leg (hip to ankle) against the trunk line (mid shoulders to mid hips): 0 when the leg lies along it,
+    positive when it is lifted toward the ceiling, negative when it hangs below. The midpoints matter: shoulders
+    are wider than hips, so a line down one side of the trunk leans in."""
     shoulders, hips = reads.mid(lm, "lShoulder", "rShoulder"), reads.mid(lm, "lHip", "rHip")
     hip, ankle = reads.pt(lm, c + "Hip"), reads.pt(lm, c + "Ankle")
-    along_trunk = (hip[0] + hips[0] - shoulders[0], hip[1] + hips[1] - shoulders[1])
-    return g.angle_deg(along_trunk, hip, ankle)
+    trunk, leg = (hips[0] - shoulders[0], hips[1] - shoulders[1]), (ankle[0] - hip[0], ankle[1] - hip[1])
+    below = trunk[0] * leg[1] - trunk[1] * leg[0]       # y grows downward: with feet's sign, positive is the floor side
+    return math.degrees(math.atan2(-below * feet, trunk[0] * leg[0] + trunk[1] * leg[1])) if feet else math.nan
 
 
 def _forearm_toward_feet(lm, c, feet):
@@ -120,9 +122,9 @@ def _check_read(card, read_id):
 def series(data, card, read_id, side, size=None):
     """The read's angle in degrees per frame for the limb on `side` ("left" or "right"), nan where a landmark it
     needs is not seen. slr: the lifted leg against the resting one (or the floor line); hip_abduction: the leg
-    against the mid-shoulder to mid-hip trunk line; shoulder_ir and shoulder_er: the forearm against straight up,
-    positive toward the feet and toward the head. size: the frame's (w, h), when the pose data does not carry its
-    width and height."""
+    against the mid-shoulder to mid-hip trunk line, negative below it; shoulder_ir and shoulder_er: the
+    forearm against straight up, positive toward the feet and toward the head. size: the frame's (w, h), when the
+    pose data does not carry its width and height."""
     _check_read(card, read_id)
     return _angles(ANGLES[read_id], data, side, size)
 
@@ -173,15 +175,31 @@ def _range(angles, fps):
     return max(seen) - min(seen) if seen else 0.0
 
 
+def _off_the_wrap(angles, fps):
+    """A forearm's angles, smoothed, without those near straight down, where the sign jumps."""
+    return [v for v in smooth([v if abs(v) <= WRAP_DEG else math.nan for v in angles], fps) if not math.isnan(v)]
+
+
 def _drop_from_upright(angles, fps):
     """How far a forearm dropped, either way, from where it started; 0 when it did not start near straight up, as
     the resting arm does not. That arm's hand moves from the ribs to the other shoulder partway through the clip."""
     seen = [abs(v) for v in angles if not math.isnan(v)]
     if not seen or _resting(seen, fps) > UPRIGHT_DEG:
         return 0.0
-    kept = [v for v in smooth([v if abs(v) <= WRAP_DEG else math.nan for v in angles], fps) if not math.isnan(v)]
+    kept = _off_the_wrap(angles, fps)
     baseline = _resting(kept, fps)
     return max(abs(v - baseline) for v in kept)
+
+
+def _drop_toward(angles, fps):
+    """How far past straight up a forearm dropped, the way its angles count as positive. When it went the other way
+    too, only what is past where it started counts, as an arm that rests a little off straight up is not a drop.
+    When it did not, the clip may have started with it already dropped, so the start says nothing."""
+    kept = _off_the_wrap(angles, fps)
+    if not kept:
+        return 0.0
+    low = min(kept) if min(kept) > -MIN_RISE_DEG else _resting(kept, fps)
+    return max(kept) - max(low, 0)
 
 
 # How far a limb moved, per read: the angle to follow and the measure of its travel. The leg raise is the angle
@@ -214,6 +232,8 @@ NEEDS = {"slr": ("Ankle", "lHip", "rHip"),
 # The shoulder reads also need to know which way the feet point (_feet_direction): one hip and one shoulder,
 # whichever is seen, as the far ones are often hidden.
 FEET_READS = ("shoulder_ir", "shoulder_er")
+# What a card's test moves, as its warnings name it.
+LIMB = {"slr": "leg", "hip-abduction": "leg", "shoulder-rotation": "arm"}
 # Reads that need both limbs seen before either is trusted: the trunk is hip abduction's reference, so when it
 # tips the still leg's angle moves too, and with the lifting leg hidden the still one would pass for it.
 BOTH_LIMBS = ("hip_abduction",)
@@ -322,28 +342,40 @@ def _coach_notes(card, found):
     return []
 
 
+def _shown(value):
+    """An angle as the review gives it: whole degrees, and 0 for a leg that never came up to the trunk line."""
+    return max(0, round(value))
+
+
 def _read_doc(read, ex):
     """One read of the review from its excursions; no value without one. The band is the shown whole degree's, so
     the number and the band never disagree."""
     top = max(ex, key=lambda e: e["value"], default=None)
-    value = round(top["value"]) if top else None
+    value = _shown(top["value"]) if top else None
     band, layer = band_of(read, value) if top else (None, None)
     return {"id": read["id"], "label": read["label"], "client_label": read["client_label"], "unit": "deg",
             "value": value, "about": True, "goal": read["goal"], "band": band, "layer": layer,
-            "peak_frame": top["peak"] if top else None, "excursions": [round(e["value"]) for e in ex]}
+            "peak_frame": top["peak"] if top else None, "excursions": [_shown(e["value"]) for e in ex]}
 
 
 def _coverage(values):
     return sum(not math.isnan(v) for v in values) / len(values) if values else 0.0
 
 
+def _performed(read_id, angles, fps):
+    """Whether the limb that moved did this read. The shoulder card's two reads share an arm, so each needs a drop
+    its own way: an arm coming back up from the other one is not a rep."""
+    return read_id not in FEET_READS or _drop_toward(angles, fps) >= MIN_RISE_DEG
+
+
 def review_table(data, size, card, stem):
     """The review of one table test clip from its landmarks alone. size: the frame's (w, h).
 
     The side is the limb that moved on the card's first read, and every read is taken on it. A read with no
-    movement, or a clip that saw too little of the body (COVERAGE), has no value and a warning says why. The
-    coverage is the worse seen limb's when both had to be seen: with no side, as a hidden limb looks still, and
-    for a read in BOTH_LIMBS, which has no side either when the other limb was hidden."""
+    movement or no whole rep, or a clip that saw too little of the body (COVERAGE), has no value and a warning says
+    why. The coverage is the worse seen limb's when both had to be seen: with no side, as a hidden limb looks still,
+    and for a read in BOTH_LIMBS, which has no side either when the other limb was hidden. review.review_pose has
+    already refused a clip with no body."""
     fps, first = data["fps"], card.READS[0]["id"]
     frames = _pixel_frames(data, size)
     side = moving_side(data, card, first, size=size)
@@ -363,10 +395,13 @@ def review_table(data, size, card, stem):
         side = side if set(hidden) <= {side} else None
     else:
         for r in card.READS:
-            ex[r["id"]] = excursions(smooth(series(data, card, r["id"], side, size=size), fps), fps=fps)
+            values = series(data, card, r["id"], side, size=size)
+            if not _performed(r["id"], values, fps):
+                warnings.append(f"No {r['client_label']} movement was found in the clip")
+                continue
+            ex[r["id"]] = excursions(smooth(values, fps), fps=fps)
             if not ex[r["id"]]:
-                name = r["client_label"] if len(card.READS) > 1 else card.NAME
-                warnings.append(f"No {name} movement was found in the clip")
+                warnings.append(f"The {LIMB[card.ID]} did not start and finish at rest; film the whole rep")
     found = [_read_doc(r, ex[r["id"]]) for r in card.READS]
     return {"schema": 1, "kind": "table", "video": stem, "exercise": card.ID, "test": card.ID, "side": side,
             "fps": fps, "duration": len(frames) / fps, "size": list(size), "reads": found,

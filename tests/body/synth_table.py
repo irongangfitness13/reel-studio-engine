@@ -97,17 +97,18 @@ def leg_raise(peak_deg, side="left", reps=3, fps=15, knee_bend_deg=0.0, size=SIZ
     return _data(frames, fps, size)
 
 
-def side_leg_lift(peak_deg, side="left", reps=3, fps=15, roll_deg=0.0):
+def side_leg_lift(peak_deg, side="left", reps=3, fps=15, roll_deg=0.0, rest_deg=0.0):
     """Side lying, seen from the front: the top leg (`side`) lifts to peak_deg away from the trunk line and comes
     back, `reps` times. The bottom hip and knee are bent to right angles, so that thigh points at the camera and
     the shank runs level. The shoulders are wider apart than the hips, about a level trunk line (mid shoulders to
     mid hips). roll_deg tips that line (the shoulders rise about the mid hips) at the peak, scaled with the lift;
-    the leg's angle to the tipped line still reaches peak_deg."""
+    the leg's angle to the tipped line still reaches peak_deg. rest_deg: how far below the trunk line, toward the
+    floor, the top leg hangs at rest."""
     feet, top = _feet(side, 1), side[0]
     bottom = "r" if top == "l" else "l"
     frames = []
     for p in _rest(fps) + _rep(fps) * reps:
-        roll = roll_deg * p
+        roll, lift = roll_deg * p, (peak_deg + rest_deg) * p - rest_deg
         mid_hips = (0.0, SHOULDER_HALF)                    # the bottom shoulder rests on the floor line
         mid_shoulders = _step(mid_hips, TORSO, 180 - roll)
         joints = {"Head": _step(mid_hips, TORSO + HEAD, 180 - roll)}
@@ -118,8 +119,8 @@ def side_leg_lift(peak_deg, side="left", reps=3, fps=15, roll_deg=0.0):
             joints[c + "Wrist"] = _step(joints[c + "Elbow"], FORE, -roll)
         joints[bottom + "Knee"] = joints[bottom + "Hip"]
         joints[bottom + "Ankle"] = _step(joints[bottom + "Hip"], SHANK, 0)
-        joints[top + "Knee"] = _step(joints[top + "Hip"], THIGH, peak_deg * p - roll)
-        joints[top + "Ankle"] = _step(joints[top + "Knee"], SHANK, peak_deg * p - roll)
+        joints[top + "Knee"] = _step(joints[top + "Hip"], THIGH, lift - roll)
+        joints[top + "Ankle"] = _step(joints[top + "Knee"], SHANK, lift - roll)
         frames.append(_frame(joints, feet, SIZE))
     return _data(frames, fps, SIZE)
 
@@ -160,3 +161,11 @@ def dim(data, names, share):
     frames = [{k: (q[0], q[1], 0.2, q[3]) if i < n and k in names else q for k, q in fr.items()}
               for i, fr in enumerate(data["frames"])]
     return {**data, "frames": frames}
+
+
+def cut(data, start_up=False, stop_at_top=False):
+    """A copy that misses an end of the movement. start_up: it starts with the first rep already at its peak, so
+    the reps after that one are whole. stop_at_top: it stops with the last rep still at its peak."""
+    first = round(REST_S * data["fps"]) + round(UP_S * data["fps"]) if start_up else 0
+    last = round(DOWN_S * data["fps"]) + round(REST_S * data["fps"]) if stop_at_top else 0
+    return {**data, "frames": data["frames"][first:len(data["frames"]) - last]}

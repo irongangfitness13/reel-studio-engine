@@ -314,6 +314,14 @@ class ReviewPoseTests(unittest.TestCase):
         self.assertEqual(doc["clean_reps"], 5); self.assertEqual(fit["height_m"], review.DEFAULT_HEIGHT_M)
 
 class TableReviewDispatchTests(unittest.TestCase):
+    def test_a_table_test_with_no_body_is_refused_as_a_squat_is(self):
+        for card in ("slr", "hip-abduction", "shoulder-rotation"):
+            for frames in ([None] * 60, []):
+                with self.assertRaises(ValueError) as cm:
+                    review.review_pose({"fps": 15, "start": 0, "frames": frames}, (1920, 1080), card, "side",
+                                       None, None, None, 3, "side", [])
+                self.assertEqual(str(cm.exception), footage.NO_BODY)
+
     def test_review_pose_returns_a_table_doc_and_no_fit(self):
         doc, fit = review.review_pose(synth_table.leg_raise(60, side="right"), (1920, 1080), "slr", "side", None, None, None, 3, "side", [])
         self.assertEqual((doc["kind"], doc["exercise"], doc["side"]), ("table", "slr", "right")); self.assertIsNone(fit)

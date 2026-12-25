@@ -114,14 +114,14 @@ def review_pose(data, size, exercise, view, height_m, weight_kg, load_kg, clean_
     A table test card gets (table.review_table's doc, None): no fit, so view, height, weight, load,
     clean_reps and session_fits are not used."""
     card = get_card(exercise)
+    if not footage_mod.body_found(data):
+        raise ValueError(footage_mod.NO_BODY)
     if is_table(card):
         return table_mod.review_table(data, size, card, stem), None
     clean_reps = max(1, min(5, int(clean_reps)))
     height, weight = height_m or DEFAULT_HEIGHT_M, weight_kg
     found = kinds.rep_finder(card.KIND)(data)
     window = fit_mod.standing_window(data, found)
-    if not footage_mod.body_found(data):
-        raise ValueError(footage_mod.NO_BODY)
     f = fit_mod.estimate_fit(data, size, height, weight, window)
     warnings = list(f["camera"]["warnings"])
     resolved, extra = _resolve_view(view, f["camera"], warnings)
