@@ -223,7 +223,7 @@ class ReviewTableTests(unittest.TestCase):
     def test_low_coverage_drops_the_read(self):
         doc = self.rv(synth_table.dim(synth_table.leg_raise(60, side="left"), ["lAnkle"], 0.5), "slr")
         self.assertIsNone(doc["reads"][0]["value"]); self.assertLess(doc["coverage"], 0.75)
-        self.assertTrue(any("lAnkle was seen in under three quarters" in w for w in doc["warnings"]))
+        self.assertTrue(any("left ankle was seen in under three quarters" in w for w in doc["warnings"]))
 
     def test_values_are_one_decimal_and_the_over_90_note_is_absent_on_one_clip(self):
         doc = self.rv(synth_table.leg_raise(95), "slr")
@@ -280,17 +280,18 @@ class ReviewTableTests(unittest.TestCase):
         self.assertEqual(self.rv(data, "hip-abduction", "front")["flags"], [])
 
     def test_coverage_counts_the_trunk_for_hip_abduction(self):
-        for name in ("lShoulder", "rShoulder", "lHip", "rHip"):             # the left leg is the one that lifts
+        for name, words in (("lShoulder", "left shoulder"), ("rShoulder", "right shoulder"),
+                            ("lHip", "left hip"), ("rHip", "right hip")):   # the left leg is the one that lifts
             doc = self.rv(synth_table.dim(synth_table.side_leg_lift(40), [name], 0.5), "hip-abduction", "front")
             self.assertAlmostEqual(doc["coverage"], 0.5, delta=0.01)
             self.assertIsNone(doc["reads"][0]["value"])
             self.assertEqual(doc["reads"][0]["excursions"], [])
-            self.assertEqual(doc["warnings"], [f"{name} was seen in under three quarters of the clip; film the whole body from the front"])
+            self.assertEqual(doc["warnings"], [f"{words} was seen in under three quarters of the clip; film the whole body from the front"])
 
     def test_low_coverage_drops_both_shoulder_reads_with_one_warning(self):
         doc = self.rv(synth_table.dim(synth_table.forearm_drop(70, 85), ["lWrist"], 0.3), "shoulder-rotation")
         self.assertEqual([(r["value"], r["band"], r["peak_frame"]) for r in doc["reads"]], [(None, None, None)] * 2)
-        self.assertEqual(doc["warnings"], ["lWrist was seen in under three quarters of the clip; film the whole body from the side"])
+        self.assertEqual(doc["warnings"], ["left wrist was seen in under three quarters of the clip; film the whole body from the side"])
 
     def test_a_hidden_resting_ankle_costs_no_coverage_unless_the_floor_line_is_lost_too(self):
         data = synth_table.dim(synth_table.leg_raise(60), ["rAnkle"], 1.0)
@@ -298,7 +299,19 @@ class ReviewTableTests(unittest.TestCase):
         self.assertEqual((doc["coverage"], doc["reads"][0]["value"], doc["warnings"]), (1.0, 60, []))
         doc = self.rv(synth_table.dim(data, ["lShoulder", "rShoulder"], 1.0), "slr")
         self.assertIsNone(doc["reads"][0]["value"])
-        self.assertEqual(doc["warnings"], ["rAnkle was seen in under three quarters of the clip; film the whole body from the side"])
+        self.assertEqual(doc["warnings"], ["right ankle was seen in under three quarters of the clip; film the whole body from the side"])
+
+    def test_a_limb_hidden_all_clip_is_named_before_the_no_movement_warning(self):
+        still = "No Straight leg raise movement was found in the clip"
+        unseen = "left ankle was seen in under three quarters of the clip; film the whole body from the side"
+        for names in (["lAnkle"], ["lKnee", "lAnkle", "lHeel", "lFoot"]):
+            data = synth_table.dim(synth_table.leg_raise(60, side="left"), names, 1.0)
+            doc = self.rv(data, "slr")
+            self.assertEqual((doc["side"], doc["reads"][0]["value"], doc["coverage"]), (None, None, 0.0))
+            self.assertEqual(doc["warnings"], [unseen, still])
+        data = synth_table.dim(synth_table.forearm_drop(70, 85), ["lElbow", "lWrist"], 1.0)
+        self.assertEqual([w.split(" was ")[0] for w in self.rv(data, "shoulder-rotation")["warnings"]],
+                         ["left elbow", "left wrist", "No Shoulder internal and external rotation movement"])
 
     def test_a_clip_with_no_frames_has_no_read(self):
         doc = self.rv({"fps": 15, "start": 0, "frames": []}, "slr")
