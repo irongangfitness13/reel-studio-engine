@@ -3,7 +3,7 @@ from unittest import mock
 from pathlib import Path
 from reel_engine.body import review, footage
 from reel_engine import cli
-from tests.body import synth
+from tests.body import synth, synth_table
 
 class ReviewTests(unittest.TestCase):
     def setUp(self):
@@ -312,3 +312,28 @@ class ReviewPoseTests(unittest.TestCase):
     def test_clean_reps_is_clamped_and_height_defaults(self):
         doc, fit = review.review_pose(self.front, self.size, "goblet-squat", "front", None, None, None, 9, "front", [])
         self.assertEqual(doc["clean_reps"], 5); self.assertEqual(fit["height_m"], review.DEFAULT_HEIGHT_M)
+
+class TableReviewDispatchTests(unittest.TestCase):
+    def test_review_pose_returns_a_table_doc_and_no_fit(self):
+        doc, fit = review.review_pose(synth_table.leg_raise(60, side="right"), (1920, 1080), "slr", "side", None, None, None, 3, "side", [])
+        self.assertEqual((doc["kind"], doc["exercise"], doc["side"]), ("table", "slr", "right")); self.assertIsNone(fit)
+        self.assertNotIn("suggestion", doc); self.assertNotIn("reps", doc)
+
+    def test_run_review_writes_the_review_and_leaves_fit_alone(self):
+        tmp = Path(tempfile.mkdtemp()); session = tmp / "s"; clip = tmp / "side.mov"; clip.write_bytes(b"")
+        data = synth_table.forearm_drop(70, 80)
+        out = review.run_review([clip], "shoulder-rotation", "side", session, pose_source=lambda p: data, log=lambda *a: None)
+        rv = json.loads(out["reviews"][0].read_text())
+        self.assertEqual(rv["kind"], "table"); self.assertEqual([r["id"] for r in rv["reads"]], ["shoulder_ir", "shoulder_er"])
+        self.assertFalse((session / "fit.json").exists()); self.assertTrue((session / "side.pose.json").exists())
+
+    def test_a_table_review_leaves_an_earlier_fit_unchanged_and_logs_its_line(self):
+        tmp = Path(tempfile.mkdtemp()); session = tmp / "s"
+        front = tmp / "front.mov"; front.write_bytes(b""); clip = tmp / "side.mov"; clip.write_bytes(b"")
+        review.run_review([front], "goblet-squat", "front", session, height_m=1.75, weight_kg=80,
+                          pose_source=lambda p: synth.squat("front"), log=lambda *a: None)
+        before = (session / "fit.json").read_bytes(); lines = []
+        review.run_review([clip], "slr", "side", session, pose_source=lambda p: synth_table.leg_raise(60, side="right"),
+                          log=lines.append)
+        self.assertEqual((session / "fit.json").read_bytes(), before)
+        self.assertEqual(lines[0], "  side.mov: table test slr, side right, 1 reads")

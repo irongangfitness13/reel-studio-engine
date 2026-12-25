@@ -17,9 +17,9 @@ import sys
 from pathlib import Path
 
 from .. import media, reps as reps_mod
-from . import fit as fit_mod, footage as footage_mod, schedule, suggest
+from . import fit as fit_mod, footage as footage_mod, schedule, suggest, table as table_mod
 from .frame import FootFrame
-from .cards import get_card, kinds
+from .cards import get_card, is_table, kinds
 
 DEFAULT_SIZE = (1080, 1920)
 DEFAULT_HEIGHT_M = 1.78
@@ -109,8 +109,13 @@ def _review_one(video, data, size, card, exercise, view, fit_path, height, weigh
 def review_pose(data, size, exercise, view, height_m, weight_kg, load_kg, clean_reps, stem, session_fits):
     """The review from a landmark file alone, no video and no disk: (review doc, session fit doc).
     `data` is the pose.json shape, `size` the frame (w, h), `session_fits` what session_fits() returns for
-    the earlier clips of the session ([] for the first). Raises ValueError(footage.NO_BODY) with no body."""
+    the earlier clips of the session ([] for the first). Raises ValueError(footage.NO_BODY) with no body.
+
+    A table test card gets (table.review_table's doc, None): no fit, so view, height, weight, load,
+    clean_reps and session_fits are not used."""
     card = get_card(exercise)
+    if is_table(card):
+        return table_mod.review_table(data, size, card, stem), None
     clean_reps = max(1, min(5, int(clean_reps)))
     height, weight = height_m or DEFAULT_HEIGHT_M, weight_kg
     found = kinds.rep_finder(card.KIND)(data)
@@ -176,7 +181,8 @@ def run_review(videos, exercise, view, session, height_m=None, weight_kg=None, l
                pose_source=None, log=print, assets=None, cache=None):
     """Review each video; returns {"fit": Path, "reviews": [Path, ...]}. height_m None = the session's
     height (1.78 for a new session); a given height or weight replaces the session's. Per video the
-    review and pose files are written first, then fit.json, so a failure leaves fit.json as it was."""
+    review and pose files are written first, then fit.json, so a failure leaves fit.json as it was.
+    A table test card has no fit: fit.json is not written, and the returned "fit" path may not exist."""
     card = get_card(exercise)
     clean_reps = max(1, min(5, int(clean_reps)))          # as the page's control (and the CLI's --clean-reps)
     session = Path(session)
@@ -201,10 +207,13 @@ def run_review(videos, exercise, view, session, height_m=None, weight_kg=None, l
         out = session / f"{video.stem}.review.json"
         out.write_text(json.dumps(doc, indent=1))
         (session / f"{video.stem}.pose.json").write_text(json.dumps(data))
-        fit_doc["height_typed"] = bool(height_m) or bool(sess.get("height_typed"))   # typed now or on an earlier run
-        fit_path.write_text(json.dumps(fit_doc, indent=1))
         reviews.append(out)
-        log(f"  {video.name}: {len(doc['reps'])} reps, {doc['view']} view, suggests {doc['suggestion']['pattern']}")
+        if fit_doc is None:                                   # a table test
+            log(f"  {video.name}: table test {doc['exercise']}, side {doc['side']}, {len(doc['reads'])} reads")
+        else:
+            fit_doc["height_typed"] = bool(height_m) or bool(sess.get("height_typed"))   # typed now or on an earlier run
+            fit_path.write_text(json.dumps(fit_doc, indent=1))
+            log(f"  {video.name}: {len(doc['reps'])} reps, {doc['view']} view, suggests {doc['suggestion']['pattern']}")
         for w in doc["warnings"]:
             log(f"    warning: {w}")
     return {"fit": fit_path, "reviews": reviews}
