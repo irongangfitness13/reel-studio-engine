@@ -23,6 +23,9 @@ BODY_SHARE = 0.75             # the figure's height, as a share of the frame wid
 HEAD = 0.09                   # shoulders to ears, in H
 UP_S, HOLD_S, DOWN_S, REST_S = 2.0, 1.0, 2.0, 1.0
 SIZE = (1920, 1080)
+# forearm_drop's other hand: that forearm runs mostly along the camera's line, so it looks short, and it turns
+# from here to here, in degrees from straight up toward the head.
+OTHER_FORE, OTHER_SWEEP = 0.04, (175, 90)
 # The landmarks no table read uses sit on the joint they belong to.
 JOINT_OF = {"Ear": "Head", "Pinky": "Wrist", "Index": "Wrist", "Thumb": "Wrist", "Heel": "Ankle", "Foot": "Ankle"}
 
@@ -121,24 +124,32 @@ def side_leg_lift(peak_deg, side="left", reps=3, fps=15, roll_deg=0.0):
     return _data(frames, fps, SIZE)
 
 
-def forearm_drop(ir_deg, er_deg, side="left", fps=15, shoulder_lift=0.0):
+def forearm_drop(ir_deg, er_deg, side="left", fps=15, shoulder_lift=0.0, other_hand_moves=False):
     """On the back with the knees bent, seen from straight out from the `side` elbow, so the upper arm points at
     the camera and the elbow covers the shoulder. The forearm starts vertical, drops toward the feet to ir_deg and
     back three times, then toward the head to er_deg and back three times; None skips that half. shoulder_lift
-    raises that shoulder by this share of the upper-arm length at the peaks, scaled with the drop."""
+    raises that shoulder by this share of the upper-arm length at the peaks, scaled with the drop.
+    other_hand_moves: the other hand starts on the ribs, its wrist just below that elbow in the image, and over
+    the clip's middle second moves to the front of the tested shoulder, sweeping that forearm OTHER_SWEEP degrees; without it that arm lies still
+    by the side."""
     feet, c = _feet(side, -1), side[0]
     drops = [(0.0, p) for p in _rest(fps)]
     drops += [(ir_deg, p) for p in _rep(fps) * 3] if ir_deg is not None else []
     drops += [(-er_deg, p) for p in _rep(fps) * 3] if er_deg is not None else []
     knee_up = math.sqrt(SHANK ** 2 - (THIGH / 2) ** 2)
+    other = "r" if c == "l" else "l"
     frames = []
-    for toward_feet, p in drops:
+    for i, (toward_feet, p) in enumerate(drops):
         joints = _flat()
         for k in "lr":
             joints[k + "Knee"], joints[k + "Ankle"] = (THIGH / 2, knee_up), (THIGH, 0.0)
         joints[c + "Shoulder"] = (-TORSO, shoulder_lift * UPPER * p)
         joints[c + "Elbow"] = (-TORSO, 0.0)
         joints[c + "Wrist"] = _step(joints[c + "Elbow"], FORE, 90 - toward_feet * p)
+        if other_hand_moves:
+            moved = min(1.0, max(0.0, (i - len(drops) / 2) / fps + 0.5))
+            toward_head = OTHER_SWEEP[0] + (OTHER_SWEEP[1] - OTHER_SWEEP[0]) * moved
+            joints[other + "Wrist"] = _step(joints[other + "Elbow"], OTHER_FORE, 90 + toward_head)
         frames.append(_frame(joints, feet, SIZE))
     return _data(frames, fps, SIZE)
 

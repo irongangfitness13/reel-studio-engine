@@ -1,6 +1,7 @@
 """The table tests' angle series, on synthetic lying figures at known angles."""
 import math, unittest
 from reel_engine.body import table, cards
+from reel_engine.body.geometry import angle_deg
 from tests.body import synth_table
 
 
@@ -18,6 +19,32 @@ class SeriesTests(unittest.TestCase):
         self.assertEqual(table.moving_side(synth_table.side_leg_lift(40, side="left"), cards.get_card("hip-abduction"), "hip_abduction"), "left")
         still = synth_table.leg_raise(0)
         self.assertIsNone(table.moving_side(still, cards.get_card("slr"), "slr"))
+
+    def test_moving_side_of_a_leg_raise_with_no_shoulder_seen(self):
+        for side in ("left", "right"):
+            data = synth_table.dim(synth_table.leg_raise(60, side=side), ["lShoulder", "rShoulder"], 1.0)
+            self.assertEqual(table.moving_side(data, cards.get_card("slr"), "slr"), side)
+
+    def test_moving_side_is_the_tested_arm_while_the_other_hand_moves(self):
+        card = cards.get_card("shoulder-rotation")
+        for side in ("left", "right"):
+            for ir, er in ((70, 85), (50, None), (None, 50)):
+                data = synth_table.forearm_drop(ir, er, side=side, other_hand_moves=True)
+                self.assertEqual(table.moving_side(data, card, "shoulder_ir"), side, (side, ir, er))
+
+    def test_a_still_wrist_just_below_its_elbow_is_not_a_movement(self):
+        card = cards.get_card("shoulder-rotation")
+        for side, other in (("left", "r"), ("right", "l")):
+            for peak, expected in ((70, side), (0, None)):
+                data = synth_table.forearm_drop(peak, None, side=side)
+                for i, fr in enumerate(data["frames"]):         # crosses straight down, where the angle wraps
+                    x, y = fr[other + "Elbow"][:2]
+                    fr[other + "Wrist"] = (x + (0.002 if i % 2 else -0.002), y + 0.02, 1.0, 0.0)
+                self.assertEqual(table.moving_side(data, card, "shoulder_ir"), expected, (side, peak))
+
+    def test_an_arm_that_does_not_start_upright_is_not_the_tested_one(self):
+        data = synth_table.forearm_drop(None, None, other_hand_moves=True)
+        self.assertIsNone(table.moving_side(data, cards.get_card("shoulder-rotation"), "shoulder_ir"))
 
     def test_side_leg_lift_angle(self):
         s = table.smooth(table.series(synth_table.side_leg_lift(45, side="right"), cards.get_card("hip-abduction"), "hip_abduction", "right"), 15)
@@ -74,6 +101,43 @@ class SeriesTests(unittest.TestCase):
     def test_a_read_the_card_does_not_have_is_an_error(self):
         with self.assertRaises(ValueError):
             table.series(synth_table.leg_raise(60), cards.get_card("slr"), "shoulder_ir", "left")
+
+
+class SynthTests(unittest.TestCase):
+    """The options the flags are read from, measured in pixels on the synth itself."""
+
+    def points(self, data, i, *names):
+        return [(data["frames"][i][n][0] * data["width"], data["frames"][i][n][1] * data["height"]) for n in names]
+
+    def test_knee_bend_bends_the_lifted_knee_at_the_peak(self):
+        data = synth_table.leg_raise(60, side="right", knee_bend_deg=20)
+        s = table.series(data, cards.get_card("slr"), "slr", "right")
+        peak = s.index(max(s))
+        self.assertAlmostEqual(s[peak], 60, delta=0.5)
+        self.assertAlmostEqual(angle_deg(*self.points(data, peak, "rHip", "rKnee", "rAnkle")), 160, delta=0.5)
+        self.assertAlmostEqual(angle_deg(*self.points(data, 0, "rHip", "rKnee", "rAnkle")), 180, delta=0.5)
+        self.assertAlmostEqual(angle_deg(*self.points(data, peak, "lHip", "lKnee", "lAnkle")), 180, delta=0.5)
+
+    def test_shoulder_lift_raises_the_tested_shoulder_at_the_peak(self):
+        data = synth_table.forearm_drop(60, None, shoulder_lift=0.2)
+        s = table.series(data, cards.get_card("shoulder-rotation"), "shoulder_ir", "left")
+        peak = s.index(max(s))
+        self.assertAlmostEqual(s[peak], 60, delta=0.5)                      # the elbow stays down, so the read does too
+        rise = {n: self.points(data, 0, n)[0][1] - self.points(data, peak, n)[0][1] for n in ("lShoulder", "rShoulder")}
+        elbow, wrist = self.points(data, 0, "lElbow", "lWrist")
+        upper_arm = math.dist(elbow, wrist) * synth_table.UPPER / synth_table.FORE
+        self.assertAlmostEqual(rise["lShoulder"], 0.2 * upper_arm, delta=0.5)
+        self.assertEqual(rise["rShoulder"], 0)
+
+    def test_forearm_drop_on_the_right_mirrors_the_left(self):
+        card = cards.get_card("shoulder-rotation")
+        left, right = (synth_table.forearm_drop(70, 85, side=side) for side in ("left", "right"))
+        self.assertLess(left["frames"][0]["lHip"][0], left["frames"][0]["lShoulder"][0])
+        self.assertGreater(right["frames"][0]["rHip"][0], right["frames"][0]["rShoulder"][0])
+        for read_id, peak in (("shoulder_ir", 70), ("shoulder_er", 85)):
+            s = table.series(right, card, read_id, "right")
+            self.assertAlmostEqual(max(s), peak, delta=0.5)
+            self.assertEqual(len(table.excursions(table.smooth(s, 15))), 3)
 
 
 class SmoothTests(unittest.TestCase):

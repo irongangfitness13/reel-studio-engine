@@ -18,6 +18,8 @@ from . import geometry as g, reads
 
 MIN_RISE_DEG = 10.0           # a limb that moves less than this has not done the test
 BASELINE_S = 0.5              # the resting angle is the median over this much of the start
+UPRIGHT_DEG = 45.0            # the tested forearm starts within this of straight up
+WRAP_DEG = 150.0              # past this the forearm hangs straight down, where its signed angle jumps between +-180
 RETURN_SHARE = 1 / 3          # an excursion ends once this share, or less, of its rise is left
 
 
@@ -80,9 +82,6 @@ def _forearm_toward_head(lm, c, feet):
 
 ANGLES = {"slr": _leg_raise, "hip_abduction": _hip_abduction,
           "shoulder_ir": _forearm_toward_feet, "shoulder_er": _forearm_toward_head}
-# The leg raise is the angle between the two legs, the same number for either one, so it cannot say which leg
-# lifted: that is judged by each leg against the floor line.
-SIDE_ANGLES = {**ANGLES, "slr": _leg_off_floor}
 
 
 def _angles(angle, data, side, size):
@@ -95,6 +94,11 @@ def _angles(angle, data, side, size):
         except reads.Missing:
             out.append(math.nan)
     return out
+
+
+def _resting(seen, fps):
+    """The resting angle: the median over the first BASELINE_S of the values seen."""
+    return median(seen[:max(1, round(BASELINE_S * fps))])
 
 
 def _check_read(card, read_id):
@@ -130,7 +134,7 @@ def excursions(values, min_rise_deg=MIN_RISE_DEG, fps=pose.FPS):
     seen = [(i, v) for i, v in enumerate(values) if not math.isnan(v)]
     if not seen:
         return []
-    baseline = median(v for _, v in seen[:max(1, round(BASELINE_S * fps))])
+    baseline = _resting([v for _, v in seen], fps)
     out, low, start, peak = [], math.inf, None, None      # peak: (frame, value) while a rise is open
     for i, v in seen:
         if peak is None:
@@ -146,14 +150,41 @@ def excursions(values, min_rise_deg=MIN_RISE_DEG, fps=pose.FPS):
     return out
 
 
+def _leg_travel(lm, c, feet):
+    """A leg against the floor line, for how far it moved: that is the same whichever way the line points, so it
+    does not need to know where the feet are."""
+    return _leg_off_floor(lm, c, feet or 1)
+
+
+def _range(angles, fps):
+    """How far the angle moved in all. Smoothed first, so one stray frame is not a movement."""
+    seen = [v for v in smooth(angles, fps) if not math.isnan(v)]
+    return max(seen) - min(seen) if seen else 0.0
+
+
+def _drop_from_upright(angles, fps):
+    """How far a forearm dropped, either way, from where it started; 0 when it did not start near straight up, as
+    the resting arm does not. That arm's hand moves from the ribs to the other shoulder partway through the clip."""
+    seen = [abs(v) for v in angles if not math.isnan(v)]
+    if not seen or _resting(seen, fps) > UPRIGHT_DEG:
+        return 0.0
+    kept = [v for v in smooth([v if abs(v) <= WRAP_DEG else math.nan for v in angles], fps) if not math.isnan(v)]
+    baseline = _resting(kept, fps)
+    return max(abs(v - baseline) for v in kept)
+
+
+# How far a limb moved, per read: the angle to follow and the measure of its travel. The leg raise is the angle
+# between the two legs, the same number for either one, so each leg is followed against the floor line instead.
+TRAVEL = {"slr": (_leg_travel, _range), "hip_abduction": (_hip_abduction, _range),
+          "shoulder_ir": (_forearm_toward_feet, _drop_from_upright),
+          "shoulder_er": (_forearm_toward_head, _drop_from_upright)}
+
+
 def moving_side(data, card, read_id, size=None):
-    """The side whose limb moved through the larger range, "left" or "right"; None when neither moved
-    MIN_RISE_DEG. Smoothed first, so one stray frame is not a movement."""
+    """The side whose limb did the test, "left" or "right": the one that moved further. For a shoulder read only
+    a forearm that starts near straight up counts. None when neither moved MIN_RISE_DEG."""
     _check_read(card, read_id)
-    ranges = {}
-    for side in ("left", "right"):
-        angles = smooth(_angles(SIDE_ANGLES[read_id], data, side, size), data["fps"])
-        seen = [v for v in angles if not math.isnan(v)]
-        ranges[side] = max(seen) - min(seen) if seen else 0.0
-    side = max(ranges, key=ranges.get)
-    return side if ranges[side] >= MIN_RISE_DEG else None
+    angle, travel = TRAVEL[read_id]
+    moved = {side: travel(_angles(angle, data, side, size), data["fps"]) for side in ("left", "right")}
+    side = max(moved, key=moved.get)
+    return side if moved[side] >= MIN_RISE_DEG else None
