@@ -227,8 +227,8 @@ bottom, and put side by side afterwards. For the whole rep, *Side* or *45°* wit
 
 Pick **Region: Full**. It is for movements that need the legs, pelvis, spine, rib cage and arms together. The first
 position is **Hip extension**: shoulder-elevated hip extension on a bench, with your feet on the floor, your upper
-back on the bench edge and an object squeezed between your thighs. The second is **Deadlift** (kettlebell, standing;
-see below).
+back on the bench edge and an object squeezed between your thighs. The second is **Deadlift** (kettlebell, standing) and
+the third is **Standing** (posture); see below for both.
 
 - **Controls:** *Hip extension: start → finish* (and *Play the rep*), **Rib flare**, **Pelvic tilt: posterior ↔
   anterior**, **Hip finish** and **Adductor squeeze**. The lower-back arch follows the rib flare and the pelvic tilt,
@@ -276,6 +276,26 @@ foot, hands on the handle in an overhand grip, arms straight ("your arms are rop
 **Week 8 shot** (Stop Pulling With Your Shoulders on Deadlifts): *Side*, *One rep*, exported once with *Ideal* and
 once with *Yanking back and leaning* (then *Shrugging at the top*, best in *Shoulders close-up* with *Hold this pose*
 at lockout), put side by side afterwards.
+
+### Standing
+
+Pick **Position: Standing** (Region: Full). Standing tall, arms hanging relaxed, no weight. It shows what the ribs and the
+pelvis do to the front of the hip while the legs stay still. *Hip extension: start → finish* (the slider keeps its name)
+goes from stacked (0) to the pattern's posture in full (1); *Play the rep* goes there and back.
+
+- **Controls:** **Rib flare** and **Pelvic tilt**. The other Full sliders do nothing here.
+- **Patterns:** *Ideal* (ribs down over a level pelvis; it barely moves) and *Ribs flared, pelvis tipped forward*.
+- **What it shows:** the pelvic tilt, rib flare, low-back arch and the hip bend the tipping pelvis makes on straight
+  legs. Loads glow on the front of each hip (where it can feel tight: a sign, not a diagnosis) and the lower back.
+  Muscles are the Hip extension ones, coloured by effort or length.
+- **Reading the lengths:** they are what the posture does to each muscle, not how long a person's muscle is. In the
+  tipped posture the psoas is held a few percent shorter; that is the position, not a short muscle.
+- **Cameras and side by side:** the deadlift's. *45°* or *Front* keep the pair apart; from *Side* the near one hides the
+  far one.
+
+**Week 9 shot** (Your Hip Flexors Might Not Need Another Stretch): *Side*, *One rep*, *Ribs flared, pelvis tipped
+forward*: the front of the hip lights up as the ribs flare and the pelvis tips, and goes quiet on the way back. Export
+*Ideal* on its own for a side by side.
 
 The settings live in the page address (the part after `#`), so a bookmark or *Copy link to this setup* brings a set-up back.
 

@@ -80,8 +80,10 @@ const ease = x => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 const smooth = (a, b, x) => ease((x - a) / (b - a));
 const sag = v => Math.atan2(v.z, v.y) / DEG;
 
-// The body for the given angles (degrees) and blade settings.
-function pose({ shin, thigh, hinge, lumbarExt, thoracicExt, blade }) {
+// The body for the given angles (degrees) and blade settings. handX(shoulder x) says where each hand hangs across the
+// body, handAhead (m) how far in front of its shoulder, and pronation how the palm turns: by default on the bell's handle, palms back (standing.js hangs them at the sides).
+export function pose({ shin, thigh, hinge, lumbarExt, thoracicExt, blade, handX = x => Math.sign(x) * HAND_X, handAhead = 0,
+  pronation = 90 }) {
   const legs = [1, -1].map(side => {
     const ankle = V(side * DL_FOOT_HALF, ANKLE_H, 0);
     const knee = ankle.clone().add(V(0, Math.cos(shin * DEG), Math.sin(shin * DEG)).multiplyScalar(L2));
@@ -100,11 +102,11 @@ function pose({ shin, thigh, hinge, lumbarExt, thoracicExt, blade }) {
     const scap = scapula(rib, side, blade);
     const shoulder = arm(scap.glenoid, scap.q, side).shoulder;
     const reach = ARM_REACH * (UA.upperArm + UA.forearm + UA.grip);
-    const dx = side * HAND_X - shoulder.x;
-    const target = V(side * HAND_X, shoulder.y - Math.sqrt(Math.max(0, reach * reach - dx * dx)), shoulder.z);
+    const hx = handX(shoulder.x), dx = hx - shoulder.x;
+    const target = V(hx, shoulder.y - Math.sqrt(Math.max(0, reach * reach - dx * dx - handAhead * handAhead)), shoulder.z + handAhead);
     const need = armToTarget(scap.glenoid, scap.q, side, target, V(side * 0.3, 0, -1).normalize());
     return { side, scap, clav: clavicle(rib, side, scap), blade: { ...blade },
-      arm: { ...arm(scap.glenoid, scap.q, side, { ...need, pronation: 90 }), ...need, pronation: 90 } };
+      arm: { ...arm(scap.glenoid, scap.q, side, { ...need, pronation }), ...need, pronation } };
   });
   return { legs, pelvis, pelvisQ, lumbarBase, t12, dir, rib, sides };
 }
@@ -141,6 +143,9 @@ export function bottomPose() {
   return (BOTTOM = { knee: SHIN0 + thigh, shin: SHIN0, thigh, hinge: hingeFor(thigh, blade).hinge });
 }
 
+// The flat foot's frame: toes TOE_OUT out.
+export const footTurn = side => new THREE.Quaternion().setFromAxisAngle(Y, side * TOE_OUT * DEG);
+
 export function solveDeadlift(q) {
   q = { ...q, fShrug: clamp(Number(q.fShrug) || 0, 0, 1), fYank: clamp(Number(q.fYank) || 0, 0, 1),
     fLegDrive: clamp(Number.isFinite(Number(q.fLegDrive)) ? Number(q.fLegDrive) : 1, 0, 1) };
@@ -158,12 +163,11 @@ export function solveDeadlift(q) {
   const blade = bladeAt(top, q);
   const B = pose({ shin, thigh, hinge, lumbarExt, thoracicExt, blade });
 
-  const footQ = side => new THREE.Quaternion().setFromAxisAngle(Y, side * TOE_OUT * DEG);
   const hips = B.legs.map(l => {
     const kneeFlex = ((sag(l.ankle.clone().sub(l.knee)) - sag(l.knee.clone().sub(l.hip)) + 540) % 360) - 180;
     const hipExt = ((sag(l.knee.clone().sub(l.hip)) - hinge - 180 + 540) % 360) - 180;
     return { side: l.side, hip: l.hip, knee: l.knee, ankle: l.ankle, footPos: V(l.ankle.x, 0, l.ankle.z),
-      footQ: footQ(l.side), hipExt, kneeFlex, femurER: 0 };
+      footQ: footTurn(l.side), hipExt, kneeFlex, femurER: 0 };
   });
   const L = hips[0];
   const ribUp = Y.clone().applyQuaternion(B.rib.q);

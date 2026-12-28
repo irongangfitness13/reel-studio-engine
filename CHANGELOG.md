@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.24.0 (unreleased)
+
+- **Anatomy Studio: standing posture (week 9).** Region Full has a third position, **Standing**, for "Your Hip Flexors
+  Might Not Need Another Stretch": *Ideal* (ribs stacked over the pelvis) and *Ribs flared, pelvis tipped forward*. The
+  legs stay put; as the pelvis tips on them the front of the hip and the lower back light up, the hip flexors and the
+  low back get busier, and the abs, glutes and hamstrings go quieter. The panel says that tight is a feeling and that
+  the lengths are the posture's, not how long your muscle is.
+- **No earlier reading moved.** Hip extension and Deadlift give the same numbers as 1.23.0 for every pattern through the
+  rep; Lower and Upper are untouched. `full/deadlift.js` now exports its body (`pose`, `footTurn`) so Standing reuses it.
+  Old links open as before.
+
 ## 1.23.0 (unreleased)
 
 - **Cards: the table kind.** Three table test cards, `slr` (straight leg raise), `hip-abduction` and `shoulder-rotation`, read static angles instead of reps. Each carries its filming rules, reads with goals and bands, and draft client lines. The shoulder card's coach note marks an internal rotation that may be a cheat; the straight leg raise card also holds a note for over 90 on both sides, which a one clip review does not raise.
