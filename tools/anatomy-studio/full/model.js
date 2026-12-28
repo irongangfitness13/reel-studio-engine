@@ -33,6 +33,8 @@
   blades and the arms; the same FS shape plus sides, bell and its own angles and loads (documented there).
   Standing posture ('Standing', Week 9): full/standing.js (solveStanding), ribs stacked over the pelvis or flared with
   the pelvis tipped forward; the deadlift's shape without the bell.
+  Half kneeling rotation (Week 8's client question): full/rotation.js (solveRotation), the shoulders turning over
+  still hips or the hips turning with them; fSqueeze is what holds the hips.
 
   Shoulder-elevated hip extension ('Hip extension'; the Week 5 row: an object squeezed between the thighs; "exhale,
   ribs down, push your feet through the floor"):
@@ -65,8 +67,9 @@ import { LUMBAR, LUMBAR_BASE } from '../upper/model.js';
 import { stackAngles } from './stack.js';
 import { solveDeadlift } from './deadlift.js';
 import { solveStanding } from './standing.js';
+import { solveRotation } from './rotation.js';
 
-export const F_POSITIONS = ['Hip extension', 'Deadlift', 'Standing'];
+export const F_POSITIONS = ['Hip extension', 'Deadlift', 'Standing', 'Half kneeling rotation'];
 
 // Hip extension's patterns set its four sliders; the deadlift's set those and the deadlift's three (fShrug, fYank,
 // fLegDrive). Ideal (shared) sets all seven: its deadlift values change nothing in Hip extension, which never reads
@@ -79,18 +82,20 @@ export const F_PRESETS = {
   'Shrugging at the top': { fRib: 0.1, fTilt: 0, fHipFinish: 1, fSqueeze: 1, fShrug: 1, fYank: 0, fLegDrive: 0.5 },
   'Yanking back and leaning': { fRib: 0.6, fTilt: 0.4, fHipFinish: 1, fSqueeze: 1, fShrug: 0.3, fYank: 1, fLegDrive: 0.4 },
   'Ribs flared, pelvis tipped forward': { fRib: 0.8, fTilt: 0.7, fHipFinish: 1, fSqueeze: 1, ...DL_IDEAL },
+  'Hips turning with the shoulders': { fRib: 0, fTilt: -0.1, fHipFinish: 1, fSqueeze: 0, ...DL_IDEAL },
 };
 export const F_PRESET_POSITIONS = {
   'Ideal': F_POSITIONS, 'Low back arching': ['Hip extension'], 'No adductor squeeze': ['Hip extension'],
   'Shrugging at the top': ['Deadlift'], 'Yanking back and leaning': ['Deadlift'],
   'Ribs flared, pelvis tipped forward': ['Standing'],
+  'Hips turning with the shoulders': ['Half kneeling rotation'],
 };
 export const presetsFor = position => Object.keys(F_PRESETS).filter(n => F_PRESET_POSITIONS[n].includes(position));
 // The settings with a pattern's slider values applied (unknown names leave P unchanged apart from the name).
 export const applyPreset = (P, name) => ({ ...P, ...(F_PRESETS[name] || {}), fPreset: name });
 
 export const F_DEFAULTS = { fPosition: 'Hip extension', fPhase: 1, fPreset: 'Ideal', fCompareTo: 'Low back arching',
-  ...F_PRESETS['Ideal'] };
+  fPointers: true, ...F_PRESETS['Ideal'] };   // fPointers: the rotation's hips and chest pointers (drawing only)
 
 export const loadLevel = v => clamp(v, 0, 1.2);
 
@@ -190,5 +195,6 @@ function solveHipExtension(q) {
 export function solveFull(p) {
   const q = { ...F_DEFAULTS, ...p };
   if (q.fPosition === 'Deadlift') return solveDeadlift(q);
+  if (q.fPosition === 'Half kneeling rotation') return solveRotation(q);
   return q.fPosition === 'Standing' ? solveStanding(q) : solveHipExtension(q);
 }

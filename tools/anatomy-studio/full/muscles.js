@@ -147,3 +147,27 @@ export function standingMuscleState(FS) {
   };
   return lengthsAnd(efforts, a);
 }
+
+// ---------- Week 8 (client question): half kneeling rotation -------------------------------------------------------------
+/*
+  rotationMuscleState(FS, leg) -> { [name]: { act, len } } for F_MUSCLES and one leg of FS.hips (the two legs are bent
+  differently, so the leg muscles' lengths are each leg's own). Efforts:
+    Adductors                 the squeeze on the ball that holds the hips still.
+    Obliques                  turn the rib cage on the pelvis: with the trunk's share of the turn (less when the hips turn).
+    the rest                  a quiet base that holds the position; the stack terms are Standing's.
+  The lengths leave the turn itself out (this model has one oblique line a side, not its crossing layers).
+*/
+export function rotationMuscleState(FS, leg) {
+  const a = FS.angles, ribsDown = 1 - clamp(a.ribFlare / 25, 0, 1);
+  const tilt = Math.max(0, a.pelvicTilt);
+  return lengthsAnd({
+    'Glute max': 0.25,
+    'Hamstrings': 0.18,
+    'Adductors': 0.12 + 0.75 * a.squeeze,
+    'Erector spinae': 0.18 + 0.016 * Math.max(0, a.lumbarExt),
+    'Rectus abdominis': 0.10 + 0.18 * ribsDown,
+    'Obliques': 0.15 + 0.014 * Math.abs(a.trunkTurn),
+    'Psoas': 0.10 + 0.032 * tilt,
+    'Rectus femoris': 0.12 + 0.020 * tilt,
+  }, { ...a, hipExt: leg.hipExt, kneeFlex: leg.kneeFlex, femurER: 0 });
+}

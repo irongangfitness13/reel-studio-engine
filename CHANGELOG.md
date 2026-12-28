@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.25.0 (unreleased)
+
+- **Anatomy Studio: half kneeling rotation (week 8).** Region Full has a fourth position, **Half kneeling rotation**, for
+  the client question "How do you rotate without moving your hips?": *Ideal* (the adductors squeeze the ball and hold the
+  hips while the shoulders turn) and *Hips turning with the shoulders*. The shoulders turn the same 45° in both, so what
+  shows is who did the turning. A gold pointer shows where the chest points and a teal one where the hips point;
+  **Hips and chest pointers** turns them off.
+- **No earlier reading moved.** Hip extension, Deadlift and Standing give the same numbers as 1.24.0 for every pattern
+  through the rep; Lower and Upper are untouched. Old links open as before.
+
 ## 1.24.0 (unreleased)
 
 - **Anatomy Studio: standing posture (week 9).** Region Full has a third position, **Standing**, for "Your Hip Flexors
