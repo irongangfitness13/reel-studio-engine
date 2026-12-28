@@ -50,6 +50,10 @@ export function fullMuscleState(FS, p = {}) {
     'Psoas': 0.08 + 0.015 * tilt,
     'Rectus femoris': 0.10 + 0.15 * s + 0.01 * tilt,
   };
+  return lengthsAnd(efforts, a);
+}
+// The state for F_MUSCLES: the efforts given, and each length from the joint angles by RATES.
+function lengthsAnd(efforts, a) {
   const deg = { hip: a.hipExt, knee: a.kneeFlex, er: a.femurER, lumbar: a.lumbarExt, flare: a.ribFlare };
   const out = {};
   for (const name of F_MUSCLES) {
@@ -115,4 +119,31 @@ export function deadliftMuscleState(FS, p = {}) {
     out[name] = { act: clamp(efforts[name], 0, 1.2), len };
   }
   return out;
+}
+
+// ---------- Week 9: standing posture -----------------------------------------------------------------------------------
+/*
+  standingMuscleState(FS, p) -> { [name]: { act, len } } for F_MUSCLES. Quiet standing: every effort is low in Ideal.
+  Lengths by the same rates as above, so they say what the POSTURE does to the line from origin to insertion, not how
+  long the person's muscle is (the Week 9 row: "Tight is a feeling. It doesn't tell you how long the muscle is.").
+    Psoas, Rectus femoris    the front of the hip: busier as the pelvis tips forward (as in Hip extension).
+    Erector spinae           with the lumbar arch.
+    Glute max, Hamstrings    hold the back of the pelvis down: less as it tips forward.
+    Rectus abdominis, Obliques   keep the ribs down: less as they flare.
+*/
+export function standingMuscleState(FS) {
+  const a = FS.angles;
+  const ribsDown = 1 - clamp(a.ribFlare / 25, 0, 1), held = 1 - clamp(a.pelvicTilt / 25, 0, 1);
+  const lumbar = Math.max(0, a.lumbarExt), tilt = Math.max(0, a.pelvicTilt);
+  const efforts = {
+    'Glute max': 0.08 + 0.17 * held,
+    'Hamstrings': 0.08 + 0.22 * held,
+    'Adductors': 0.12,
+    'Erector spinae': 0.15 + 0.016 * lumbar,
+    'Rectus abdominis': 0.06 + 0.20 * ribsDown,
+    'Obliques': 0.06 + 0.22 * ribsDown,
+    'Psoas': 0.10 + 0.032 * tilt,
+    'Rectus femoris': 0.10 + 0.020 * tilt,
+  };
+  return lengthsAnd(efforts, a);
 }

@@ -1,6 +1,6 @@
 // The Full region: the whole-body studio (the Region contract is documented at the top of core/state.js; lower/region.js
-// is the reference, upper/region.js the pattern for positions and presets). Positions: hip extension (Week 5) and the
-// kettlebell deadlift (Week 8, full/deadlift.js). The figure and the side panel are full/rig.js's.
+// is the reference, upper/region.js the pattern for positions and presets). Positions: hip extension (Week 5), the
+// kettlebell deadlift (Week 8, full/deadlift.js) and standing posture (Week 9, full/standing.js). The figure and the side panel are full/rig.js's.
 import { V } from '../core/math.js';
 import { F_DEFAULTS, F_PRESETS, F_POSITIONS, presetsFor, applyPreset } from './model.js';
 import { FullRig, renderFullReadout } from './rig.js';
@@ -46,7 +46,9 @@ const DL_CAMS = {
   'Lower back close-up': [V(1.2, 0.95, -0.15), V(0, 0.85, -0.15)],
   'Shoulders close-up': [V(1.7, 1.6, 0.15), V(0.1, 1.45, -0.02)],
 };
-const camsFor = P => (P.fPosition === 'Deadlift' ? DL_CAMS : CAMS);
+// Deadlift and Standing are both upright: they share the cameras, the spacing and the label places.
+const upright = P => P.fPosition !== 'Hip extension';
+const camsFor = P => (upright(P) ? DL_CAMS : CAMS);
 
 // Folders in order: Position, Trunk stack, Position options, Deadlift, View.
 function buildGui(gui, P, touch, hooks = {}) {
@@ -84,22 +86,21 @@ export const COMPARE_GAP = 0.85;
 // Each side-by-side label sits just beyond its own figure's feet, at shin height: from 'Side, above' (where the figures
 // are stacked, near below far) each label stays level with its own figure, and from Front / Back the two stand apart.
 export const LABEL_ANCHOR = V(0, 0.25, 1.25);
-// Standing (the deadlift): the figures are narrow, so they stand closer; each label sits in front of its own feet.
+// Upright (the deadlift, standing): the figures are narrow, so they stand closer; each label sits in front of its own feet.
 export const DL_COMPARE_GAP = 0.5;
 export const DL_LABEL_ANCHOR = V(0, 0.25, 0.4);
-const dl = P => P.fPosition === 'Deadlift';
 
 const slug = s => s.replace(/\W+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 
 export const full = {
   id: 'Full', DEFAULTS: F_DEFAULTS, PRESETS: F_PRESETS,
   presetKey: 'fPreset', compareKey: 'fCompareTo', phaseKey: 'fPhase',
-  cams: camsFor, defaultCam: 'Side, above', labelY: P => (dl(P) ? 2.0 : 1.1),
-  labelAnchor: P => (dl(P) ? DL_LABEL_ANCHOR : LABEL_ANCHOR).clone(),
+  cams: camsFor, defaultCam: 'Side, above', labelY: P => (upright(P) ? 2.0 : 1.1),
+  labelAnchor: P => (upright(P) ? DL_LABEL_ANCHOR : LABEL_ANCHOR).clone(),
   makeRig: scene => new FullRig(scene),
   paramsFor: (P, which) => which === 'A' ? applyPreset(P, P.fCompareTo) : P,
   compareOptions: P => presetsFor(P.fPosition),
-  compareGap: P => (dl(P) ? DL_COMPARE_GAP : COMPARE_GAP),
+  compareGap: P => (upright(P) ? DL_COMPARE_GAP : COMPARE_GAP),
   sanitize,
   buildGui,
   renderReadout: (el, P, rigA, rigB, camName) => renderFullReadout(el, P, rigA, rigB, camsFor(P)[camName] || camsFor(P)['Side, above']),

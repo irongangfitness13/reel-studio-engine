@@ -41,7 +41,7 @@ import { UpperRig, trunkGroup, ribHoop, frontZ, MATS as U_MATS, fmt, row, bar, c
 import { UA, scapula, clavicle, arm, armToTarget, spineAt } from '../upper/skeleton.js';
 import { L1 } from '../lower/model.js';
 import { solveFull, BENCH_H, F_DEFAULTS } from './model.js';
-import { fullMuscleState, F_MUSCLES, deadliftMuscleState, DL_MUSCLES } from './muscles.js';
+import { fullMuscleState, F_MUSCLES, deadliftMuscleState, DL_MUSCLES, standingMuscleState } from './muscles.js';
 import { BELL } from './deadlift.js';
 
 export const BENCH_HALF = 0.62;            // m: the bench runs this far to each side of the midline
@@ -199,6 +199,15 @@ export function deadliftGlowSpots(FS) {
   return out;
 }
 
+// ---- Week 9: standing posture. Every load Ideal reaches stays under this (.08); the flared, tipped pattern's front of
+// the hip (.48) and lower back (.41) are over it.
+export const ST_GLOW_ON = 0.22;
+export function standingGlowSpots(FS) {
+  const { pFwd, Lm } = frames(FS), L = FS.loads;
+  return [{ key: 'lowBack', v: L.lowBack, r: 0.05, at: Lm(0, .5, 0, .035) },
+    ...FS.hips.map(h => ({ key: 'frontHip', v: L.frontHip, r: 0.045, at: h.hip.clone().addScaledVector(pFwd, 0.035).add(V(h.side * .01, 0, 0)) }))];
+}
+
 export class FullRig extends UpperRig {
   constructor(scene) {
     super(scene);
@@ -217,7 +226,7 @@ export class FullRig extends UpperRig {
   }
   update(p) {
     const FS = this.FS = solveFull(p), T = FS.rib;
-    if (FS.position === 'Deadlift') return this.deadlift(FS, p);
+    if (FS.position !== 'Hip extension') return this.upright(FS, p);
     if (this.bench.parent !== this.root) this.root.add(this.bench);
     for (const pool of [this.bones, this.tubes, this.glows]) pool.begin();
     this.flareM = flareMatrix(FS.angles.ribFlare);
@@ -256,10 +265,10 @@ export class FullRig extends UpperRig {
     for (const pool of [this.bones, this.tubes, this.glows]) pool.end();
     return FS;
   }
-  // ---- Week 8: the kettlebell deadlift (standing; no bench). The trunk, pelvis, legs and feet are drawn as Hip
-  // extension's; the shoulder girdles and arms are the model's (FS.sides), the hands gripping the bell's handle.
-  deadlift(FS, p) {
-    const T = FS.rib;
+  // ---- Week 8: the kettlebell deadlift, and Week 9: standing posture (no bell). Upright, no bench. The trunk, pelvis, legs and feet are drawn as Hip
+  // extension's; the shoulder girdles and arms are the model's (FS.sides), the hands gripping the bell's handle or hanging open.
+  upright(FS, p) {
+    const T = FS.rib, dl = FS.position === 'Deadlift';
     this.bench.removeFromParent();                                   // out of the graph: export framing measures hidden meshes
     for (const pool of [this.bones, this.tubes, this.glows]) pool.begin();
     this.flareM = flareMatrix(FS.angles.ribFlare);
@@ -277,18 +286,19 @@ export class FullRig extends UpperRig {
     this.sides = FS.sides;
     for (const s of this.sides) this.side({ position: FS.position }, s, p);
     for (const leg of fr.legs) this.leg(leg, p);
-    this.kettlebell(FS.bell);
-    const state = deadliftMuscleState(FS, p);
+    if (dl) this.kettlebell(FS.bell);
+    const state = dl ? deadliftMuscleState(FS, p) : standingMuscleState(FS);
     this.ms = [
       ...fr.legs.flatMap(leg => F_MUSCLES.map(name => ({ m: { id: name, name, r: R[name] }, side: leg.side,
         act: state[name].act, len: state[name].len, rest: 1, pts: musclePoints(name, FS, fr, leg, this.flareM), at: leg.hip }))),
-      ...this.sides.flatMap(s => DL_MUSCLES.map(name => ({ m: { id: name, name, r: R[name] }, side: s.side,
+      ...(dl ? this.sides : []).flatMap(s => DL_MUSCLES.map(name => ({ m: { id: name, name, r: R[name] }, side: s.side,
         act: state[name].act, len: state[name].len, rest: 1, pts: deadliftMusclePoints(name, FS, fr, s), at: s.arm.shoulder }))),
     ];
     if (p.muscles) for (const st of this.ms) this.muscleTube(st, st.at, p);
-    if (p.loads) for (const g of deadliftGlowSpots(FS)) if (g.v > DL_GLOW_ON) {
+    const on = dl ? DL_GLOW_ON : ST_GLOW_ON;
+    if (p.loads) for (const g of dl ? deadliftGlowSpots(FS) : standingGlowSpots(FS)) if (g.v > on) {
       const m = this.glows.mesh(`s${g.r}`, () => new THREE.SphereGeometry(g.r, 20, 14));
-      m.position.copy(g.at); m.material.opacity = clamp(0.2 + 0.65 * (g.v - DL_GLOW_ON) / 0.5, 0.2, 0.85);
+      m.position.copy(g.at); m.material.opacity = clamp(0.2 + 0.65 * (g.v - on) / 0.5, 0.2, 0.85);
     }
     for (const pool of [this.bones, this.tubes, this.glows]) pool.end();
     return FS;
@@ -433,7 +443,37 @@ function renderDeadliftReadout(el, P, rigB, cam) {
     <div class="note">Cue: push the floor away, your arms are ropes. Whole-foot pressure, like you're about to jump. At the top the shoulders reach forward a little: no shrug, no yank back, no lean.</div>
     <div class="note">A teaching model: standard proportions (1.78 m adult), joint positions from simple rules, loads static and relative. Use it to show cause and effect, not as a measurement or a diagnosis.</div>`;
 }
+// The standing readout. The rows are the posture's; the lengths say what the posture does to each line, not how long the
+// person's muscle is (the Week 9 row).
+export function standingReadoutRows(FS) {
+  const A = FS.angles;
+  return [
+    ['Pelvic tilt', Math.abs(A.pelvicTilt) < 2 ? 'level' : `${fmt(Math.abs(A.pelvicTilt))}° ${A.pelvicTilt > 0 ? 'forward (anterior)' : 'back (posterior)'}`],
+    ['Rib flare', A.ribFlare < 0.5 ? 'ribs down' : `${fmt(A.ribFlare)}°`],
+    ['Lower-back arch (lumbar extension)', `${fmt(A.lumbarExt)}°`],
+    ['Hip bend from the pelvis tipping', `${fmt(Math.max(0, -A.hipExt))}°`],
+  ];
+}
+function renderStandingReadout(el, P, rigB, cam) {
+  const FS = rigB.FS, L = FS.loads;
+  const muscles = rigB.ms.filter(s => s.side === 1).map(s => ({ name: s.m.name, d: (s.len - 1) * 100, act: s.act }))
+    .sort((a, b) => b.act - a.act);
+  el.innerHTML = `
+    <h1>Anatomy Studio</h1>
+    <div class="sub">${FS.position} · ${P.compare ? (cam ? compareCaption(P, cam) : 'right: your settings, left: ' + P.fCompareTo) : P.fPreset} · left side</div>
+    <h2>Joint angles</h2>
+    ${standingReadoutRows(FS).map(([l, v]) => row(l, v)).join('')}
+    <h2>Load on the joint (relative)</h2>
+    ${bar('Front of the hip (where it can feel tight: a sign, not a diagnosis)', L.frontHip)}
+    ${bar('Lower back', L.lowBack)}
+    <h2>Muscles: length in this posture · effort</h2>
+    ${muscles.map(r => `<div class="row"><span>${r.name}</span><b>${r.d > 0 ? '+' : ''}${fmt(r.d)}% · ${fmt(r.act * 100)}%</b></div>`).join('')}
+    ${colourLegend(P.colorBy)}
+    <div class="note">Tight is a feeling. The length here is what the posture does to the muscle, not how long your muscle is. Change the position first: ribs down, long exhale.</div>
+    <div class="note">A teaching model: standard proportions (1.78 m adult), joint positions from simple rules, loads static and relative. Use it to show cause and effect, not as a measurement or a diagnosis.</div>`;
+}
 export function renderFullReadout(el, P, rigA, rigB, cam) {
+  if (rigB.FS.position === 'Standing') return renderStandingReadout(el, P, rigB, cam);
   if (rigB.FS.position === 'Deadlift') return renderDeadliftReadout(el, P, rigB, cam);
   const FS = rigB.FS, L = FS.loads;
   const muscles = rigB.ms.filter(s => s.side === 1).map(s => ({ name: s.m.name, d: (s.len - 1) * 100, act: s.act }))
