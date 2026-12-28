@@ -39,7 +39,7 @@ test('stackAngles: ribs down, pelvis level is neutral (lumbarExt and ribFlare wi
 
 test('presets: Ideal first, Hip extension offers its three, defaults are Ideal\'s sliders', () => {
   assert.equal(Object.keys(F_PRESETS)[0], 'Ideal');
-  assert.deepEqual(F_POSITIONS, ['Hip extension', 'Deadlift', 'Standing']);
+  assert.deepEqual(F_POSITIONS, ['Hip extension', 'Deadlift', 'Standing', 'Half kneeling rotation']);
   assert.deepEqual(presetsFor('Hip extension'), ['Ideal', 'Low back arching', 'No adductor squeeze']);
   assert.deepEqual(F_PRESETS['Low back arching'], { fRib: 0.9, fTilt: 0.8, fHipFinish: 0.4, fSqueeze: 1 });
   assert.deepEqual(F_PRESETS['No adductor squeeze'], { fRib: 0.2, fTilt: 0.2, fHipFinish: 0.8, fSqueeze: 0 });

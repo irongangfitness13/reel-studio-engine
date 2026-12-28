@@ -41,7 +41,7 @@ import { UpperRig, trunkGroup, ribHoop, frontZ, MATS as U_MATS, fmt, row, bar, c
 import { UA, scapula, clavicle, arm, armToTarget, spineAt } from '../upper/skeleton.js';
 import { L1 } from '../lower/model.js';
 import { solveFull, BENCH_H, F_DEFAULTS } from './model.js';
-import { fullMuscleState, F_MUSCLES, deadliftMuscleState, DL_MUSCLES, standingMuscleState } from './muscles.js';
+import { fullMuscleState, F_MUSCLES, deadliftMuscleState, DL_MUSCLES, standingMuscleState, rotationMuscleState } from './muscles.js';
 import { BELL } from './deadlift.js';
 
 export const BENCH_HALF = 0.62;            // m: the bench runs this far to each side of the midline
@@ -101,12 +101,13 @@ const R = { 'Glute max': 0.024, 'Hamstrings': 0.016, 'Adductors': 0.018, 'Erecto
 const LUMBAR_HANDLE = 0.44;
 export function lumbarCurve(FS) {
   const { lumbarBase, t12, dir } = FS.trunk, half = FS.angles.lumbarExt / 2;
-  const k = LUMBAR_HANDLE * lumbarBase.distanceTo(t12);
+  const ax = FS.trunk.axis, k = LUMBAR_HANDLE * lumbarBase.distanceTo(t12);   // axis: only once the hips have turned
+  const bend = deg => (ax ? new THREE.Quaternion().setFromAxisAngle(ax, deg * DEG) : qx(deg));
   const curve = new THREE.CubicBezierCurve3(lumbarBase.clone(),
-    lumbarBase.clone().addScaledVector(dir.clone().applyQuaternion(qx(half)), k),
-    t12.clone().addScaledVector(dir.clone().applyQuaternion(qx(-half)), -k), t12.clone());
+    lumbarBase.clone().addScaledVector(dir.clone().applyQuaternion(bend(half)), k),
+    t12.clone().addScaledVector(dir.clone().applyQuaternion(bend(-half)), -k), t12.clone());
   const tangent = h => curve.getTangentAt(clamp(h, 0, 1));
-  return { point: h => curve.getPointAt(clamp(h, 0, 1)), tangent, back: h => { const t = tangent(h); return V(0, t.z, -t.y); } };
+  return { point: h => curve.getPointAt(clamp(h, 0, 1)), tangent, back: h => { const t = tangent(h); return ax ? t.cross(ax).normalize() : V(0, t.z, -t.y); } };
 }
 
 // The rib cage's local -> world, and the frames the landmarks hang on.
@@ -117,7 +118,7 @@ function frames(FS) {
   const pFwd = V(0, 0, 1).applyQuaternion(pq);
   const C = lumbarCurve(FS);
   // Along the drawn lumbar curve (h 0 base .. 1 T12), lat to the side `side`, out behind it by b (- in front).
-  const Lm = (side, h, lat, b) => C.point(h).add(V(side * lat, 0, 0)).addScaledVector(C.back(h), b);
+  const Lm = (side, h, lat, b) => C.point(h).add(FS.trunk.axis ? FS.trunk.axis.clone().multiplyScalar(side * lat) : V(side * lat, 0, 0)).addScaledVector(C.back(h), b);
   const legs = FS.hips.map(h => {
     const a = h.knee.clone().sub(h.hip).normalize(), front = orth(h.knee.clone().sub(h.ankle), a);
     const lat = front.clone().cross(a).multiplyScalar(h.side);
@@ -208,6 +209,17 @@ export function standingGlowSpots(FS) {
     ...FS.hips.map(h => ({ key: 'frontHip', v: L.frontHip, r: 0.045, at: h.hip.clone().addScaledVector(pFwd, 0.035).add(V(h.side * .01, 0, 0)) }))];
 }
 
+// ---- Week 8's client question: half kneeling rotation. Two pointers say who is turning: one straight out of the pelvis,
+// one straight out of the breastbone. Hips still, they part; hips turning with the shoulders, they stay close.
+export const POINTER = { hips: 0x35B6A6, chest: 0xE0A33A, length: 0.42 };
+const POINTER_MATS = { hips: new THREE.MeshBasicMaterial({ color: POINTER.hips }), chest: new THREE.MeshBasicMaterial({ color: POINTER.chest }) };
+export function turnPointers(FS) {
+  const flat = q => V(0, 0, 1).applyQuaternion(q).setY(0).normalize();
+  const one = (key, from, q) => ({ key, from, to: from.clone().addScaledVector(flat(q), POINTER.length) });
+  return [one('hips', V(0, 0, 0.07).applyQuaternion(FS.pelvis.q).add(FS.pelvis.pos), FS.pelvis.q),
+    one('chest', ribToWorld(FS.rib, V(0, 0.03, frontZ(0, 0.03))), FS.rib.q)];
+}
+
 export class FullRig extends UpperRig {
   constructor(scene) {
     super(scene);
@@ -268,7 +280,7 @@ export class FullRig extends UpperRig {
   // ---- Week 8: the kettlebell deadlift, and Week 9: standing posture (no bell). Upright, no bench. The trunk, pelvis, legs and feet are drawn as Hip
   // extension's; the shoulder girdles and arms are the model's (FS.sides), the hands gripping the bell's handle or hanging open.
   upright(FS, p) {
-    const T = FS.rib, dl = FS.position === 'Deadlift';
+    const T = FS.rib, dl = FS.position === 'Deadlift', rot = FS.position === 'Half kneeling rotation';
     this.bench.removeFromParent();                                   // out of the graph: export framing measures hidden meshes
     for (const pool of [this.bones, this.tubes, this.glows]) pool.begin();
     this.flareM = flareMatrix(FS.angles.ribFlare);
@@ -284,24 +296,38 @@ export class FullRig extends UpperRig {
     if (p.bones) this.cap(0.008, ...this.xiphoid, MAT.bone);
     this.standingHead(T, p);
     this.sides = FS.sides;
-    for (const s of this.sides) this.side({ position: FS.position }, s, p);
+    for (const s of this.sides) this.side({ position: rot ? 'Bar hold' : FS.position }, s, p);   // Bar hold: closed hands
     for (const leg of fr.legs) this.leg(leg, p);
     if (dl) this.kettlebell(FS.bell);
-    const state = dl ? deadliftMuscleState(FS, p) : standingMuscleState(FS);
+    if (rot) this.plateAndBall(FS, p);
+    const one = dl ? deadliftMuscleState(FS, p) : rot ? null : standingMuscleState(FS);
+    const legState = leg => (rot ? rotationMuscleState(FS, leg) : one);
     this.ms = [
-      ...fr.legs.flatMap(leg => F_MUSCLES.map(name => ({ m: { id: name, name, r: R[name] }, side: leg.side,
-        act: state[name].act, len: state[name].len, rest: 1, pts: musclePoints(name, FS, fr, leg, this.flareM), at: leg.hip }))),
+      ...fr.legs.flatMap(leg => { const state = legState(leg); return F_MUSCLES.map(name => ({ m: { id: name, name, r: R[name] }, side: leg.side,
+        act: state[name].act, len: state[name].len, rest: 1, pts: musclePoints(name, FS, fr, leg, this.flareM), at: leg.hip })); }),
       ...(dl ? this.sides : []).flatMap(s => DL_MUSCLES.map(name => ({ m: { id: name, name, r: R[name] }, side: s.side,
-        act: state[name].act, len: state[name].len, rest: 1, pts: deadliftMusclePoints(name, FS, fr, s), at: s.arm.shoulder }))),
+        act: one[name].act, len: one[name].len, rest: 1, pts: deadliftMusclePoints(name, FS, fr, s), at: s.arm.shoulder }))),
     ];
     if (p.muscles) for (const st of this.ms) this.muscleTube(st, st.at, p);
     const on = dl ? DL_GLOW_ON : ST_GLOW_ON;
-    if (p.loads) for (const g of dl ? deadliftGlowSpots(FS) : standingGlowSpots(FS)) if (g.v > on) {
+    if (p.loads) for (const g of dl ? deadliftGlowSpots(FS) : rot ? [] : standingGlowSpots(FS)) if (g.v > on) {
       const m = this.glows.mesh(`s${g.r}`, () => new THREE.SphereGeometry(g.r, 20, 14));
       m.position.copy(g.at); m.material.opacity = clamp(0.2 + 0.65 * (g.v - on) / 0.5, 0.2, 0.85);
     }
     for (const pool of [this.bones, this.tubes, this.glows]) pool.end();
     return FS;
+  }
+  // The rotation's weight plate (a disc facing away from the chest, held at its edges), the medicine ball between the
+  // legs while the squeeze is on, and the two pointers.
+  plateAndBall(FS, p) {
+    const { centre, normal, r } = FS.plate;
+    const disc = this.bones.mesh(`plate${r}`, () => new THREE.CylinderGeometry(r, r, 0.03, 40), U_MATS.bar);
+    disc.position.copy(centre); disc.quaternion.setFromUnitVectors(UP, normal);
+    if (FS.angles.squeeze > 0.5) this.sph(FS.ball.r, FS.ball.centre, BALL_MAT);
+    if (p.fPointers ?? F_DEFAULTS.fPointers) for (const t of turnPointers(FS)) {
+      this.cap(0.012, t.from, t.to, POINTER_MATS[t.key]);
+      this.sph(0.028, t.to, POINTER_MATS[t.key]);
+    }
   }
   // Standing: the neck carries on from C7 bent forward NECK_FLEX on the rib cage (eyes a little ahead of the feet).
   standingHead(T, p) {
@@ -472,7 +498,34 @@ function renderStandingReadout(el, P, rigB, cam) {
     <div class="note">Tight is a feeling. The length here is what the posture does to the muscle, not how long your muscle is. Change the position first: ribs down, long exhale.</div>
     <div class="note">A teaching model: standard proportions (1.78 m adult), joint positions from simple rules, loads static and relative. Use it to show cause and effect, not as a measurement or a diagnosis.</div>`;
 }
+const turned = d => (Math.abs(d) < 0.5 ? 'straight ahead' : `${fmt(Math.abs(d))}° to the ${d > 0 ? 'left' : 'right'}`);
+export function rotationReadoutRows(FS) {
+  const A = FS.angles;
+  return [
+    ['Shoulders turned', turned(A.shoulderTurn)],
+    ['Hips turned', turned(A.hipTurn)],
+    ['Turn made above the hips', `${fmt(Math.abs(A.trunkTurn))}°`],
+    ['Adductor squeeze (holding the hips)', `${fmt(A.squeeze * 100)}%`],
+    ['Rib flare', A.ribFlare < 0.5 ? 'ribs down' : `${fmt(A.ribFlare)}°`],
+  ];
+}
+function renderRotationReadout(el, P, rigB, cam) {
+  const FS = rigB.FS, hex = c => '#' + c.toString(16).padStart(6, '0');
+  const muscles = rigB.ms.filter(s => s.side === 1).map(s => ({ name: s.m.name, act: s.act })).sort((a, b) => b.act - a.act);
+  el.innerHTML = `
+    <h1>Anatomy Studio</h1>
+    <div class="sub">${FS.position} · ${P.compare ? (cam ? compareCaption(P, cam) : 'right: your settings, left: ' + P.fCompareTo) : P.fPreset} · left foot in front</div>
+    <h2>Who is turning</h2>
+    ${rotationReadoutRows(FS).map(([l, v]) => row(l, v)).join('')}
+    ${P.fPointers ? `<div class="note"><b style="color:${hex(POINTER.chest)}">Gold</b>: where the chest points. <b style="color:${hex(POINTER.hips)}">Teal</b>: where the hips point.</div>` : ''}
+    <h2>Muscles: effort</h2>
+    ${muscles.map(r => row(r.name, `${fmt(r.act * 100)}%`)).join('')}
+    ${colourLegend(P.colorBy)}
+    <div class="note">Cue: squeeze something between your legs so the inner thighs hold your hips still, then let the shoulders and torso turn. Go on a diagonal, not flat across.</div>
+    <div class="note">A teaching model: standard proportions (1.78 m adult), joint positions from simple rules, loads static and relative. Use it to show cause and effect, not as a measurement or a diagnosis.</div>`;
+}
 export function renderFullReadout(el, P, rigA, rigB, cam) {
+  if (rigB.FS.position === 'Half kneeling rotation') return renderRotationReadout(el, P, rigB, cam);
   if (rigB.FS.position === 'Standing') return renderStandingReadout(el, P, rigB, cam);
   if (rigB.FS.position === 'Deadlift') return renderDeadliftReadout(el, P, rigB, cam);
   const FS = rigB.FS, L = FS.loads;

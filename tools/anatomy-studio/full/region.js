@@ -1,6 +1,7 @@
 // The Full region: the whole-body studio (the Region contract is documented at the top of core/state.js; lower/region.js
 // is the reference, upper/region.js the pattern for positions and presets). Positions: hip extension (Week 5), the
-// kettlebell deadlift (Week 8, full/deadlift.js) and standing posture (Week 9, full/standing.js). The figure and the side panel are full/rig.js's.
+// kettlebell deadlift (Week 8, full/deadlift.js), standing posture (Week 9, full/standing.js) and half kneeling rotation
+// (Week 8's client question, full/rotation.js). The figure and the side panel are full/rig.js's.
 import { V } from '../core/math.js';
 import { F_DEFAULTS, F_PRESETS, F_POSITIONS, presetsFor, applyPreset } from './model.js';
 import { FullRig, renderFullReadout } from './rig.js';
@@ -15,6 +16,7 @@ export function sanitize(P) {
     const v = Number(P[k]);
     P[k] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : F_DEFAULTS[k];
   }
+  if (typeof P.fPointers !== 'boolean') P.fPointers = F_DEFAULTS.fPointers;
   const offered = presetsFor(P.fPosition);
   if (!offered.includes(P.fPreset)) P.fPreset = offered[0];
   if (!offered.includes(P.fCompareTo)) P.fCompareTo = offered.find(n => n !== P.fPreset) || offered[0];
@@ -46,9 +48,21 @@ const DL_CAMS = {
   'Lower back close-up': [V(1.2, 0.95, -0.15), V(0, 0.85, -0.15)],
   'Shoulders close-up': [V(1.7, 1.6, 0.15), V(0.1, 1.45, -0.02)],
 };
+// Half kneeling: the same names again, aimed at the middle of the kneeling figure. 'Front' is the coach's own demo view;
+// 'Side, above' looks down on the turn.
+const HK_TARGET = V(0.15, 0.68, 0.12);
+const hkAim = (dx, dy, dz) => [HK_TARGET.clone().add(V(dx, dy, dz)), HK_TARGET.clone()];
+const HK_D = 3.0;
+const HK_CAMS = {
+  'Front': hkAim(0, 0.35, HK_D), 'Side': hkAim(HK_D, 0.1, 0), 'Side, above': hkAim(HK_D * Math.cos(DOWN), HK_D * Math.sin(DOWN), 0),
+  '45°': hkAim(2.1, 0.9, 2.1), 'Back': hkAim(0, 0.4, -HK_D),
+  'Lower back close-up': [V(0, 0.95, -1.3), V(0, 0.7, -0.05)],
+  'Shoulders close-up': [V(0.6, 1.7, 1.5), V(0, 1.0, 0)],
+};
 // Deadlift and Standing are both upright: they share the cameras, the spacing and the label places.
-const upright = P => P.fPosition !== 'Hip extension';
-const camsFor = P => (upright(P) ? DL_CAMS : CAMS);
+const kneeling = P => P.fPosition === 'Half kneeling rotation';
+const upright = P => P.fPosition !== 'Hip extension' && !kneeling(P);
+const camsFor = P => (kneeling(P) ? HK_CAMS : upright(P) ? DL_CAMS : CAMS);
 
 // Folders in order: Position, Trunk stack, Position options, Deadlift, View.
 function buildGui(gui, P, touch, hooks = {}) {
@@ -69,6 +83,7 @@ function buildGui(gui, P, touch, hooks = {}) {
   const fo = gui.addFolder('Position options');
   fo.add(P, 'fHipFinish', 0, 1, .01).name('Hip finish').onChange(touch);
   fo.add(P, 'fSqueeze', 0, 1, .01).name('Adductor squeeze').onChange(touch);
+  fo.add(P, 'fPointers').name('Hips and chest pointers (rotation)').onChange(touch);
   const fd = gui.addFolder('Deadlift');
   fd.add(P, 'fShrug', 0, 1, .01).name('Shrug at the top').onChange(touch);
   fd.add(P, 'fYank', 0, 1, .01).name('Yank back and lean at the top').onChange(touch);
@@ -89,18 +104,21 @@ export const LABEL_ANCHOR = V(0, 0.25, 1.25);
 // Upright (the deadlift, standing): the figures are narrow, so they stand closer; each label sits in front of its own feet.
 export const DL_COMPARE_GAP = 0.5;
 export const DL_LABEL_ANCHOR = V(0, 0.25, 0.4);
+// Half kneeling: the plate reaches ~.55 m out to the left at the finish; the label sits in front of the front foot.
+export const HK_COMPARE_GAP = 0.7;
+export const HK_LABEL_ANCHOR = V(0, 0.05, 0.85);
 
 const slug = s => s.replace(/\W+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 
 export const full = {
   id: 'Full', DEFAULTS: F_DEFAULTS, PRESETS: F_PRESETS,
   presetKey: 'fPreset', compareKey: 'fCompareTo', phaseKey: 'fPhase',
-  cams: camsFor, defaultCam: 'Side, above', labelY: P => (upright(P) ? 2.0 : 1.1),
-  labelAnchor: P => (upright(P) ? DL_LABEL_ANCHOR : LABEL_ANCHOR).clone(),
+  cams: camsFor, defaultCam: 'Side, above', labelY: P => (kneeling(P) ? 1.5 : upright(P) ? 2.0 : 1.1),
+  labelAnchor: P => (kneeling(P) ? HK_LABEL_ANCHOR : upright(P) ? DL_LABEL_ANCHOR : LABEL_ANCHOR).clone(),
   makeRig: scene => new FullRig(scene),
   paramsFor: (P, which) => which === 'A' ? applyPreset(P, P.fCompareTo) : P,
   compareOptions: P => presetsFor(P.fPosition),
-  compareGap: P => (upright(P) ? DL_COMPARE_GAP : COMPARE_GAP),
+  compareGap: P => (kneeling(P) ? HK_COMPARE_GAP : upright(P) ? DL_COMPARE_GAP : COMPARE_GAP),
   sanitize,
   buildGui,
   renderReadout: (el, P, rigA, rigB, camName) => renderFullReadout(el, P, rigA, rigB, camsFor(P)[camName] || camsFor(P)['Side, above']),

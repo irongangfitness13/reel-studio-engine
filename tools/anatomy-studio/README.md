@@ -227,8 +227,8 @@ bottom, and put side by side afterwards. For the whole rep, *Side* or *45°* wit
 
 Pick **Region: Full**. It is for movements that need the legs, pelvis, spine, rib cage and arms together. The first
 position is **Hip extension**: shoulder-elevated hip extension on a bench, with your feet on the floor, your upper
-back on the bench edge and an object squeezed between your thighs. The second is **Deadlift** (kettlebell, standing) and
-the third is **Standing** (posture); see below for both.
+back on the bench edge and an object squeezed between your thighs. The others are **Deadlift** (kettlebell), **Standing**
+(posture) and **Half kneeling rotation**; see below.
 
 - **Controls:** *Hip extension: start → finish* (and *Play the rep*), **Rib flare**, **Pelvic tilt: posterior ↔
   anterior**, **Hip finish** and **Adductor squeeze**. The lower-back arch follows the rib flare and the pelvic tilt,
@@ -296,6 +296,27 @@ goes from stacked (0) to the pattern's posture in full (1); *Play the rep* goes 
 **Week 9 shot** (Your Hip Flexors Might Not Need Another Stretch): *Side*, *One rep*, *Ribs flared, pelvis tipped
 forward*: the front of the hip lights up as the ribs flare and the pelvis tips, and goes quiet on the way back. Export
 *Ideal* on its own for a side by side.
+
+### Half kneeling rotation
+
+Pick **Position: Half kneeling rotation** (Region: Full). Left foot in front, right knee down, a medicine ball between
+the legs and a weight plate in both hands, as in the coach's own demo. *Hip extension: start → finish* (the slider keeps
+its name) takes the plate on a rising diagonal, from low by the back hip to long and high over the front leg.
+
+- **Controls:** **Adductor squeeze** is what holds the hips: at 1 they stay almost still, at 0 they take 60% of the turn
+  (the ball goes too). **Rib flare** and **Pelvic tilt** work here, held through the rep. **Hips and chest pointers**
+  (Position options) shows or hides the two pointers.
+- **Patterns:** *Ideal* and *Hips turning with the shoulders*. The shoulders turn 45° in both and the plate ends in the
+  same place; in Ideal the hips turn 4°, in the other 27°.
+- **What it shows:** a **gold** pointer out of the chest and a **teal** one out of the hips: they part when the turn is
+  made above the hips and stay close when it isn't. The panel lists each turn. Muscles are coloured by effort: adductors
+  and obliques work in Ideal and go quieter when the hips turn. Nothing glows: this one is about who turns, not load.
+- **Limits:** the rib cage turns as one block, and *Length* colours leave the turn out.
+- **Cameras:** *Front* is the demo's own view and the clearest side by side; *Side, above* looks down on the turn. From
+  *45°* the plate hides the chest at the finish.
+
+**Week 8 shot** (How do you rotate without moving your hips?): *Front*, *One rep*, *Ideal* and *Hips turning with the
+shoulders*, exported separately and put side by side, or together with *Side by side*.
 
 The settings live in the page address (the part after `#`), so a bookmark or *Copy link to this setup* brings a set-up back.
 

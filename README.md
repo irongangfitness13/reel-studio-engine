@@ -430,7 +430,7 @@ region) how shoulder blades, shoulder rotation and the elbow share a bar hold, a
 side with the ideal if you like. The Full region shows the whole body together, starting with a shoulder-elevated hip
 extension (ribs and pelvis stacked vs the low back arching), and a kettlebell deadlift (legs pushing the floor away vs
 shrugging or yanking back and leaning at lockout) and standing posture (ribs stacked over the pelvis vs ribs flared
-and the pelvis tipped forward). It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
+and the pelvis tipped forward) and a half kneeling rotation (hips held still vs turning with the shoulders). It exports transparent frames; `reel-engine alpha-clip frames.zip -o anatomy/x.mov` makes
 the clip.
 
 **AI b-roll:** clips made with ElevenLabs Image & Video (Veo, Sora, Kling...) or anything else are just video files:
@@ -773,7 +773,7 @@ the page's controls and the file formats are in the tool's README.
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: **1.24.0** (unreleased) adds standing posture to Full (week 9). **1.17.0** (unreleased) puts the Human Body Engineer on the phone
+See [CHANGELOG.md](CHANGELOG.md). Latest: **1.25.0** (unreleased) adds a half kneeling rotation to Full (week 8), and **1.24.0** standing posture (week 9). **1.17.0** (unreleased) puts the Human Body Engineer on the phone
 (`tools/engineer`: film a set, track it, break it down, save the video), and **1.16.0** (unreleased) adds the Human Body
 Engineer itself (`reel-engine review`, `reel-engine lesson` and the page in `tools/body-engineer`) and a Goblet position
 in Anatomy Studio. 1.15.1 has the weekly anatomy build read the content runs' near misses, 1.15.0 added the kettlebell
