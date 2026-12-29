@@ -42,7 +42,8 @@ test('every band of every table card has words, and its client line is the card\
       const one = { exercise, reads: [{ id: read.id, label: read.label, client_label: read.clientLabel, value: low, goal: read.goal, band }] };
       const { line } = clientLines(one)[0];
       assert.equal(line, copy.cues[read.id][band].replace('About N ', `About ${low} `));
-      assert.ok(line.length < 140 && !/[-–—]|\bN\b|measured|inferred|confirmed/.test(line), line);
+      const most = read.id === 'shoulder_er' && band === 'gate_not_met' ? 170 : 140;   // wording the coach approved, on a screen that scrolls
+      assert.ok(line.length < most && !/[-–—]|\bN\b|measured|inferred|confirmed/.test(line), line);
     }
   }
 });

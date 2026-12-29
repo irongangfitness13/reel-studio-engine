@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.2 (unreleased)
+
+- **Shoulder rotation: the client's external rotation line no longer compares the two directions.** Under 90 degrees it told every client their shoulder turns in better than it turns out, whatever the internal rotation read. It now speaks of external rotation alone, in wording the coach approved. The bands, goals and reads have not changed.
+- **Copy length.** That line may run to 170 characters; every other table test line stays under 140.
+- **App.** Sync the page into the training app once this is merged, as the client's assessment reads `card-copy.js`.
+
 ## 1.23.1 (unreleased)
 
 - **Shoulder rotation: a reset is not a rep.** Moving the arm between the two directions was counted as a rep, so a clip could read about 170 degrees and "goal". A forearm more than 110 degrees from straight up has left the test (the floor stops it at 90; the rest is for a tilted phone and the tracking), and nothing counts again until it is straight up. Angles past that are left out before smoothing. A direction whose only reps go past it has no number, and the warning says so.

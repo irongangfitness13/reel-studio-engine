@@ -5,6 +5,9 @@ from reel_engine.body.cards import kinds, table_copy
 TABLE_IDS = ["slr", "hip-abduction", "shoulder-rotation"]
 BANNED = ["-", "\u2013", "\u2014", "measured", "inferred", "confirmed", "fixed", "cured", "healed", "pain free", "tripod"]
 
+# Client lines stay under 140 characters. The coach approved this longer wording, and the client screen scrolls.
+LONGER = {("shoulder_er", "gate_not_met"): 170}
+
 
 class TableCardTests(unittest.TestCase):
     def test_registry_lists_the_three_table_cards(self):
@@ -61,12 +64,19 @@ class TableCardTests(unittest.TestCase):
                 for _, band, _ in r["bands"]:
                     line = block[band]
                     self.assertIn("About N degrees", line)
-                    self.assertLess(len(line.replace("N", "88")), 140, (i, band))
+                    self.assertLess(len(line.replace("N", "88")), LONGER.get((r["id"], band), 140), (i, band))
                     for b in BANNED:
                         self.assertNotIn(b, line.lower(), (i, band, b))
         self.assertLess(len(table_copy.VIDEO_NOTE), 140)
         for b in BANNED:
             self.assertNotIn(b, table_copy.VIDEO_NOTE.lower())
+
+    def test_the_external_rotation_line_does_not_compare_it_with_internal(self):
+        """The band only knows external rotation is under 90. Internal rotation can be the lower of the two."""
+        line = cards.get_card("shoulder-rotation").CUES["shoulder_er"]["gate_not_met"]
+        self.assertEqual(line, "About N degrees. Goal is 90. Your shoulder doesn't turn out all the way yet. We get your rib cage in position first, then build the rest before we load overhead.")
+        for word in ("turns in", "better than", "balance"):
+            self.assertNotIn(word, line.lower())
 
     def test_coach_notes(self):
         self.assertIn("over_90_both", cards.get_card("slr").COACH_NOTES)
