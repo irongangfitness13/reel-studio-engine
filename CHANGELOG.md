@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.23.1 (unreleased)
+
+- **Shoulder rotation: a reset is not a rep.** Moving the arm between the two directions was counted as a rep, so a clip could read about 170 degrees and "goal". A forearm more than 110 degrees from straight up has left the test (the floor stops it at 90; the rest is for a tilted phone and the tracking), and nothing counts again until it is straight up. Angles past that are left out before smoothing. A direction whose only reps go past it has no number, and the warning says so.
+- **Shoulder rotation: one rep far past the others is not scored.** An arm laid on the floor between the directions reads about 90, which a shoulder can do. When the best rep is more than 20 degrees past the next best, that direction has no number and the warning asks for it again. A single rep still reads.
+- **Shoulder rotation: a late start reads.** The test starts when the forearm is first within 15 degrees of straight up, not only in the clip's first half second. What comes before is left out, of the shoulder lift flag too. A forearm that is never straight up still gets no read, and now no side.
+- **Shoulder rotation: the tested arm** is the one with more whole reps, then the one that moved further, as the other hand may pass straight up when it moves.
+- **Unchanged.** The straight leg raise, hip abduction and squat reads.
+- **App.** Re-pin the review function once this is tagged. The phone page has not changed.
+
 ## 1.23.0 (unreleased)
 
 - **Cards: the table kind.** Three table test cards, `slr` (straight leg raise), `hip-abduction` and `shoulder-rotation`, read static angles instead of reps. Each carries its filming rules, reads with goals and bands, and draft client lines. The shoulder card's coach note marks an internal rotation that may be a cheat; the straight leg raise card also holds a note for over 90 on both sides, which a one clip review does not raise.

@@ -372,18 +372,94 @@ class ReviewTableTests(unittest.TestCase):
             doc = self.rv(clip, "shoulder-rotation")
             self.assertEqual(([r["value"] for r in doc["reads"]], doc["warnings"]), (values, warnings))
 
-    def test_a_forearm_that_starts_dropped_gets_no_read(self):
+    def shoulder(self, degs, **kw):
+        """A shoulder review of a forearm at these angles: (side, values, excursions, warnings)."""
+        doc = self.rv(synth_table.forearm_path(degs, **kw), "shoulder-rotation")
+        return doc["side"], [r["value"] for r in doc["reads"]], [r["excursions"] for r in doc["reads"]], doc["warnings"]
+
+    def test_a_reset_past_the_floor_between_the_directions_is_not_a_rep(self):
+        ir, er = synth_table.drops(50, 48, 50), synth_table.drops(-80, -78, -80)
+        round_under = [(173, 2), (173, 3), (195, 1), (360, 2)]              # down past straight down and up the other side
+        resets = {"back the same way": [(173, 2), (173, 3), (0, 2)], "by the head": [(-165, 2), (-165, 3), (0, 2)],
+                  "round under": round_under, "round under to the floor": [(173, 2), (195, 4), (270, 2), (360, 1)],
+                  "just past the floor": [(120, 2), (120, 3), (0, 2)]}
+        for side in ("left", "right"):
+            for name, reset in resets.items():
+                turned = reset[-1][0]
+                degs = synth_table.path((0, 1), *ir, *reset, *[(turned + d, s) for d, s in er])
+                self.assertEqual(self.shoulder(degs, side=side), (side, [50, 80], [[50, 48, 50], [80, 78, 80]], []), name)
+
+    def test_a_hand_that_hangs_straight_down_in_a_reset_is_not_a_rep(self):
+        # the sign flips from frame to frame there, and smoothing across it would make up angles in between
+        hang = [175, -175, -176, 174, 178, -174, -178, 176] * 6
+        ir, er = synth_table.drops(50, 50, 50), synth_table.drops(-80, -80, -80)
+        degs = (synth_table.path((0, 1), *ir, (170, 2)) + hang + synth_table.path((170, 0), (0, 2), *er))
+        self.assertEqual(self.shoulder(degs), ("left", [50, 80], [[50] * 3, [80] * 3], []))
+
+    def test_after_a_reset_nothing_counts_until_the_forearm_is_straight_up_again(self):
+        wander = [(173, 2), (173, 2), (30, 2), (60, 1), (30, 1), (60, 1), (0, 2)]
+        degs = synth_table.path((0, 1), *synth_table.drops(50, 50), *wander, *synth_table.drops(-80, -80))
+        self.assertEqual(self.shoulder(degs), ("left", [50, 80], [[50] * 2, [80] * 2], []))
+
+    def test_no_shoulder_read_is_ever_past_what_a_shoulder_can_do(self):
+        past = "The forearm went past the floor on Forearm toward feet, so there is no number; keep the elbow in place and film that way again"
+        for peak in (115, 130, 150, 173):
+            side, values, excursions, warnings = self.shoulder(synth_table.path((0, 1), *synth_table.drops(peak, peak, peak)))
+            self.assertEqual((side, values, excursions), ("left", [None, None], [[], []]), peak)
+            self.assertEqual(warnings, [past, "No Forearm toward head movement was found in the clip"], peak)
+        # a full range, read a little over the floor by a tilted phone, is still a read
+        self.assertEqual(self.shoulder(synth_table.path((0, 1), *synth_table.drops(98, 98, 98, -95, -95)))[1], [98, 95])
+
+    def test_one_rep_far_past_the_others_is_not_scored(self):
+        # an arm laid on the floor between the directions reads about 90, which a shoulder can do
+        for side in ("left", "right"):
+            degs = synth_table.path((0, 1), *synth_table.drops(50, 52, 50), (90, 2), (90, 4), (0, 2), *synth_table.drops(-80, -80))
+            self.assertEqual(self.shoulder(degs, side=side), (side, [None, 80], [[], [80, 80]], [
+                "One Forearm toward feet rep went much further than the others, so there is no number; film that way again"]))
+        self.assertEqual(self.shoulder(synth_table.path((0, 1), *synth_table.drops(45, 60, 75)))[1], [75, None])
+        self.assertEqual(self.shoulder(synth_table.path((0, 1), *synth_table.drops(60)))[1], [60, None])
+
+    def test_a_forearm_that_starts_dropped_reads_from_when_it_is_straight_up(self):
+        for side in ("left", "right"):
+            for start in (30, -30, 50, 70, -70):
+                doc = self.rv(synth_table.forearm_drop(70, 80, side=side, start_deg=start), "shoulder-rotation")
+                self.assertEqual((doc["side"], [(r["value"], r["excursions"]) for r in doc["reads"]], doc["warnings"]),
+                                 (side, [(70, [70] * 3), (80, [80] * 3)], []), (side, start))
+            # it only passes through straight up on its way from the head to the first drop toward the feet
+            degs = synth_table.path((-60, 1), (55, 2), (55, 1), (0, 2), *synth_table.drops(55, 55, -80, -80))
+            self.assertEqual(self.shoulder(degs, side=side), (side, [55, 80], [[55] * 3, [80] * 2], []))
+            # and it starts from the floor by the body, past where a shoulder turns
+            degs = synth_table.path((170, 2), (0, 2), *synth_table.drops(55, 55, -80, -80))
+            self.assertEqual(self.shoulder(degs, side=side), (side, [55, 80], [[55] * 2, [80] * 2], []))
+
+    def test_a_forearm_that_is_never_straight_up_gets_no_read(self):
         ask = "Start with the forearm pointing straight up, then film the whole test."
         for side in ("left", "right"):
-            for start, picked in ((30, side), (-30, side), (50, None), (70, None), (-70, None)):
-                data = synth_table.forearm_drop(70, 80, side=side, start_deg=start)
-                doc = self.rv(data, "shoulder-rotation")
-                self.assertEqual((doc["side"], [(r["value"], r["excursions"]) for r in doc["reads"]], doc["warnings"]),
-                                 (picked, [(None, [])] * 2, [ask]), (side, start))
+            for low, high in ((30, 80), (20, 70), (-30, -80)):
+                degs = synth_table.path((low, 1), *[(d, 2) for d in (high, low) * 3])
+                self.assertEqual(self.shoulder(degs, side=side), (None, [None, None], [[], []], [ask]), (side, low))
         # the arm away from the camera is often hidden, which does not make the dropped one still
-        doc = self.rv(synth_table.dim(synth_table.forearm_drop(70, 80, start_deg=50), ["rWrist"], 1.0), "shoulder-rotation")
+        data = synth_table.forearm_path(synth_table.path((30, 1), *[(d, 2) for d in (80, 30) * 3]))
+        doc = self.rv(synth_table.dim(data, ["rWrist"], 1.0), "shoulder-rotation")
         self.assertEqual(doc["warnings"][1:], [ask])
         self.assertIn("right wrist", doc["warnings"][0])
+
+    def test_the_other_hand_passing_straight_up_is_not_the_test(self):
+        # it moves from the ribs to the tested shoulder once, further than the tested arm ever drops
+        degs = synth_table.path((40, 1), (0, 2), *synth_table.drops(50, 50, 50, -75, -75))
+        other = synth_table.path((60, 20), (-95, 2))
+        other += [other[-1]] * (len(degs) - len(other))
+        for side in ("left", "right"):
+            self.assertEqual(self.shoulder(degs, side=side, other=other), (side, [50, 75], [[50] * 3, [75] * 2], []))
+
+    def test_shoulder_lift_is_judged_from_where_the_test_starts(self):
+        # the shoulder is still settling while the arm comes up, before the test
+        data = synth_table.forearm_path(synth_table.path((60, 2), (0, 2), *synth_table.drops(60, 60)))
+        for fr in data["frames"][:30]:
+            x, y, *seen = fr["lShoulder"]
+            fr["lShoulder"] = (x, y + 0.1, *seen)
+        doc = self.rv(data, "shoulder-rotation")
+        self.assertEqual((doc["reads"][0]["value"], doc["flags"]), (60, []))
 
     def test_a_forearm_that_starts_upright_or_close_to_it_reads_both_ways(self):
         for start, ir, er in ((0, 70, 60), (14, 70, 60), (-14, 70, 60), (14, 70, 20), (-14, 20, 60)):

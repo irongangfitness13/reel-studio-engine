@@ -161,6 +161,38 @@ def forearm_drop(ir_deg, er_deg, side="left", fps=15, shoulder_lift=0.0, other_h
     return _data(frames, fps, SIZE)
 
 
+def path(*points, fps=15):
+    """Angles per frame through (degrees, seconds to get there) points, linear between them; the first is held."""
+    (at, hold), *rest = points
+    out = [at] * round(hold * fps)
+    for deg, seconds in rest:
+        n = round(seconds * fps)
+        out += [at + (deg - at) * (i + 1) / n for i in range(n)]
+        at = deg
+    return out
+
+
+def drops(*degs):
+    """path points for one rep to each angle, as forearm_drop times them, from straight up and back to it."""
+    return [point for deg in degs for point in ((deg, DOWN_S), (deg, HOLD_S), (0, UP_S), (0, REST_S))]
+
+
+def forearm_path(degs, side="left", fps=15, other=None):
+    """forearm_drop's figure with the tested forearm at these angles, frame by frame: degrees from straight up,
+    positive toward the feet, 180 straight down. other: the same for the other forearm, which lies still without
+    it."""
+    feet = _feet(side, -1)
+    frames = []
+    for i, deg in enumerate(degs):
+        joints = _flat()
+        for c, angle in ((side[0], deg), ("r" if side == "left" else "l", other and other[i])):
+            if angle is not None:
+                joints[c + "Elbow"] = (-TORSO, 0.0)
+                joints[c + "Wrist"] = _step(joints[c + "Elbow"], FORE, 90 - angle)
+        frames.append(_frame(joints, feet, SIZE))
+    return _data(frames, fps, SIZE)
+
+
 def dim(data, names, share):
     """A copy with the named landmarks' visibility at 0.2 in the first `share` of the frames."""
     n = round(share * len(data["frames"]))
