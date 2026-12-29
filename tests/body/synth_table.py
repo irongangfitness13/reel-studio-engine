@@ -177,18 +177,23 @@ def drops(*degs):
     return [point for deg in degs for point in ((deg, DOWN_S), (deg, HOLD_S), (0, UP_S), (0, REST_S))]
 
 
-def forearm_path(degs, side="left", fps=15, other=None):
+def forearm_path(degs, side="left", fps=15, other=None, slide=None, shoulder=None):
     """forearm_drop's figure with the tested forearm at these angles, frame by frame: degrees from straight up,
     positive toward the feet, 180 straight down. other: the same for the other forearm, which lies still without
-    it."""
+    it. slide: how far the tested elbow is tracked from its true place, in forearm lengths, toward the hand: level
+    along the floor, with the forearm half that much shorter, while its angle stays as given. shoulder: how far the
+    tested shoulder is off the floor, in forearm lengths."""
     feet = _feet(side, -1)
     frames = []
     for i, deg in enumerate(degs):
         joints = _flat()
         for c, angle in ((side[0], deg), ("r" if side == "left" else "l", other and other[i])):
             if angle is not None:
-                joints[c + "Elbow"] = (-TORSO, 0.0)
-                joints[c + "Wrist"] = _step(joints[c + "Elbow"], FORE, 90 - angle)
+                off = slide[i] if slide and c == side[0] else 0.0
+                joints[c + "Elbow"] = (-TORSO + math.copysign(off, angle) * FORE, 0.0)
+                joints[c + "Wrist"] = _step(joints[c + "Elbow"], FORE * (1 - off / 2), 90 - angle)
+        if shoulder:
+            joints[side[0] + "Shoulder"] = (-TORSO, shoulder[i] * FORE)
         frames.append(_frame(joints, feet, SIZE))
     return _data(frames, fps, SIZE)
 

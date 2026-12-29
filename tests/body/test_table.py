@@ -444,6 +444,58 @@ class ReviewTableTests(unittest.TestCase):
         self.assertEqual(doc["warnings"][1:], [ask])
         self.assertIn("right wrist", doc["warnings"][0])
 
+    LOST = "The elbow moved, or the camera lost it, on Forearm toward {}, so there is no number; film that way again or use your own read"
+    NO_REP = "No slow Forearm toward {} rep was found in the clip"
+
+    def sliding(self, degs, most, by=80):
+        """The elbow's slide for forearm_path: none when straight up, `most` once the forearm is `by` degrees over."""
+        return [most * min(1.0, abs(d) / by) for d in degs]
+
+    def test_reps_that_agree_are_not_scored_when_the_elbow_was_lost(self):
+        # near the floor the tracked elbow slides down the forearm, and a short forearm's angle runs past the true one
+        degs = synth_table.path((0, 1), *synth_table.drops(50, 50, 48, -103, -96, -106))
+        for side in ("left", "right"):
+            slide = [s if d < 0 else 0.3 * s for s, d in zip(self.sliding(degs, 1.1), degs)]
+            self.assertEqual(self.shoulder(degs, side=side, slide=slide),
+                             (side, [50, None], [[50, 50, 48], []], [self.LOST.format("head")]))
+        # a tracked point wanders a little on every clip
+        self.assertEqual(self.shoulder(degs[:len(degs) // 2], slide=self.sliding(degs, 0.5)[:len(degs) // 2])[1][0], 50)
+
+    def test_a_lost_elbow_is_not_covered_by_a_smaller_rep(self):
+        degs = synth_table.path((0, 1), *synth_table.drops(47, 88, 90))
+        slide = [0.8 if d > 60 else 0.0 for d in degs]
+        self.assertEqual(self.shoulder(degs, slide=slide)[1:],
+                         ([None, None], [[], []], [self.LOST.format("feet"), "No Forearm toward head movement was found in the clip"]))
+
+    def test_resting_past_straight_up_between_reps_is_not_the_other_direction(self):
+        one = [(-82, 2), (-82, 1), (26, 2), (26, 0.5)]
+        for sign, values, lists, way in ((1, [None, 82], [[], [82] * 3], "feet"), (-1, [82, None], [[82] * 3, []], "head")):
+            degs = synth_table.path((sign * 12, 1), *[(sign * d, s) for d, s in [(26, 1), (38, 1), (24, 1)] + one * 3])
+            self.assertEqual(self.shoulder(degs), ("left", values, lists, [self.NO_REP.format(way)]))
+        # a small range that was tested is still a read
+        self.assertEqual(self.shoulder(synth_table.path((0, 1), *synth_table.drops(25, 25, 25, -80, -80)))[1:3],
+                         ([25, 80], [[25] * 3, [80] * 2]))
+
+    def test_a_flick_is_not_a_slow_rep(self):
+        flicks = [(-60, 0.2), (0, 0.2), (-85, 0.3), (0, 0.3), (-40, 0.1), (5, 0.3)]
+        degs = synth_table.path((0, 1), *synth_table.drops(60, 60, 60), *flicks, (0, 1))
+        self.assertEqual(self.shoulder(degs), ("left", [60, None], [[60] * 3, []], [self.NO_REP.format("head")]))
+
+    def test_a_goal_reached_by_lifting_the_shoulder_is_not_scored(self):
+        lifted = "The shoulder lifted off the floor on Forearm toward feet, so there is no number; keep it down and film that way again"
+        for peak, value, flags, first in ((92, None, [], lifted), (80, 80, ["shoulder_lift"], None)):
+            degs = synth_table.path((0, 1), *synth_table.drops(peak, peak))
+            data = synth_table.forearm_path(degs, shoulder=[0.2 * d / peak for d in degs])
+            doc = self.rv(data, "shoulder-rotation")
+            self.assertEqual((doc["reads"][0]["value"], [f["id"] for f in doc["flags"]]), (value, flags))
+            self.assertEqual(doc["warnings"][:-1], [first] if first else [])
+
+    def test_a_shoulder_that_settles_before_the_arm_is_in_place_has_not_lifted(self):
+        # the forearm is near straight up from the first frame, while the client is still getting into position
+        degs = synth_table.path((12, 2), (0, 1), *synth_table.drops(-80, -80))
+        doc = self.rv(synth_table.forearm_path(degs, shoulder=[-0.2 if i < 20 else 0.0 for i in range(len(degs))]), "shoulder-rotation")
+        self.assertEqual((doc["reads"][1]["value"], doc["flags"]), (80, []))
+
     def test_the_other_hand_passing_straight_up_is_not_the_test(self):
         # it moves from the ribs to the tested shoulder once, further than the tested arm ever drops
         degs = synth_table.path((40, 1), (0, 2), *synth_table.drops(50, 50, 50, -75, -75))

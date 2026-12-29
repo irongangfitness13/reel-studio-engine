@@ -241,7 +241,9 @@ goal and band, and any warnings, flags and coach notes. "No read" comes with the
 missed the start or finish of the rep, or too little of the body in view. A shoulder clip is read from when the
 forearm first points straight up (within 15 degrees); if it never does, neither direction is read and the warning says
 so. Past 110 degrees the arm has left the test, and nothing counts until it is straight up again, so a reset between the
-directions is not a rep. When one rep goes more than 20 degrees past the next best, that direction has no number. A clip with no body in most of it is refused
+directions is not a rep. When one rep goes more than 20 degrees past the next best, that direction has no number. The same goes when the elbow is tracked more than half a forearm from its place, when the
+goal is reached with the shoulder off the floor, and when the only reps are quick ones or the arm resting between reps
+the other way. A clip with no body in most of it is refused
 with the footage message, as a squat clip is. The side is the one the engine read; a note says when it is not
 the side picked, and "Side not read from the clip." when the engine could not tell (the heading then shows the side
 picked). **Show them** is there when at least one read has a number: their number beside the goal, one line from the
