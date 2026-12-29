@@ -346,7 +346,7 @@ export const CARD_COPY = {
         "goal": "About N degrees. That's the goal. We check it against how your shoulder turns out, so it's not a cheat."
       },
       "shoulder_er": {
-        "gate_not_met": "About N degrees. Goal is 90. Your shoulder turns in better than it turns out. We balance that before we load overhead.",
+        "gate_not_met": "About N degrees. Goal is 90. Your shoulder doesn't turn out all the way yet. We get your rib cage in position first, then build the rest before we load overhead.",
         "goal": "About N degrees. That's the goal. Your shoulder turns out all the way. Good base for pressing and pulling."
       }
     },

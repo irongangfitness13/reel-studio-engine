@@ -203,7 +203,7 @@ Shared video note: "These numbers come from video and read a little low. We comp
 | IR 50 to 69 | About N degrees. Goal is 90. The shoulder has room. It borrows from the back to get there. We take the borrowing out. |
 | IR 70 to 89 | About N degrees. Goal is 90. Most of the way. We keep this and tidy up the last part. |
 | IR 90 | About N degrees. That's the goal. We check it against how your shoulder turns out, so it's not a cheat. |
-| ER under 90 | About N degrees. Goal is 90. Your shoulder turns in better than it turns out. We balance that before we load overhead. |
+| ER under 90 | About N degrees. Goal is 90. Your shoulder doesn't turn out all the way yet. We get your rib cage in position first, then build the rest before we load overhead. |
 | ER 90 | About N degrees. That's the goal. Your shoulder turns out all the way. Good base for pressing and pulling. |
 
 Coach notes (coach only): "Over 90 both sides. Not a pass in a flexible client: check for anterior orientation (AT-16)."

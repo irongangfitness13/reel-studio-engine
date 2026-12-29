@@ -247,7 +247,7 @@ the other way. A clip with no body in most of it is refused
 with the footage message, as a squat clip is. The side is the one the engine read; a note says when it is not
 the side picked, and "Side not read from the clip." when the engine could not tell (the heading then shows the side
 picked). **Show them** is there when at least one read has a number: their number beside the goal, one line from the
-card and the video note, with **Coach** to come back. **Back to the assessment** (`/?client=<uid>&tab=gates`) shows
+card and the video note, with **Coach** to come back. No line says how the other direction or side read. **Back to the assessment** (`/?client=<uid>&tab=gates`) shows
 when the page was opened with `back=assess` and the set is for that same client. **Save video** shows while the video
 is on the phone, and **Done** closes. On the Sets screen the row reads the test, the side and the numbers.
 
